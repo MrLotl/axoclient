@@ -13,7 +13,6 @@
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
   import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
-  import RepairDialog from './RepairDialog.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
   import { flip } from 'svelte/animate';
@@ -90,7 +89,7 @@
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
-  let dialog = $state<null | 'add' | 'updates' | 'repair' | { version: ContentItem } | { profile: ContentItem }>(null);
+  let dialog = $state<null | 'add' | 'updates' | { version: ContentItem } | { profile: ContentItem }>(null);
   // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
@@ -114,6 +113,16 @@
   // Mod-Schutz gilt nur für Mods
   const modLock = $derived(type === 'mod' ? (instance.modLock?.level ?? 'off') : 'off');
   const addBlocked = $derived(modLock === 'full');
+  // Nur ein Symbol: Updates und (bei Mods) Reparieren liegen im selben Fenster
+  const updateLabel = $derived(
+    issues.length
+      ? t('content.repairCount', { count: issues.length })
+      : updates.length
+        ? t('content.updatesCount', { count: updates.length })
+        : type === 'mod'
+          ? t('content.updatesAndRepair')
+          : t('content.checkUpdates')
+  );
 
   async function load() {
     try {
@@ -240,28 +249,39 @@
       {t(`content.${key}.count`, { count: items.filter((i) => i.source !== 'axoclient').length })}{disabledCount ? ` · ${t('content.disabledCount', { count: disabledCount })}` : ''}
     </span>
     <div class="grow"></div>
+    <!-- Von links: Schutz der Instanz, Ansicht, Ordner, Updates (mit Reparieren), Hinzufügen -->
+    {#if modLock !== 'off'}
+      <span class="lock-chip" title={t(`modLock.levels.${modLock}.text`)}><Icon name="lock" size={12} />{t(`modLock.levels.${modLock}.name`)}</span>
+    {/if}
     <ViewMenu
       {view}
       {size}
       sizeLabel={t('content.size')}
       onview={(v) => { view = v; app.updateUiState({ content: v }); }}
       onsize={setSize} />
-    {#if modLock !== 'off'}
-      <span class="lock-chip" title={t(`modLock.levels.${modLock}.text`)}><Icon name="lock" size={12} />{t(`modLock.levels.${modLock}.name`)}</span>
-    {/if}
-    <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instance.id, sub: folder })}>
+    <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instance.id, sub: folder })}>
       <Icon name="folder" />
     </button>
-    {#if type === 'mod'}
-      <button class="btn btn-tool" onclick={() => (dialog = 'repair')}>
-        <Icon name="wrench" />{t('content.repair')}
-        {#if issues.length}<span class="warn-count" in:bounce>{issues.length}</span>{/if}
-      </button>
-    {/if}
-    <button class="btn btn-tool" onclick={() => (dialog = 'updates')}>
-      <Icon name="refresh" />{updates.length ? t('content.updatesCount', { count: updates.length }) : t('content.checkUpdates')}
+    <button
+      class="btn btn-tool square badge-host"
+      aria-label={updateLabel}
+      title={updateLabel}
+      onclick={() => (dialog = 'updates')}>
+      <Icon name="refresh" />
+      {#if issues.length}
+        <span class="corner warn" in:bounce>{issues.length}</span>
+      {:else if updates.length}
+        <span class="corner" in:bounce>{updates.length}</span>
+      {/if}
     </button>
-    <button class="btn btn-tool" disabled={addBlocked} title={addBlocked ? t('content.modLock.full') : undefined} onclick={() => (dialog = 'add')}><Icon name="plus" stroke={1.8} />{t(`content.${key}.add`)}</button>
+    <button
+      class="btn btn-tool square"
+      disabled={addBlocked}
+      aria-label={t(`content.${key}.add`)}
+      title={addBlocked ? t('content.modLock.full') : t(`content.${key}.add`)}
+      onclick={() => (dialog = 'add')}>
+      <Icon name="plus" stroke={1.8} />
+    </button>
   </div>
 
   {#if !loaded}
@@ -372,9 +392,13 @@
 {#if dialog === 'add'}
   <AddContentDialog {instance} {type} installed={items} onclose={() => (dialog = null)} />
 {:else if dialog === 'updates'}
-  <UpdatesDialog instanceId={instance.id} {updates} onclose={() => (dialog = null)} onrescan={scan} />
-{:else if dialog === 'repair'}
-  <RepairDialog instanceId={instance.id} {issues} onclose={() => (dialog = null)} onrescan={scan} />
+  <UpdatesDialog
+    instanceId={instance.id}
+    {updates}
+    issues={type === 'mod' ? issues : null}
+    initialArea={issues.length && !updates.length ? 'repair' : 'updates'}
+    onclose={() => (dialog = null)}
+    onrescan={scan} />
 {:else if dialog && typeof dialog === 'object' && 'profile' in dialog}
   <ProjectProfile
     source={dialog.profile.source}
@@ -421,18 +445,6 @@
     min-width: 0;
     font-size: 13px;
     color: var(--muted-2);
-  }
-  .warn-count {
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 9px;
-    background: rgba(227, 179, 65, 0.18);
-    color: var(--yellow);
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 18px;
-    text-align: center;
   }
   .grid {
     flex-grow: 1;
@@ -567,6 +579,32 @@
     gap: 6px;
     font-size: 11.5px;
     color: var(--muted-2);
+  }
+  .btn-tool.square {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .badge-host {
+    position: relative;
+  }
+  .corner {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--green);
+    color: #0d0d0f;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+  }
+  .corner.warn {
+    background: var(--yellow);
   }
   .lock-chip {
     height: 28px;

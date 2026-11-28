@@ -184,13 +184,6 @@
         <button class="hero-btn" aria-label={t('instance.share')} title={t('instance.share')} onclick={() => (app.dialog = { kind: 'share', data: { mode: 'instance', instanceId: id } })}>
           <Icon name="send" size={18} stroke={1.6} />
         </button>
-        <button
-          class="hero-btn"
-          aria-label={t('transfer.button')}
-          title={t('transfer.button')}
-          onclick={() => (app.dialog = { kind: 'import', data: { target: { id, name: details!.instance.name, loader: details!.instance.loader.type, minecraftVersion: details!.instance.minecraft.version } } })}>
-          <Icon name="import" size={18} stroke={1.6} />
-        </button>
         <button class="hero-btn" aria-label={t('instance.openFolder')} title={t('instance.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instance', id })}>
           <Icon name="folder" size={18} stroke={1.6} />
         </button>

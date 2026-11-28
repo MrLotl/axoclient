@@ -476,6 +476,9 @@
     }
   },
   "content": {
+    "updatesTab": "Updates",
+    "repairCount": "{count} Probleme",
+    "updatesAndRepair": "Updates und Reparieren",
     "installStarted": "„{name}“ wird installiert …",
     "adapt": {
       "title": "Passe Mods an die neue Version an …",
