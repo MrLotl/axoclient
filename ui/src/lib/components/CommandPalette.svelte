@@ -4,6 +4,7 @@
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
   import Head from './Head.svelte';
+  import ImageBox from './ImageBox.svelte';
   import { versionLabel } from '../util/format';
   import { fadeSlide, pop, DUR } from '../util/motion';
 
@@ -20,6 +21,8 @@
     img?: string;
     head?: string;
     icon?: string;
+    /** Name für das Instanzbild (eigenes Symbol, sonst Anfangsbuchstaben wie überall) */
+    box?: string;
     /** Gehört zur Ansicht: deren Filter bleibt beim Ausführen stehen */
     here?: boolean;
     run: () => void;
@@ -82,7 +85,7 @@
       { group: 'here', groupText, label: t('palette.filterIn', { query: q, scope: scope.label }), act: 'palette.acts.filter', icon: 'search', here: true, run: () => {} }
     ];
     for (const r of scope.options.items?.(q).slice(0, 8) ?? []) {
-      list.push({ group: 'here', groupText, label: r.label, sub: r.sub, act: r.act ?? 'palette.acts.show', img: r.img ?? undefined, icon: r.icon, here: true, run: r.run });
+      list.push({ group: 'here', groupText, label: r.label, sub: r.sub, act: r.act ?? 'palette.acts.show', img: r.img ?? undefined, box: r.box, icon: r.icon, here: true, run: r.run });
     }
     return list;
   });
@@ -98,6 +101,7 @@
         sub: versionLabel(i.minecraftVersion, i.loader) + (i.modCount ? ' · ' + t('instances.mods', { count: i.modCount }) : ''),
         act: 'palette.acts.play',
         img: i.hasIcon ? i.iconUrl : undefined,
+        box: i.name,
         icon: 'instances',
         run: () => {
           if (app.ui) app.ui.lastInstance = i.id;
@@ -259,8 +263,10 @@
             aria-selected={n === selected}
             onmousemove={() => (selected = n)}
             onclick={() => run(item)}>
-            {#if item.img}
-              <img class="thumb" src={item.img} alt="" />
+            {#if item.box}
+              <span class="thumbwrap"><ImageBox url={item.img ?? null} name={item.box} width={32} radius={6} /></span>
+            {:else if item.img}
+              <span class="thumbwrap"><img class="thumb" src={item.img} alt="" /></span>
             {:else if item.head}
               <span class="headwrap"><Head uuid={item.head} size={26} radius={13} /></span>
             {:else}
@@ -369,9 +375,10 @@
     padding: 8px 12px;
   }
   .thumb-skel {
-    width: 48px;
-    height: 27px;
-    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    margin: 0 8px;
+    border-radius: 6px;
     flex-shrink: 0;
   }
   .skel-txt {
@@ -409,9 +416,16 @@
   .row.sel {
     background: rgba(255, 255, 255, 0.08);
   }
-  .thumb {
+  /* Quadratisch wie das Instanz- bzw. Mod-Symbol überall sonst, nicht als breites Titelbild */
+  .thumbwrap {
     width: 48px;
-    height: 27px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .thumb {
+    width: 32px;
+    height: 32px;
     border-radius: 4px;
     object-fit: cover;
     flex-shrink: 0;

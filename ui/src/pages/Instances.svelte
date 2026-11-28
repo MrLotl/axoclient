@@ -30,6 +30,7 @@
         label: i.name,
         sub: i.minecraftVersion + ' · ' + loaderName(i.loader),
         img: i.hasIcon ? i.iconUrl : null,
+        box: i.name,
         icon: 'instances',
         act: 'palette.acts.open',
         run: () => open(i.id)

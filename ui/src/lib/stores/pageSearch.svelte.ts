@@ -6,6 +6,8 @@ export interface PageSearchItem {
   label: string;
   sub?: string;
   img?: string | null;
+  /** Name für das Instanzbild (eigenes Symbol, sonst Anfangsbuchstaben) */
+  box?: string;
   icon?: string;
   /** Text rechts in der Zeile (i18n-Schlüssel), z. B. "palette.acts.show" */
   act?: string;
