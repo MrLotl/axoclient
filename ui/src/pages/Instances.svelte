@@ -4,8 +4,8 @@
   import { t } from '../lib/i18n';
   import DropOverlay from '../lib/components/DropOverlay.svelte';
   import Icon from '../lib/components/Icon.svelte';
-  import Segmented from '../lib/components/Segmented.svelte';
   import Select from '../lib/components/Select.svelte';
+  import ViewMenu from '../lib/components/ViewMenu.svelte';
   import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { loaderName, ago, duration } from '../lib/util/format';
   import { backdrop } from '../lib/util/art';
@@ -42,7 +42,7 @@
     const q = text.trim().toLowerCase();
     return source.filter((i) => !q || (i.name + ' ' + i.minecraftVersion + ' ' + loaderName(i.loader)).toLowerCase().includes(q));
   }
-  let menu = $state<'new' | 'view' | null>(null);
+  let menu = $state<'new' | null>(null);
 
   const favorites = $derived(new Set(app.ui?.favorites ?? []));
   // Nur Loader als Filter anbieten, die es in den eigenen Instanzen gibt
@@ -249,28 +249,12 @@
         width="150px"
         options={(['custom', 'recent', 'name', 'playtime', 'mods'] as const).map((k) => ({ value: k, label: t(`instances.sort.${k}`) }))}
         onchange={(v) => setSort(v as InstanceSort)} />
-      <div class="pw">
-        <button class="btn btn-tool" aria-haspopup="menu" aria-expanded={menu === 'view'} aria-label={t('common.view')} onclick={() => (menu = menu === 'view' ? null : 'view')}>
-          <Icon name={view === 'grid' ? 'grid' : 'list'} size={16} /><Icon name="chevronDown" size={14} />
-        </button>
-        {#if menu === 'view'}
-          <div class="menu popup" in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
-            <Segmented
-              bind:value={view}
-              label={t('common.view')}
-              options={[
-                { value: 'grid', icon: 'grid', aria: t('common.gridView') },
-                { value: 'list', icon: 'list', aria: t('common.listView') }
-              ]}
-              onchange={(v) => app.updateUiState({ instances: v })} />
-            <label class="sizer" title={view === 'grid' ? t('instances.gridSize') : t('instances.listSize')}>
-              <i class="a"></i>
-              <input type="range" min="0" max="1" step="0.01" bind:value={size} oninput={onSize} aria-label={view === 'grid' ? t('instances.gridSize') : t('instances.listSize')} />
-              <i class="b"></i>
-            </label>
-          </div>
-        {/if}
-      </div>
+      <ViewMenu
+        {view}
+        {size}
+        sizeLabel={view === 'grid' ? t('instances.gridSize') : t('instances.listSize')}
+        onview={(v) => { view = v; app.updateUiState({ instances: v }); }}
+        onsize={(v) => { size = v; onSize(); }} />
       <div class="pw">
         <button class="btn btn-grad" aria-haspopup="menu" aria-expanded={menu === 'new'} onclick={() => (menu = menu === 'new' ? null : 'new')}>
           <Icon name="plus" stroke={2} />{t('instances.new')}<Icon name="chevronDown" size={14} />
@@ -501,30 +485,6 @@
   }
   .filters button.on {
     color: var(--text-strong);
-  }
-  .sizer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--muted);
-    flex-shrink: 0;
-  }
-  .sizer i {
-    display: block;
-    border: 1.5px solid currentColor;
-    border-radius: 2px;
-  }
-  .sizer i.a {
-    width: 8px;
-    height: 8px;
-  }
-  .sizer i.b {
-    width: 14px;
-    height: 14px;
-  }
-  .sizer input {
-    width: 76px;
-    accent-color: var(--accent-light);
   }
   .none {
     color: var(--muted);

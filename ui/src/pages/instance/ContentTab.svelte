@@ -5,7 +5,7 @@
   import { t } from '../../lib/i18n';
   import DropOverlay from '../../lib/components/DropOverlay.svelte';
   import Icon from '../../lib/components/Icon.svelte';
-  import Segmented from '../../lib/components/Segmented.svelte';
+  import ViewMenu from '../../lib/components/ViewMenu.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
   import { bytes } from '../../lib/util/format';
   import { upload } from '../../lib/util/files';
@@ -233,22 +233,16 @@
 
 <div class="tab">
   <div class="toolbar">
-    <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} onchange={(v) => app.updateUiState({ content: v })} />
-    <input
-      class="size"
-      type="range"
-      min="0"
-      max="1"
-      step="0.01"
-      value={size}
-      oninput={(e) => setSize(parseFloat(e.currentTarget.value))}
-      aria-label={t('content.size')}
-      title={t('content.size')}
-      style="background: linear-gradient(var(--accent-light), var(--accent-light)) 0 / {size * 100}% 100% no-repeat, var(--line-2)" />
     <span class="summary truncate">
       {t(`content.${key}.count`, { count: items.filter((i) => i.source !== 'axoclient').length })}{disabledCount ? ` · ${t('content.disabledCount', { count: disabledCount })}` : ''}
     </span>
     <div class="grow"></div>
+    <ViewMenu
+      {view}
+      {size}
+      sizeLabel={t('content.size')}
+      onview={(v) => { view = v; app.updateUiState({ content: v }); }}
+      onsize={setSize} />
     {#if modLock !== 'off'}
       <span class="lock-chip" title={t(`modLock.levels.${modLock}.text`)}><Icon name="lock" size={12} />{t(`modLock.levels.${modLock}.name`)}</span>
     {/if}
@@ -662,24 +656,6 @@
   .remove:hover {
     background: var(--red);
     color: #fff;
-  }
-  .size {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 110px;
-    height: 4px;
-    border-radius: 2px;
-    outline: none;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .size::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 7px;
-    background: #fff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   }
   .empty {
     flex-grow: 1;
