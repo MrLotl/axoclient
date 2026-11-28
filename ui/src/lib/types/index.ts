@@ -538,3 +538,18 @@ export interface ServerImportDraft {
     mods: number;
   };
 }
+
+/** Profilseite eines Projekts (content.details) */
+export interface ProjectDetails {
+  project: ContentProject;
+  /** Markdown (Modrinth) oder HTML (CurseForge), vor der Anzeige bereinigen (richText.ts) */
+  body: string;
+  bodyIsHtml: boolean;
+  gallery: { url: string; title: string | null; description: string | null }[];
+  links: { kind: string; url: string; label: string | null }[];
+  license: string | null;
+  followers: number;
+  published: string | null;
+  clientSide: string | null;
+  serverSide: string | null;
+}

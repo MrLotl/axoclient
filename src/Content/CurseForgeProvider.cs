@@ -97,6 +97,67 @@ namespace AxoClient.Content
             return parseProject(json.RootElement.GetProperty("data"));
         }
 
+        public async Task<ProjectDetails> GetDetails(string id, CancellationToken cancellationToken)
+        {
+            var numeric = requireNumeric(id);
+            using var json = JsonDocument.Parse(await _api.GetString($"{Base}/mods/{numeric}", _versionCache, cancellationToken));
+            var mod = json.RootElement.GetProperty("data");
+            var project = parseProject(mod);
+
+            // Die lange Beschreibung liegt bei CurseForge als HTML hinter einem eigenen Aufruf
+            var body = project.Description;
+            var bodyIsHtml = false;
+            try
+            {
+                using var description = JsonDocument.Parse(await _api.GetString($"{Base}/mods/{numeric}/description", _versionCache, cancellationToken));
+                if (description.RootElement.TryGetProperty("data", out var html) && html.ValueKind == JsonValueKind.String)
+                {
+                    body = _textHelper.CleanMultiline(html.GetString(), 300_000);
+                    bodyIsHtml = true;
+                }
+            }
+            catch (Exception exception) when (exception is AxoException or JsonException)
+            {
+                // Ohne lange Beschreibung bleibt die Kurzbeschreibung
+            }
+
+            var gallery = new List<ProjectImage>();
+            if (mod.TryGetProperty("screenshots", out var screenshots) && screenshots.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var screenshot in screenshots.EnumerateArray().Take(40))
+                {
+                    var url = screenshot.TryGetProperty("url", out var urlElement) ? _urlHelper.SafeUrl(urlElement.GetString()) : null;
+                    if (url != null)
+                    {
+                        gallery.Add(new ProjectImage(url, nullIfEmpty(_textHelper.Clean(text(screenshot, "title"), 120)),
+                            nullIfEmpty(_textHelper.Clean(text(screenshot, "description"), 400))));
+                    }
+                }
+            }
+
+            var links = new List<ProjectLink>();
+            if (mod.TryGetProperty("links", out var linksElement) && linksElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var (kind, property) in new[] { ("website", "websiteUrl"), ("source", "sourceUrl"), ("issues", "issuesUrl"), ("wiki", "wikiUrl") })
+                {
+                    if (_urlHelper.SafeUrl(text(linksElement, property)) is { } url)
+                    {
+                        links.Add(new ProjectLink(kind, url));
+                    }
+                }
+            }
+
+            return new ProjectDetails(project, body, bodyIsHtml, gallery, links, null,
+                mod.TryGetProperty("thumbsUpCount", out var thumbs) && thumbs.ValueKind == JsonValueKind.Number ? thumbs.GetInt64() : 0,
+                mod.TryGetProperty("dateCreated", out var created) && created.ValueKind == JsonValueKind.String ? created.GetDateTimeOffset() : null,
+                null, null);
+        }
+
+        private string? text(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null;
+
+        private string? nullIfEmpty(string value) => value.Length == 0 ? null : value;
+
         public async Task<IReadOnlyDictionary<string, ContentProject>> GetProjects(IEnumerable<string> ids, CancellationToken cancellationToken)
         {
             var numeric = ids.Distinct().Select(requireNumeric).ToList();

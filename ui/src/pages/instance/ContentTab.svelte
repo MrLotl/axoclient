@@ -14,6 +14,7 @@
   import UpdatesDialog from './UpdatesDialog.svelte';
   import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import RepairDialog from './RepairDialog.svelte';
+  import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
   import { flip } from 'svelte/animate';
   import { fadeSlide, fadeOut, pop, bounce, fadeLoad, stagger, reducedMotion, DUR } from '../../lib/util/motion';
@@ -89,7 +90,9 @@
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
-  let dialog = $state<null | 'add' | 'updates' | 'repair' | { version: ContentItem }>(null);
+  let dialog = $state<null | 'add' | 'updates' | 'repair' | { version: ContentItem } | { profile: ContentItem }>(null);
+  // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
+  const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
   // Größe der Kacheln bzw. Zeilen (0 = klein, 1 = groß), je Ansicht gemerkt. Liegt in state.json:
   // localStorage hilft hier nicht, die Oberfläche läuft bei jedem Start auf einem anderen Port.
@@ -289,7 +292,11 @@
             {#if updateFiles.has(m.file)}<span class="badge green" in:pop={{ scale: 0.8 }}>{t('content.updateAvailable')}</span>{/if}
           </div>
           <div class="meta">
-            <h3 class="truncate">{m.name}</h3>
+            {#if hasProfile(m)}
+              <h3 class="truncate"><button class="name-link" title={t('profile.openNamed', { name: m.name })} onclick={() => (dialog = { profile: m })}>{m.name}</button></h3>
+            {:else}
+              <h3 class="truncate">{m.name}</h3>
+            {/if}
             <span class="sub truncate">{m.version ?? ''}{m.version ? ' · ' : ''}{sourceLabel(m)}</span>
           </div>
           <div class="actions">
@@ -321,7 +328,11 @@
           {#if m.iconUrl}<img class="row-icon" src={m.iconUrl} alt="" use:fadeLoad={m.iconUrl} />{:else}<span class="row-icon no-icon"><Icon name={m.locked ? 'sparkle' : type === 'mod' ? 'puzzle' : 'image'} size={18} /></span>{/if}
           <div class="row-text">
             <span class="row-title">
-              <span class="row-name truncate">{m.name}</span>
+              {#if hasProfile(m)}
+                <button class="row-name name-link truncate" title={t('profile.openNamed', { name: m.name })} onclick={() => (dialog = { profile: m })}>{m.name}</button>
+              {:else}
+                <span class="row-name truncate">{m.name}</span>
+              {/if}
               {#if m.version}<span class="row-ver truncate" title={m.version}>{m.version}</span>{/if}
               {#if updateFiles.has(m.file)}<span class="badge green static">{t('content.update')}</span>{/if}
             </span>
@@ -364,11 +375,34 @@
   <UpdatesDialog instanceId={instance.id} {updates} onclose={() => (dialog = null)} onrescan={scan} />
 {:else if dialog === 'repair'}
   <RepairDialog instanceId={instance.id} {issues} onclose={() => (dialog = null)} onrescan={scan} />
+{:else if dialog && typeof dialog === 'object' && 'profile' in dialog}
+  <ProjectProfile
+    source={dialog.profile.source}
+    projectId={dialog.profile.projectId!}
+    kind={type}
+    instanceId={instance.id}
+    onclose={() => (dialog = null)} />
 {:else if dialog && typeof dialog === 'object'}
   <VersionDialog {instance} {type} item={dialog.version} onclose={() => (dialog = null)} />
 {/if}
 
 <style>
+  /* Name öffnet das Profil (Modrinth/CurseForge) */
+  .name-link {
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .name-link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .tab {
     position: relative;
     flex-grow: 1;

@@ -36,6 +36,48 @@
     "cropTitle": "Hintergrundbild zuschneiden",
     "saved": "Hintergrund geändert"
   },
+  "profile": {
+    "title": "Profil",
+    "open": "Profil ansehen",
+    "openNamed": "Profil von {name} ansehen",
+    "by": "von {author}",
+    "updated": "aktualisiert {when}",
+    "openOn": "Auf {source} öffnen",
+    "install": "Installieren",
+    "areas": "Bereiche des Profils",
+    "client": "Client",
+    "server": "Server",
+    "failed": "Das Profil konnte nicht geladen werden.",
+    "noDescription": "Keine Beschreibung vorhanden.",
+    "noGallery": "Keine Bilder vorhanden.",
+    "noVersions": "Keine passenden Versionen gefunden.",
+    "allVersions": "Auch Versionen für andere Minecraft-Versionen und Loader zeigen",
+    "previous": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "unavailable": "Für eigene Dateien gibt es kein Profil",
+    "tabs": {
+      "about": "Beschreibung",
+      "gallery": "Galerie ({count})",
+      "versions": "Versionen"
+    },
+    "sides": {
+      "required": "nötig",
+      "optional": "optional",
+      "unsupported": "nicht nötig"
+    },
+    "channels": {
+      "beta": "Beta",
+      "alpha": "Alpha"
+    },
+    "links": {
+      "source": "Quellcode",
+      "issues": "Fehler melden",
+      "wiki": "Wiki",
+      "discord": "Discord",
+      "website": "Webseite",
+      "donation": "Unterstützen"
+    }
+  },
   "palette": {
     "open": "Schnellsuche öffnen (Strg + K)",
     "short": "Suchen",

@@ -19,6 +19,9 @@ namespace AxoClient.Content.Contract
 
         Task<ContentProject> GetProject(string id, CancellationToken cancellationToken);
 
+        /// <summary>Profilseite: lange Beschreibung, Galerie, Links, Lizenz.</summary>
+        Task<ProjectDetails> GetDetails(string id, CancellationToken cancellationToken);
+
         Task<IReadOnlyDictionary<string, ContentProject>> GetProjects(IEnumerable<string> ids, CancellationToken cancellationToken);
 
         /// <summary>Versionen eines Projekts, optional auf MC-Version und Loader gefiltert. Neueste zuerst.</summary>

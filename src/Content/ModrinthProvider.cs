@@ -112,6 +112,117 @@ namespace AxoClient.Content
             return parseProject(json.RootElement);
         }
 
+        public async Task<ProjectDetails> GetDetails(string id, CancellationToken cancellationToken)
+        {
+            using var json = JsonDocument.Parse(await _api.GetString($"{Api}/project/{Uri.EscapeDataString(id)}", _versionCache, cancellationToken));
+            var root = json.RootElement;
+            var project = parseProject(root) with { Author = await owner(id, readString(root, "organization"), cancellationToken) };
+
+            var gallery = new List<ProjectImage>();
+            if (root.TryGetProperty("gallery", out var galleryElement) && galleryElement.ValueKind == JsonValueKind.Array)
+            {
+                // Hervorgehobene Bilder zuerst, sonst in der Reihenfolge des Autors
+                foreach (var image in galleryElement.EnumerateArray()
+                    .OrderByDescending(image => image.TryGetProperty("featured", out var featured) && featured.ValueKind == JsonValueKind.True)
+                    .ThenBy(image => image.TryGetProperty("ordering", out var ordering) && ordering.ValueKind == JsonValueKind.Number ? ordering.GetInt64() : 0)
+                    .Take(40))
+                {
+                    if (_urlHelper.SafeUrl(readString(image, "url")) is { } url)
+                    {
+                        gallery.Add(new ProjectImage(url, nullIfEmpty(_textHelper.Clean(readString(image, "title"), 120)),
+                            nullIfEmpty(_textHelper.Clean(readString(image, "description"), 400))));
+                    }
+                }
+            }
+
+            var links = new List<ProjectLink>();
+            foreach (var (kind, property) in new[] { ("source", "source_url"), ("issues", "issues_url"), ("wiki", "wiki_url"), ("discord", "discord_url") })
+            {
+                if (_urlHelper.SafeUrl(readString(root, property)) is { } url)
+                {
+                    links.Add(new ProjectLink(kind, url));
+                }
+            }
+            if (root.TryGetProperty("donation_urls", out var donations) && donations.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var donation in donations.EnumerateArray().Take(5))
+                {
+                    if (_urlHelper.SafeUrl(readString(donation, "url")) is { } url)
+                    {
+                        links.Add(new ProjectLink("donation", url, nullIfEmpty(_textHelper.Clean(readString(donation, "platform"), 40))));
+                    }
+                }
+            }
+
+            string? license = null;
+            if (root.TryGetProperty("license", out var licenseElement) && licenseElement.ValueKind == JsonValueKind.Object)
+            {
+                // Oft ohne Namen, nur die SPDX-Kennung; eigene Lizenzen heißen "LicenseRef-Polyform-Shield-1.0.0"
+                var licenseId = readString(licenseElement, "id") ?? "";
+                if (licenseId.StartsWith("LicenseRef-", StringComparison.Ordinal))
+                {
+                    licenseId = licenseId["LicenseRef-".Length..].Replace('-', ' ');
+                }
+                license = nullIfEmpty(_textHelper.Clean(readString(licenseElement, "name"), 80)) ?? nullIfEmpty(_textHelper.Clean(licenseId, 80));
+            }
+
+            return new ProjectDetails(project, _textHelper.CleanMultiline(readString(root, "body"), 300_000), false, gallery, links, license,
+                root.TryGetProperty("followers", out var followers) && followers.ValueKind == JsonValueKind.Number ? followers.GetInt64() : 0,
+                root.TryGetProperty("published", out var published) && published.ValueKind == JsonValueKind.String ? published.GetDateTimeOffset() : null,
+                readString(root, "client_side"), readString(root, "server_side"));
+        }
+
+        /// <summary>
+        /// Modrinth nennt den Autor nicht im Projekt: bei Organisationen deren Name (nur über API v3),
+        /// sonst aus dem Team der Besitzer bzw. das erste Mitglied.
+        /// </summary>
+        private async Task<string> owner(string id, string? organizationId, CancellationToken cancellationToken)
+        {
+            if (organizationId != null)
+            {
+                try
+                {
+                    using var organization = JsonDocument.Parse(await _api.GetString(
+                        $"https://api.modrinth.com/v3/organization/{Uri.EscapeDataString(organizationId)}", _versionCache, cancellationToken));
+                    var name = _textHelper.Clean(readString(organization.RootElement, "name"), 60);
+                    if (name.Length > 0)
+                    {
+                        return name;
+                    }
+                }
+                catch (Exception exception) when (exception is AxoException or JsonException)
+                {
+                    // dann eben das Team
+                }
+            }
+
+            try
+            {
+                using var json = JsonDocument.Parse(await _api.GetString($"{Api}/project/{Uri.EscapeDataString(id)}/members", _versionCache, cancellationToken));
+                if (json.RootElement.ValueKind != JsonValueKind.Array)
+                {
+                    return "";
+                }
+
+                var members = json.RootElement.EnumerateArray().ToList();
+                var chosen = members.FirstOrDefault(member => readString(member, "role") == "Owner");
+                if (chosen.ValueKind == JsonValueKind.Undefined && members.Count > 0)
+                {
+                    chosen = members[0];
+                }
+
+                return chosen.ValueKind == JsonValueKind.Object && chosen.TryGetProperty("user", out var user)
+                    ? _textHelper.Clean(readString(user, "username"), 60)
+                    : "";
+            }
+            catch (Exception exception) when (exception is AxoException or JsonException)
+            {
+                return "";
+            }
+        }
+
+        private string? nullIfEmpty(string text) => text.Length == 0 ? null : text;
+
         public async Task<IReadOnlyDictionary<string, ContentProject>> GetProjects(IEnumerable<string> ids, CancellationToken cancellationToken)
         {
             var result = new Dictionary<string, ContentProject>();

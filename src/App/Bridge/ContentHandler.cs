@@ -73,6 +73,9 @@ namespace AxoClient.App.Bridge
 
             router.On<ProjectData>("content.project", async (request, cancellationToken) => await _providers.Get(request.Source).GetProject(request.Id, cancellationToken));
 
+            // Profilseite eines Projekts (Beschreibung, Galerie, Links) für die Anzeige im Launcher
+            router.On<ProjectData>("content.details", async (request, cancellationToken) => await _providers.Get(request.Source).GetDetails(request.Id, cancellationToken));
+
             router.On<ProjectVersionsData>("content.projectVersions", async (request, cancellationToken) =>
             {
                 string? minecraftVersion = null;

@@ -4,6 +4,7 @@
   import Icon from '../../lib/components/Icon.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
   import Select from '../../lib/components/Select.svelte';
+  import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import PageSizeSwitch from '../../lib/components/PageSizeSwitch.svelte';
   import { pageSize } from '../../lib/stores/pageSize.svelte';
   import { app } from '../../lib/stores/app.svelte';
@@ -35,6 +36,8 @@
   let installing = $state<Record<string, 'busy' | 'done'>>({});
   let versionsFor = $state<string | null>(null);
   let versions = $state<ContentVersion[]>([]);
+  // Profil eines Suchtreffers im Launcher ansehen (Klick auf Titel oder Symbol)
+  let profileFor = $state<ContentProject | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   // Vollbild wie die Modpack-Seite; die Wahl merkt sich der Launcher (nur hier im Browser-Speicher)
@@ -248,7 +251,7 @@
                   {#if p.iconUrl}<img class="c-icon" src={p.iconUrl} alt="" loading="lazy" />{:else}<span class="c-icon blank"><Icon name="puzzle" /></span>{/if}
                 </div>
                 <div class="c-info">
-                  <h3 class="truncate">{p.title}</h3>
+                  <h3 class="truncate"><button class="p-link" title={t('profile.openNamed', { name: p.title })} onclick={() => (profileFor = p)}>{p.title}</button></h3>
                   {#if p.author}<span class="by">{t('content.by', { author: p.author })}</span>{/if}
                   <p class="desc">{p.description}</p>
                   <div class="p-meta">
@@ -260,9 +263,11 @@
               </article>
             {:else}
             <article class="item">
-              {#if p.iconUrl}<img class="p-icon" src={p.iconUrl} alt="" loading="lazy" />{:else}<span class="p-icon blank"><Icon name="puzzle" /></span>{/if}
+              <button class="p-icon-btn" aria-label={t('profile.openNamed', { name: p.title })} onclick={() => (profileFor = p)}>
+                {#if p.iconUrl}<img class="p-icon" src={p.iconUrl} alt="" loading="lazy" />{:else}<span class="p-icon blank"><Icon name="puzzle" /></span>{/if}
+              </button>
               <div class="p-text">
-                <div class="p-title"><span class="truncate">{p.title}</span>{#if p.author}<span class="by">{t('content.by', { author: p.author })}</span>{/if}</div>
+                <div class="p-title"><button class="p-link truncate" title={t('profile.openNamed', { name: p.title })} onclick={() => (profileFor = p)}>{p.title}</button>{#if p.author}<span class="by">{t('content.by', { author: p.author })}</span>{/if}</div>
                 <p class="desc">{p.description}</p>
                 <div class="p-meta">
                   <span><Icon name="download" size={12} />{compactNumber(p.downloads)}</span>
@@ -292,7 +297,47 @@
   </div>
 </Dialog>
 
+{#if profileFor}
+  {@const shown = profileFor}
+  <ProjectProfile
+    {source}
+    projectId={shown.id}
+    kind={isDatapack ? 'dataPack' : kind}
+    instanceId={instance.id}
+    installed={installedProjects.has(shown.id) || installing[shown.id] === 'done'}
+    installing={installing[shown.id] === 'busy'}
+    oninstall={(versionId) => install(shown, versionId)}
+    onclose={() => (profileFor = null)} />
+{/if}
+
 <style>
+  /* Titel und Symbol öffnen das Profil */
+  .p-link {
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .p-link:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .p-icon-btn {
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .p-icon-btn:hover {
+    filter: brightness(1.12);
+  }
   .top {
     padding: 18px 20px 14px;
     display: flex;
