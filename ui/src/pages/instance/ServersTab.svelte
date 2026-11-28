@@ -1,5 +1,4 @@
 <script lang="ts">
-  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
   import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { fadeSlide, fadeOut, stagger, DUR } from '../../lib/util/motion';
@@ -145,7 +144,6 @@
 
 <div class="tab">
   <div class="toolbar">
-    <PageFilterChip {search} />
     <span class="summary">{t('servers.count', { count: servers.length })}</span>
     <div class="grow"></div>
     <button class="btn btn-tool" onclick={() => load()}><Icon name="refresh" />{t('servers.refresh')}</button>

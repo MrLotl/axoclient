@@ -1,5 +1,4 @@
 <script lang="ts">
-  import PageFilterChip from '../lib/components/PageFilterChip.svelte';
   import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { app } from '../lib/stores/app.svelte';
@@ -140,7 +139,6 @@
         width="300px"
         options={sources.map((s) => ({ value: s.key, label: `${label(s)}`, hint: s.running ? t('common.running') : t('console.ended'), badge: s.kind === 'server' ? 'Server' : undefined }))} />
     {/if}
-    <PageFilterChip search={pageSearch} />
     <div class="levels" role="group" aria-label={t('console.filter')}>
       {#each ['info', 'warn', 'error', 'debug'] as l (l)}
         <button class="lvl {l}" aria-pressed={levels.includes(l)} onclick={() => toggleLevel(l)}>{l.toUpperCase()}</button>

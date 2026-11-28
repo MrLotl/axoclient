@@ -1,5 +1,4 @@
 <script lang="ts">
-  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
   import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
@@ -124,7 +123,6 @@
 
 <div class="tab">
   <div class="toolbar">
-    <PageFilterChip {search} />
     <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     <span class="summary">{t('worlds.count', { count: worlds.length })} · {bytes(totalSize)}</span>
     <div class="grow"></div>

@@ -3,6 +3,7 @@
   import Dialog from '../../lib/components/Dialog.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
+  import Select from '../../lib/components/Select.svelte';
   import PageSizeSwitch from '../../lib/components/PageSizeSwitch.svelte';
   import { pageSize } from '../../lib/stores/pageSize.svelte';
   import { app } from '../../lib/stores/app.svelte';
@@ -229,12 +230,12 @@
           <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
           <input bind:value={query} oninput={onQuery} placeholder={t(`content.${key}.search`)} data-autofocus />
         </label>
-        <select class="select" bind:value={sort} onchange={() => { app.updateUiState({ sortAddMods: sort }); search(); }} aria-label={t('content.sort')}>
-          <option value="popular">{t('content.sorts.popular')}</option>
-          <option value="relevance">{t('content.sorts.relevance')}</option>
-          <option value="newest">{t('content.sorts.newest')}</option>
-          <option value="updated">{t('content.sorts.updated')}</option>
-        </select>
+        <Select
+          bind:value={sort}
+          label={t('content.sort')}
+          width="170px"
+          options={(['popular', 'relevance', 'newest', 'updated'] as const).map((k) => ({ value: k, label: t(`content.sorts.${k}`) }))}
+          onchange={() => { app.updateUiState({ sortAddMods: sort }); search(); }} />
       </div>
       <div class="list" class:loading class:cards>
         {#if result}
@@ -459,15 +460,6 @@
   .search-row .field {
     flex-grow: 1;
     height: 38px;
-  }
-  .select {
-    height: 38px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 9px;
-    background: var(--field);
-    color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--line-2);
   }
   .list {
     flex-grow: 1;

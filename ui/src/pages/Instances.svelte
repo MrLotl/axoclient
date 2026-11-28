@@ -6,7 +6,6 @@
   import Icon from '../lib/components/Icon.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
   import Select from '../lib/components/Select.svelte';
-  import PageFilterChip from '../lib/components/PageFilterChip.svelte';
   import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { loaderName, ago, duration } from '../lib/util/format';
   import { backdrop } from '../lib/util/art';
@@ -235,7 +234,6 @@
     </div>
   {:else}
     <div class="toolbar">
-      <PageFilterChip {search} />
       <div class="filters" role="group" aria-label={t('common.view')}>
         <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>{t('instances.all')} {app.instances.length}</button>
         <button class:on={filter === 'favorites'} onclick={() => (filter = 'favorites')}>{t('instances.favorites')}</button>

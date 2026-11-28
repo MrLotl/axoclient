@@ -1,5 +1,4 @@
 <script lang="ts">
-  import PageFilterChip from '../lib/components/PageFilterChip.svelte';
   import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { fadeSlide, fadeLoad, stagger } from '../lib/util/motion';
@@ -118,7 +117,6 @@
   </div>
 
   <div class="filters">
-    <PageFilterChip search={pageSearch} />
     <Segmented
       bind:value={loader}
       label={t('versions.loader')}

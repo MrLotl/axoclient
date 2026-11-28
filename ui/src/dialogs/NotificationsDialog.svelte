@@ -5,11 +5,12 @@
   import Head from '../lib/components/Head.svelte';
   import ImageBox from '../lib/components/ImageBox.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
+  import Select from '../lib/components/Select.svelte';
   import NotificationTypeTable from '../lib/components/NotificationTypeTable.svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
-  import { ago } from '../lib/util/format';
+  import { ago, versionLabel } from '../lib/util/format';
   import type { InboxItem, NotificationItem } from '../lib/types';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -156,10 +157,12 @@
               </div>
             {:else}
               {#if item.kind === 'mod' || item.kind === 'server'}
-                <select class="select" bind:value={target[item.id]} aria-label={t('inbox.chooseInstance')}>
-                  <option value={undefined} disabled selected>{t('inbox.chooseInstance')}</option>
-                  {#each app.instances as inst (inst.id)}<option value={inst.id}>{inst.name}</option>{/each}
-                </select>
+                <Select
+                  value={target[item.id] ?? null}
+                  label={t('inbox.chooseInstance')}
+                  placeholder={t('inbox.chooseInstance')}
+                  options={app.instances.map((inst) => ({ value: inst.id, label: inst.name, hint: versionLabel(inst.minecraftVersion, inst.loader) }))}
+                  onchange={(v) => (target[item.id] = v)} />
               {/if}
               <div class="row">
                 {#if item.kind === 'invite'}
@@ -376,15 +379,6 @@
     font-size: 12.5px;
     font-weight: 600;
     color: var(--green);
-  }
-  .select {
-    height: 32px;
-    padding: 0 10px;
-    border-radius: 8px;
-    border: 0;
-    background: var(--field);
-    color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--line-2);
   }
   .time {
     font-size: 11.5px;

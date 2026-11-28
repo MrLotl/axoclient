@@ -134,7 +134,7 @@
   <div class="toolbar">
     <h1>{t('localServers.title')}</h1>
     <span class="count-pill">{servers.length}</span>
-    <span class="running" class:on={running > 0}><span class="dot"></span>{running === 0 ? t('localServers.noneRunning') : t('localServers.running', { count: running })}</span>
+    <span class="run-state" class:on={running > 0}><span class="dot"></span>{running === 0 ? t('localServers.noneRunning') : t('localServers.running', { count: running })}</span>
     <div class="grow"></div>
     <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('localServers.openRoot')} title={t('localServers.openRoot')} onclick={() => call('shell.openFolder', { kind: 'servers' })}><Icon name="folder" /></button>
     <button class="btn btn-tool" onclick={importServer}><Icon name="import" />{t('localServers.import.button')}</button>
@@ -258,21 +258,21 @@
     text-transform: uppercase;
     color: var(--text-strong);
   }
-  .running {
+  .run-state {
     display: flex;
     align-items: center;
     gap: 7px;
     font-size: 13px;
     color: var(--muted-2);
   }
-  .running .dot,
+  .run-state .dot,
   .status .dot {
     width: 7px;
     height: 7px;
     border-radius: 4px;
     background: rgba(255,255,255,0.22);
   }
-  .running.on .dot,
+  .run-state.on .dot,
   .status.on .dot {
     background: var(--green);
   }

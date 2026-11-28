@@ -1,5 +1,4 @@
 <script lang="ts">
-  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
   import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { app } from '../../lib/stores/app.svelte';
@@ -88,7 +87,6 @@
 
 <div class="tab">
   <div class="toolbar">
-    <PageFilterChip {search} />
     <span class="summary">{t('screenshots.count', { count: shots.length })}</span>
     <div class="grow"></div>
     <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'screenshots' })}><Icon name="folder" /></button>

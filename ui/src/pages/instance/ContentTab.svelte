@@ -12,7 +12,6 @@
   import AddContentDialog from './AddContentDialog.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
-  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
   import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import RepairDialog from './RepairDialog.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
@@ -234,7 +233,6 @@
 
 <div class="tab">
   <div class="toolbar">
-    <PageFilterChip {search} />
     <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} onchange={(v) => app.updateUiState({ content: v })} />
     <input
       class="size"
