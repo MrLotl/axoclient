@@ -1,5 +1,5 @@
 import { call, on, BridgeError } from '../bridge/bridge';
-import { tr } from '../i18n';
+import { t, tr } from '../i18n';
 import type {
   AccountView,
   CrashEvent,
@@ -158,6 +158,8 @@ class AppState {
     });
     on<{ text: TextRef }>('toast', (d) => this.toast(tr(d.text)));
     on<{ address: string }>('discord.join', (d) => this.joinAddress(d.address));
+    // Klick auf eine Windows-Benachrichtigung
+    on<NotificationItem>('notification.open', (n) => this.openNotification(n));
     // Aus dem Axo-Menü im Spiel: fehlende Mods für die offene Welt eines Freundes
     on('ingame.missingMods', (d: any) => (this.dialog = { kind: 'missingMods', data: d }));
   }
@@ -193,6 +195,31 @@ class AppState {
       this.unread = r.unread;
     } catch {
       /* egal */
+    }
+  }
+
+  /** Ziel einer Benachrichtigung öffnen (aus der Glocke oder von einer Windows-Benachrichtigung). */
+  openNotification(n: NotificationItem) {
+    const instanceId = n.data?.['instanceId'];
+    if (typeof instanceId === 'string') {
+      // Alte Benachrichtigung zu einer gelöschten Instanz: nicht ins Leere navigieren
+      if (!this.instances.some((i) => i.id === instanceId)) {
+        this.toast(t('instances.notFound'), 'error');
+        return;
+      }
+      this.dialog = null;
+      this.navigate({ page: 'instance', id: instanceId, tab: n.type === 'modUpdates' ? 'mods' : 'overview' });
+    } else if (n.type === 'launcherUpdate') {
+      this.dialog = { kind: 'update' };
+    } else if (n.type === 'authExpired') {
+      this.dialog = null;
+      this.route = { page: 'welcomeBack' };
+    } else if (typeof n.data?.['address'] === 'string') {
+      this.dialog = null;
+      this.joinAddress(n.data['address'] as string);
+    } else {
+      // Kein eigenes Ziel (z. B. Freundesanfrage): die Glocke zeigt sie samt Knöpfen
+      this.dialog = { kind: 'notifications' };
     }
   }
 

@@ -7,6 +7,9 @@ namespace AxoClient.DataModel.Settings
     {
         public int FormatVersion { get; set; } = 1;
         public bool Autostart { get; set; }
+
+        /// <summary>Schließen blendet den Launcher nur aus: er läuft im Infobereich weiter (Benachrichtigungen, Freunde, Updates).</summary>
+        public bool RunInBackground { get; set; } = true;
         public AfterLaunch AfterLaunch { get; set; } = AfterLaunch.Minimize;
         public GameSettings Game { get; set; } = new();
         public DefaultSettings Defaults { get; set; } = new();

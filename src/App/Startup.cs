@@ -267,6 +267,7 @@ namespace AxoClient.App
             services.AddSingleton<WindowChrome>();
             services.AddSingleton<GameWindow>();
             services.AddSingleton<ToastTexts>();
+            services.AddSingleton<TrayIcon>();
             services.AddSingleton<McFontLoader>();
             services.AddSingleton<OverlayRenderer>();
             services.AddSingleton<PrivateOverlay>();

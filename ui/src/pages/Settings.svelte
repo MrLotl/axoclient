@@ -9,6 +9,7 @@
   import Segmented from '../lib/components/Segmented.svelte';
   import MemorySlider from '../lib/components/MemorySlider.svelte';
   import Head from '../lib/components/Head.svelte';
+  import NotificationTypeTable from '../lib/components/NotificationTypeTable.svelte';
   import { ago, bytes } from '../lib/util/format';
   import { copyText } from '../lib/util/clipboard';
   import { fadeSlide, expand, DUR } from '../lib/util/motion';
@@ -38,11 +39,6 @@
     { id: 'updates', icon: 'download', label: 'settings.sections.updates' },
     { id: 'storage', icon: 'folder', label: 'settings.sections.storage' },
     { id: 'diagnostics', icon: 'wrench', label: 'settings.sections.diagnostics' }
-  ];
-
-  const notificationTypes = [
-    'friendRequest', 'friendAccepted', 'friendOnline', 'friendOnServer', 'friendOpenWorld', 'invite', 'inbox', 'modUpdates',
-    'modpackUpdates', 'capeReview', 'launcherUpdate', 'jobFinished', 'authExpired', 'lowDiskSpace', 'serverCrashed', 'serverPlayerJoined'
   ];
 
   function set(change: (x: LauncherSettings) => void) {
@@ -297,6 +293,10 @@
             <Toggle checked={s.autostart} label={t('settings.autostart')} onchange={(v) => set((x) => (x.autostart = v))} />
           </div>
           <div class="item">
+            <div class="text"><span class="name">{t('settings.runInBackground')}</span><span class="desc">{t('settings.runInBackgroundHint')}</span></div>
+            <Toggle checked={s.runInBackground} label={t('settings.runInBackground')} onchange={(v) => set((x) => (x.runInBackground = v))} />
+          </div>
+          <div class="item">
             <div class="text"><span class="name">{t('settings.afterLaunch')}</span><span class="desc">{t('settings.afterLaunchHint')}</span></div>
             <Select
               value={s.afterLaunch}
@@ -467,13 +467,8 @@
           </div>
         </div>
         <h3>{t('settings.notificationTypes')}</h3>
-        <div class="card grid2">
-          {#each notificationTypes as type (type)}
-            <div class="item compact">
-              <span class="name small">{t(`settings.types.${type}`)}</span>
-              <Toggle checked={s.notifications.types[type]} label={t(`settings.types.${type}`)} onchange={(v) => set((x) => (x.notifications.types[type] = v))} />
-            </div>
-          {/each}
+        <div class="card">
+          <NotificationTypeTable />
         </div>
       {:else if section === 'privacy'}
         <h2>{t('settings.sections.privacy')}</h2>
@@ -755,11 +750,6 @@
     background: var(--panel);
     display: flex;
     flex-direction: column;
-  }
-  .card.grid2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 24px;
   }
   .item {
     min-height: 60px;

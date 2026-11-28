@@ -56,27 +56,26 @@ namespace AxoClient.Social
         /// <summary>Lokale Benachrichtigung hinzufügen (z. B. Mod-Updates, Launcher-Update).</summary>
         public void Add(string type, TextRef text, Dictionary<string, object?>? data = null, string? dedupeKey = null)
         {
-            var types = _settings.Current.Notifications.Types;
-            if (!types.IsEnabled(type))
-            {
-                return;
-            }
-
             var item = new NotificationItem(dedupeKey ?? Guid.NewGuid().ToString("N")[..12], type, text, DateTimeOffset.Now, false, data);
-            lock (_lock)
+            if (showInBell(type))
             {
-                if (dedupeKey != null)
+                lock (_lock)
                 {
-                    _local.RemoveAll(notification => notification.Id == dedupeKey);
-                }
+                    if (dedupeKey != null)
+                    {
+                        _local.RemoveAll(notification => notification.Id == dedupeKey);
+                    }
 
-                _local.Add(item);
-                if (_local.Count > 100)
-                {
-                    _local.RemoveAt(0);
+                    _local.Add(item);
+                    if (_local.Count > 100)
+                    {
+                        _local.RemoveAt(0);
+                    }
                 }
+                publish(item);
             }
-            publish(item);
+
+            showToastIfWanted(item);
         }
 
         /// <summary>Neue Liste vom Service übernehmen; neue Einträge melden.</summary>
@@ -95,14 +94,22 @@ namespace AxoClient.Social
                     }
 
                     return item;
-                }).Where(notification => _settings.Current.Notifications.Types.IsEnabled(notification.Type)).ToList();
-            }
-            foreach (var item in fresh)
-            {
-                publish(item);
+                }).Where(notification => showInBell(notification.Type)).ToList();
             }
 
-            if (fresh.Count == 0)
+            var published = false;
+            foreach (var item in fresh)
+            {
+                if (showInBell(item.Type))
+                {
+                    publish(item);
+                    published = true;
+                }
+
+                showToastIfWanted(item);
+            }
+
+            if (!published)
             {
                 _events.Publish("notifications.changed", new { unread = UnreadCount });
             }
@@ -143,12 +150,22 @@ namespace AxoClient.Social
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
+        private bool showInBell(string type) => _settings.Current.Notifications.Types.IsEnabled(type);
+
         private void publish(NotificationItem item)
         {
             _events.Publish("notification.new", item);
             _events.Publish("notifications.changed", new { unread = UnreadCount });
+        }
+
+        /// <summary>
+        /// Windows-Benachrichtigung je Art einzeln einstellbar; nur wenn der Launcher nicht gerade vorn ist
+        /// (sonst reicht die Glocke) und nicht während des Spielens, falls so eingestellt.
+        /// </summary>
+        private void showToastIfWanted(NotificationItem item)
+        {
             var notifications = _settings.Current.Notifications;
-            if (!notifications.WindowsToasts || !IsInBackground())
+            if (!notifications.WindowsToasts || !notifications.ToastTypes.IsEnabled(item.Type) || !IsInBackground())
             {
                 return;
             }

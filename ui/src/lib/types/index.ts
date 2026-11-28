@@ -29,6 +29,7 @@ export interface CustomGradient extends AccentGradient {
 export interface LauncherSettings {
   formatVersion: number;
   autostart: boolean;
+  runInBackground: boolean;
   afterLaunch: 'open' | 'minimize' | 'hide' | 'close';
   game: { windowMode: 'window' | 'maximized' | 'fullscreen'; windowSize: { w: number; h: number }; checkModsOnLaunch: boolean };
   defaults: { memoryMb: number; java: string };
@@ -41,6 +42,7 @@ export interface LauncherSettings {
     invitesWhilePlaying: boolean;
     friendOnServerScope: 'active' | 'all';
     types: Record<string, boolean>;
+    toastTypes: Record<string, boolean>;
   };
   updates: { auto: boolean; channel: 'stable' | 'beta' };
   setupDone: boolean;

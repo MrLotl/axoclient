@@ -4,6 +4,8 @@
   import Icon from '../lib/components/Icon.svelte';
   import Head from '../lib/components/Head.svelte';
   import ImageBox from '../lib/components/ImageBox.svelte';
+  import Toggle from '../lib/components/Toggle.svelte';
+  import NotificationTypeTable from '../lib/components/NotificationTypeTable.svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
@@ -15,6 +17,8 @@
   let busy = $state<Record<string, boolean>>({});
   let done = $state<Record<string, string | null>>({});
   let target = $state<Record<string, string>>({});
+  // Zahnrad oben rechts: welche Benachrichtigungen in der Glocke und als Windows-Benachrichtigung erscheinen
+  let showSettings = $state(false);
 
   onMount(() => {
     app.refreshNotifications();
@@ -73,27 +77,6 @@
     }
   }
 
-  function openNotification(n: NotificationItem) {
-    const instanceId = n.data?.['instanceId'];
-    if (typeof instanceId === 'string') {
-      // Alte Benachrichtigung zu einer gelöschten Instanz: nicht ins Leere navigieren
-      if (!app.instances.some((i) => i.id === instanceId)) {
-        app.toast(t('instances.notFound'), 'error');
-        return;
-      }
-      onclose();
-      app.navigate({ page: 'instance', id: instanceId, tab: n.type === 'modUpdates' ? 'mods' : 'overview' });
-    } else if (n.type === 'launcherUpdate') {
-      app.dialog = { kind: 'update' };
-    } else if (n.type === 'authExpired') {
-      onclose();
-      app.route = { page: 'welcomeBack' };
-    } else if (typeof n.data?.['address'] === 'string') {
-      onclose();
-      app.joinAddress(n.data['address'] as string);
-    }
-  }
-
   async function friendAction(type: string, n: NotificationItem) {
     const uuid = uuidOf(n);
     if (!uuid) return;
@@ -110,12 +93,34 @@
 <Dialog title={t('notifications.title')} width={680} {onclose} padded={false}>
   {#snippet header()}
     <div class="top">
-      <h2 id="dlg-notif">{t('notifications.title')}</h2>
-      {#if app.unread > 0}<span class="chip accent">{t('notifications.unread', { count: app.unread })}</span>{/if}
+      <h2 id="dlg-notif">{showSettings ? t('notifications.settingsTitle') : t('notifications.title')}</h2>
+      {#if !showSettings && app.unread > 0}<span class="chip accent">{t('notifications.unread', { count: app.unread })}</span>{/if}
       <div class="grow"></div>
+      <button
+        class="icon-btn flat"
+        class:active={showSettings}
+        aria-label={showSettings ? t('notifications.backToList') : t('notifications.settingsTitle')}
+        title={showSettings ? t('notifications.backToList') : t('notifications.settingsTitle')}
+        aria-pressed={showSettings}
+        onclick={() => (showSettings = !showSettings)}>
+        <Icon name={showSettings ? 'bell' : 'settings'} size={14} />
+      </button>
       <button class="icon-btn flat" aria-label={t('common.close')} onclick={onclose}><Icon name="x" size={14} /></button>
     </div>
   {/snippet}
+  {#if showSettings && app.settings}
+  <div class="list settings">
+    <div class="setting">
+      <div class="text"><span class="name">{t('settings.toasts')}</span><span class="desc">{t('settings.toastsHint')}</span></div>
+      <Toggle checked={app.settings.notifications.windowsToasts} label={t('settings.toasts')} onchange={(v) => app.saveSettings((x) => (x.notifications.windowsToasts = v))} />
+    </div>
+    <div class="setting">
+      <div class="text"><span class="name">{t('settings.quietWhilePlaying')}</span><span class="desc">{t('settings.quietWhilePlayingHint')}</span></div>
+      <Toggle checked={app.settings.notifications.quietWhilePlaying} label={t('settings.quietWhilePlaying')} onchange={(v) => app.saveSettings((x) => (x.notifications.quietWhilePlaying = v))} />
+    </div>
+    <NotificationTypeTable />
+  </div>
+  {:else}
   <div class="list">
     {#each app.social.inbox as item (item.id)}
       <div class="item">
@@ -185,7 +190,7 @@
           <span class="n-icon"><Icon name={icons[n.type] ?? 'bell'} size={17} /></span>
         {/if}
         <div class="main">
-          <button class="title-btn" onclick={() => openNotification(n)}>{tr(n.text)}</button>
+          <button class="title-btn" onclick={() => app.openNotification(n)}>{tr(n.text)}</button>
           {#if n.type === 'friendRequest'}
             <div class="row">
               <button class="btn btn-second sm" onclick={() => friendAction('social.accept', n)}>{t('friends.acceptShort')}</button>
@@ -202,6 +207,7 @@
       <p class="empty">{t('notifications.empty')}</p>
     {/if}
   </div>
+  {/if}
 </Dialog>
 
 <style>
@@ -227,6 +233,35 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+  .list.settings {
+    gap: 0;
+    padding-right: 20px;
+  }
+  .setting {
+    padding: 10px 4px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .setting .text {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .setting .name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+  .setting .desc {
+    font-size: 12px;
+    color: var(--muted-2);
+  }
+  .icon-btn.active {
+    color: var(--accent-text);
   }
   .item {
     padding: 12px;

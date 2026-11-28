@@ -24,17 +24,20 @@ namespace AxoClient.App
         private readonly ILocalServerManager _localServers;
         private readonly UiServer _server;
         private readonly WindowChrome _windowChrome;
+        private readonly TrayIcon _trayIcon;
         private readonly PhotinoWindow _window;
         private readonly MessageRouter _router;
         private readonly EventForwarder _forwarder;
         private readonly Queue<string> _pending = new();
         private bool _pageReady;
         private bool _hiddenForGame;
+        private bool _startHidden;
+        private bool _exitRequested;
 
         public MainWindow(AppHost host, SingleInstance single, IAppLog appLog, IJsonHelper jsonHelper, IExceptionHelper exceptionHelper,
             AppPaths paths, IEventHub events, ISettingsService settings, IGameLauncher games, INotificationManager notifications,
             IDiscordIntegration discord, ILocalServerManager localServers, UiServer server, WindowChrome windowChrome, GameWindow gameWindow,
-            ToastTexts toastTexts, PrivateOverlay privateOverlay, IEnumerable<BridgeHandler> handlers)
+            ToastTexts toastTexts, TrayIcon trayIcon, PrivateOverlay privateOverlay, IEnumerable<BridgeHandler> handlers)
         {
             _host = host;
             _single = single;
@@ -45,6 +48,7 @@ namespace AxoClient.App
             _localServers = localServers;
             _server = server;
             _windowChrome = windowChrome;
+            _trayIcon = trayIcon;
             var (x, y, width, height) = windowChrome.StartBounds(1280, 800);
             _window = new PhotinoWindow()
                 .SetTitle("AxoClient")
@@ -64,7 +68,7 @@ namespace AxoClient.App
                 .SetNotificationsEnabled(false)
                 .SetTemporaryFilesPath(Path.Combine(paths.Cache, "webview"))
                 .RegisterWebMessageReceivedHandler((_, message) => onWebMessage(message))
-                .RegisterWindowCreatedHandler((_, _) => windowChrome.KeepTaskbarVisible(_window!.WindowHandle))
+                .RegisterWindowCreatedHandler((_, _) => onWindowCreated())
                 .RegisterMaximizedHandler((_, _) => _router!.Emit("window.state", new { maximized = true }))
                 .RegisterRestoredHandler((_, _) => _router!.Emit("window.state", new { maximized = false }))
                 .RegisterWindowClosingHandler((_, _) => onClosing());
@@ -105,16 +109,32 @@ namespace AxoClient.App
                 Invoke(onGameStarted);
             };
             games.GameExited += _ => Invoke(afterGameExit);
-            notifications.IsInBackground = () => windowChrome.IsHiddenOrMinimized(_window.WindowHandle);
+            notifications.IsInBackground = () => windowChrome.IsInBackground(_window.WindowHandle);
             notifications.IsPlaying = () => games.AnyRunning;
-            notifications.ShowToast = item => Invoke(() => _window.SendNotification("AxoClient", toastTexts.Text(item)));
+            notifications.ShowToast = item => trayIcon.ShowToast("AxoClient", toastTexts.Text(item), item);
+            trayIcon.OpenRequested += () => Invoke(BringToFront);
+            trayIcon.ExitRequested += () => Invoke(Exit);
+            // Klick auf eine Windows-Benachrichtigung: Launcher nach vorn holen und dort zum Ziel springen
+            trayIcon.ToastClicked += item => Invoke(() =>
+            {
+                BringToFront();
+                _router.Emit("notification.open", item);
+            });
             discord.JoinRequested += (address, _) => _router.Emit("discord.join", new { address });
         }
 
         public IntPtr Handle => _window.WindowHandle;
 
-        public void Run()
+        /// <param name="startHidden">Beim Windows-Autostart nur im Infobereich starten, ohne Fenster.</param>
+        public void Run(bool startHidden)
         {
+            _startHidden = startHidden;
+            if (startHidden)
+            {
+                _window.SetMinimized(true);
+            }
+
+            _trayIcon.Start();
             _ = _host.Start().ContinueWith(task =>
             {
                 if (task.Exception != null)
@@ -127,8 +147,18 @@ namespace AxoClient.App
             _server.Start();
             _window.Load(_server.BaseUri);
             _window.WaitForClose();
+            _trayIcon.Dispose();
             _forwarder.Dispose();
             _server.Dispose();
+        }
+
+        private void onWindowCreated()
+        {
+            _windowChrome.KeepTaskbarVisible(_window.WindowHandle);
+            if (_startHidden)
+            {
+                _windowChrome.Hide(_window.WindowHandle);
+            }
         }
 
         private void send(string message)
@@ -193,7 +223,27 @@ namespace AxoClient.App
 
         public void ToggleMaximize() => Invoke(() => _window.SetMaximized(!_window.Maximized));
 
-        public void Close() => Invoke(_window.Close);
+        /// <summary>Schließen-Knopf: im Hintergrund weiterlaufen (Infobereich) oder wirklich beenden, je nach Einstellung.</summary>
+        public void Close() => Invoke(() =>
+        {
+            if (_settings.Current.RunInBackground)
+            {
+                _windowChrome.Hide(_window.WindowHandle);
+            }
+            else
+            {
+                exitNow();
+            }
+        });
+
+        /// <summary>Den Launcher wirklich beenden (z. B. "Beenden" im Infobereich).</summary>
+        public void Exit() => Invoke(exitNow);
+
+        private void exitNow()
+        {
+            _exitRequested = true;
+            _window.Close();
+        }
 
         public void Drag() => Invoke(() => _windowChrome.Drag(_window.WindowHandle));
 
@@ -301,7 +351,12 @@ namespace AxoClient.App
 
             if (_settings.Current.AfterLaunch == AfterLaunch.Close && _hiddenForGame)
             {
-                _window.Close();
+                // Im Hintergrundbetrieb bleibt der Launcher nach dem Spiel ausgeblendet im Infobereich
+                _hiddenForGame = false;
+                if (!_settings.Current.RunInBackground)
+                {
+                    exitNow();
+                }
                 return;
             }
             if (_hiddenForGame || _settings.Current.AfterLaunch == AfterLaunch.Minimize)
@@ -310,8 +365,15 @@ namespace AxoClient.App
             }
         }
 
+        /// <summary>Alt+F4 oder "Fenster schließen" in der Taskleiste. Rückgabe true bricht das Schließen ab (Photino).</summary>
         private bool onClosing()
         {
+            if (!_exitRequested && _settings.Current.RunInBackground)
+            {
+                _windowChrome.Hide(_window.WindowHandle);
+                return true;
+            }
+
             _router.Emit("app.closing", null);
             return false;
         }

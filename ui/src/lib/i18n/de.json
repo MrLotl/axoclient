@@ -408,7 +408,18 @@
     "lowDiskSpace": "Nur noch {freeGb} GB Speicher frei",
     "serverCrashed": "Server „{server}“ wurde unerwartet beendet",
     "serverPlayerJoined": "{player} ist auf „{server}“",
-    "unreadDot": "Ungelesen"
+    "unreadDot": "Ungelesen",
+    "settingsTitle": "Benachrichtigungen einstellen",
+    "backToList": "Zurück zu den Benachrichtigungen",
+    "columns": {
+      "bell": "Glocke",
+      "windows": "Windows"
+    },
+    "groups": {
+      "friends": "Freunde",
+      "content": "Updates und Downloads",
+      "system": "Konto, Speicher und Server"
+    }
   },
   "content": {
     "adapt": {
@@ -1421,7 +1432,9 @@
     "openDataFolder": "Datenordner öffnen",
     "openLogs": "Launcher-Logs öffnen",
     "autostart": "Mit Windows starten",
-    "autostartHint": "AxoClient öffnet sich automatisch, wenn du dich bei Windows anmeldest",
+    "autostartHint": "AxoClient startet beim Anmelden bei Windows im Hintergrund (Symbol im Infobereich der Taskleiste)",
+    "runInBackground": "Im Hintergrund weiterlaufen",
+    "runInBackgroundHint": "Schließen blendet den Launcher nur aus. Er bleibt im Infobereich der Taskleiste und meldet dir weiter Freunde, Einladungen und Updates. Beenden über Rechtsklick auf das Symbol.",
     "afterLaunch": "Nach dem Spielstart",
     "afterLaunchHint": "Was der Launcher macht, während du spielst",
     "afterLaunchOptions": {
@@ -1474,7 +1487,7 @@
     "stageMotion": "Hintergrund bewegen",
     "stageMotionHint": "Langsamer Zoom über den Hintergrund",
     "toasts": "Windows-Benachrichtigungen",
-    "toastsHint": "Zusätzlich zur Glocke, solange der Launcher minimiert oder ausgeblendet ist",
+    "toastsHint": "Zusätzlich zur Glocke, solange der Launcher nicht im Vordergrund ist. Welche Arten, stellst du einzeln ein.",
     "quietWhilePlaying": "Während des Spielens nicht stören",
     "quietWhilePlayingHint": "Keine Windows-Benachrichtigungen, solange Minecraft läuft",
     "invitesWhilePlaying": "Einladungen trotzdem zeigen",
@@ -1482,7 +1495,7 @@
     "friendOnServerScopeHint": "Welche Serverlisten verglichen werden",
     "scopeActive": "Aktive Instanz",
     "scopeAll": "Alle Instanzen",
-    "notificationTypes": "Benachrichtigungen einzeln",
+    "notificationTypes": "Welche Benachrichtigungen du bekommst",
     "types": {
       "friendRequest": "Freundesanfrage erhalten",
       "friendAccepted": "Anfrage angenommen",

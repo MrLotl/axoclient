@@ -38,6 +38,9 @@ namespace AxoClient.App
         [LibraryImport("user32.dll")]
         private static partial uint GetDpiForSystem();
 
+        [LibraryImport("user32.dll")]
+        private static partial IntPtr GetForegroundWindow();
+
         /// <summary>
         /// Startgröße und -position: Photino verlangt bei rahmenlosen Fenstern feste Werte (kein OS-Standard).
         /// Logische Größe × Systemskalierung, höchstens 90 % des Arbeitsbereichs, mittig auf dem Hauptbildschirm.
@@ -225,5 +228,8 @@ namespace AxoClient.App
         public void Hide(IntPtr hwnd) => ShowWindow(hwnd, 0);
 
         public bool IsHiddenOrMinimized(IntPtr hwnd) => hwnd != IntPtr.Zero && (IsIconic(hwnd) || !IsWindowVisible(hwnd));
+
+        /// <summary>Ausgeblendet, minimiert oder von einem anderen Fenster verdeckt (nicht im Vordergrund).</summary>
+        public bool IsInBackground(IntPtr hwnd) => hwnd != IntPtr.Zero && (IsHiddenOrMinimized(hwnd) || GetForegroundWindow() != hwnd);
     }
 }

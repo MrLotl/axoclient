@@ -21,7 +21,9 @@
   let { id }: { id: string } = $props();
 
   let details = $state<InstanceDetails | null>(null);
-  let counts = $state<Record<string, number | null>>({});
+  // Alle Schlüssel vorbelegen: bind:count an einen undefined-Wert wirft in Svelte 5 (props_invalid_value),
+  // dann bleibt die Seite im Ladeplatzhalter hängen, z. B. beim direkten Öffnen des Mods-Tabs aus einer Benachrichtigung
+  let counts = $state<Record<string, number | null>>({ mods: null, packs: null, shaders: null, servers: null, shots: null });
   let tab = $state(app.route.tab ?? 'overview');
   // Richtung des Tabwechsels: der neue Inhalt rutscht von der Seite herein, auf der der Tab liegt
   let dir = $state(0);
