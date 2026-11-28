@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
+  import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
@@ -15,7 +17,9 @@
   let { instanceId, count = $bindable(null) }: { instanceId: string; count?: number | null } = $props();
   let shots = $state<ScreenshotInfo[]>([]);
   let loaded = $state(false);
-  let query = $state('');
+  // Gesucht wird über die Suche oben rechts (filtert zuerst diese Ansicht)
+  const search = usePageSearch({ label: () => t('instance.tabs.screenshots') });
+  const query = $derived(search.query);
   let preview = $state<ScreenshotInfo | null>(null);
   let renaming = $state(false);
   let newName = $state('');
@@ -84,10 +88,7 @@
 
 <div class="tab">
   <div class="toolbar">
-    <label class="field search">
-      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input type="search" bind:value={query} placeholder={t('screenshots.search')} aria-label={t('screenshots.search')} />
-    </label>
+    <PageFilterChip {search} />
     <span class="summary">{t('screenshots.count', { count: shots.length })}</span>
     <div class="grow"></div>
     <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'screenshots' })}><Icon name="folder" /></button>
@@ -146,13 +147,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-  .search {
-    width: 260px;
-    height: 36px;
-    border-radius: 8px;
-    background: var(--panel);
-    box-shadow: none;
   }
   .summary {
     font-size: 13px;

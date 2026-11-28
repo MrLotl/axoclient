@@ -106,9 +106,23 @@
 
   <div class="actions">
     {#if !minimal}
-      <button class="search" onclick={() => (app.paletteOpen = true)} aria-label={t('palette.open')} title={t('palette.open')}>
+      <!-- In Ansichten mit eigener Liste (Instanzen, Mods …) sucht das Feld zuerst dort -->
+      <button
+        class="search"
+        class:filtering={app.pageSearch?.active}
+        onclick={() => (app.paletteOpen = true)}
+        aria-label={app.pageSearch ? t('palette.searchIn', { scope: app.pageSearch.label }) : t('palette.open')}
+        title={app.pageSearch ? t('palette.scopeHint', { scope: app.pageSearch.label }) : t('palette.open')}>
         <Icon name="search" size={15} stroke={1.8} />
-        <span class="search-label">{t('palette.short')}</span>
+        <span class="search-label truncate">
+          {#if app.pageSearch?.active}
+            {t('palette.filtered', { query: app.pageSearch.query.trim() })}
+          {:else if app.pageSearch}
+            {t('palette.searchIn', { scope: app.pageSearch.label })}
+          {:else}
+            {t('palette.short')}
+          {/if}
+        </span>
         <kbd>{t('palette.key')}</kbd>
       </button>
 
@@ -300,6 +314,14 @@
   .search:hover {
     background: rgba(255, 255, 255, 0.12);
     color: var(--text-strong);
+  }
+  .search-label {
+    max-width: 200px;
+  }
+  .search.filtering {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    box-shadow: inset 0 0 0 1px var(--accent-ring);
   }
   kbd {
     font-family: var(--mono);

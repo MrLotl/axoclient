@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
+  import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
   import { fadeSlide, fadeOut, fadeLoad, stagger, reducedMotion, DUR } from '../../lib/util/motion';
@@ -22,7 +24,9 @@
   let worlds = $state<WorldInfo[]>([]);
   let backups = $state<BackupInfo[]>([]);
   let loaded = $state(false);
-  let query = $state('');
+  // Gesucht wird über die Suche oben rechts (filtert zuerst diese Ansicht)
+  const search = usePageSearch({ label: () => t('instance.tabs.worlds') });
+  const query = $derived(search.query);
   let view = $state<'grid' | 'list'>('grid');
   let showBackups = $state(false);
 
@@ -120,10 +124,7 @@
 
 <div class="tab">
   <div class="toolbar">
-    <label class="field search">
-      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input type="search" bind:value={query} placeholder={t('worlds.search')} aria-label={t('worlds.search')} />
-    </label>
+    <PageFilterChip {search} />
     <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     <span class="summary">{t('worlds.count', { count: worlds.length })} · {bytes(totalSize)}</span>
     <div class="grow"></div>
@@ -195,13 +196,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-  .search {
-    width: 260px;
-    height: 36px;
-    border-radius: 8px;
-    background: var(--panel);
-    box-shadow: none;
   }
   .summary {
     font-size: 13px;

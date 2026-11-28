@@ -18,9 +18,48 @@ namespace AxoClient.Social
         private readonly ITextHelper _textHelper;
         private readonly ISkinFiles _skinFiles;
         private readonly IUuidHelper _uuidHelper;
+        private readonly Dictionary<string, byte[]> _officialImages = new(StringComparer.Ordinal);
 
         public async Task<IReadOnlyList<OfficialCape>> Official(CancellationToken cancellationToken) =>
             await _client.Send<List<OfficialCape>>(HttpMethod.Get, "/capes", cancellationToken: cancellationToken) ?? [];
+
+        /// <summary>
+        /// Bild eines offiziellen Capes über den Launcher statt direkt vom Dienst: Der Dienst schickt keine CORS-Freigabe,
+        /// ohne die die 3D-Vorschau (WebGL) das Bild nicht als Textur laden darf. Im Speicher zwischengespeichert.
+        /// </summary>
+        public async Task<byte[]?> OfficialImage(string id, CancellationToken cancellationToken)
+        {
+            if (id.Length is 0 or > 32 || !id.All(character => character is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' or '-'))
+            {
+                return null;
+            }
+
+            lock (_officialImages)
+            {
+                if (_officialImages.TryGetValue(id, out var cached))
+                {
+                    return cached;
+                }
+            }
+
+            using var response = await _client.SendRaw(HttpMethod.Get, $"/capes/{id}.png", null, cancellationToken, allowAnonymous: true);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var png = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            if (png.Length is 0 or > 4_194_304)
+            {
+                return null;
+            }
+
+            lock (_officialImages)
+            {
+                _officialImages[id] = png;
+            }
+            return png;
+        }
 
         /// <summary>Axo-Cape setzen (offiziell oder eigenes freigegebenes) oder mit <c>null</c> ablegen.</summary>
         public async Task SetActive(AxoCapeChoice? choice, CancellationToken cancellationToken)

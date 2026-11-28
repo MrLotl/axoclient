@@ -15,6 +15,7 @@ import type {
   UiState,
   UpdateView
 } from '../types';
+import type { PageSearch } from './pageSearch.svelte';
 
 export type Page =
   | 'home'
@@ -78,6 +79,8 @@ class AppState {
   dialog = $state<null | { kind: string; data?: any }>(null);
   /** Schnellsuche (Strg + K) */
   paletteOpen = $state(false);
+  /** Suche der offenen Ansicht (Instanzen, Mods …): die Suche oben rechts filtert dann zuerst diese. */
+  pageSearch = $state.raw<PageSearch | null>(null);
   /** Hintergrund der Bühne vorübergehend vorgeben (z. B. Vorschau beim Erstellen einer Instanz) */
   stageOverride = $state<string | null>(null);
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
+  import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { fadeSlide, fadeOut, stagger, DUR } from '../../lib/util/motion';
 
@@ -13,7 +15,9 @@
   let { instanceId, count = $bindable(null) }: { instanceId: string; count?: number | null } = $props();
   let servers = $state<ServerEntry[]>([]);
   let status = $state<Record<string, ServerStatus | null>>({});
-  let query = $state('');
+  // Gesucht wird über die Suche oben rechts (filtert zuerst diese Ansicht)
+  const search = usePageSearch({ label: () => t('instance.tabs.servers') });
+  const query = $derived(search.query);
 
   async function load() {
     try {
@@ -141,10 +145,7 @@
 
 <div class="tab">
   <div class="toolbar">
-    <label class="field search">
-      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input type="search" bind:value={query} placeholder={t('servers.search')} aria-label={t('servers.search')} />
-    </label>
+    <PageFilterChip {search} />
     <span class="summary">{t('servers.count', { count: servers.length })}</span>
     <div class="grow"></div>
     <button class="btn btn-tool" onclick={() => load()}><Icon name="refresh" />{t('servers.refresh')}</button>
@@ -204,13 +205,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-  .search {
-    width: 260px;
-    height: 36px;
-    border-radius: 8px;
-    background: var(--panel);
-    box-shadow: none;
   }
   .summary {
     font-size: 13px;

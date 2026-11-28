@@ -8,20 +8,84 @@
   import { fadeSlide, pop, DUR } from '../util/motion';
 
   // Schnellsuche (Strg + K): Instanzen starten, Freunden nachjoinen, Seiten und Aktionen öffnen.
+  // Hat die offene Ansicht eine eigene Suche (app.pageSearch), filtert die Eingabe zuerst diese Ansicht
+  // (live, auch nach dem Schließen); ihre Treffer stehen oben, die übrige Suche darunter.
   type Item = {
     group: string;
+    /** Überschrift schon übersetzt (statt i18n-Schlüssel in group) */
+    groupText?: string;
     label: string;
     sub?: string;
     act: string;
     img?: string;
     head?: string;
     icon?: string;
+    /** Gehört zur Ansicht: deren Filter bleibt beim Ausführen stehen */
+    here?: boolean;
     run: () => void;
   };
 
   let query = $state('');
   let selected = $state(0);
   let input: HTMLInputElement | undefined = $state();
+
+  const scope = $derived(app.pageSearch);
+
+  // Nachladbare Treffer der Ansicht (z. B. noch nicht installierte Mods): erscheinen nach kurzer Pause,
+  // bis dahin Platzhalterkarten, damit die übrige Suche sofort da ist
+  let remoteItems = $state<Item[]>([]);
+  let remoteLoading = $state(false);
+  let remoteTimer: ReturnType<typeof setTimeout> | undefined;
+  let remoteToken = 0;
+
+  $effect(() => {
+    const q = query.trim();
+    const remote = app.paletteOpen ? scope?.options.remote : undefined;
+    clearTimeout(remoteTimer);
+    const token = ++remoteToken;
+    if (!remote || q.length < (remote.minLength ?? 2)) {
+      remoteItems = [];
+      remoteLoading = false;
+      return;
+    }
+    remoteLoading = true;
+    remoteTimer = setTimeout(async () => {
+      let found: Item[] = [];
+      try {
+        const groupText = remote.label();
+        found = (await remote.load(q)).map((r) => ({
+          group: 'remote',
+          groupText,
+          label: r.label,
+          sub: r.sub,
+          act: r.act ?? 'palette.acts.install',
+          img: r.img ?? undefined,
+          icon: r.icon ?? 'download',
+          here: true,
+          run: r.run
+        }));
+      } catch {
+        found = [];
+      }
+      if (token !== remoteToken) return;
+      remoteItems = found;
+      remoteLoading = false;
+    }, 320);
+    return () => clearTimeout(remoteTimer);
+  });
+
+  const hereItems = $derived.by<Item[]>(() => {
+    const q = query.trim();
+    if (!scope || !q) return [];
+    const groupText = t('palette.groups.here', { scope: scope.label });
+    const list: Item[] = [
+      { group: 'here', groupText, label: t('palette.filterIn', { query: q, scope: scope.label }), act: 'palette.acts.filter', icon: 'search', here: true, run: () => {} }
+    ];
+    for (const r of scope.options.items?.(q).slice(0, 8) ?? []) {
+      list.push({ group: 'here', groupText, label: r.label, sub: r.sub, act: r.act ?? 'palette.acts.show', img: r.img ?? undefined, icon: r.icon, here: true, run: r.run });
+    }
+    return list;
+  });
 
   const go = (route: Route) => () => app.navigate(route);
 
@@ -70,8 +134,16 @@
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((i) => (i.label + ' ' + (i.sub ?? '') + ' ' + t(i.group)).toLowerCase().includes(q));
+    const global = items.filter((i) => (i.label + ' ' + (i.sub ?? '') + ' ' + t(i.group)).toLowerCase().includes(q));
+    return [...hereItems, ...remoteItems, ...global];
   });
+
+  // Platzhalterkarten stehen hinter den Treffern der Ansicht, vor der übrigen Suche
+  const skeletonAt = $derived(remoteLoading ? hereItems.length : -1);
+
+  function groupOf(item: Item) {
+    return item.groupText ?? t(item.group);
+  }
 
   // Auswahl bleibt im gültigen Bereich, wenn die Liste kürzer wird
   $effect(() => {
@@ -80,7 +152,8 @@
 
   $effect(() => {
     if (app.paletteOpen) {
-      query = '';
+      // Läuft schon ein Filter der Ansicht, steht er wieder im Feld
+      query = app.pageSearch?.query ?? '';
       selected = 0;
       tick().then(() => input?.focus());
     }
@@ -92,8 +165,15 @@
 
   function run(item: Item | undefined) {
     if (!item) return;
+    // Wer woanders hin will, soll beim Zurückkommen keine gefilterte Ansicht vorfinden
+    if (!item.here) scope?.clear();
     close();
     item.run();
+  }
+
+  function onInput() {
+    selected = 0;
+    if (scope) scope.query = query;
   }
 
   function onGlobalKey(e: KeyboardEvent) {
@@ -128,25 +208,49 @@
 
 <svelte:window onkeydown={onGlobalKey} />
 
+{#snippet skeletons()}
+  <div class="group">{scope?.options.remote?.label() ?? ''}</div>
+  <div class="skels" aria-busy="true" aria-label={t('common.loading')}>
+    {#each [0, 1, 2] as k (k)}
+      <div class="skel-row">
+        <span class="skeleton thumb-skel"></span>
+        <span class="skel-txt">
+          <span class="skeleton" style="width: {150 + k * 40}px; height: 12px"></span>
+          <span class="skeleton" style="width: {90 + k * 30}px; height: 10px"></span>
+        </span>
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
 {#if app.paletteOpen}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="back" onclick={(e) => { if (e.target === e.currentTarget) close(); }} transition:fadeSlide={{ y: 0, duration: DUR.fast }}>
     <div class="box" role="dialog" aria-modal="true" aria-label={t('palette.title')} in:pop={{ scale: 0.97, y: -8, duration: DUR.med }}>
       <label class="in">
         <Icon name="search" size={18} stroke={1.7} />
+        {#if scope}<span class="scope" title={t('palette.scopeHint', { scope: scope.label })}>{scope.label}</span>{/if}
         <input
           bind:this={input}
           bind:value={query}
-          oninput={() => (selected = 0)}
-          placeholder={t('palette.placeholder')}
+          oninput={onInput}
+          placeholder={scope ? t('palette.placeholderIn', { scope: scope.label }) : t('palette.placeholder')}
           aria-label={t('palette.title')}
           autocomplete="off"
           spellcheck="false" />
+        {#if scope?.active}
+          <button class="clear" aria-label={t('palette.clearFilter')} title={t('palette.clearFilter')} onclick={() => { query = ''; onInput(); input?.focus(); }}>
+            <Icon name="x" size={14} />
+          </button>
+        {/if}
       </label>
       <div class="list" bind:this={listEl} role="listbox" aria-label={t('palette.title')}>
         {#each filtered as item, n (item.group + item.label + n)}
+          {#if n === skeletonAt}
+            {@render skeletons()}
+          {/if}
           {#if n === 0 || filtered[n - 1]?.group !== item.group}
-            <div class="group">{t(item.group)}</div>
+            <div class="group">{groupOf(item)}</div>
           {/if}
           <button
             class="row"
@@ -169,8 +273,15 @@
             <span class="act">{t(item.act)}</span>
           </button>
         {:else}
-          <p class="empty">{t('palette.empty', { query })}</p>
+          {#if remoteLoading}
+            {@render skeletons()}
+          {:else}
+            <p class="empty">{t('palette.empty', { query })}</p>
+          {/if}
         {/each}
+        {#if remoteLoading && skeletonAt >= filtered.length && filtered.length > 0}
+          {@render skeletons()}
+        {/if}
       </div>
       <div class="foot"><span>{t('palette.hintMove')}</span><span>{t('palette.hintRun')}</span><span>{t('palette.hintClose')}</span></div>
     </div>
@@ -218,6 +329,55 @@
   }
   .in input::placeholder {
     color: var(--faint);
+  }
+  .scope {
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 6px;
+    background: var(--accent-soft-strong);
+    color: var(--accent-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 24px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .clear {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .clear:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-strong);
+  }
+  .skels {
+    display: flex;
+    flex-direction: column;
+  }
+  .skel-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+  }
+  .thumb-skel {
+    width: 48px;
+    height: 27px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .skel-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .list {
     max-height: 420px;

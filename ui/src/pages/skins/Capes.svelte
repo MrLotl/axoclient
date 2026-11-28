@@ -22,7 +22,11 @@
   let serviceOk = $state(true);
   let editor = $state<null | { cape: CapeView | null } | 'upload'>(null);
   let elytra = $state<'cape' | 'elytra'>('cape');
-  let previewCape = $state<string | null>(null);
+  // Wie bei Skins: Anklicken zeigt das Cape nur in der Vorschau, erst "Verwenden" setzt es.
+  // Mojang sperrt das Cape-Wechseln bei zu vielen Anfragen kurz, deshalb nie direkt beim Klicken.
+  type Choice = { kind: 'mojang' | 'official' | 'custom' | 'noMojang' | 'noAxo'; id: string | null; name: string; url: string | null };
+  let selected = $state<Choice | null>(null);
+  let applying = $state(false);
 
   async function load() {
     try {
@@ -45,25 +49,80 @@
   });
 
   const account = $derived(app.activeAccount);
-  const activeAxo = $derived(own.find((c) => c.active));
   const mojangActive = $derived(profile?.capes.find((c) => c.active) ?? null);
+  const activeOwn = $derived(own.find((c) => c.active));
+  const activeOfficial = $derived(official.find((c) => c.active));
+  const activeAxoUrl = $derived(activeOwn?.url ?? activeOfficial?.url ?? null);
+  const hasAxo = $derived(!!activeOwn || !!activeOfficial);
 
-  async function setMojang(id: string | null) {
+  function isSelected(kind: Choice['kind'], id: string | null) {
+    return selected?.kind === kind && selected.id === id;
+  }
+
+  /** Ist die Auswahl schon das, was getragen wird? Dann gibt es nichts zu verwenden. */
+  const selectedIsCurrent = $derived(
+    !selected
+      ? true
+      : selected.kind === 'noMojang'
+        ? !mojangActive
+        : selected.kind === 'noAxo'
+          ? !hasAxo
+          : selected.kind === 'mojang'
+            ? mojangActive?.id === selected.id
+            : selected.kind === 'official'
+              ? activeOfficial?.id === selected.id
+              : activeOwn?.id === selected.id
+  );
+
+  // Vorschau: Auswahl, sonst das getragene Cape (Axo geht vor Mojang, so sehen es andere AxoClient-Spieler)
+  const previewUrl = $derived(
+    !selected
+      ? (activeAxoUrl ?? mojangActive?.url ?? null)
+      : selected.kind === 'noAxo'
+        ? (mojangActive?.url ?? null)
+        : selected.kind === 'noMojang'
+          ? activeAxoUrl
+          : selected.url
+  );
+
+  async function applySelected() {
+    if (!selected || applying) return;
+    const choice = selected;
+    applying = true;
     try {
-      await call('skins.mojangCape', { capeId: id });
-      onchange();
-    } catch (e) {
-      app.error(e);
+      const ok =
+        choice.kind === 'mojang' || choice.kind === 'noMojang'
+          ? await setMojang(choice.id)
+          : choice.kind === 'noAxo'
+            ? await setAxo(null, null)
+            : await setAxo(choice.kind, choice.id);
+      if (ok) selected = null;
+    } finally {
+      applying = false;
     }
   }
 
-  async function setAxo(source: 'official' | 'custom' | null, id: string | null) {
+  async function setMojang(id: string | null): Promise<boolean> {
+    try {
+      await call('skins.mojangCape', { capeId: id });
+      onchange();
+      app.toast(t('capes.activeSet'), 'success');
+      return true;
+    } catch (e) {
+      app.error(e);
+      return false;
+    }
+  }
+
+  async function setAxo(source: 'official' | 'custom' | null, id: string | null): Promise<boolean> {
     try {
       await call('capes.setActive', { source, id });
       await load();
       app.toast(t('capes.activeSet'), 'success');
+      return true;
     } catch (e) {
       app.error(e);
+      return false;
     }
   }
 
@@ -111,7 +170,7 @@
     {#if account}
       <SkinViewer
         skin={`/axo/head/${account.uuid.replaceAll('-', '')}`}
-        cape={previewCape ?? activeAxo?.url ?? mojangActive?.url ?? null}
+        cape={previewUrl}
         elytra={elytra === 'elytra'}
         model={profile?.model === 'slim' ? 'slim' : 'default'}
         width={300}
@@ -120,7 +179,15 @@
         label={t('capes.previewLabel')} />
     {/if}
     <Segmented bind:value={elytra} label={t('capes.previewMode')} options={[{ value: 'cape', label: t('capes.cape') }, { value: 'elytra', label: 'Elytra' }]} />
-    <span class="hint" style="text-align: center">{previewCape ? t('capes.previewing') : t('capes.howOthersSee')}</span>
+    <span class="hint" style="text-align: center">{selected ? t('capes.previewOf', { name: selected.name }) : t('capes.howOthersSee')}</span>
+    {#if selected}
+      <div class="row" in:fadeSlide={{ y: 6 }}>
+        <button class="btn btn-ghost sm" onclick={() => (selected = null)}>{t('skins.backToCurrent')}</button>
+        <button class="btn btn-grad sm" disabled={applying || selectedIsCurrent} onclick={applySelected}>
+          {#if applying}<span class="spinner"></span>{/if}{selectedIsCurrent ? t('skins.active') : t('skins.use')}
+        </button>
+      </div>
+    {/if}
   </div>
 
   <div class="sections">
@@ -130,14 +197,18 @@
         <span class="hint">{t('capes.mojangHint')}</span>
       </div>
       <div class="capes">
-        <button class="cape" class:on={!mojangActive} onclick={() => setMojang(null)}>
+        <button class="cape" class:on={!mojangActive} class:selected={isSelected('noMojang', null)} aria-pressed={isSelected('noMojang', null)}
+          onclick={() => (selected = { kind: 'noMojang', id: null, name: t('capes.noCape'), url: null })}>
           <span class="cape-img none"><Icon name="x" size={18} /></span>
           <span class="cape-name">{t('capes.noCape')}</span>
+          {#if !mojangActive}<span class="worn">{t('skins.active')}</span>{/if}
         </button>
         {#each profile?.capes ?? [] as c (c.id)}
-          <button class="cape" class:on={c.active} onclick={() => setMojang(c.id)} onmouseenter={() => (previewCape = c.url)} onmouseleave={() => (previewCape = null)}>
+          <button class="cape" class:on={c.active} class:selected={isSelected('mojang', c.id)} aria-pressed={isSelected('mojang', c.id)}
+            onclick={() => (selected = { kind: 'mojang', id: c.id, name: c.alias, url: c.url })}>
             {#if c.url}<span class="cape-img" style="background-image: url('{c.url}')"></span>{/if}
             <span class="cape-name truncate">{c.alias}</span>
+            {#if c.active}<span class="worn">{t('skins.active')}</span>{/if}
           </button>
         {:else}
           <span class="hint">{profile ? t('capes.noMojangCapes') : t('service.notSignedIn')}</span>
@@ -154,14 +225,18 @@
         <p class="hint">{t('service.unavailable')}</p>
       {:else}
         <div class="capes">
-          <button class="cape" class:on={!activeAxo} onclick={() => setAxo(null, null)}>
+          <button class="cape" class:on={!hasAxo} class:selected={isSelected('noAxo', null)} aria-pressed={isSelected('noAxo', null)}
+            onclick={() => (selected = { kind: 'noAxo', id: null, name: t('capes.noAxoCape'), url: null })}>
             <span class="cape-img none"><Icon name="x" size={18} /></span>
             <span class="cape-name">{t('capes.noAxoCape')}</span>
+            {#if !hasAxo}<span class="worn">{t('skins.active')}</span>{/if}
           </button>
           {#each official as c (c.id)}
-            <button class="cape" onclick={() => setAxo('official', c.id)} onmouseenter={() => (previewCape = c.url)} onmouseleave={() => (previewCape = null)}>
+            <button class="cape" class:on={c.active} class:selected={isSelected('official', c.id)} aria-pressed={isSelected('official', c.id)}
+              onclick={() => (selected = { kind: 'official', id: c.id, name: c.name, url: c.url })}>
               <span class="cape-img" style="background-image: url('{c.url}')"></span>
               <span class="cape-name truncate">{c.name}</span>
+              {#if c.active}<span class="worn">{t('skins.active')}</span>{/if}
             </button>
           {/each}
         </div>
@@ -179,12 +254,15 @@
       </div>
       <div class="own">
         {#each own as c, i (c.id)}
-          <div animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }} class="own-card" class:on={c.active} onmouseenter={() => (previewCape = c.url)} onmouseleave={() => (previewCape = null)} role="group" aria-label={c.name}>
+          <div animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }} class="own-card" class:on={c.active} class:selected={isSelected('custom', c.id)} role="group" aria-label={c.name}>
             <div class="own-tools">
               {#if c.hasEditState}<button class="tool" aria-label={t('common.edit')} title={t('common.edit')} onclick={() => (editor = { cape: c })}><Icon name="edit" size={12} /></button>{/if}
               <button class="tool trash" aria-label={t('capes.deleteNamed', { name: c.name })} title={t('common.delete')} onclick={() => remove(c)}><Icon name="trash" size={12} /></button>
             </div>
-            <span class="cape-img" style="background-image: url('{c.url}')" role="img" aria-label={c.name}></span>
+            <button class="cape-pick" aria-label={t('capes.previewNamed', { name: c.name })} aria-pressed={isSelected('custom', c.id)}
+              onclick={() => (selected = { kind: 'custom', id: c.id, name: c.name, url: c.url })}>
+              <span class="cape-img" style="background-image: url('{c.url}')"></span>
+            </button>
             <span class="cape-name truncate">{c.name}</span>
             <span class="st {c.status}" title={c.reason ?? ''}>{c.active ? t('skins.active') : status(c)}</span>
             {#if c.status === 'approved'}
@@ -281,6 +359,34 @@
   .cape.on {
     background: var(--accent-soft);
     box-shadow: inset 0 0 0 1.5px var(--accent-ring);
+  }
+  /* Ausgewählt zur Vorschau (noch nicht verwendet): heller Rahmen; getragen: Akzentfläche */
+  .cape.selected,
+  .own-card.selected {
+    box-shadow: inset 0 0 0 2px var(--text-strong);
+  }
+  .cape.on.selected,
+  .own-card.on.selected {
+    box-shadow: inset 0 0 0 2px var(--accent-ring);
+  }
+  .worn {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--accent-text);
+  }
+  .cape-pick {
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .cape-pick:hover .cape-img {
+    filter: brightness(1.12);
+  }
+  .row {
+    display: flex;
+    gap: 8px;
   }
   .cape-img {
     width: 55px;

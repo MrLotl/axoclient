@@ -12,8 +12,10 @@
   import AddContentDialog from './AddContentDialog.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
+  import PageFilterChip from '../../lib/components/PageFilterChip.svelte';
+  import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import RepairDialog from './RepairDialog.svelte';
-  import type { ContentItem, ContentType, ContentUpdate, Instance, IssueView } from '../../lib/types';
+  import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
   import { flip } from 'svelte/animate';
   import { fadeSlide, fadeOut, pop, bounce, fadeLoad, stagger, reducedMotion, DUR } from '../../lib/util/motion';
 
@@ -24,7 +26,67 @@
 
   let items = $state<ContentItem[]>([]);
   let loaded = $state(false);
-  let query = $state('');
+  // Gesucht wird über die Suche oben rechts: zuerst die eigenen Inhalte, darunter (nachgeladen) passende,
+  // die noch fehlen und sich direkt für diese Instanz installieren lassen
+  const search = usePageSearch({
+    label: () => t(`instance.tabs.${key}`),
+    items: (q) =>
+      matching(q).map((i) => ({
+        label: i.name,
+        sub: [i.version, i.author].filter(Boolean).join(' · ') || i.file,
+        img: i.iconUrl,
+        icon: 'puzzle',
+        act: 'palette.acts.show',
+        run: () => (search.query = i.name)
+      })),
+    remote: {
+      label: () => t('palette.groups.installFor', { name: instance.name }),
+      load: findInstallable
+    }
+  });
+  const query = $derived(search.query);
+
+  function matching(text: string) {
+    const q = text.trim().toLowerCase();
+    return items.filter((i) => i.source !== 'axoclient' && (!q || i.name.toLowerCase().includes(q) || i.file.toLowerCase().includes(q)));
+  }
+
+  async function findInstallable(text: string): Promise<PageSearchItem[]> {
+    if (addBlocked || (type === 'mod' && instance.loader.type === 'vanilla')) return [];
+    const source = app.ui?.contentSource.addMods ?? 'modrinth';
+    const page = await call<SearchPage>('content.search', {
+      source,
+      kind: type,
+      text,
+      minecraft: instance.minecraft.version,
+      loader: type === 'mod' ? instance.loader.type : null,
+      category: null,
+      sort: 'relevance',
+      page: 0,
+      pageSize: 8
+    });
+    const have = new Set(items.map((i) => i.projectId).filter(Boolean));
+    return page.items
+      .filter((p) => !have.has(p.id))
+      .slice(0, 5)
+      .map((p) => ({
+        label: p.title,
+        sub: p.author ? `${p.author} · ${p.description}` : p.description,
+        img: p.iconUrl,
+        icon: 'download',
+        act: 'palette.acts.install',
+        run: () => installFound(source, p)
+      }));
+  }
+
+  async function installFound(source: string, project: ContentProject) {
+    try {
+      await call('content.install', { instanceId: instance.id, type, source, projectId: project.id, versionId: null });
+      app.toast(t('content.installStarted', { name: project.title }), 'info');
+    } catch (e) {
+      app.error(e);
+    }
+  }
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
@@ -172,10 +234,7 @@
 
 <div class="tab">
   <div class="toolbar">
-    <label class="field search">
-      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input type="search" bind:value={query} placeholder={t(`content.${key}.search`)} aria-label={t(`content.${key}.search`)} />
-    </label>
+    <PageFilterChip {search} />
     <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} onchange={(v) => app.updateUiState({ content: v })} />
     <input
       class="size"
@@ -331,13 +390,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-  .search {
-    width: 260px;
-    height: 36px;
-    border-radius: 8px;
-    background: var(--panel);
-    box-shadow: none;
   }
   .summary {
     min-width: 0;

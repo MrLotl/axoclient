@@ -1,4 +1,5 @@
 using AxoClient.App.Bridge.Requests;
+using AxoClient.Accounts.Contract;
 using AxoClient.Common;
 using AxoClient.DataModel.Accounts;
 using AxoClient.Skins.Contract;
@@ -13,6 +14,7 @@ namespace AxoClient.App.Bridge
         private readonly IMojangApi _mojang;
         private readonly ICapeManager _capes;
         private readonly ICapeService _capeService;
+        private readonly IAccountManager _accounts;
         private readonly FileRefs _files;
 
         public SkinHandler(
@@ -20,6 +22,7 @@ namespace AxoClient.App.Bridge
             IMojangApi mojang,
             ICapeManager capes,
             ICapeService capeService,
+            IAccountManager accounts,
             FileRefs files,
             IAppLog appLog,
             ITextHelper textHelper)
@@ -29,6 +32,7 @@ namespace AxoClient.App.Bridge
             _mojang = mojang;
             _capes = capes;
             _capeService = capeService;
+            _accounts = accounts;
             _files = files;
         }
 
@@ -81,7 +85,14 @@ namespace AxoClient.App.Bridge
                 return await _capes.List(cancellationToken);
             });
 
-            router.On("capes.official", async cancellationToken => await _capeService.Official(cancellationToken));
+            // Bilder über den Launcher (gleicher Ursprung, sonst lädt die 3D-Vorschau sie nicht) und das aktive Cape markiert
+            router.On("capes.official", async cancellationToken =>
+            {
+                var worn = _accounts.Active?.Capes.Axo is { Source: AxoCapeSource.Official } choice ? choice.Id : null;
+                return (await _capeService.Official(cancellationToken))
+                    .Select(cape => new { id = cape.Id, name = cape.Name, url = $"/axo/official-cape/{Uri.EscapeDataString(cape.Id)}", active = cape.Id == worn })
+                    .ToList();
+            });
 
             router.On<AxoCapeData>("capes.setActive", async (request, cancellationToken) =>
             {

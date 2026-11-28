@@ -429,6 +429,8 @@ export interface OfficialCape {
   id: string;
   name: string;
   url: string;
+  /** Trägt das aktive Konto dieses Cape? */
+  active: boolean;
 }
 
 export interface UpdateView {

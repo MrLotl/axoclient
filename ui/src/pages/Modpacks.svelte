@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageFilterChip from '../lib/components/PageFilterChip.svelte';
+  import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { fadeSlide, fadeLoad, stagger } from '../lib/util/motion';
   import { app } from '../lib/stores/app.svelte';
@@ -18,7 +20,17 @@
   let sort = $state<SearchSort>(app.ui?.sort.modpacks ?? 'popular');
   let loader = $state<LoaderType | 'all'>('all');
   let mc = $state<string>('all');
-  let query = $state('');
+  // Gesucht wird über die Suche oben rechts; die Eingabe sucht hier (kurz verzögert) im Katalog
+  const pageSearch = usePageSearch({ label: () => t('modpacks.title') });
+  const query = $derived(pageSearch.query);
+  let searchedFor = '';
+  $effect(() => {
+    const text = query;
+    if (text === searchedFor) return;
+    searchedFor = text;
+    clearTimeout(timer);
+    timer = setTimeout(() => search(), 300);
+  });
   let page = $state(0);
   let result = $state<SearchPage | null>(null);
   // Jede neue Ergebnisseite kommt wieder gestaffelt herein
@@ -106,18 +118,7 @@
   </div>
 
   <div class="filters">
-    <label class="field search">
-      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input
-        type="search"
-        bind:value={query}
-        oninput={() => {
-          clearTimeout(timer);
-          timer = setTimeout(() => search(), 300);
-        }}
-        placeholder={t('modpacks.search')}
-        aria-label={t('modpacks.search')} />
-    </label>
+    <PageFilterChip search={pageSearch} />
     <Segmented
       bind:value={loader}
       label={t('versions.loader')}
@@ -234,12 +235,6 @@
     letter-spacing: 0.01em;
     text-transform: uppercase;
     color: var(--text-strong);
-  }
-  .search {
-    flex-grow: 1;
-    height: 38px;
-    background: var(--panel);
-    box-shadow: none;
   }
   .grid {
     flex-grow: 1;

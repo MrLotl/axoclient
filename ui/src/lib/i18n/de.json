@@ -46,7 +46,15 @@
     "hintMove": "↑↓ auswählen",
     "hintRun": "Enter ausführen",
     "hintClose": "Esc schließen",
+    "placeholderIn": "{scope} durchsuchen – oder alles andere",
+    "scopeHint": "Die Suche filtert zuerst {scope}, alles andere steht darunter",
+    "filterIn": "„{query}“ in {scope} filtern",
+    "clearFilter": "Filter löschen",
+    "searchIn": "{scope} durchsuchen",
+    "filtered": "Gefiltert: „{query}“",
     "groups": {
+      "here": "In {scope}",
+      "installFor": "Für „{name}“ installieren",
       "instances": "Instanzen",
       "friends": "Freunde",
       "servers": "Lokale Server",
@@ -58,7 +66,11 @@
       "join": "Beitreten",
       "open": "Öffnen",
       "start": "Starten",
-      "run": "Ausführen"
+      "run": "Ausführen",
+      "filter": "Filtern",
+      "show": "Zeigen",
+      "install": "Installieren",
+      "installing": "Wird installiert …"
     },
     "items": {
       "newInstance": "Neue Instanz erstellen",
@@ -422,6 +434,7 @@
     }
   },
   "content": {
+    "installStarted": "„{name}“ wird installiert …",
     "adapt": {
       "title": "Passe Mods an die neue Version an …",
       "checking": "Prüfe Mod {index} von {count} …"
@@ -871,7 +884,8 @@
     "previewLabel": "Rückansicht mit Cape",
     "previewMode": "Vorschau",
     "cape": "Cape",
-    "previewing": "Vorschau",
+    "previewOf": "Vorschau: {name}",
+    "previewNamed": "{name} in der Vorschau zeigen",
     "howOthersSee": "So sehen dich andere AxoClient-Spieler",
     "mojangTitle": "Minecraft-Capes",
     "mojangHint": "Offizielle Capes deines Microsoft-Kontos · für alle sichtbar",

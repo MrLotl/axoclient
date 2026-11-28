@@ -7,6 +7,9 @@ namespace AxoClient.Social.Contract
     {
         Task<IReadOnlyList<OfficialCape>> Official(CancellationToken cancellationToken);
 
+        /// <summary>PNG eines offiziellen Capes (zwischengespeichert), <c>null</c> bei unbekannter ID oder ohne Dienst.</summary>
+        Task<byte[]?> OfficialImage(string id, CancellationToken cancellationToken);
+
         /// <summary>Axo-Cape setzen (offiziell oder eigenes freigegebenes) oder mit <c>null</c> ablegen.</summary>
         Task SetActive(AxoCapeChoice? choice, CancellationToken cancellationToken);
 

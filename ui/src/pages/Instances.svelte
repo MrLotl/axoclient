@@ -6,6 +6,8 @@
   import Icon from '../lib/components/Icon.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
   import Select from '../lib/components/Select.svelte';
+  import PageFilterChip from '../lib/components/PageFilterChip.svelte';
+  import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { loaderName, ago, duration } from '../lib/util/format';
   import { backdrop } from '../lib/util/art';
   import { orderInstances, moveId } from '../lib/util/order';
@@ -21,7 +23,25 @@
   let size = $state(app.ui?.views.instancesSize ?? 0.5);
   let sort = $state<InstanceSort>(app.ui?.sort.instances ?? 'recent');
   let filter = $state<string>('all');
-  let query = $state('');
+  // Gesucht wird über die Suche oben rechts; Treffer öffnen die Instanz
+  const search = usePageSearch({
+    label: () => t('app.nav.instances'),
+    items: (q) =>
+      matches(app.instances, q).map((i) => ({
+        label: i.name,
+        sub: i.minecraftVersion + ' · ' + loaderName(i.loader),
+        img: i.hasIcon ? i.iconUrl : null,
+        icon: 'instances',
+        act: 'palette.acts.open',
+        run: () => open(i.id)
+      }))
+  });
+  const query = $derived(search.query);
+
+  function matches(source: InstanceSummary[], text: string) {
+    const q = text.trim().toLowerCase();
+    return source.filter((i) => !q || (i.name + ' ' + i.minecraftVersion + ' ' + loaderName(i.loader)).toLowerCase().includes(q));
+  }
   let menu = $state<'new' | 'view' | null>(null);
 
   const favorites = $derived(new Set(app.ui?.favorites ?? []));
@@ -42,9 +62,10 @@
       const pos = new Map(liveOrder.map((id, i) => [id, i]));
       base = [...ordered].sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
     }
-    return base
-      .filter((i) => filter === 'all' || (filter === 'favorites' ? favorites.has(i.id) : i.loader === filter))
-      .filter((i) => !q || (i.name + ' ' + i.minecraftVersion + ' ' + loaderName(i.loader)).toLowerCase().includes(q));
+    return matches(
+      base.filter((i) => filter === 'all' || (filter === 'favorites' ? favorites.has(i.id) : i.loader === filter)),
+      q
+    );
   });
 
   // Die zuletzt gespielten Instanzen stehen als größere Kacheln über der Liste (nur ungefiltert, Kachelansicht)
@@ -56,6 +77,9 @@
           .slice(0, 2)
       : []
   );
+  // Was oben als große Kachel steht, erscheint nicht noch einmal in der Liste darunter
+  const recentIds = $derived(new Set(recent.map((i) => i.id)));
+  const rest = $derived(recentIds.size ? list.filter((i) => !recentIds.has(i.id)) : list);
 
   // Kachelbreite bzw. Zeilenhöhe folgen dem Regler (0 = klein, 1 = groß)
   const tileMin = $derived(Math.round(190 + size * 190));
@@ -211,10 +235,7 @@
     </div>
   {:else}
     <div class="toolbar">
-      <label class="find">
-        <Icon name="search" size={14} />
-        <input bind:value={query} placeholder={t('instances.search')} aria-label={t('instances.search')} />
-      </label>
+      <PageFilterChip {search} />
       <div class="filters" role="group" aria-label={t('common.view')}>
         <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>{t('instances.all')} {app.instances.length}</button>
         <button class:on={filter === 'favorites'} onclick={() => (filter = 'favorites')}>{t('instances.favorites')}</button>
@@ -288,7 +309,7 @@
       <p class="none">{query.trim() ? t('instances.noMatch', { query: query.trim() }) : filter === 'favorites' ? t('instances.noFavorites') : t('instances.noLoader')}</p>
     {:else if view === 'grid'}
       <div class="grid" style="--min: {tileMin}px; --k: {size}" in:fadeOnly={{ duration: 160 }}>
-        {#each list as i (i.id)}
+        {#each rest as i (i.id)}
           <div
             class="card"
             class:dragging={dragId === i.id}
@@ -457,31 +478,6 @@
     align-items: center;
     gap: 14px;
     white-space: nowrap;
-  }
-  .find {
-    height: 36px;
-    width: 200px;
-    flex-shrink: 0;
-    padding: 0 12px;
-    border-radius: var(--radius-m);
-    background: rgba(255, 255, 255, 0.07);
-    color: var(--muted);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .find:focus-within {
-    background: rgba(255, 255, 255, 0.11);
-    box-shadow: inset 0 0 0 1px var(--line-2);
-  }
-  .find input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    outline: none;
-    background: transparent;
-    color: var(--text-strong);
-    font: 500 13.5px var(--font);
   }
   .filters {
     display: flex;

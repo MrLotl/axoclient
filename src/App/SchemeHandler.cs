@@ -4,6 +4,7 @@ using AxoClient.Game.Contract;
 using AxoClient.Instances.Contract;
 using AxoClient.Servers.Contract;
 using AxoClient.Skins.Contract;
+using AxoClient.Social.Contract;
 
 namespace AxoClient.App
 {
@@ -21,6 +22,7 @@ namespace AxoClient.App
         private readonly ILocalServerManager _localServers;
         private readonly ISkinManager _skins;
         private readonly ICapeManager _capes;
+        private readonly ICapeService _capeService;
         private readonly IPanoramaService _panoramas;
         private readonly Assembly _assembly = typeof(SchemeHandler).Assembly;
 
@@ -39,7 +41,8 @@ namespace AxoClient.App
         };
 
         public SchemeHandler(IImageFormats imageFormats, IInstanceManager instances, IWorldManager worlds, IScreenshotManager screenshots,
-            IServerListManager serverLists, ILocalServerManager localServers, ISkinManager skins, ICapeManager capes, IPanoramaService panoramas)
+            IServerListManager serverLists, ILocalServerManager localServers, ISkinManager skins, ICapeManager capes, ICapeService capeService,
+            IPanoramaService panoramas)
         {
             _imageFormats = imageFormats;
             _instances = instances;
@@ -49,6 +52,7 @@ namespace AxoClient.App
             _localServers = localServers;
             _skins = skins;
             _capes = capes;
+            _capeService = capeService;
             _panoramas = panoramas;
         }
 
@@ -106,6 +110,8 @@ namespace AxoClient.App
                     "server-banner-local" when parts.Length == 1 => readFile(_localServers.BannerPath(parts[0])),
                     "skin-file" when parts.Length == 1 => readFile(_skins.FilePath(parts[0])),
                     "cape-file" when parts.Length == 1 => readFile(_capes.FilePath(parts[0])),
+                    // Offizielle Axo-Capes vom Dienst, über denselben Ursprung (die 3D-Vorschau braucht das)
+                    "official-cape" when parts.Length == 1 => runSync(() => _capeService.OfficialImage(parts[0], CancellationToken.None)),
                     // Titelbild-Panorama einer Minecraft-Version, direkt aus deren Spieldatei
                     // (noch nie gestartete Versionen: nur das Panorama-Bild bei Mojang nachladen)
                     "panorama" when parts.Length == 1 => _panoramas.Get(parts[0]) ?? runSync(() => _panoramas.Fetch(parts[0])),

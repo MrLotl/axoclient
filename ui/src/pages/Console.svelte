@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageFilterChip from '../lib/components/PageFilterChip.svelte';
+  import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call, on } from '../lib/bridge/bridge';
@@ -21,7 +23,9 @@
   let servers = $state<ServerView[]>([]);
   let selected = $state<string | null>(app.route.id ?? null);
   let lines = $state<LogLine[]>([]);
-  let search = $state('');
+  // Gesucht wird über die Suche oben rechts (filtert zuerst das Log)
+  const pageSearch = usePageSearch({ label: () => t('console.title') });
+  const search = $derived(pageSearch.query);
   let levels = $state<string[]>(['info', 'warn', 'error']);
   let command = $state('');
   let history: string[] = [];
@@ -136,10 +140,7 @@
         width="300px"
         options={sources.map((s) => ({ value: s.key, label: `${label(s)}`, hint: s.running ? t('common.running') : t('console.ended'), badge: s.kind === 'server' ? 'Server' : undefined }))} />
     {/if}
-    <label class="field search">
-      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input type="search" bind:value={search} placeholder={t('console.search')} aria-label={t('console.search')} />
-    </label>
+    <PageFilterChip search={pageSearch} />
     <div class="levels" role="group" aria-label={t('console.filter')}>
       {#each ['info', 'warn', 'error', 'debug'] as l (l)}
         <button class="lvl {l}" aria-pressed={levels.includes(l)} onclick={() => toggleLevel(l)}>{l.toUpperCase()}</button>
