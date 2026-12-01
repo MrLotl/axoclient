@@ -26,6 +26,8 @@ jobs:
       VERSION: ${{ inputs.version }}
       CHANNEL: ${{ inputs.channel }}
       GH_TOKEN: ${{ github.token }}
+      SIGN_PFX: ${{ secrets.SIGN_PFX }}
+      SIGN_PASSWORD: ${{ secrets.SIGN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -74,6 +76,18 @@ jobs:
         run: |
           dotnet publish src/App -c Release -r win-x64 -p:Version=$env:VERSION -p:SkipMod=true -o publish
           Copy-Item publish/AxoClient.exe AxoClient-Setup.exe
+
+      # Nur mit hinterlegtem Zertifikat (Secrets SIGN_PFX = PFX als Base64, SIGN_PASSWORD); sonst bleibt die EXE unsigniert
+      - name: EXE signieren
+        if: ${{ env.SIGN_PFX != '' }}
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\sign.pfx", [Convert]::FromBase64String($env:SIGN_PFX))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $signtool.FullName sign /f "$env:RUNNER_TEMP\sign.pfx" /p $env:SIGN_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 AxoClient-Setup.exe
+          $code = $LASTEXITCODE
+          Remove-Item "$env:RUNNER_TEMP\sign.pfx"
+          if ($code -ne 0) { exit $code }
 
       - name: Auf GitHub veröffentlichen
         shell: pwsh

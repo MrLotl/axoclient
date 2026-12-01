@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using AxoClient.App.Shell;
 using AxoClient.Common;
 using AxoClient.Updates.Contract;
 using Microsoft.Win32;
@@ -18,12 +19,14 @@ namespace AxoClient.App
         private readonly IAppInfo _appInfo;
         private readonly IInstallLocation _installLocation;
         private readonly NativeMessage _nativeMessage;
+        private readonly ShortcutFactory _shortcuts;
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AxoClient";
         private readonly string _name = $"AxoClient-{Environment.UserName}-{Environment.UserDomainName}".Replace('\\', '_');
 
 
-        public Installer(IAppLog appLog, IAppInfo appInfo, IInstallLocation installLocation, NativeMessage nativeMessage)
+        public Installer(IAppLog appLog, IAppInfo appInfo, IInstallLocation installLocation, NativeMessage nativeMessage, ShortcutFactory shortcuts)
         {
+            _shortcuts = shortcuts;
             _appLog = appLog;
             _appInfo = appInfo;
             _installLocation = installLocation;
@@ -49,7 +52,7 @@ namespace AxoClient.App
                 waitForPreviousVersion(arguments);
                 if (_installLocation.IsInstalled)
                 {
-                    _installLocation.TryDeleteOld();
+                    _installLocation.KeepOldAsPrevious();
                     registerUninstall();
                 }
             }
@@ -79,8 +82,8 @@ namespace AxoClient.App
 
             _installLocation.ReplaceExe(Environment.ProcessPath!, copy: true);
             var exePath = _installLocation.ExePath;
-            createShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AxoClient.lnk"), exePath);
-            createShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AxoClient.lnk"), exePath);
+            _shortcuts.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AxoClient.lnk"), exePath);
+            _shortcuts.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AxoClient.lnk"), exePath);
             registerUninstall();
             removeOldVelopackInstall();
             Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = false, WorkingDirectory = _installLocation.Directory });
@@ -172,53 +175,6 @@ namespace AxoClient.App
             if (File.Exists(exePath))
             {
                 key.SetValue("EstimatedSize", (int)(new FileInfo(exePath).Length / 1024), RegistryValueKind.DWord);
-            }
-        }
-
-        /// <summary>.lnk über das Windows-Skripting-Objekt (WScript.Shell), keine zusätzliche Bibliothek nötig.</summary>
-        private void createShortcut(string path, string target)
-        {
-            var type = Type.GetTypeFromProgID("WScript.Shell");
-            if (type == null)
-            {
-                return;
-            }
-
-            object? shell = null;
-            object? link = null;
-            try
-            {
-                shell = Activator.CreateInstance(type);
-                link = type.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, [path]);
-                if (link == null)
-                {
-                    return;
-                }
-
-                var linkType = link.GetType();
-                void Set(string name, object value) =>
-                    linkType.InvokeMember(name, System.Reflection.BindingFlags.SetProperty, null, link, [value]);
-                Set("TargetPath", target);
-                Set("WorkingDirectory", Path.GetDirectoryName(target)!);
-                Set("IconLocation", target + ",0");
-                Set("Description", "AxoClient");
-                linkType.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, link, null);
-            }
-            catch (Exception exception) when (exception is COMException or System.Reflection.TargetInvocationException or IOException or UnauthorizedAccessException)
-            {
-                _appLog.Warn($"Verknüpfung {path}", exception);
-            }
-            finally
-            {
-                if (link != null && Marshal.IsComObject(link))
-                {
-                    Marshal.FinalReleaseComObject(link);
-                }
-
-                if (shell != null && Marshal.IsComObject(shell))
-                {
-                    Marshal.FinalReleaseComObject(shell);
-                }
             }
         }
 

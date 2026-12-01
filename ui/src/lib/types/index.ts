@@ -44,7 +44,7 @@ export interface LauncherSettings {
     types: Record<string, boolean>;
     toastTypes: Record<string, boolean>;
   };
-  updates: { auto: boolean; channel: 'stable' | 'beta' };
+  updates: { auto: boolean; channel: 'stable' | 'beta'; skippedVersion?: string | null };
   setupDone: boolean;
 }
 

@@ -19,5 +19,14 @@ namespace AxoClient.Updates.Contract
         void ReplaceExe(string newExePath, bool copy);
 
         void TryDeleteOld();
+
+        /// <summary>Die Version vor dem letzten Update (zum Zurückkehren), falls vorhanden.</summary>
+        string PreviousExePath { get; }
+
+        /// <summary>Versionsnummer der vorigen Version, oder <c>null</c>.</summary>
+        string? PreviousVersion { get; }
+
+        /// <summary>Nach einem Update: die ersetzte EXE als vorige Version aufheben (immer nur eine).</summary>
+        void KeepOldAsPrevious();
     }
 }

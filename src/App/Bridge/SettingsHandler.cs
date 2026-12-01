@@ -118,7 +118,12 @@ namespace AxoClient.App.Bridge
             router.On("java.list", async cancellationToken => await _java.FindAll(cancellationToken));
 
             // ---- Updates ----
-            router.On("update.state", () => new { available = _launcherUpdates.Available, installed = _launcherUpdates.IsInstalled });
+            router.On("update.state", () => new { available = _launcherUpdates.Available, installed = _launcherUpdates.IsInstalled, previous = _launcherUpdates.PreviousVersion });
+            router.On("update.rollBack", async _ =>
+            {
+                await _launcherUpdates.RollBack();
+                return null;
+            });
             router.On("update.check", async cancellationToken => await _launcherUpdates.Check(cancellationToken));
             router.On("update.apply", () => StartJob(_jobs.Run("launcher.update", new TextRef("updates.installing"),
                 job => _launcherUpdates.ApplyAndRestart(job))));

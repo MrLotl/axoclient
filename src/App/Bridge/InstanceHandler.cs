@@ -1,4 +1,5 @@
 using AxoClient.App.Bridge.Requests;
+using AxoClient.App.Shell;
 using AxoClient.Common;
 using AxoClient.Content.Contract;
 using AxoClient.DataModel.Content;
@@ -38,6 +39,7 @@ namespace AxoClient.App.Bridge
         private readonly FileRefs _files;
         private readonly IDirectoryHelper _directoryHelper;
         private readonly IServerPing _serverPing;
+        private readonly InstanceShortcuts _shortcuts;
 
         public InstanceHandler(
             IVersionManager versions,
@@ -62,6 +64,7 @@ namespace AxoClient.App.Bridge
             FileRefs files,
             IDirectoryHelper directoryHelper,
             IServerPing serverPing,
+            InstanceShortcuts shortcuts,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -88,6 +91,7 @@ namespace AxoClient.App.Bridge
             _files = files;
             _directoryHelper = directoryHelper;
             _serverPing = serverPing;
+            _shortcuts = shortcuts;
         }
 
         private sealed record ModLockData(string Id, ModLockLevel Level, bool AdoptCurrent = false);
@@ -247,6 +251,12 @@ namespace AxoClient.App.Bridge
             router.On<BackdropData>("instances.setBackdrop", async (request, cancellationToken) =>
             {
                 await _instances.SetBackdrop(request.Id, request.GradientOnly, request.PanoramaView, cancellationToken);
+                return null;
+            });
+
+            router.On<IdData>("instances.shortcut", async (request, cancellationToken) =>
+            {
+                await _shortcuts.CreateOnDesktop(TextHelper.RequireId(request.Id), cancellationToken);
                 return null;
             });
 

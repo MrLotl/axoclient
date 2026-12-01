@@ -20,7 +20,8 @@ namespace AxoClient.Social
         private readonly HashSet<string> _known = [];
         private readonly JsonStore<NotificationDocument> _store;
         private readonly IAppLog _appLog;
-        private Dictionary<string, long> _processed = [];
+        private readonly SemaphoreSlim _saveLock = new(1, 1);
+        private readonly Dictionary<string, long> _processed = [];
 
         public NotificationManager(ISettingsService settings, IEventHub events, AppPaths paths, IJsonStoreFactory jsonStoreFactory, IAppLog appLog)
         {
@@ -54,19 +55,25 @@ namespace AxoClient.Social
 
         private async Task saveNow()
         {
-            NotificationDocument document;
-            lock (_lock)
-            {
-                document = new NotificationDocument { Local = [.. _local], Processed = new Dictionary<string, long>(_processed) };
-            }
-
+            // Erst der Reihe nach, dann den Stand nehmen: so gewinnt immer der neueste
+            await _saveLock.WaitAsync();
             try
             {
+                NotificationDocument document;
+                lock (_lock)
+                {
+                    document = new NotificationDocument { Local = [.. _local], Processed = new Dictionary<string, long>(_processed) };
+                }
+
                 await _store.Save(document);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 _appLog.Warn("Benachrichtigungen speichern", exception);
+            }
+            finally
+            {
+                _saveLock.Release();
             }
         }
 

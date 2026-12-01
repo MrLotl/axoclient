@@ -58,6 +58,32 @@ namespace AxoClient.Updates
             _installLocation = installLocation;
         }
 
+        public string? PreviousVersion => IsInstalled ? _installLocation.PreviousVersion : null;
+
+        public async Task RollBack()
+        {
+            if (_busy())
+            {
+                throw new AxoException("updates.busy");
+            }
+
+            if (PreviousVersion == null)
+            {
+                throw new AxoException("errors.notFound");
+            }
+
+            await _settings.Update(settings => settings.Updates.SkippedVersion = (ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0)).ToString(3));
+            _installLocation.ReplaceExe(_installLocation.PreviousExePath, copy: true);
+            restart();
+        }
+
+        /// <summary>Die andere Version wartet, bis diese beendet ist (sonst hält sie nur das alte Fenster nach vorn).</summary>
+        private void restart()
+        {
+            Process.Start(new ProcessStartInfo(_installLocation.ExePath) { UseShellExecute = false, ArgumentList = { "--after", Environment.ProcessId.ToString() } });
+            Environment.Exit(0);
+        }
+
         private string DownloadPath => Path.Combine(_paths.Updates, AssetName);
 
         public UpdateView? Available => _pending == null
@@ -108,7 +134,8 @@ namespace AxoClient.Updates
                 .MaxBy(release => release.Version);
 
             var current = ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0);
-            var newerRelease = newest != null && newest.Version > current ? newest : null;
+            // Eine Version, von der man zurückgekehrt ist, nicht gleich wieder anbieten
+            var newerRelease = newest != null && newest.Version > current && newest.Version.ToString(3) != _settings.Current.Updates.SkippedVersion ? newest : null;
             var isNew = newerRelease != null && newerRelease.Version != _pending?.Version;
             _pending = newerRelease;
             if (newerRelease == null)
@@ -162,9 +189,7 @@ namespace AxoClient.Updates
             }
 
             _installLocation.ReplaceExe(DownloadPath, copy: false);
-            // Die neue Version wartet, bis diese beendet ist (sonst hält sie nur das alte Fenster nach vorn)
-            Process.Start(new ProcessStartInfo(_installLocation.ExePath) { UseShellExecute = false, ArgumentList = { "--after", Environment.ProcessId.ToString() } });
-            Environment.Exit(0);
+            restart();
         }
 
         /// <summary>Beim Beenden: heruntergeladenes Update einsetzen, der nächste Start ist dann die neue Version (Automatik).</summary>
@@ -200,6 +225,13 @@ namespace AxoClient.Updates
                 return null;
             }
 
+            // Ohne Prüfsumme von GitHub wird nichts installiert
+            if (asset.Sha256 == null)
+            {
+                _appLog.Warn($"Update {githubRelease.TagName} hat keine Prüfsumme und wird übersprungen");
+                return null;
+            }
+
             return new Release(version, githubRelease.Body, asset);
         }
 
@@ -224,7 +256,7 @@ namespace AxoClient.Updates
             [property: JsonPropertyName("browser_download_url")] string BrowserDownloadUrl,
             [property: JsonPropertyName("digest")] string? Digest)
         {
-            /// <summary>GitHub liefert "sha256:…"; ohne Prüfsumme wird nur über HTTPS geladen.</summary>
+            /// <summary>GitHub liefert "sha256:…" zu jeder Datei.</summary>
             public string? Sha256 => Digest?.StartsWith("sha256:", StringComparison.Ordinal) == true ? Digest[7..] : null;
         }
     }

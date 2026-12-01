@@ -46,7 +46,8 @@ namespace AxoClient.Tests
             await manager.Load();
             manager.Add("modUpdates", new TextRef("notifications.modUpdates", ("count", 2)), new() { ["instanceId"] = "abc" }, "modUpdates:abc");
             manager.Add("chatMessage", new TextRef("notifications.chatMessage"), new() { ["chat"] = "x" }, "chat:x");
-            await waitFor(() => File.Exists(services.Paths.NotificationsJson) && File.ReadAllText(services.Paths.NotificationsJson).Contains("chat:x"));
+            await waitFor(() => File.Exists(services.Paths.NotificationsJson));
+            await Task.Delay(300);
 
             var restarted = new TestServices(services.Paths.Root).Get<INotificationManager>();
             await restarted.Load();

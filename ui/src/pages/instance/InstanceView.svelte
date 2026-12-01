@@ -79,6 +79,15 @@
     app.toast(t('backdrop.saved'), 'success');
   }
 
+  async function createShortcut() {
+    try {
+      await call('instances.shortcut', { id });
+      app.toast(t('instance.shortcutCreated'), 'success');
+    } catch (e) {
+      app.error(e);
+    }
+  }
+
   async function saveImage(banner: boolean, base64: string | null) {
     try {
       await call('instances.setImage', { id, banner, base64, fileRef: null });
@@ -190,6 +199,9 @@
         </div>
         <button class="hero-btn" aria-label={t('instance.share')} title={t('instance.share')} onclick={() => (app.dialog = { kind: 'share', data: { mode: 'instance', instanceId: id } })}>
           <Icon name="send" size={18} stroke={1.6} />
+        </button>
+        <button class="hero-btn" aria-label={t('instance.shortcut')} title={t('instance.shortcut')} onclick={createShortcut}>
+          <Icon name="external" size={18} stroke={1.6} />
         </button>
         <button class="hero-btn" aria-label={t('instance.openFolder')} title={t('instance.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instance', id })}>
           <Icon name="folder" size={18} stroke={1.6} />

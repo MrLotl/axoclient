@@ -54,8 +54,7 @@ namespace AxoClient.App
             appLog.Info($"AxoClient {provider.GetRequiredService<IAppInfo>().Version} startet");
             try
             {
-                // Der Windows-Autostart übergibt --minimized: nur im Infobereich starten
-                window.Run(arguments.Contains("--minimized", StringComparer.OrdinalIgnoreCase));
+                window.Run(arguments);
             }
             catch (Exception exception)
             {

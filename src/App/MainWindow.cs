@@ -1,6 +1,8 @@
 using System.Text.Json;
 using AxoClient.App.Bridge;
 using AxoClient.App.Overlay;
+using AxoClient.App.Shell;
+using AxoClient.App.Tray;
 using AxoClient.Common;
 using AxoClient.DataModel.Settings;
 using AxoClient.DataModel.Social;
@@ -25,6 +27,9 @@ namespace AxoClient.App
         private readonly UiServer _server;
         private readonly WindowChrome _windowChrome;
         private readonly TrayIcon _trayIcon;
+        private readonly TrayMenuBuilder _trayMenu;
+        private readonly JumpList _jumpList;
+        private readonly TaskbarProgress _taskbarProgress;
         private readonly PhotinoWindow _window;
         private readonly MessageRouter _router;
         private readonly EventForwarder _forwarder;
@@ -37,8 +42,12 @@ namespace AxoClient.App
         public MainWindow(AppHost host, SingleInstance single, IAppLog appLog, IJsonHelper jsonHelper, IExceptionHelper exceptionHelper,
             AppPaths paths, IEventHub events, ISettingsService settings, IGameLauncher games, INotificationManager notifications,
             IDiscordIntegration discord, ILocalServerManager localServers, UiServer server, WindowChrome windowChrome, GameWindow gameWindow,
-            ToastTexts toastTexts, TrayIcon trayIcon, PrivateOverlay privateOverlay, IEnumerable<BridgeHandler> handlers)
+            ToastTexts toastTexts, TrayIcon trayIcon, TrayMenuBuilder trayMenu, JumpList jumpList, TaskbarProgress taskbarProgress,
+            PrivateOverlay privateOverlay, IEnumerable<BridgeHandler> handlers)
         {
+            _trayMenu = trayMenu;
+            _jumpList = jumpList;
+            _taskbarProgress = taskbarProgress;
             _host = host;
             _single = single;
             _appLog = appLog;
@@ -91,7 +100,14 @@ namespace AxoClient.App
                 handler.Register(_router, this);
             }
 
-            single.Activated += _ => Invoke(BringToFront);
+            single.Activated += arguments =>
+            {
+                // Sprungliste oder Verknüpfung: nur starten, ohne das Fenster nach vorn zu holen
+                if (!launchFrom(arguments))
+                {
+                    Invoke(BringToFront);
+                }
+            };
             // Das Axo-Menü im Spiel holt den Launcher nach vorn (z. B. "Fehlende Mods installieren")
             events.Published += (type, _) =>
             {
@@ -136,9 +152,23 @@ namespace AxoClient.App
 
         public IntPtr Handle => _window.WindowHandle;
 
-        /// <param name="startHidden">Beim Windows-Autostart nur im Infobereich starten, ohne Fenster.</param>
-        public void Run(bool startHidden)
+        /// <summary><c>--launch &lt;Instanz&gt;</c> aus der Sprungliste oder einer Verknüpfung.</summary>
+        private bool launchFrom(string[] arguments)
         {
+            var index = Array.IndexOf(arguments, "--launch");
+            if (index < 0 || index + 1 >= arguments.Length || arguments[index + 1] is not { Length: > 0 and <= 64 } instanceId)
+            {
+                return false;
+            }
+
+            _trayMenu.Launch(instanceId);
+            return true;
+        }
+
+        /// <param name="arguments">Beim Windows-Autostart (<c>--minimized</c>) nur im Infobereich starten, ohne Fenster.</param>
+        public void Run(string[] arguments)
+        {
+            var startHidden = arguments.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
             _startHidden = startHidden;
             if (startHidden)
             {
@@ -154,10 +184,15 @@ namespace AxoClient.App
                 }
 
                 _router.Emit("app.ready", null);
+                launchFrom(arguments);
+                _jumpList.Start();
             }, TaskScheduler.Default);
+            _taskbarProgress.Start(Invoke, () => _window.WindowHandle);
             _server.Start();
             _window.Load(_server.BaseUri);
             _window.WaitForClose();
+            _taskbarProgress.Dispose();
+            _jumpList.Dispose();
             _trayIcon.Dispose();
             _forwarder.Dispose();
             _server.Dispose();

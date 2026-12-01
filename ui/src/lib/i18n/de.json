@@ -1260,7 +1260,10 @@
       "saved": "Gespeichert",
       "unsaved": "Ungespeicherte Änderungen",
       "exportStarted": "{file} wird erstellt – den Fortschritt siehst du unten rechts."
-    }
+    },
+    "shortcut": "Verknüpfung auf dem Desktop anlegen",
+    "shortcutCreated": "Verknüpfung liegt auf dem Desktop",
+    "shortcutFailed": "Windows konnte die Verknüpfung nicht anlegen."
   },
   "versions": {
     "loader": "Mod-Loader",
@@ -1651,7 +1654,12 @@
       "autoHint": "Lädt im Hintergrund und installiert beim nächsten Start",
       "channel": "Kanal",
       "channelHint": "Beta bekommt neue Funktionen früher, kann aber Fehler enthalten",
-      "stable": "Stabil"
+      "stable": "Stabil",
+      "previous": "Vorige Version {version}",
+      "previousHint": "Falls die neue Version Probleme macht",
+      "rollBack": "Zurückkehren",
+      "rollBackTitle": "Zurück zu Version {version}?",
+      "rollBackText": "AxoClient startet neu. Die jetzige Version wird dann nicht noch einmal automatisch installiert, erst die nächste."
     },
     "storage": {
       "scanning": "Berechne Größen …",

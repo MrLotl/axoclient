@@ -90,6 +90,11 @@ namespace AxoClient.App.Tray
             items.Add(new TrayMenuItem { Separator = true });
             items.Add(new TrayMenuItem { Text = "AxoClient öffnen", Icon = TrayIconKind.Window, Strong = true, Run = Open });
             items.Add(new TrayMenuItem { Text = "Beenden", Icon = TrayIconKind.Power, Danger = true, Run = Exit });
+            while (items[0].Separator)
+            {
+                items.RemoveAt(0);
+            }
+
             return items;
         }
 

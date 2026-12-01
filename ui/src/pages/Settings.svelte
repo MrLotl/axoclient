@@ -189,6 +189,24 @@
     }
   }
 
+  // ---- Vorige Launcher-Version ----
+  let previousVersion = $state<string | null>(null);
+  $effect(() => {
+    if (section === 'updates') call<{ previous: string | null }>('update.state').then((state) => (previousVersion = state.previous)).catch(() => {});
+  });
+
+  function rollBack() {
+    app.dialog = {
+      kind: 'confirm',
+      data: {
+        title: t('settings.updates.rollBackTitle', { version: previousVersion ?? '' }),
+        text: t('settings.updates.rollBackText'),
+        confirm: t('settings.updates.rollBack'),
+        onconfirm: () => call('update.rollBack').catch((e) => app.error(e))
+      }
+    };
+  }
+
   // ---- Blockierte Spieler ----
   let unblocking = $state<string[]>([]);
 
@@ -560,6 +578,12 @@
             <div class="text"><span class="name">{t('settings.updates.version', { version: app.version })}</span><span class="desc">{app.update ? t('settings.updates.available', { version: app.update.version }) : t('settings.updates.hint')}</span></div>
             <button class="btn btn-second sm" onclick={checkUpdate}><Icon name="refresh" size={13} />{t('settings.updates.check')}</button>
           </div>
+          {#if previousVersion}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.updates.previous', { version: previousVersion })}</span><span class="desc">{t('settings.updates.previousHint')}</span></div>
+              <button class="btn btn-second sm" onclick={rollBack}>{t('settings.updates.rollBack')}</button>
+            </div>
+          {/if}
           <div class="item">
             <div class="text"><span class="name">{t('updates.auto')}</span><span class="desc">{t('settings.updates.autoHint')}</span></div>
             <Toggle checked={s.updates.auto} label={t('updates.auto')} onchange={(v) => set((x) => (x.updates.auto = v))} />

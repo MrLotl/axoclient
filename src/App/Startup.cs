@@ -2,6 +2,7 @@ using AxoClient.Accounts;
 using AxoClient.Accounts.Contract;
 using AxoClient.App.Bridge;
 using AxoClient.App.Overlay;
+using AxoClient.App.Shell;
 using AxoClient.App.Tray;
 using AxoClient.Common;
 using AxoClient.Content;
@@ -275,6 +276,10 @@ namespace AxoClient.App
             services.AddSingleton<WindowChrome>();
             services.AddSingleton<GameWindow>();
             services.AddSingleton<ToastTexts>();
+            services.AddSingleton<ShortcutFactory>();
+            services.AddSingleton<InstanceShortcuts>();
+            services.AddSingleton<JumpList>();
+            services.AddSingleton<TaskbarProgress>();
             services.AddSingleton<TrayTheme>();
             services.AddSingleton<TrayIconPainter>();
             services.AddSingleton<PlayerHeads>();

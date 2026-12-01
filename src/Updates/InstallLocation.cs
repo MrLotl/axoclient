@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AxoClient.Updates.Contract;
 
 namespace AxoClient.Updates
@@ -53,6 +54,38 @@ namespace AxoClient.Updates
                 }
 
                 throw;
+            }
+        }
+
+        public string PreviousExePath => Path.Combine(Directory, "AxoClient.previous.exe");
+
+        public string? PreviousVersion
+        {
+            get
+            {
+                try
+                {
+                    return File.Exists(PreviousExePath) ? FileVersionInfo.GetVersionInfo(PreviousExePath).ProductVersion?.Split('+')[0] : null;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        public void KeepOldAsPrevious()
+        {
+            try
+            {
+                if (File.Exists(OldExePath))
+                {
+                    File.Move(OldExePath, PreviousExePath, overwrite: true);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Läuft noch (gerade ausgetauscht); beim nächsten Start
             }
         }
 

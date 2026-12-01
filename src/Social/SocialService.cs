@@ -38,6 +38,7 @@ namespace AxoClient.Social
         private readonly TimeSpan _backgroundInterval = TimeSpan.FromMinutes(2);
         private readonly SemaphoreSlim _wake = new(0, 1);
         private readonly SemaphoreSlim _syncLock = new(1, 1);
+        private readonly Dictionary<string, PresenceUpdate> _duringSync = [];
         private string? _account;
         private string? _renamed;
         private readonly HashSet<string> _onServerNotified = [];
@@ -181,18 +182,33 @@ namespace AxoClient.Social
         /// <summary>Statusänderung eines Freundes über den Push-Kanal, ohne neuen Abgleich.</summary>
         private void onPresence(PresenceUpdate update)
         {
-            var previous = _friends;
-            if (!previous.TryGetValue(update.Uuid, out var friend) || friend.Relation != Relation.Friends)
+            // Läuft gerade ein Abgleich, kann seine Antwort älter sein als diese Meldung: danach noch einmal anwenden
+            lock (_duringSync)
             {
-                return;
+                _duringSync[update.Uuid] = update;
             }
 
-            _friends = new Dictionary<string, Friend>(previous)
+            var previous = _friends;
+            if (apply(update))
+            {
+                detectLocalNotifications(previous);
+                publish(available: true);
+            }
+        }
+
+        private bool apply(PresenceUpdate update)
+        {
+            var friends = _friends;
+            if (!friends.TryGetValue(update.Uuid, out var friend) || friend.Relation != Relation.Friends)
+            {
+                return false;
+            }
+
+            _friends = new Dictionary<string, Friend>(friends)
             {
                 [update.Uuid] = friend with { State = update.State, Since = update.Since, Join = update.Join }
             };
-            detectLocalNotifications(previous);
-            publish(available: true);
+            return true;
         }
 
         /// <summary>Sofort synchronisieren (z. B. nach dem Senden einer Anfrage).</summary>
@@ -207,6 +223,11 @@ namespace AxoClient.Social
             try
             {
                 var account = _accounts.Active?.Uuid;
+                lock (_duringSync)
+                {
+                    _duringSync.Clear();
+                }
+
                 var sync = await _client.Send<SyncResponse>(HttpMethod.Post, "/sync", new { status = status() }, cancellationToken);
                 // Währenddessen das Konto gewechselt: die Antwort gehört nicht mehr hierher
                 if (sync == null || account != _accounts.Active?.Uuid)
@@ -217,6 +238,14 @@ namespace AxoClient.Social
                 Me = sync.Me;
                 var previous = _friends;
                 _friends = sync.Friends.ToDictionary(friend => friend.Uuid);
+                lock (_duringSync)
+                {
+                    foreach (var update in _duringSync.Values)
+                    {
+                        apply(update);
+                    }
+                }
+
                 Inbox = sync.Inbox;
                 _notifications.ApplyRemote(sync.Notifications);
                 foreach (var notification in _notifications.TakeUnprocessed(sync.Me.Uuid, sync.Notifications))
