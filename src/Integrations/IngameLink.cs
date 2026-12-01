@@ -481,7 +481,9 @@ namespace AxoClient.Integrations
             var key = inviteId ?? uuid ?? address;
 
             var pingTask = getPing(address);
-            var worldTask = world ? _live.PeekWorld(address, TimeSpan.FromSeconds(2.5), CancellationToken.None) : Task.FromResult<JsonElement?>(null);
+            var worldTask = world && uuid != null
+                ? _live.PeekWorld(address, uuid, TimeSpan.FromSeconds(2.5), CancellationToken.None)
+                : Task.FromResult<JsonElement?>(null);
             await Task.WhenAll(pingTask, worldTask);
             var ping = await pingTask;
             var hostWorldInfo = await worldTask;

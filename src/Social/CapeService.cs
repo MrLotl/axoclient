@@ -130,6 +130,22 @@ namespace AxoClient.Social
             await _capes.SetStatus(capeId, CapeStatus.Local, null, cancellationToken);
         }
 
+        public async Task Remove(string capeId, CancellationToken cancellationToken)
+        {
+            var view = (await _capes.List(cancellationToken)).FirstOrDefault(capeView => capeView.Id == capeId);
+            if (view != null && view.Status is CapeStatus.Approved or CapeStatus.Pending && _client.CanUse)
+            {
+                await _client.Send(HttpMethod.Delete, $"/capes/custom/{Uri.EscapeDataString(capeId)}", cancellationToken: cancellationToken);
+                if (_accounts.Active is { } account && account.Capes.Axo is { Source: AxoCapeSource.Custom } choice && choice.Id == capeId)
+                {
+                    await _accounts.UpdateEntry(account.Uuid, accountEntry => accountEntry.Capes.Axo = null);
+                    ActiveChanged?.Invoke(account.Uuid, null);
+                }
+            }
+
+            await _capes.Remove(capeId, cancellationToken);
+        }
+
         /// <summary>Ergebnis einer Freigabe aus einer Benachrichtigung übernehmen.</summary>
         public async Task ApplyReview(string localId, bool approved, string? reason, CancellationToken cancellationToken)
         {

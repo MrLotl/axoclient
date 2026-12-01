@@ -27,9 +27,9 @@ namespace AxoClient.Social.Contract
         Task SendWorld(object? worldInfo);
 
         /// <summary>
-        /// Schaut kurz in den Raum einer Adresse (ohne selbst etwas zu senden) und liefert die Welt-Infos des Gastgebers, falls
-        /// dort jemand eine offene Welt bekannt gemacht hat.
+        /// Schaut kurz in den Raum einer Adresse (ohne selbst etwas zu senden) und liefert die Welt-Infos des Gastgebers.
+        /// Nur <paramref name="host"/> (der Freund, dem man nachjoint) zählt: sonst könnte jeder im Raum falsche Mods vorschlagen.
         /// </summary>
-        Task<JsonElement?> PeekWorld(string address, TimeSpan wait, CancellationToken cancellationToken);
+        Task<JsonElement?> PeekWorld(string address, string host, TimeSpan wait, CancellationToken cancellationToken);
     }
 }

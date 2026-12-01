@@ -5,6 +5,7 @@ using AxoClient.Instances.Contract;
 using AxoClient.Launch.Contract;
 using AxoClient.Servers.Contract;
 using AxoClient.Settings.Contract;
+using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
@@ -20,6 +21,7 @@ namespace AxoClient.App.Bridge
         private readonly ILocalServerManager _localServers;
         private readonly IServerPing _serverPing;
         private readonly ILogRedactor _logRedactor;
+        private readonly ISharedInstanceManager _packs;
 
         public LaunchHandler(
             ISettingsService settings,
@@ -31,6 +33,7 @@ namespace AxoClient.App.Bridge
             ILocalServerManager localServers,
             IServerPing serverPing,
             ILogRedactor logRedactor,
+            ISharedInstanceManager packs,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -44,6 +47,7 @@ namespace AxoClient.App.Bridge
             _localServers = localServers;
             _serverPing = serverPing;
             _logRedactor = logRedactor;
+            _packs = packs;
         }
 
         public override void Register(MessageRouter router, MainWindow window)
@@ -58,8 +62,15 @@ namespace AxoClient.App.Bridge
                 }
 
                 await _settings.UpdateState(state => state.LastInstance = request.Id);
-                return StartJob(_games.Launch(request.Id, quickPlay));
+                return StartJob(launch(request.Id, quickPlay));
             });
+
+            // Geteilte Instanz: erst die Fassung des Hosts übernehmen
+            async Task launch(string instanceId, QuickPlay? quickPlay)
+            {
+                await _packs.EnsureCurrent(instanceId, CancellationToken.None);
+                await _games.Launch(instanceId, quickPlay);
+            }
 
             router.On<IdData>("instances.stop", async (request, _) =>
             {

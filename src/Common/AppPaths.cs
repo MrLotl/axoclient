@@ -24,6 +24,7 @@ namespace AxoClient.Common
         public string AccountsJson => combine("accounts.json");
         public string StateJson => combine("state.json");
         public string TokensFile => combine("tokens.dat");
+        public string NotificationsJson => combine("notifications.json");
 
         public string Instances => combine("instances");
         public string Servers => combine("servers");

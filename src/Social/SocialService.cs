@@ -6,6 +6,7 @@ using AxoClient.DataModel.Social;
 using AxoClient.Instances.Contract;
 using AxoClient.Launch.Contract;
 using AxoClient.Settings.Contract;
+using AxoClient.Skins.Contract;
 using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
@@ -27,7 +28,18 @@ namespace AxoClient.Social
         private readonly IAppLog _appLog;
         private readonly IServerPing _serverPing;
         private readonly IUuidHelper _uuidHelper;
-        private readonly TimeSpan _interval = TimeSpan.FromSeconds(45);
+        private readonly IPushChannel _push;
+        private readonly IAccountManager _accounts;
+        private readonly IMojangApi _mojang;
+
+        // Mit Push-Kanal kommt alles Neue von selbst; ohne wird nachgefragt, im Hintergrund seltener
+        private readonly TimeSpan _pushInterval = TimeSpan.FromMinutes(5);
+        private readonly TimeSpan _interval = TimeSpan.FromMinutes(1);
+        private readonly TimeSpan _backgroundInterval = TimeSpan.FromMinutes(2);
+        private readonly SemaphoreSlim _wake = new(0, 1);
+        private readonly SemaphoreSlim _syncLock = new(1, 1);
+        private string? _account;
+        private string? _renamed;
         private readonly HashSet<string> _onServerNotified = [];
         private Dictionary<string, Friend> _friends = new();
         private CancellationTokenSource? _loop;
@@ -36,10 +48,11 @@ namespace AxoClient.Social
         private string? _join;
         private string? _activeInstance;
 
-        private readonly HashSet<string> _seenRemote = [];
+        public event Func<ServiceNotification, Task>? RemoteNotification;
 
-        /// <summary>Jede Benachrichtigung vom Dienst einmal (z. B. Ergebnis einer Cape-Prüfung).</summary>
-        public event Action<ServiceNotification>? RemoteNotification;
+        public event Action<SyncResponse>? Synced;
+
+        public event Action? Reset;
 
         public SocialService(
             IOnlineClient client,
@@ -52,8 +65,18 @@ namespace AxoClient.Social
             ITextHelper textHelper,
             IAppLog appLog,
             IServerPing serverPing,
-            IUuidHelper uuidHelper)
+            IUuidHelper uuidHelper,
+            IPushChannel push,
+            IAccountManager accounts,
+            IMojangApi mojang)
         {
+            _push = push;
+            _accounts = accounts;
+            _mojang = mojang;
+            push.SyncRequested += wake;
+            push.PresenceChanged += onPresence;
+            // Verbindung neu oder weg: gleich melden, wie lange der Status gilt, und Verpasstes holen
+            push.ConnectionChanged += wake;
             _client = client;
             _notifications = notifications;
             _settings = settings;
@@ -75,18 +98,101 @@ namespace AxoClient.Social
         /// <summary>Zuletzt geladene Blockliste (leer, bis <see cref="LoadBlocked"/> lief).</summary>
         public IReadOnlyList<BlockedPlayer> Blocked { get; private set; } = [];
         public bool Available => _client.Available && _client.CanUse;
+        public bool Hidden => !_settings.Current.Social.ShowOnline;
 
         public void Start()
         {
             Stop();
+            // Anderes Konto: nichts vom vorigen stehen lassen
+            var account = _client.CanUse ? _accounts.Active?.Uuid : null;
+            if (account != _account)
+            {
+                _account = account;
+                _renamed = null;
+                forget();
+            }
+
             _loop = new CancellationTokenSource();
+            _push.Start();
             _ = loop(_loop.Token);
         }
 
         public void Stop()
         {
+            _push.Stop();
             _loop?.Cancel();
             _loop = null;
+        }
+
+        public async Task GoOffline(CancellationToken cancellationToken)
+        {
+            Stop();
+            if (!Available || Me == null)
+            {
+                return;
+            }
+
+            try
+            {
+                await _client.Send(HttpMethod.Put, "/status", new { state = "offline" }, cancellationToken);
+            }
+            catch (Exception exception) when (exception is AxoException or OperationCanceledException)
+            {
+                // Der Dienst merkt es auch am Ende der Push-Verbindung
+            }
+        }
+
+        public async Task SetHidden(bool hidden)
+        {
+            await _settings.Update(settings => settings.Social.ShowOnline = !hidden);
+            wake();
+        }
+
+        private void forget()
+        {
+            Me = null;
+            _friends = new();
+            Inbox = [];
+            Blocked = [];
+            _notifications.ClearRemote();
+            Reset?.Invoke();
+            publish(available: false);
+        }
+
+        private void publish(bool available) =>
+            _events.Publish("social.changed", new { friends = Friends, inbox = Inbox, me = Me, available, hidden = Hidden });
+
+        /// <summary>Den nächsten Abgleich vorziehen. Mehrere Anlässe kurz hintereinander ergeben einen.</summary>
+        private void wake()
+        {
+            try
+            {
+                if (_wake.CurrentCount == 0)
+                {
+                    _wake.Release();
+                }
+            }
+            catch (SemaphoreFullException)
+            {
+                // Gleichzeitig von woanders geweckt
+            }
+        }
+
+        /// <summary>Statusänderung eines Freundes über den Push-Kanal, ohne neuen Abgleich.</summary>
+        private void onPresence(PresenceUpdate update)
+        {
+            var previous = _friends;
+            if (!previous.TryGetValue(update.Uuid, out var friend) || friend.Relation != Relation.Friends)
+            {
+                return;
+            }
+
+            _friends = new Dictionary<string, Friend>(previous)
+            {
+                [update.Uuid] = friend with { State = update.State, Since = update.Since, Join = update.Join }
+            };
+            detectLocalNotifications(previous);
+            publish(available: true);
         }
 
         /// <summary>Sofort synchronisieren (z. B. nach dem Senden einer Anfrage).</summary>
@@ -97,24 +203,55 @@ namespace AxoClient.Social
                 return;
             }
 
-            var sync = await _client.Send<SyncResponse>(HttpMethod.Get, "/sync", cancellationToken: cancellationToken);
-            if (sync == null)
+            await _syncLock.WaitAsync(cancellationToken);
+            try
             {
-                return;
-            }
+                var account = _accounts.Active?.Uuid;
+                var sync = await _client.Send<SyncResponse>(HttpMethod.Post, "/sync", new { status = status() }, cancellationToken);
+                // Währenddessen das Konto gewechselt: die Antwort gehört nicht mehr hierher
+                if (sync == null || account != _accounts.Active?.Uuid)
+                {
+                    return;
+                }
 
-            Me = sync.Me;
-            var previous = _friends;
-            _friends = sync.Friends.ToDictionary(friend => friend.Uuid);
-            Inbox = sync.Inbox;
-            _notifications.ApplyRemote(sync.Notifications);
-            foreach (var notification in sync.Notifications.Where(notification => _seenRemote.Add(notification.Id)))
+                Me = sync.Me;
+                var previous = _friends;
+                _friends = sync.Friends.ToDictionary(friend => friend.Uuid);
+                Inbox = sync.Inbox;
+                _notifications.ApplyRemote(sync.Notifications);
+                foreach (var notification in _notifications.TakeUnprocessed(sync.Me.Uuid, sync.Notifications))
+                {
+                    await raise(notification);
+                }
+
+                detectLocalNotifications(previous);
+                Synced?.Invoke(sync);
+                publish(available: true);
+                refreshName(sync.Me);
+            }
+            finally
             {
-                RemoteNotification?.Invoke(notification);
+                _syncLock.Release();
             }
+        }
 
-            detectLocalNotifications(previous);
-            _events.Publish("social.changed", new { friends = Friends, inbox = Inbox, me = Me, available = true });
+        private async Task raise(ServiceNotification notification)
+        {
+            foreach (var handler in RemoteNotification?.GetInvocationList().Cast<Func<ServiceNotification, Task>>() ?? [])
+            {
+                await handler(notification);
+            }
+        }
+
+        /// <summary>Nach einer Umbenennung kennt der Dienst noch den alten Namen: einmal neu anmelden.</summary>
+        private void refreshName(Me me)
+        {
+            if (_accounts.Active is { } account && account.Name != me.Name && _renamed != account.Name)
+            {
+                _renamed = account.Name;
+                _client.ForgetToken();
+                wake();
+            }
         }
 
         private async Task loop(CancellationToken cancellationToken)
@@ -124,11 +261,10 @@ namespace AxoClient.Social
                 try
                 {
                     await SyncNow(cancellationToken);
-                    await heartbeat(cancellationToken);
                 }
-                catch (AxoException exception) when (exception.Code is "service.unavailable" or "service.notSignedIn")
+                catch (AxoException exception) when (exception.Code is "service.unavailable" or "service.notSignedIn" or "service.banned")
                 {
-                    _events.Publish("social.changed", new { friends = Array.Empty<Friend>(), inbox = Array.Empty<InboxItem>(), me = (Me?)null, available = false });
+                    _events.Publish("social.changed", new { friends = Array.Empty<Friend>(), inbox = Array.Empty<InboxItem>(), me = (Me?)null, available = false, hidden = Hidden });
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -136,7 +272,11 @@ namespace AxoClient.Social
                 }
                 try
                 {
-                    await Task.Delay(_interval, cancellationToken);
+                    if (await _wake.WaitAsync(nextInterval(), cancellationToken))
+                    {
+                        // Kurz sammeln: oft kommen mehrere Meldungen auf einmal
+                        await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -145,21 +285,29 @@ namespace AxoClient.Social
             }
         }
 
-        private async Task heartbeat(CancellationToken cancellationToken)
+        private TimeSpan nextInterval() =>
+            _push.Connected ? _pushInterval
+            : _state != PresenceState.Ingame && _notifications.IsInBackground() ? _backgroundInterval
+            : _interval;
+
+        /// <summary>Eigener Status für den Dienst. <c>ttl</c>: so viele Sekunden gilt er ohne neue Meldung.</summary>
+        private object status()
         {
             var social = _settings.Current.Social;
-            if (!social.ShowOnline)
-            {
-                await _client.Send(HttpMethod.Put, "/status", new { state = "offline", since = _since, join = (string?)null }, cancellationToken);
-                return;
-            }
-            await _client.Send(HttpMethod.Put, "/status", new
-            {
-                state = _state.ToString().ToLowerInvariant(),
-                since = _since,
-                join = social.AllowJoin && !_settings.Current.Integrations.StreamerMode ? _join : null
-            }, cancellationToken);
+            var ttl = _push.Connected ? (int)(_pushInterval * 2.6).TotalSeconds : 150;
+            return social.ShowOnline
+                ? new
+                {
+                    state = _state.ToString().ToLowerInvariant(),
+                    since = (long?)_since,
+                    join = social.AllowJoin && !_settings.Current.Integrations.StreamerMode ? _join : null,
+                    ttl
+                }
+                : new { state = "offline", since = (long?)null, join = (string?)null, ttl };
         }
+
+        private Task heartbeat(CancellationToken cancellationToken) =>
+            _client.Send(HttpMethod.Put, "/status", status(), cancellationToken);
 
         /// <summary>Wo man gerade spielt (Server-Adresse oder e4mc-Adresse der offenen Welt), damit Freunde nachjoinen können.</summary>
         public void SetJoinAddress(string? address)
@@ -200,7 +348,7 @@ namespace AxoClient.Social
                     await heartbeat(CancellationToken.None);
                 }
             }
-            catch (AxoException)
+            catch (Exception exception) when (exception is AxoException or OperationCanceledException)
             {
             }
         }
@@ -263,9 +411,26 @@ namespace AxoClient.Social
 
         public async Task SendRequest(string name, CancellationToken cancellationToken)
         {
-            await _client.Send(HttpMethod.Post, "/friends/requests", new { name = _textHelper.Clean(name, 16) }, cancellationToken);
+            var cleanName = _textHelper.Clean(name, 16);
+            // Namen löst Mojang auf: so landet die Anfrage auch nach Umbenennungen bei der richtigen Person
+            (string Uuid, string Name)? player = null;
+            try
+            {
+                player = await _mojang.LookUp(cleanName, cancellationToken);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or AxoException)
+            {
+                _appLog.Info($"Spielername nicht bei Mojang nachgeschlagen: {exception.Message}");
+            }
+
+            await _client.Send(HttpMethod.Post, "/friends/requests",
+                player is { } found ? new { uuid = _uuidHelper.RequireUuid(found.Uuid) } : (object)new { name = cleanName }, cancellationToken);
             await SyncNow(cancellationToken);
         }
+
+        public async Task<FriendProfile> Profile(string uuid, CancellationToken cancellationToken) =>
+            await _client.Send<FriendProfile>(HttpMethod.Get, $"/friends/{_uuidHelper.RequireUuid(uuid)}/profile", cancellationToken: cancellationToken)
+            ?? throw new AxoException("service.error");
 
         public async Task Accept(string uuid, CancellationToken cancellationToken)
         {
@@ -321,11 +486,10 @@ namespace AxoClient.Social
 
         public async Task DeleteAccount(CancellationToken cancellationToken)
         {
+            Stop();
             await _client.Send(HttpMethod.Delete, "/me", cancellationToken: cancellationToken);
-            _friends = new();
-            Inbox = [];
-            Blocked = [];
-            Me = null;
+            _client.ForgetToken();
+            forget();
         }
     }
 }

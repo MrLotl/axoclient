@@ -81,7 +81,7 @@ namespace AxoClient.App.Bridge
 
             router.On<IdData>("capes.remove", async (request, cancellationToken) =>
             {
-                await _capes.Remove(request.Id, cancellationToken);
+                await _capeService.Remove(request.Id, cancellationToken);
                 return await _capes.List(cancellationToken);
             });
 

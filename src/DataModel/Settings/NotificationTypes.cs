@@ -9,6 +9,11 @@ namespace AxoClient.DataModel.Settings
         public bool FriendOpenWorld { get; set; } = true;
         public bool Invite { get; set; } = true;
         public bool Inbox { get; set; } = true;
+        public bool ChatMessage { get; set; } = true;
+        public bool PartyInvite { get; set; } = true;
+        public bool PartyMove { get; set; } = true;
+        public bool PackInvite { get; set; } = true;
+        public bool PackUpdate { get; set; } = true;
         public bool ModUpdates { get; set; } = true;
         public bool ModpackUpdates { get; set; } = true;
         public bool CapeReview { get; set; } = true;
@@ -28,6 +33,11 @@ namespace AxoClient.DataModel.Settings
             "friendOpenWorld" => FriendOpenWorld,
             "invite" => Invite,
             "inbox" => Inbox,
+            "chatMessage" => ChatMessage,
+            "partyInvite" => PartyInvite,
+            "partyMove" => PartyMove,
+            "packInvite" => PackInvite,
+            "packUpdate" => PackUpdate,
             "modUpdates" => ModUpdates,
             "modpackUpdates" => ModpackUpdates,
             "capeReview" => CapeReview,

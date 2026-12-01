@@ -64,7 +64,7 @@ namespace AxoClient.App
             // Laufende Spiele zeigen das neue Axo-Cape sofort, ohne auf die nächste Abfrage beim Dienst zu warten
             capeService.ActiveChanged += (uuid, cape) => _ = bridge.Send(null, "cape", new { uuid, cape });
             // Ergebnis einer Cape-Prüfung (Benachrichtigung vom Dienst) in die eigene Cape-Liste übernehmen
-            social.RemoteNotification += notification => _ = applyCapeReview(notification);
+            social.RemoteNotification += applyCapeReview;
             // Emotes: Mod → Launcher → Dienst (Raum des Servers) → andere Launcher → deren Mod
             playActivity.JoinAddressChanged += address => live.SetServer(address);
             // Lokale Benachrichtigungen aus Core-Ereignissen
@@ -75,6 +75,7 @@ namespace AxoClient.App
         {
             await _settings.Load();
             await _accounts.Load();
+            await _notifications.Load();
             _discord.Start();
             _bridge.Start();
             _ingame.Start();
@@ -86,7 +87,11 @@ namespace AxoClient.App
 
         public async ValueTask DisposeAsync()
         {
-            _social.Stop();
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1.5)))
+            {
+                await _social.GoOffline(timeout.Token);
+            }
+
             _launcherUpdates.ApplyOnExitIfReady();
             _discord.Dispose();
             await _bridge.DisposeAsync();
@@ -183,11 +188,18 @@ namespace AxoClient.App
 
         private async Task watchDiskSpace()
         {
+            // Einmal warnen, wenn der Platz knapp wird, und danach höchstens einmal am Tag
+            DateTimeOffset? lastWarning = null;
             while (true)
             {
                 var free = _systemInfo.FreeDiskBytes(_paths.Root);
-                if (free < 5L * 1024 * 1024 * 1024)
+                if (free >= 5L * 1024 * 1024 * 1024)
                 {
+                    lastWarning = null;
+                }
+                else if (lastWarning == null || DateTimeOffset.Now - lastWarning > TimeSpan.FromHours(24))
+                {
+                    lastWarning = DateTimeOffset.Now;
                     _notifications.Add("lowDiskSpace", new TextRef("notifications.lowDiskSpace", ("freeGb", free / 1024 / 1024 / 1024)),
                         dedupeKey: "lowDisk");
                 }

@@ -212,8 +212,15 @@ namespace AxoClient.App
         {
             services.AddSingleton<INotificationManager, NotificationManager>();
             services.AddSingleton<IOnlineClient, OnlineClient>();
+            services.AddSingleton<IPushChannel, PushChannel>();
             services.AddSingleton<ISocialService, SocialService>();
+            services.AddSingleton<IInstanceRecipes, InstanceRecipes>();
             services.AddSingleton<IInboxManager, InboxManager>();
+            services.AddSingleton<IChatManager, ChatManager>();
+            services.AddSingleton<IPartyManager, PartyManager>();
+            services.AddSingleton<ISharedInstanceManager, SharedInstanceManager>();
+            services.AddSingleton<IDeviceManager, DeviceManager>();
+            services.AddSingleton<IModerationService, ModerationService>();
         }
 
         private void addSkins(IServiceCollection services)
@@ -284,6 +291,7 @@ namespace AxoClient.App
             services.AddSingleton<BridgeHandler, SkinHandler>();
             services.AddSingleton<BridgeHandler, EmoteHandler>();
             services.AddSingleton<BridgeHandler, SocialHandler>();
+            services.AddSingleton<BridgeHandler, CommunityHandler>();
             services.AddSingleton<BridgeHandler, SettingsHandler>();
             services.AddSingleton<BridgeHandler, ImportHandler>();
         }

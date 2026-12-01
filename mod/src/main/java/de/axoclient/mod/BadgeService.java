@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class BadgeService {
 	/** So schnell erscheint ein geänderter Umhang bei anderen Spielern (der Dienst wird nur gebündelt gefragt). */
-	private static final long CACHE_MILLIS = TimeUnit.SECONDS.toMillis(15);
+	private static final long CACHE_MILLIS = TimeUnit.MINUTES.toMillis(3);
 	/** Die Mod selbst legt hier ab, wenn der Spieler seinen Umhang im Spiel ändert – dann gilt das sofort. */
 	private static final String LOCAL_CAPE_FILE = "axoclient-cape.txt";
 	private static final long ERROR_RETRY_MILLIS = TimeUnit.MINUTES.toMillis(1);

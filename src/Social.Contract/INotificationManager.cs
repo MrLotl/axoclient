@@ -13,6 +13,9 @@ namespace AxoClient.Social.Contract
         /// <summary>Windows-Benachrichtigung anzeigen (von der App gesetzt).</summary>
         Action<NotificationItem>? ShowToast { get; set; }
 
+        /// <summary>Gespeicherte Einträge laden (einmal beim Start).</summary>
+        Task Load(CancellationToken cancellationToken = default);
+
         IReadOnlyList<NotificationItem> All { get; }
 
         int UnreadCount { get; }
@@ -22,6 +25,17 @@ namespace AxoClient.Social.Contract
 
         /// <summary>Neue Liste vom Service übernehmen; neue Einträge melden.</summary>
         void ApplyRemote(IEnumerable<ServiceNotification> remote);
+
+        /// <summary>
+        /// Welche dieser Benachrichtigungen noch nie verarbeitet wurden, die älteste zuerst; sie gelten danach als verarbeitet.
+        /// </summary>
+        IReadOnlyList<ServiceNotification> TakeUnprocessed(string account, IReadOnlyCollection<ServiceNotification> remote);
+
+        /// <summary>Einträge mit diesem Anfang der ID entfernen (z. B. gelesene Nachrichten).</summary>
+        void RemoveByPrefix(string prefix);
+
+        /// <summary>Fremde Einträge beim Kontowechsel vergessen.</summary>
+        void ClearRemote();
 
         void MarkAllRead();
 

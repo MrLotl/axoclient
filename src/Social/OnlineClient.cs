@@ -69,9 +69,14 @@ namespace AxoClient.Social
         /// <summary>Hat der Server ein Launcher-Update erzwungen (<c>update_required</c>)?</summary>
         public bool UpdateRequired { get; private set; }
 
+        /// <summary>Der Dienst hat dieses Konto gesperrt; bis zum Neustart oder Kontowechsel keine weiteren Versuche.</summary>
+        public bool Banned => _bannedAccount != null && _bannedAccount == _accounts.Active?.Uuid;
+
+        private string? _bannedAccount;
+
         private string tokenKey(string uuid) => "service:" + uuid.Replace("-", "");
 
-        public bool CanUse => _accounts.Active is { Type: AccountType.Microsoft };
+        public bool CanUse => _accounts.Active is { Type: AccountType.Microsoft } && !Banned;
 
         public async Task<T?> Send<T>(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default)
         {
@@ -88,9 +93,9 @@ namespace AxoClient.Social
         public async Task<HttpResponseMessage> SendRaw(HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken,
             bool allowAnonymous = false)
         {
-            if (!allowAnonymous && !CanUse)
+            if (!allowAnonymous)
             {
-                throw new AxoException("service.notSignedIn");
+                requireUsable();
             }
 
             for (var attempt = 0; ; attempt++)
@@ -161,6 +166,10 @@ namespace AxoClient.Social
             }
             catch (JsonException)
             {
+            }
+            if (code == "service.banned")
+            {
+                _bannedAccount = _accounts.Active?.Uuid;
             }
             if (code == "service.update_required")
             {
@@ -239,12 +248,21 @@ namespace AxoClient.Social
         /// <summary>Geräte-Token des aktiven Kontos (meldet bei Bedarf neu an), z. B. für den Echtzeit-Kanal.</summary>
         public async Task<string> Token(CancellationToken cancellationToken)
         {
+            requireUsable();
+            return _tokens.GetString(tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
+        }
+
+        private void requireUsable()
+        {
+            if (Banned)
+            {
+                throw new AxoException("service.banned");
+            }
+
             if (!CanUse)
             {
                 throw new AxoException("service.notSignedIn");
             }
-
-            return _tokens.GetString(tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
         }
 
         /// <summary>Token verwerfen (vom Service abgelehnt); die nächste Anfrage meldet still neu an.</summary>
@@ -259,20 +277,20 @@ namespace AxoClient.Social
         /// <summary>Dieses Gerät abmelden (Token beim Service widerrufen und lokal löschen).</summary>
         public async Task SignOutDevice(string uuid, CancellationToken cancellationToken)
         {
-            if (_tokens.GetString(tokenKey(uuid)) == null)
+            if (_tokens.GetString(tokenKey(uuid)) is not { } token)
             {
                 return;
             }
 
             try
             {
-                if (_accounts.Active?.Uuid == uuid)
-                {
-                    await Send(HttpMethod.Delete, "/auth/token", cancellationToken: cancellationToken);
-                }
+                // Mit dem Token des Kontos selbst: so wird auch ein gerade nicht aktives Konto beim Dienst abgemeldet
+                using var _ = await _api.Send(() => new HttpRequestMessage(HttpMethod.Delete, BaseUrl + "/auth/token"), cancellationToken,
+                    request => request.Headers.Authorization = _api.Bearer(token));
             }
-            catch (AxoException)
+            catch (Exception exception) when (exception is HttpRequestException or AxoException)
             {
+                // Dienst nicht erreichbar: das Token läuft von selbst ab
             }
             _tokens.Remove(tokenKey(uuid));
         }

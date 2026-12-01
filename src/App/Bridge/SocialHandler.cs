@@ -29,11 +29,11 @@ namespace AxoClient.App.Bridge
         {
             ISocialService social = _social;
 
-            router.On("social.state", () => new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available });
+            router.On("social.state", () => new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available, hidden = social.Hidden });
             router.On("social.sync", async cancellationToken =>
             {
                 await social.SyncNow(cancellationToken);
-                return new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available };
+                return new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available, hidden = social.Hidden };
             });
             router.On<NameData>("social.request", async (request, cancellationToken) =>
             {

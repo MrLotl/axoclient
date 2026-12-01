@@ -69,6 +69,7 @@ namespace AxoClient.App.Bridge
             {
                 await _online.SignOutDevice(request.Uuid, cancellationToken);
                 await _accounts.Remove(request.Uuid, cancellationToken);
+                _social.Start();
                 return _accounts.Views();
             });
         }

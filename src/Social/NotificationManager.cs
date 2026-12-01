@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AxoClient.Common;
 using AxoClient.DataModel.Social;
 using AxoClient.Settings.Contract;
@@ -17,11 +18,104 @@ namespace AxoClient.Social
         private readonly Lock _lock = new();
         private List<NotificationItem> _remote = [];
         private readonly HashSet<string> _known = [];
+        private readonly JsonStore<NotificationDocument> _store;
+        private readonly IAppLog _appLog;
+        private Dictionary<string, long> _processed = [];
 
-        public NotificationManager(ISettingsService settings, IEventHub events)
+        public NotificationManager(ISettingsService settings, IEventHub events, AppPaths paths, IJsonStoreFactory jsonStoreFactory, IAppLog appLog)
         {
             _settings = settings;
             _events = events;
+            _appLog = appLog;
+            _store = jsonStoreFactory.Create<NotificationDocument>(paths.Fs, paths.NotificationsJson);
+        }
+
+        public async Task Load(CancellationToken cancellationToken = default)
+        {
+            var document = await _store.Load(cancellationToken);
+            lock (_lock)
+            {
+                var oldest = DateTimeOffset.Now.AddDays(-30);
+                var known = _local.Select(item => item.Id).ToHashSet();
+                _local.InsertRange(0, document.Local.Where(item => item.Created > oldest && !known.Contains(item.Id)).Select(item => item with { Data = plain(item.Data) }));
+                foreach (var (account, number) in document.Processed)
+                {
+                    _processed[account] = Math.Max(number, _processed.GetValueOrDefault(account));
+                }
+            }
+            _events.Publish("notifications.changed", new { unread = UnreadCount });
+        }
+
+        /// <summary>Aus der Datei kommen Werte als JSON-Elemente; Texte wieder als Texte.</summary>
+        private Dictionary<string, object?>? plain(Dictionary<string, object?>? data) =>
+            data?.ToDictionary(entry => entry.Key, entry => entry.Value is JsonElement { ValueKind: JsonValueKind.String } element ? element.GetString() : entry.Value);
+
+        private void save() => _ = saveNow();
+
+        private async Task saveNow()
+        {
+            NotificationDocument document;
+            lock (_lock)
+            {
+                document = new NotificationDocument { Local = [.. _local], Processed = new Dictionary<string, long>(_processed) };
+            }
+
+            try
+            {
+                await _store.Save(document);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _appLog.Warn("Benachrichtigungen speichern", exception);
+            }
+        }
+
+        public IReadOnlyList<ServiceNotification> TakeUnprocessed(string account, IReadOnlyCollection<ServiceNotification> remote)
+        {
+            var numbered = remote.Select(notification => (Number: long.TryParse(notification.Id, out var number) ? number : 0, Notification: notification))
+                .Where(item => item.Number > 0).OrderBy(item => item.Number).ToList();
+            List<ServiceNotification> fresh;
+            lock (_lock)
+            {
+                // Beim allerersten Mal (Umstieg von einer älteren Version) zählt nur, was noch ungelesen ist
+                fresh = _processed.TryGetValue(account, out var last)
+                    ? numbered.Where(item => item.Number > last).Select(item => item.Notification).ToList()
+                    : numbered.Where(item => !item.Notification.Read).Select(item => item.Notification).ToList();
+                var highest = numbered.Count > 0 ? numbered[^1].Number : 0;
+                if (_processed.ContainsKey(account) && highest <= last)
+                {
+                    return fresh;
+                }
+
+                _processed[account] = Math.Max(highest, last);
+            }
+            save();
+            return fresh;
+        }
+
+        public void RemoveByPrefix(string prefix)
+        {
+            int removed;
+            lock (_lock)
+            {
+                removed = _local.RemoveAll(notification => notification.Id.StartsWith(prefix, StringComparison.Ordinal));
+            }
+
+            if (removed > 0)
+            {
+                save();
+                _events.Publish("notifications.changed", new { unread = UnreadCount });
+            }
+        }
+
+        public void ClearRemote()
+        {
+            lock (_lock)
+            {
+                _remote = [];
+            }
+
+            _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
         /// <summary>Wird von der App gesetzt: Ist der Launcher minimiert/ausgeblendet? Läuft Minecraft?</summary>
@@ -72,6 +166,7 @@ namespace AxoClient.Social
                         _local.RemoveAt(0);
                     }
                 }
+                save();
                 publish(item);
             }
 
@@ -126,6 +221,7 @@ namespace AxoClient.Social
 
                 _remote = _remote.Select(notification => notification with { Read = true }).ToList();
             }
+            save();
             _events.Publish("notifications.changed", new { unread = 0 });
         }
 
@@ -137,6 +233,8 @@ namespace AxoClient.Social
                 _local.RemoveAll(notification => notification.Data?.GetValueOrDefault("instanceId") is string id && id == instanceId);
             }
 
+            save();
+
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
@@ -147,6 +245,7 @@ namespace AxoClient.Social
                 _local.RemoveAll(notification => notification.Id == id);
                 _remote.RemoveAll(notification => notification.Id == id);
             }
+            save();
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 

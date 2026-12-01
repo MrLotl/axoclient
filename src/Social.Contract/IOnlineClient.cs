@@ -28,6 +28,9 @@ namespace AxoClient.Social.Contract
         /// <summary>Token verwerfen (vom Service abgelehnt); die nächste Anfrage meldet still neu an.</summary>
         void ForgetToken();
 
+        /// <summary>Gerade kein Versuch möglich, z. B. weil der Dienst das Konto gesperrt hat.</summary>
+        bool Banned { get; }
+
         /// <summary>Dieses Gerät abmelden (Token beim Service widerrufen und lokal löschen).</summary>
         Task SignOutDevice(string uuid, CancellationToken cancellationToken);
     }

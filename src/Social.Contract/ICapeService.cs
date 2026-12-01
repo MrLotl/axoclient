@@ -21,6 +21,9 @@ namespace AxoClient.Social.Contract
 
         Task Withdraw(string capeId, CancellationToken cancellationToken);
 
+        /// <summary>Eigenes Cape löschen, auch beim Dienst (sonst zählt es dort weiter zur Höchstzahl).</summary>
+        Task Remove(string capeId, CancellationToken cancellationToken);
+
         /// <summary>Ergebnis einer Freigabe aus einer Benachrichtigung übernehmen.</summary>
         Task ApplyReview(string localId, bool approved, string? reason, CancellationToken cancellationToken);
 

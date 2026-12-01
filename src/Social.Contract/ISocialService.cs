@@ -5,8 +5,20 @@ namespace AxoClient.Social.Contract
 {
     public interface ISocialService : IGameLaunchHook
     {
-        /// <summary>Jede Benachrichtigung vom Dienst einmal (z. B. Ergebnis einer Cape-Prüfung).</summary>
-        event Action<ServiceNotification>? RemoteNotification;
+        /// <summary>
+        /// Jede Benachrichtigung vom Dienst genau einmal (auch über Neustarts hinweg), die älteste zuerst
+        /// (z. B. Ergebnis einer Cape-Prüfung).
+        /// </summary>
+        event Func<ServiceNotification, Task>? RemoteNotification;
+
+        /// <summary>Nach jedem Abgleich: die ganze Antwort (Gruppe, Ungelesenes, geteilte Instanzen).</summary>
+        event Action<SyncResponse>? Synced;
+
+        /// <summary>Anderes oder kein Konto: alles vom vorigen Konto vergessen.</summary>
+        event Action? Reset;
+
+        /// <summary>Für andere gerade unsichtbar?</summary>
+        bool Hidden { get; }
 
         Me? Me { get; }
 
@@ -22,6 +34,15 @@ namespace AxoClient.Social.Contract
         void Start();
 
         void Stop();
+
+        /// <summary>Beim Beenden: Freunden sofort "offline" zeigen.</summary>
+        Task GoOffline(CancellationToken cancellationToken);
+
+        /// <summary>Sichtbar oder unsichtbar, samt Einstellung.</summary>
+        Task SetHidden(bool hidden);
+
+        /// <summary>Befreundet seit und gemeinsame Spielzeit.</summary>
+        Task<FriendProfile> Profile(string uuid, CancellationToken cancellationToken);
 
         /// <summary>Sofort synchronisieren (z. B. nach dem Senden einer Anfrage).</summary>
         Task SyncNow(CancellationToken cancellationToken = default);
