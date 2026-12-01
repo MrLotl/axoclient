@@ -72,6 +72,9 @@
     microsoft: { d: '<path d="M2 2h5.5v5.5H2zM8.5 2H14v5.5H8.5zM2 8.5h5.5V14H2zM8.5 8.5H14V14H8.5z"/>', fill: true },
     heart: { d: '<path d="M8 13.5S2.5 10.3 2.5 6.4A2.9 2.9 0 0 1 8 4.8a2.9 2.9 0 0 1 5.5 1.6C13.5 10.3 8 13.5 8 13.5z"/>' },
     stats: { d: '<path d="M2.5 13.5h11"/><path d="M4.5 11V8M8 11V4.5M11.5 11V7"/>' },
+    chat: { d: '<path d="M3.5 2.5h9a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H6.5L3 13.8V11a.6.6 0 0 1-.5-.6V3.5a1 1 0 0 1 1-1z"/>' },
+    party: { d: '<circle cx="5.5" cy="5.2" r="2.2"/><path d="M1.5 13c0-2.3 1.8-3.7 4-3.7s4 1.4 4 3.7"/><path d="M10 3.2a2.2 2.2 0 0 1 0 4.1"/><path d="M11.5 9.6c1.8.4 3 1.6 3 3.4"/>' },
+    flag: { d: '<path d="M4 14.5V2"/><path d="M4 2.8c3-1.6 5 1.6 8.5 0v6c-3.5 1.6-5.5-1.6-8.5 0"/>' },
     terminal: { d: '<path d="M3 5l3 3-3 3"/><path d="M7.5 11.5H13"/>' }
   };
   export type IconName = keyof typeof paths;

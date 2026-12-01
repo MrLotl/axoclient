@@ -9,6 +9,8 @@
   import Segmented from '../lib/components/Segmented.svelte';
   import MemorySlider from '../lib/components/MemorySlider.svelte';
   import Head from '../lib/components/Head.svelte';
+  import DevicesCard from '../lib/components/DevicesCard.svelte';
+  import AdminPanel from '../lib/components/AdminPanel.svelte';
   import NotificationTypeTable from '../lib/components/NotificationTypeTable.svelte';
   import { ago, bytes } from '../lib/util/format';
   import { copyText } from '../lib/util/clipboard';
@@ -38,7 +40,8 @@
     { id: 'integrations', icon: 'puzzle', label: 'settings.sections.integrations' },
     { id: 'updates', icon: 'download', label: 'settings.sections.updates' },
     { id: 'storage', icon: 'folder', label: 'settings.sections.storage' },
-    { id: 'diagnostics', icon: 'wrench', label: 'settings.sections.diagnostics' }
+    { id: 'diagnostics', icon: 'wrench', label: 'settings.sections.diagnostics' },
+    ...(app.social.me && app.social.me.role !== 'user' ? [{ id: 'admin', icon: 'lock', label: 'settings.sections.admin' }] : [])
   ];
 
   function set(change: (x: LauncherSettings) => void) {
@@ -510,6 +513,9 @@
           {/if}
         </div>
         <p class="desc blocked-hint">{t('settings.privacy.blockedHint')}</p>
+        <h3>{t('settings.devices.title')}</h3>
+        <DevicesCard />
+        <p class="desc blocked-hint">{t('settings.devices.hint')}</p>
         <h3>{t('settings.privacy.service')}</h3>
         <div class="card">
           <p class="desc" style="line-height: 1.55">{t('settings.privacy.serviceText')}</p>
@@ -518,6 +524,9 @@
             <button class="btn btn-danger sm" style="background: var(--red-soft)" onclick={deleteOnline}>{t('settings.privacy.deleteConfirm')}</button>
           </div>
         </div>
+      {:else if section === 'admin'}
+        <h2>{t('settings.sections.admin')}</h2>
+        <AdminPanel />
       {:else if section === 'integrations'}
         <h2>{t('settings.sections.integrations')}</h2>
         <div class="card">

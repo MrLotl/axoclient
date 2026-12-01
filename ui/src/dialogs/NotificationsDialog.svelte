@@ -36,6 +36,11 @@
     friendOpenWorld: 'world',
     invite: 'send',
     inbox: 'send',
+    chatMessage: 'chat',
+    partyInvite: 'party',
+    partyMove: 'party',
+    packInvite: 'instances',
+    packUpdate: 'refresh',
     modUpdates: 'download',
     modpackUpdates: 'download',
     capeReview: 'cape',
@@ -73,6 +78,16 @@
     try {
       await call('inbox.discard', { id: item.id });
       await app.refreshSocial();
+    } catch (e) {
+      app.error(e);
+    }
+  }
+
+  async function partyAction(type: string, n: NotificationItem) {
+    try {
+      await call(type, { id: n.data?.['party'] });
+      await call('notifications.remove', { id: n.id });
+      if (type === 'party.join') app.dialog = { kind: 'party' };
     } catch (e) {
       app.error(e);
     }
@@ -194,6 +209,20 @@
         {/if}
         <div class="main">
           <button class="title-btn" onclick={() => app.openNotification(n)}>{tr(n.text)}</button>
+          {#if n.type === 'partyInvite'}
+            <div class="row">
+              <button class="btn btn-second sm" onclick={() => partyAction('party.join', n)}>{t('common.join')}</button>
+              <button class="btn btn-flat sm" onclick={() => partyAction('party.decline', n)}>{t('friends.declineShort')}</button>
+            </div>
+          {:else if n.type === 'partyMove' && typeof n.data?.['address'] === 'string'}
+            <div class="row">
+              <button class="btn btn-second sm" onclick={() => { onclose(); app.joinAddress(n.data!['address'] as string); }}><Icon name="play" size={13} />{t('common.join')}</button>
+            </div>
+          {:else if n.type === 'packInvite'}
+            <div class="row">
+              <button class="btn btn-second sm" onclick={() => (app.dialog = { kind: 'packs' })}>{t('packs.view')}</button>
+            </div>
+          {/if}
           {#if n.type === 'friendRequest'}
             <div class="row">
               <button class="btn btn-second sm" onclick={() => friendAction('social.accept', n)}>{t('friends.acceptShort')}</button>

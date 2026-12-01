@@ -131,6 +131,8 @@
   });
 
   const s = $derived(details?.summary);
+  // Geteilte Instanz (als Host oder Abonnent)
+  const shared = $derived(app.packs.find((p) => p.instanceId === id));
 </script>
 
 <div class="page">
@@ -158,6 +160,11 @@
             {#if s.modCount > 0}<span class="glass">{t('instances.mods', { count: s.modCount })}</span>{/if}
             {#if details.instance.origin.type === 'modpack' && details.instance.origin.versionName}
               <span class="glass">{t('instance.modpackVersion', { version: details.instance.origin.versionName })}</span>
+            {/if}
+            {#if shared}
+              <button class="glass shared" onclick={() => (app.dialog = { kind: 'packs' })} title={t('packs.title')}>
+                <Icon name="refresh" size={11} />{shared.pack.role === 'owner' ? t('packs.chipOwner', { revision: shared.pack.revision }) : t('packs.chipFrom', { name: shared.pack.owner.name, revision: shared.installed })}
+              </button>
             {/if}
             {#if details.instance.modLock?.level && details.instance.modLock.level !== 'off'}
               <span class="glass lock" title={t(`modLock.levels.${details.instance.modLock.level}.text`)}>
@@ -301,6 +308,16 @@
   .chips {
     display: flex;
     gap: 8px;
+  }
+  .glass.shared {
+    border: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+  .glass.shared:hover {
+    background: rgba(10, 11, 13, 0.8);
   }
   .glass.lock {
     display: flex;

@@ -9,7 +9,10 @@ import type {
   LaunchPrompt,
   LauncherSettings,
   NotificationItem,
+  Party,
+  SharedPackView,
   SocialState,
+  UnreadChats,
   BlockedPlayer,
   TextRef,
   UiState,
@@ -57,6 +60,12 @@ class AppState {
   unread = $state(0);
   notifications = $state<NotificationItem[]>([]);
   social = $state<SocialState>({ friends: [], inbox: [], me: null, available: false });
+  party = $state<Party | null>(null);
+  unreadChats = $state<UnreadChats>({ friends: {}, party: 0 });
+  /** Geteilte Instanzen (eigene, abonnierte und Einladungen) */
+  packs = $state<SharedPackView[]>([]);
+  /** Offener Chat: UUID eines Freundes, 'party' oder '' für die Übersicht; null = zu. */
+  chat = $state<string | null>(null);
   /** Eigene Blockliste; null, solange sie nicht geladen wurde. */
   blocked = $state<BlockedPlayer[] | null>(null);
   update = $state<UpdateView | null>(null);
@@ -92,6 +101,10 @@ class AppState {
     return Object.values(this.jobs).filter((j) => j.state === 'running');
   }
 
+  get unreadMessages(): number {
+    return Object.values(this.unreadChats.friends).reduce((sum, count) => sum + count, 0) + this.unreadChats.party;
+  }
+
   jobFor(kind: string, subject?: string | null): JobInfo | undefined {
     return Object.values(this.jobs).find((j) => j.kind === kind && (subject === undefined || j.subject === subject) && j.state === 'running');
   }
@@ -120,9 +133,15 @@ class AppState {
     await this.refreshInstances();
     this.refreshSocial();
     this.refreshNotifications();
+    this.refreshCommunity();
   }
 
   private subscribe() {
+    on<UnreadChats>('chat.unread', (u) => (this.unreadChats = u));
+    on<Party | null>('party.changed', (p) => (this.party = p));
+    on('packs.changed', () => this.refreshPacks());
+    // Aus dem Menü im Infobereich oder einer Benachrichtigung: zu einer Stelle springen
+    on<{ target: string; id: string | null }>('app.navigate', (d) => this.openTarget(d.target, d.id));
     // Maximiert/wiederhergestellt auch über Doppelklick oder Aero Snap
     on<{ maximized: boolean }>('window.state', (s) => (this.maximized = s.maximized));
     on<JobInfo>('job.changed', (job) => {
@@ -183,6 +202,42 @@ class AppState {
     }
   }
 
+  async refreshCommunity() {
+    try {
+      this.party = await call<Party | null>('party.state');
+      this.unreadChats = await call<UnreadChats>('chat.unread');
+    } catch {
+      /* Online-Service optional */
+    }
+    this.refreshPacks();
+  }
+
+  async refreshPacks() {
+    try {
+      this.packs = await call<SharedPackView[]>('packs.list');
+    } catch {
+      /* Online-Service optional */
+    }
+  }
+
+  openTarget(target: string, id: string | null) {
+    this.paletteOpen = false;
+    if (target === 'chat') {
+      this.dialog = null;
+      this.chat = id ?? '';
+    } else if (target === 'notifications' || target === 'update' || target === 'packs' || target === 'party') this.dialog = { kind: target };
+    else if (target === 'instance' && id) {
+      this.dialog = null;
+      this.navigate({ page: 'instance', id });
+    } else if (target === 'servers') {
+      this.dialog = null;
+      this.navigate({ page: 'localServers' });
+    } else if (target === 'friends') {
+      this.dialog = null;
+      this.navigate({ page: 'home' });
+    }
+  }
+
   async refreshBlocked() {
     try {
       this.blocked = await call<BlockedPlayer[]>('social.blocked');
@@ -212,6 +267,12 @@ class AppState {
       }
       this.dialog = null;
       this.navigate({ page: 'instance', id: instanceId, tab: n.type === 'modUpdates' ? 'mods' : 'overview' });
+    } else if (n.type === 'chatMessage') {
+      this.openTarget('chat', (n.data?.['chat'] as string) ?? null);
+    } else if (n.type === 'packInvite' || n.type === 'packUpdate') {
+      this.openTarget('packs', null);
+    } else if (n.type === 'partyInvite') {
+      this.openTarget('notifications', null);
     } else if (n.type === 'launcherUpdate') {
       this.dialog = { kind: 'update' };
     } else if (n.type === 'authExpired') {

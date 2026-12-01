@@ -13,6 +13,9 @@
   import ShareDialog from './ShareDialog.svelte';
   import ImportDialog from './ImportDialog.svelte';
   import MissingModsDialog from './MissingModsDialog.svelte';
+  import PartyDialog from './PartyDialog.svelte';
+  import PacksDialog from './PacksDialog.svelte';
+  import ReportDialog from './ReportDialog.svelte';
 
   const close = () => (app.dialog = null);
 </script>
@@ -25,6 +28,12 @@
   <NotificationsDialog onclose={close} />
 {:else if app.dialog?.kind === 'friendProfile'}
   <FriendProfileDialog uuid={app.dialog.data} onclose={close} />
+{:else if app.dialog?.kind === 'party'}
+  <PartyDialog onclose={close} />
+{:else if app.dialog?.kind === 'packs'}
+  <PacksDialog onclose={close} />
+{:else if app.dialog?.kind === 'report'}
+  <ReportDialog {...app.dialog.data} onclose={close} />
 {:else if app.dialog?.kind === 'update'}
   <UpdateDialog onclose={close} />
 {:else if app.dialog?.kind === 'confirm'}

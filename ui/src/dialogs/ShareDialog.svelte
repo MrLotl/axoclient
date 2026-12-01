@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import Segmented from '../lib/components/Segmented.svelte';
+  import type { SharedPackView } from '../lib/types';
   import Dialog from '../lib/components/Dialog.svelte';
   import FriendPicker from '../lib/components/FriendPicker.svelte';
   import Checkbox from '../lib/components/Checkbox.svelte';
@@ -16,6 +19,7 @@
     mod = null,
     server = null,
     preselect = [],
+    permanent = false,
     onclose
   }: {
     mode: 'instance' | 'mod' | 'server' | 'invite';
@@ -23,8 +27,14 @@
     mod?: { title: string; type: string; source: string; projectId: string; versionId: string } | null;
     server?: { name: string; address: string } | null;
     preselect?: string[];
+    /** Instanz dauerhaft teilen: Freunde abonnieren sie und bekommen jede neue Fassung */
+    permanent?: boolean;
     onclose: () => void;
   } = $props();
+
+  let how = $state(untrack(() => (permanent ? 'subscribe' : 'once')));
+  const shared = $derived(app.packs.find((p) => p.instanceId === instanceId));
+  const canSubscribe = $derived(!shared || shared.pack.role === 'owner');
 
   let selected = $state<string[]>([...preselect]);
   let includeServers = $state(true);
@@ -45,7 +55,14 @@
     if (selected.length === 0) return;
     busy = true;
     try {
-      if (mode === 'instance') await call('inbox.sendInstance', { instanceId, recipients: selected, servers: includeServers, options: includeOptions, modLock: includeModLock });
+      if (mode === 'instance' && how === 'subscribe') {
+        let pack = app.packs.find((p) => p.instanceId === instanceId && p.pack.role === 'owner');
+        if (!pack) {
+          app.packs = await call<SharedPackView[]>('packs.publish', { instanceId, note: null });
+          pack = app.packs.find((p) => p.instanceId === instanceId && p.pack.role === 'owner');
+        }
+        if (pack) app.packs = await call<SharedPackView[]>('packs.invite', { id: pack.pack.id, recipients: selected });
+      } else if (mode === 'instance') await call('inbox.sendInstance', { instanceId, recipients: selected, servers: includeServers, options: includeOptions, modLock: includeModLock });
       else if (mode === 'mod') await call('inbox.sendMod', { ...mod, recipients: selected });
       else if (mode === 'server') await call('inbox.sendServer', { ...server, recipients: selected });
       else await call('inbox.invite', { address: inviteAddress.trim(), instanceName: null, minecraft: null, recipients: selected });
@@ -66,8 +83,16 @@
       <span class="field"><input bind:value={inviteAddress} placeholder={t('servers.addressPlaceholder')} spellcheck="false" /></span>
     </label>
   {/if}
+  {#if mode === 'instance' && canSubscribe}
+    <Segmented
+      value={how}
+      label={t('share.how')}
+      options={[{ value: 'once', label: t('share.once') }, { value: 'subscribe', label: t('share.subscribe') }]}
+      onchange={(value) => (how = value)} />
+    <p class="hint">{t(how === 'once' ? 'share.onceHint' : 'share.subscribeHint')}</p>
+  {/if}
   <FriendPicker bind:selected />
-  {#if mode === 'instance'}
+  {#if mode === 'instance' && how === 'once'}
     <div class="col" style="gap: 10px">
       <Checkbox bind:checked={includeServers} label={t('share.includeServers')} small />
       <Checkbox bind:checked={includeOptions} label={t('share.includeOptions')} small />

@@ -28,10 +28,32 @@
 <section class="panel friends" aria-label={t('friends.title')}>
   <div class="head-row">
     <h2>{t('friends.title')}</h2>
-    <button class="icon-btn" aria-label={t('friends.add')} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'addFriend' })}>
-      <Icon name="addUser" />
-    </button>
+    <span class="row-actions">
+      {#if app.social.available}
+        <button class="icon-btn" aria-label={t('party.title')} title={app.party ? t('party.title') : t('party.create')} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'party' })}>
+          <Icon name="party" />
+        </button>
+        <button class="icon-btn packs" aria-label={t('packs.title')} title={t('packs.title')} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'packs' })}>
+          <Icon name="instances" />
+          {#if app.packs.some((p) => p.pack.role === 'invited')}<span class="mark"></span>{/if}
+        </button>
+      {/if}
+      <button class="icon-btn" aria-label={t('friends.add')} title={t('friends.add')} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'addFriend' })}>
+        <Icon name="addUser" />
+      </button>
+    </span>
   </div>
+
+  {#if app.party}
+    <button class="party" in:fadeSlide={{ y: -6 }} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'party' })}>
+      <span class="stack">{#each app.party.members.slice(0, 5) as member (member.uuid)}<Head uuid={member.uuid} size={26} radius={13} />{/each}</span>
+      <span class="text">
+        <span class="name">{t('party.title')}</span>
+        <span class="status">{t('party.members', { count: app.party.members.length })}</span>
+      </span>
+      <Icon name="chevronRight" size={14} />
+    </button>
+  {/if}
 
   <div class="list">
     {#if !app.social.available}
@@ -72,6 +94,10 @@
               <span class="name fname truncate">{f.name}</span>
               <span class="status"><span class="dot" style="background: {colors[f.state]}"></span>{statusText(f)}</span>
             </span>
+          </button>
+          <button class="icon-btn flat chat" aria-label={t('chat.with', { name: f.name })} title={t('chat.with', { name: f.name })} onclick={() => (app.chat = f.uuid)}>
+            <Icon name="chat" size={15} />
+            {#if app.unreadChats.friends[f.uuid]}<span class="unread" in:pop={{ scale: 0.6 }}>{app.unreadChats.friends[f.uuid]}</span>{/if}
           </button>
           {#if f.join}
             <button in:pop={{ scale: 0.7 }} class="icon-btn" aria-label={t('friends.join', { name: f.name })} title={t('friends.joinShort')} onclick={() => app.joinAddress(f.join!)}>
@@ -134,6 +160,60 @@
   }
   .row.incoming {
     box-shadow: inset 0 0 0 1px var(--accent-ring);
+  }
+  .row-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .packs,
+  .chat {
+    position: relative;
+  }
+  .mark {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 4px;
+    background: var(--badge);
+  }
+  .unread {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--badge);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+  }
+  .party {
+    padding: 10px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-ring);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .party:hover {
+    background: var(--accent-soft-strong);
+  }
+  .stack {
+    display: flex;
+  }
+  .stack > :global(* + *) {
+    margin-left: -8px;
   }
   .open {
     flex-grow: 1;

@@ -6,11 +6,27 @@
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
-  import { statusText, presenceColors } from '../lib/util/social';
+  import { statusText, presenceColors, ago } from '../lib/util/social';
+  import type { FriendProfile } from '../lib/types';
 
   let { uuid, onclose }: { uuid: string; onclose: () => void } = $props();
   const friend = $derived(app.social.friends.find((f) => f.uuid === uuid));
   let confirmRemove = $state(false);
+  let profile = $state<FriendProfile | null>(null);
+
+  $effect(() => {
+    call<FriendProfile>('social.profile', { uuid }).then((value) => (profile = value)).catch(() => {});
+  });
+
+  function openChat() {
+    onclose();
+    app.chat = uuid;
+  }
+
+  function playtime(seconds: number): string {
+    const minutes = Math.round(seconds / 60);
+    return minutes < 60 ? t('common.minutes', { count: minutes }) : t('common.hours', { count: Math.round(minutes / 60) });
+  }
 
   async function remove() {
     try {
@@ -67,6 +83,24 @@
           </div>
         {/if}
 
+        {#if profile}
+          <div class="facts">
+            <div class="fact"><span class="label">{t('friends.since')}</span><span class="value">{new Date(profile.since).toLocaleDateString('de-DE')}</span></div>
+            <div class="fact"><span class="label">{t('friends.together')}</span><span class="value">{profile.together >= 60 ? playtime(profile.together) : t('friends.notYet')}</span></div>
+            {#if profile.last}<div class="fact"><span class="label">{t('friends.lastTogether')}</span><span class="value">{ago(profile.last)}</span></div>{/if}
+          </div>
+          {#if profile.servers.length > 0}
+            <div class="where">
+              <span class="section-label">{t('friends.commonServers')}</span>
+              <div class="servers">
+                {#each profile.servers as server (server.address)}
+                  <span class="addr"><Icon name="servers" size={13} />{server.address}<span class="dim">{playtime(server.seconds)}</span></span>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        {/if}
+
         <p class="privacy">{t('friends.privacyNote')}</p>
 
         <div class="grow"></div>
@@ -79,12 +113,14 @@
         {:else}
           <div class="row">
             {#if friend.join}
-              <button class="btn btn-second" onclick={() => { onclose(); app.joinAddress(friend.join!); }}><Icon name="play" size={13} />{t('friends.joinShort')}</button>
+              <button class="btn btn-second compact" onclick={() => { onclose(); app.joinAddress(friend.join!); }}><Icon name="play" size={13} />{t('friends.joinShort')}</button>
             {/if}
-            <button class="btn btn-second" onclick={invite}><Icon name="send" size={14} stroke={1.6} />{t('friends.invite')}</button>
+            <button class="btn btn-second compact" onclick={openChat}><Icon name="chat" size={14} />{t('chat.write')}</button>
+            <button class="btn btn-second compact" onclick={invite}><Icon name="send" size={14} stroke={1.6} />{t('friends.invite')}</button>
             <div class="grow"></div>
-            <button class="btn btn-flat" onclick={block}>{t('friends.block')}</button>
-            <button class="btn btn-danger" onclick={() => (confirmRemove = true)}>{t('friends.remove')}</button>
+            <button class="icon-btn" aria-label={t('report.title', { name: friend.name })} title={t('report.short')} onclick={() => (app.dialog = { kind: 'report', data: { uuid, name: friend.name } })}><Icon name="flag" size={14} /></button>
+            <button class="icon-btn trash" aria-label={t('friends.block')} title={t('friends.block')} onclick={block}><Icon name="lock" size={14} /></button>
+            <button class="icon-btn trash" aria-label={t('friends.remove')} title={t('friends.remove')} onclick={() => (confirmRemove = true)}><Icon name="trash" size={14} /></button>
           </div>
         {/if}
       </div>
@@ -171,6 +207,35 @@
     gap: 8px;
     font-size: 12.5px;
     font-weight: 500;
+  }
+  .compact {
+    padding: 0 12px;
+  }
+  .facts {
+    display: flex;
+    gap: 22px;
+  }
+  .fact {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .fact .label {
+    font-size: 11.5px;
+    color: var(--muted-2);
+  }
+  .fact .value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+  .servers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dim {
+    color: var(--muted-2);
   }
   .privacy {
     font-size: 12.5px;

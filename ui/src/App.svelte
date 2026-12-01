@@ -8,6 +8,7 @@
   import Toasts from './lib/components/Toasts.svelte';
   import ResizeHandles from './lib/components/ResizeHandles.svelte';
   import JobBar from './lib/components/JobBar.svelte';
+  import ChatDrawer from './lib/components/ChatDrawer.svelte';
   import Home from './pages/Home.svelte';
   import Instances from './pages/Instances.svelte';
   import InstanceView from './pages/instance/InstanceView.svelte';
@@ -103,6 +104,7 @@
           </div>
         {/key}
         <JobBar />
+        {#if app.chat !== null}<ChatDrawer />{/if}
       </main>
     </div>
   </div>

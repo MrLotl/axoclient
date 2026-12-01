@@ -255,7 +255,21 @@
     "forbidden": "Dafür fehlen dir die Rechte.",
     "invalid_image": "Das Bild ist ungültig (PNG, 64×32 oder Vielfaches, höchstens 1,5 MB).",
     "invalid_request": "Ungültige Anfrage.",
-    "unauthorized": "Bitte melde dich erneut an."
+    "unauthorized": "Bitte melde dich erneut an.",
+    "banned": "Dein Konto ist beim AxoClient-Dienst gesperrt.",
+    "too_many_friends": "Du hast schon die Höchstzahl an Freunden.",
+    "too_many_pending": "Dein Freund hat noch zu viele ungeöffnete Pakete von dir.",
+    "cape_limit": "Höchstens 5 eigene freigegebene Capes. Lösche erst eines.",
+    "message_too_long": "Die Nachricht ist zu lang (höchstens 500 Zeichen).",
+    "no_party": "Du bist in keiner Gruppe.",
+    "already_in_party": "Dieser Spieler ist schon in der Gruppe.",
+    "party_full": "Die Gruppe ist voll.",
+    "invite_gone": "Diese Einladung gilt nicht mehr.",
+    "not_leader": "Das darf nur der Anführer der Gruppe.",
+    "too_many_packs": "Du kannst höchstens 10 Instanzen teilen.",
+    "too_many_members": "Eine geteilte Instanz kann höchstens 50 Mitglieder haben.",
+    "clock_skew": "Die Uhr deines PCs geht falsch.",
+    "method_not_allowed": "Der Online-Service ist noch nicht auf dem neuesten Stand."
   },
   "game": {
     "loaderUnsupported": "{loader} unterstützt Minecraft {version} nicht."
@@ -473,7 +487,13 @@
       "friends": "Freunde",
       "content": "Updates und Downloads",
       "system": "Konto, Speicher und Server"
-    }
+    },
+    "chatMessage": "{name}: {text}",
+    "partyMessage": "Gruppe – {name}: {text}",
+    "partyInvite": "{name} lädt dich in eine Gruppe ein",
+    "partyMove": "{name} holt die Gruppe auf {address}",
+    "packInvite": "{name} teilt die Instanz „{title}“ mit dir",
+    "packUpdate": "{name} hat „{title}“ aktualisiert (Fassung {revision})"
   },
   "content": {
     "updatesTab": "Updates",
@@ -1130,8 +1150,13 @@
     "blockedToast": "{name} ist blockiert",
     "showBlocked": "Blockliste",
     "playingOn": "Spielt gerade auf",
-    "privacyNote": "Freunde sehen nur, ob du online bist, ob du spielst und seit wann. Instanzen, Mods und Spielzeit bleiben privat.",
-    "skinOf": "3D-Modell des Skins von {name}"
+    "privacyNote": "Freunde sehen, ob du online bist, wo du spielst (wenn du Nachjoinen erlaubst) und wie lange ihr zusammen gespielt habt. Deine übrige Spielzeit, Instanzen und Mods bleiben privat.",
+    "skinOf": "3D-Modell des Skins von {name}",
+    "since": "Befreundet seit",
+    "together": "Zusammen gespielt",
+    "lastTogether": "Zuletzt zusammen",
+    "notYet": "Noch nicht",
+    "commonServers": "Gemeinsame Server"
   },
   "instance": {
     "label": "Instanz",
@@ -1473,7 +1498,12 @@
     "includeOptions": "Spieleinstellungen mitschicken (Grafik, Tasten)",
     "instanceNote": "Gesendet werden nur Version, Loader und Inhalte von Modrinth bzw. CurseForge. Welten und eigene Dateien bleiben bei dir.",
     "sent": "An {count} Freunde gesendet",
-    "includeModLock": "Mod-Schutz mitschicken ({level})"
+    "includeModLock": "Mod-Schutz mitschicken ({level})",
+    "how": "Wie teilen?",
+    "once": "Einmal schicken",
+    "subscribe": "Dauerhaft teilen",
+    "onceHint": "Deine Freunde bekommen eine Kopie. Spätere Änderungen gelten nur bei dir.",
+    "subscribeHint": "Deine Freunde abonnieren die Instanz. Veröffentlichst du eine neue Fassung, übernimmt ihr Launcher sie von selbst. Eigene zusätzliche Mods deiner Freunde bleiben erhalten."
   },
   "settings": {
     "title": "Einstellungen",
@@ -1486,7 +1516,8 @@
       "integrations": "Integrationen",
       "updates": "Updates",
       "storage": "Speicher",
-      "diagnostics": "Diagnose"
+      "diagnostics": "Diagnose",
+      "admin": "Verwaltung"
     },
     "openDataFolder": "Datenordner öffnen",
     "openLogs": "Launcher-Logs öffnen",
@@ -1571,7 +1602,12 @@
       "authExpired": "Anmeldung abgelaufen",
       "lowDiskSpace": "Speicherplatz wird knapp",
       "serverCrashed": "Lokaler Server beendet",
-      "serverPlayerJoined": "Spieler betritt deinen Server"
+      "serverPlayerJoined": "Spieler betritt deinen Server",
+      "chatMessage": "Neue Nachricht",
+      "partyInvite": "Einladung in eine Gruppe",
+      "partyMove": "Gruppe wechselt den Server",
+      "packInvite": "Instanz wird mit dir geteilt",
+      "packUpdate": "Geteilte Instanz aktualisiert"
     },
     "showOnline": "Online-Status zeigen",
     "showOnlineHint": "Aus: Du erscheinst für alle als offline",
@@ -1581,7 +1617,7 @@
     "streamerModeHint": "Blendet Server-Adressen im Discord-Status und im Overlay aus",
     "privacy": {
       "service": "Online-Service",
-      "serviceText": "Der Online-Service kennt nur deinen Namen, deine Freunde, deinen Online-Status und Pakete, die Freunde dir schicken. Spielzeiten, Instanzen, Einstellungen und Skins bleiben auf deinem PC.",
+      "serviceText": "Der Online-Service kennt deinen Namen, deine Freunde, deinen Online-Status, gemeinsame Spielzeiten mit Freunden (90 Tage), Nachrichten (30 Tage), geteilte Instanzen und Pakete, die Freunde dir schicken. Deine Einstellungen, Welten und Skins bleiben auf deinem PC.",
       "deleteTitle": "Online-Konto löschen",
       "deleteHint": "Freunde, Pakete und Capes werden beim Service gelöscht",
       "deleteText": "Alle deine Daten beim Online-Service werden endgültig gelöscht. Lokale Instanzen bleiben erhalten.",
@@ -1640,6 +1676,16 @@
       "run": "Diagnose starten",
       "copy": "Bericht kopieren",
       "copied": "Bericht kopiert (geschwärzt)"
+    },
+    "devices": {
+      "title": "Angemeldete Geräte",
+      "hint": "Ein abgemeldetes Gerät muss sich neu beim Online-Service anmelden. Dein Microsoft-Konto ist davon nicht betroffen.",
+      "loading": "Lade Geräte …",
+      "unknown": "Unbekanntes Gerät",
+      "current": "Dieses Gerät",
+      "used": "Zuletzt benutzt {when}",
+      "remove": "Abmelden",
+      "removeOthers": "Alle anderen abmelden"
     }
   },
   "welcome": {
@@ -1742,5 +1788,131 @@
     "adopt": "Jetzige Mods als Pack festlegen",
     "adopted": "Alle jetzigen Mods gehören jetzt zum Pack.",
     "shareNote": "Beim Senden an Freunde geht der Mod-Schutz mit – abschaltbar im Senden-Dialog."
+  },
+  "chat": {
+    "title": "Nachrichten",
+    "back": "Zurück zur Übersicht",
+    "empty": "Noch keine Nachrichten.",
+    "older": "Ältere anzeigen",
+    "placeholder": "Nachricht schreiben",
+    "retention": "Nachrichten werden nach 30 Tagen gelöscht.",
+    "left": "Noch {count} Zeichen",
+    "open": "Chat öffnen",
+    "write": "Schreiben",
+    "with": "Nachricht an {name}",
+    "unread": "{count} ungelesene Nachrichten"
+  },
+  "party": {
+    "title": "Gruppe",
+    "create": "Gruppe gründen",
+    "hint": "Zusammen spielen: Nachrichten für alle, und der Anführer kann alle auf einen Server holen.",
+    "members": "{count} Mitglieder",
+    "leader": "Anführer",
+    "pending": "Eingeladen",
+    "kick": "{name} entfernen",
+    "invite": "Einladen",
+    "inviteMore": "Freunde einladen",
+    "invited": "{count} eingeladen",
+    "leave": "Gruppe verlassen",
+    "moveLabel": "Gemeinsam auf einen Server",
+    "move": "Alle holen",
+    "moveHint": "Alle bekommen eine Benachrichtigung mit „Beitreten“. Du wirst gleich selbst verbunden.",
+    "moved": "Die Gruppe ist benachrichtigt"
+  },
+  "packs": {
+    "title": "Geteilte Instanzen",
+    "hint": "Für alle gilt derselbe Stand. Er ändert sich nur, wenn der Host eine neue Fassung veröffentlicht.",
+    "empty": "Noch nichts geteilt. Öffne eine Instanz und wähle „An Freunde senden“ → „Dauerhaft teilen“.",
+    "subscribedTitle": "Abonniert",
+    "ownTitle": "Von dir geteilt",
+    "invitedBy": "{name} möchte diese Instanz mit dir teilen",
+    "subscribe": "Abonnieren",
+    "subscribed": "„{name}“ ist abonniert",
+    "view": "Ansehen",
+    "version": "Fassung {revision}",
+    "from": "Von {name} · Fassung {revision}",
+    "current": "Aktuell",
+    "update": "Übernehmen",
+    "updating": "Übernehme neue Fassung von „{name}“ …",
+    "updated": "„{name}“ ist auf dem neuesten Stand von {owner}",
+    "changed": "Unveröffentlichte Änderungen",
+    "publish": "Veröffentlichen",
+    "publishNew": "Neue Fassung",
+    "published": "Neue Fassung von „{name}“ ist veröffentlicht",
+    "notePlaceholder": "Was ist neu? (optional)",
+    "invite": "Einladen",
+    "removeMember": "{name} entfernen",
+    "memberInvited": "Noch nicht angenommen",
+    "memberRevision": "Hat Fassung {revision}",
+    "unshare": "Nicht mehr teilen",
+    "unshareTitle": "„{name}“ nicht mehr teilen?",
+    "unshareText": "Deine Freunde behalten ihre Instanz, bekommen aber keine neuen Fassungen mehr.",
+    "leave": "Abo beenden",
+    "leaveTitle": "Abo von „{name}“ beenden?",
+    "leaveText": "Die Instanz bleibt bei dir, bekommt aber keine neuen Fassungen mehr.",
+    "chipOwner": "Geteilt · Fassung {revision}",
+    "chipFrom": "Von {name} · Fassung {revision}",
+    "notOwner": "Diese Instanz gehört einem Freund; nur er kann sie teilen."
+  },
+  "report": {
+    "title": "{name} melden",
+    "short": "Melden",
+    "hint": "Die Meldung geht an die Admins von AxoClient. Der Spieler erfährt nichts davon.",
+    "kind": "Grund",
+    "kinds": {
+      "chat": "Nachrichten",
+      "harassment": "Belästigung",
+      "name": "Name",
+      "cape": "Cape",
+      "other": "Etwas anderes"
+    },
+    "text": "Was ist passiert? (optional)",
+    "chatHint": "Die letzten 20 Nachrichten zwischen euch werden mitgeschickt.",
+    "send": "Melden",
+    "sent": "Danke, die Meldung ist angekommen"
+  },
+  "admin": {
+    "title": "Verwaltung",
+    "capes": "Capes",
+    "reports": "Meldungen",
+    "bans": "Sperren",
+    "admins": "Admins",
+    "log": "Protokoll",
+    "loading": "Lade …",
+    "noCapes": "Keine offenen Einreichungen.",
+    "noReports": "Keine offenen Meldungen.",
+    "noBans": "Niemand ist gesperrt.",
+    "noAdmins": "Noch keine Admins.",
+    "noLog": "Noch keine Einträge.",
+    "approve": "Freigeben",
+    "reject": "Ablehnen",
+    "rejectReason": "Grund (bei Ablehnung)",
+    "reportedBy": "Gemeldet von {name} · {when}",
+    "closeReport": "Erledigt",
+    "ban": "Sperren",
+    "banReason": "Grund der Sperre",
+    "banDays": "Dauer der Sperre",
+    "day": "1 Tag",
+    "week": "7 Tage",
+    "month": "30 Tage",
+    "forever": "Unbefristet",
+    "banned": "{name} ist gesperrt",
+    "unban": "Entsperren",
+    "until": "Bis {when}",
+    "addAdmin": "Zum Admin machen",
+    "removeAdmin": "Entfernen",
+    "friend": "Freund",
+    "logLine": "{actor}: {action} {target}",
+    "actions": {
+      "ban": "sperrt",
+      "unban": "entsperrt",
+      "report_close": "schließt Meldung zu",
+      "admin_add": "ernennt zum Admin:",
+      "admin_remove": "entfernt als Admin:",
+      "cape_approve": "gibt Cape frei von",
+      "cape_reject": "lehnt Cape ab von",
+      "cape_upload": "lädt offizielles Cape hoch",
+      "cape_delete": "löscht Cape"
+    }
   }
 }

@@ -5,7 +5,7 @@
 
   // Je Benachrichtigungsart einzeln: in der Glocke anzeigen und/oder als Windows-Benachrichtigung
   const groups: { label: string; types: string[] }[] = [
-    { label: 'notifications.groups.friends', types: ['friendRequest', 'friendAccepted', 'friendOnline', 'friendOnServer', 'friendOpenWorld', 'invite', 'inbox'] },
+    { label: 'notifications.groups.friends', types: ['friendRequest', 'friendAccepted', 'friendOnline', 'friendOnServer', 'friendOpenWorld', 'invite', 'inbox', 'chatMessage', 'partyInvite', 'partyMove', 'packInvite', 'packUpdate'] },
     { label: 'notifications.groups.content', types: ['modUpdates', 'modpackUpdates', 'launcherUpdate', 'jobFinished', 'capeReview'] },
     { label: 'notifications.groups.system', types: ['authExpired', 'lowDiskSpace', 'serverCrashed', 'serverPlayerJoined'] }
   ];

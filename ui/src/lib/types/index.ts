@@ -381,6 +381,98 @@ export interface SocialState {
   inbox: InboxItem[];
   me: { uuid: string; name: string; role: string } | null;
   available: boolean;
+  hidden?: boolean;
+}
+
+export interface ChatMessage {
+  id: number;
+  sender: string;
+  name: string;
+  text: string;
+  created: number;
+}
+
+/** Ungelesene Nachrichten je Freund und in der Gruppe. */
+export interface UnreadChats {
+  friends: Record<string, number>;
+  party: number;
+}
+
+export interface Party {
+  id: string;
+  leader: string;
+  address: string | null;
+  minecraft: string | null;
+  members: { uuid: string; name: string }[];
+  invited: { uuid: string; name: string }[];
+}
+
+/** Geteilte Instanz beim Dienst samt der eigenen Instanz dazu (installed = Fassung auf diesem PC). */
+export interface SharedPackView {
+  pack: {
+    id: string;
+    owner: { uuid: string; name: string };
+    name: string;
+    revision: number;
+    note: string | null;
+    updated: number;
+    role: 'owner' | 'invited' | 'subscribed';
+    installed: number;
+    members: { uuid: string; name: string; state: 'invited' | 'subscribed'; revision: number }[];
+  };
+  instanceId: string | null;
+  installed: number;
+}
+
+export interface FriendProfile {
+  since: number;
+  together: number;
+  last: number | null;
+  servers: { address: string; seconds: number }[];
+}
+
+export interface DeviceEntry {
+  id: string;
+  name: string | null;
+  created: number;
+  used: number;
+  current: boolean;
+}
+
+export interface PlayerReport {
+  id: string;
+  reporter: { uuid: string; name: string };
+  target: { uuid: string; name: string };
+  kind: string;
+  text: string | null;
+  messages: { fromTarget: boolean; text: string; created: number }[];
+  created: number;
+}
+
+export interface BanEntry {
+  uuid: string;
+  name: string;
+  reason: string | null;
+  until: number | null;
+  created: number;
+}
+
+export interface AdminLogEntry {
+  id: number;
+  actor: string;
+  action: string;
+  target: string | null;
+  detail: string | null;
+  created: number;
+}
+
+export interface CapeSubmission {
+  id: string;
+  ownerUuid: string;
+  ownerName: string;
+  name: string;
+  url: string;
+  created: number;
 }
 
 export interface NotificationItem {

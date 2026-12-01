@@ -138,6 +138,17 @@
           <Icon name="download" size={15} stroke={1.6} />{t('app.updateAvailable')}
         </button>
       {/if}
+      {#if app.social.available}
+        <button
+          class="round"
+          aria-label={app.unreadMessages > 0 ? t('chat.unread', { count: app.unreadMessages }) : t('chat.title')}
+          title={t('chat.title')}
+          aria-expanded={app.chat !== null}
+          onclick={() => (app.chat = app.chat === null ? '' : null)}>
+          <Icon name="chat" size={18} stroke={1.4} />
+          {#if app.unreadMessages > 0}<span class="badge" in:bounce out:pop={{ scale: 0.5 }}>{app.unreadMessages > 9 ? '9+' : app.unreadMessages}</span>{/if}
+        </button>
+      {/if}
       <button
         class="round"
         aria-label={app.unread > 0 ? t('app.bellUnread', { count: app.unread }) : t('app.bell')}
