@@ -88,6 +88,9 @@
   <ItemGroup>
     <!-- Eingebettet statt daneben kopiert: die veröffentlichte AxoClient.exe ist eine einzige Datei -->
     <EmbeddedResource Include="Assets\axoclient.ico" LogicalName="axoclient.ico" />
+    <!-- Barlow (SIL Open Font License) für selbst gezeichnete Fenster: Menü im Infobereich und Benachrichtigungen -->
+    <EmbeddedResource Include="Assets\Barlow-Medium.ttf" LogicalName="fonts/Barlow-Medium.ttf" />
+    <EmbeddedResource Include="Assets\Barlow-SemiBold.ttf" LogicalName="fonts/Barlow-SemiBold.ttf" />
   </ItemGroup>
 
 </Project>

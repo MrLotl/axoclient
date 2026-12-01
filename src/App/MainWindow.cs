@@ -99,6 +99,11 @@ namespace AxoClient.App
                 {
                     Invoke(BringToFront);
                 }
+                // Rückfrage vor dem Start (z. B. aus dem Menü im Infobereich gestartet): sie muss zu sehen sein
+                if (type == "launch.prompt" && windowChrome.IsHiddenOrMinimized(_window.WindowHandle))
+                {
+                    Invoke(BringToFront);
+                }
             };
             games.GameStarted += game =>
             {
@@ -111,9 +116,15 @@ namespace AxoClient.App
             games.GameExited += _ => Invoke(afterGameExit);
             notifications.IsInBackground = () => windowChrome.IsInBackground(_window.WindowHandle);
             notifications.IsPlaying = () => games.AnyRunning;
-            notifications.ShowToast = item => trayIcon.ShowToast("AxoClient", toastTexts.Text(item), item);
+            notifications.ShowToast = item => trayIcon.ShowToast(toastTexts.Title(item), toastTexts.Text(item), item);
             trayIcon.OpenRequested += () => Invoke(BringToFront);
             trayIcon.ExitRequested += () => Invoke(Exit);
+            trayIcon.NavigateRequested += (target, id) => Invoke(() =>
+            {
+                BringToFront();
+                _router.Emit("app.navigate", new { target, id });
+            });
+            trayIcon.JoinRequested += address => _router.Emit("discord.join", new { address });
             // Klick auf eine Windows-Benachrichtigung: Launcher nach vorn holen und dort zum Ziel springen
             trayIcon.ToastClicked += item => Invoke(() =>
             {
@@ -411,6 +422,11 @@ namespace AxoClient.App
     /// <summary>Kurze deutsche Texte für Windows-Benachrichtigungen.</summary>
     public class ToastTexts
     {
+        /// <summary>Bei Nachrichten steht oben, von wem sie sind, sonst AxoClient.</summary>
+        public string Title(NotificationItem item) =>
+            item.Type != "chatMessage" || item.Text.Params?.GetValueOrDefault("name")?.ToString() is not { Length: > 0 } name ? "AxoClient"
+            : item.Text.Code == "notifications.partyMessage" ? $"{name} (Gruppe)" : name;
+
         public string Text(NotificationItem item)
         {
             string parameter(string key) => item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? "";
@@ -422,6 +438,11 @@ namespace AxoClient.App
                 "friendOnServer" => $"{parameter("name")} spielt auf {parameter("server")}.",
                 "friendOpenWorld" => $"{parameter("name")} hat eine Welt zum Nachjoinen geöffnet.",
                 "invite" => $"{parameter("name")} lädt dich ein.",
+                "chatMessage" => parameter("text"),
+                "partyInvite" => $"{parameter("name")} lädt dich in eine Gruppe ein.",
+                "partyMove" => $"{parameter("name")} holt die Gruppe auf {parameter("address")}.",
+                "packInvite" => $"{parameter("name")} teilt die Instanz „{parameter("title")}“ mit dir.",
+                "packUpdate" => $"{parameter("name")} hat „{parameter("title")}“ aktualisiert.",
                 "inbox" => $"{parameter("name")} hat dir etwas geschickt.",
                 "modUpdates" => $"Updates für {parameter("instance")} verfügbar.",
                 "modpackUpdates" => $"Modpack-Update für {parameter("instance")} verfügbar.",

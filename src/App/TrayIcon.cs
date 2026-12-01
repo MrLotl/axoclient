@@ -1,24 +1,63 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using AxoClient.App.Tray;
 using AxoClient.Common;
 using AxoClient.DataModel.Social;
+using AxoClient.Social.Contract;
 
 namespace AxoClient.App
 {
     /// <summary>
-    /// Symbol im Infobereich der Taskleiste: hält den Launcher im Hintergrund erreichbar (Öffnen/Beenden) und zeigt
-    /// Windows-Benachrichtigungen. Läuft auf einem eigenen STA-Thread mit WinForms-Nachrichtenschleife, unabhängig vom
-    /// Photino-Fenster. Alle Ereignisse kommen auf diesem Thread an; der Empfänger muss selbst ins Fenster wechseln.
+    /// Symbol im Infobereich der Taskleiste: hält den Launcher im Hintergrund erreichbar (eigenes Menü) und zeigt
+    /// Benachrichtigungen im Stil von AxoClient. Bei Ungelesenem bekommt das Symbol einen Punkt. Läuft auf einem eigenen
+    /// STA-Thread mit WinForms-Nachrichtenschleife, unabhängig vom Photino-Fenster. Alle Ereignisse kommen auf diesem
+    /// Thread an; der Empfänger muss selbst ins Fenster wechseln.
     /// </summary>
     public sealed class TrayIcon : IDisposable
     {
+        private readonly TrayMenuBuilder _menu;
+        private readonly ToastBuilder _toastBuilder;
+        private readonly PlayerHeads _heads;
+        private readonly TrayTheme _theme;
+        private readonly TrayIconPainter _icons;
+        private readonly INotificationManager _notifications;
+        private readonly IChatManager _chat;
+        private readonly IEventHub _events;
         private readonly IAppLog _appLog;
         private readonly ManualResetEventSlim _ready = new(false);
+        private readonly ToastStack _toasts = new();
         private System.Windows.Forms.Control? _dispatcher;
         private System.Windows.Forms.NotifyIcon? _notifyIcon;
-        private NotificationItem? _lastToast;
+        private TrayMenuWindow? _menuWindow;
+        private TrayFonts? _fonts;
+        private Icon? _plainIcon;
+        private Icon? _unreadIcon;
+        private bool _showsUnread;
 
-        public TrayIcon(IAppLog appLog)
+        public TrayIcon(
+            TrayMenuBuilder menu,
+            ToastBuilder toastBuilder,
+            PlayerHeads heads,
+            TrayTheme theme,
+            TrayIconPainter icons,
+            INotificationManager notifications,
+            IChatManager chat,
+            IEventHub events,
+            IAppLog appLog)
         {
+            _menu = menu;
+            _toastBuilder = toastBuilder;
+            _heads = heads;
+            _theme = theme;
+            _icons = icons;
+            _notifications = notifications;
+            _chat = chat;
+            _events = events;
             _appLog = appLog;
+            menu.Open = () => OpenRequested?.Invoke();
+            menu.Exit = () => ExitRequested?.Invoke();
+            menu.Navigate = (target, id) => NavigateRequested?.Invoke(target, id);
+            menu.Join = address => JoinRequested?.Invoke(address);
         }
 
         /// <summary>Linksklick auf das Symbol oder "Öffnen" im Menü.</summary>
@@ -27,7 +66,13 @@ namespace AxoClient.App
         /// <summary>"Beenden" im Menü.</summary>
         public event Action? ExitRequested;
 
-        /// <summary>Klick auf eine Windows-Benachrichtigung.</summary>
+        /// <summary>Zu einer Stelle in der Oberfläche springen (Ziel, Kennung).</summary>
+        public event Action<string, string?>? NavigateRequested;
+
+        /// <summary>Einem Freund nachjoinen.</summary>
+        public event Action<string>? JoinRequested;
+
+        /// <summary>Klick auf eine Benachrichtigung.</summary>
         public event Action<NotificationItem>? ToastClicked;
 
         public void Start()
@@ -41,24 +86,31 @@ namespace AxoClient.App
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
             _ready.Wait(TimeSpan.FromSeconds(5));
+            _events.Published += onEvent;
         }
 
-        public void ShowToast(string title, string text, NotificationItem item)
+        public void ShowToast(string title, string text, NotificationItem item) => _ = showToast(title, text, item);
+
+        private async Task showToast(string title, string text, NotificationItem item)
         {
+            var sender = _toastBuilder.Sender(item);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            var head = sender == null ? null : await _heads.Load(sender, timeout.Token);
             runOnTrayThread(() =>
             {
-                if (_notifyIcon == null)
+                if (_fonts == null)
                 {
                     return;
                 }
 
-                _lastToast = item;
-                _notifyIcon.ShowBalloonTip(6000, title, text, System.Windows.Forms.ToolTipIcon.None);
+                var actions = _toastBuilder.Actions(item, address => JoinRequested?.Invoke(address), (target, id) => NavigateRequested?.Invoke(target, id));
+                _toasts.Show(new ToastWindow(_fonts, _theme, _icons, title, text, head, _toastBuilder.Icon(item), actions, () => ToastClicked?.Invoke(item)));
             });
         }
 
         public void Dispose()
         {
+            _events.Published -= onEvent;
             var dispatcher = _dispatcher;
             if (dispatcher == null || dispatcher.IsDisposed)
             {
@@ -74,6 +126,29 @@ namespace AxoClient.App
             {
                 // Schleife ist schon beendet
             }
+        }
+
+        private void onEvent(string type, object? data)
+        {
+            if (type is "notifications.changed" or "notification.new" or "chat.unread")
+            {
+                runOnTrayThread(updateIcon);
+            }
+        }
+
+        private void updateIcon()
+        {
+            var unread = _chat.Unread;
+            var messages = unread.Friends.Values.Sum() + unread.Party;
+            var showUnread = messages > 0 || _notifications.UnreadCount > 0;
+            if (_notifyIcon == null || showUnread == _showsUnread)
+            {
+                return;
+            }
+
+            _showsUnread = showUnread;
+            _notifyIcon.Icon = showUnread ? _unreadIcon : _plainIcon;
+            _notifyIcon.Text = showUnread ? "AxoClient – Neues für dich" : "AxoClient";
         }
 
         private void runOnTrayThread(Action action)
@@ -95,41 +170,24 @@ namespace AxoClient.App
 
         private void runMessageLoop()
         {
-            System.Windows.Forms.ContextMenuStrip? menu = null;
             try
             {
                 _dispatcher = new System.Windows.Forms.Control();
                 _ = _dispatcher.Handle; // Fenster-Handle jetzt anlegen, damit BeginInvoke auf diesem Thread landet
-
-                menu = new System.Windows.Forms.ContextMenuStrip();
-                var openItem = menu.Items.Add("AxoClient öffnen", null, (_, _) => OpenRequested?.Invoke());
-                openItem.Font = new System.Drawing.Font(openItem.Font, System.Drawing.FontStyle.Bold);
-                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                menu.Items.Add("Beenden", null, (_, _) => ExitRequested?.Invoke());
-
-                _notifyIcon = new System.Windows.Forms.NotifyIcon
-                {
-                    Icon = loadIcon(),
-                    Text = "AxoClient",
-                    ContextMenuStrip = menu,
-                    Visible = true
-                };
-                _notifyIcon.MouseClick += (_, mouseEvent) =>
+                _fonts = new TrayFonts();
+                _menuWindow = new TrayMenuWindow(_fonts, _theme, _icons);
+                _plainIcon = loadIcon();
+                _unreadIcon = withDot(_plainIcon);
+                _notifyIcon = new System.Windows.Forms.NotifyIcon { Icon = _plainIcon, Text = "AxoClient", Visible = true };
+                _notifyIcon.MouseUp += (_, mouseEvent) =>
                 {
                     if (mouseEvent.Button == System.Windows.Forms.MouseButtons.Left)
                     {
                         OpenRequested?.Invoke();
                     }
-                };
-                _notifyIcon.BalloonTipClicked += (_, _) =>
-                {
-                    if (_lastToast is { } item)
+                    else if (mouseEvent.Button == System.Windows.Forms.MouseButtons.Right)
                     {
-                        ToastClicked?.Invoke(item);
-                    }
-                    else
-                    {
-                        OpenRequested?.Invoke();
+                        _ = openMenu(System.Windows.Forms.Cursor.Position);
                     }
                 };
             }
@@ -145,19 +203,69 @@ namespace AxoClient.App
 
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
-            menu.Dispose();
+            _menuWindow.Dispose();
+            _unreadIcon.Dispose();
+            _plainIcon.Dispose();
+            _fonts.Dispose();
             _dispatcher.Dispose();
         }
 
-        private System.Drawing.Icon loadIcon()
+        private async Task openMenu(Point cursor)
+        {
+            try
+            {
+                var items = await Task.Run(() => _menu.Build(CancellationToken.None));
+                runOnTrayThread(() =>
+                {
+                    _toasts.Clear();
+                    _menuWindow?.Open(items, cursor);
+                });
+                // Köpfe, die erst geladen werden mussten, gleich nachreichen
+                await Task.Delay(TimeSpan.FromMilliseconds(700));
+                var refreshed = await Task.Run(() => _menu.Build(CancellationToken.None));
+                runOnTrayThread(() => _menuWindow?.UpdateItems(refreshed));
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                _appLog.Warn("Menü im Infobereich", exception);
+            }
+        }
+
+        private Icon loadIcon()
         {
             using var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("axoclient.ico");
-            if (stream == null)
+            return stream == null
+                ? (Icon)SystemIcons.Application.Clone()
+                : new Icon(stream, System.Windows.Forms.SystemInformation.SmallIconSize);
+        }
+
+        /// <summary>Dasselbe Symbol mit rotem Punkt oben rechts (Ungelesenes).</summary>
+        private Icon withDot(Icon icon)
+        {
+            using var bitmap = icon.ToBitmap();
+            using (var graphics = Graphics.FromImage(bitmap))
             {
-                return System.Drawing.SystemIcons.Application;
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                var size = bitmap.Width * 0.46f;
+                using var edge = new SolidBrush(Color.FromArgb(20, 21, 25));
+                using var fill = new SolidBrush(_theme.Badge);
+                graphics.FillEllipse(edge, bitmap.Width - size, 0, size - 0.5f, size - 0.5f);
+                graphics.FillEllipse(fill, bitmap.Width - size + 1, 1, size - 2.5f, size - 2.5f);
             }
 
-            return new System.Drawing.Icon(stream, System.Windows.Forms.SystemInformation.SmallIconSize);
+            var handle = bitmap.GetHicon();
+            try
+            {
+                using var temporary = Icon.FromHandle(handle);
+                return (Icon)temporary.Clone();
+            }
+            finally
+            {
+                DestroyIcon(handle);
+            }
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr handle);
     }
 }
