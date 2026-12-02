@@ -263,6 +263,8 @@ export interface ScreenshotInfo {
   url: string;
   width: number | null;
   height: number | null;
+  instanceId: string;
+  instanceName: string;
 }
 
 export type JobState = 'running' | 'succeeded' | 'failed' | 'cancelled';

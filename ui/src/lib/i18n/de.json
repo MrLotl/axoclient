@@ -7,6 +7,7 @@
       "instances": "Instanzen",
       "localServers": "Server",
       "skins": "Skins",
+      "screenshots": "Screenshots",
       "console": "Konsole",
       "settings": "Einstellungen",
       "main": "Hauptnavigation"
@@ -1418,7 +1419,10 @@
     "copyFailed": "Das Bild konnte nicht kopiert werden.",
     "rename": "Umbenennen",
     "newName": "Neuer Dateiname",
-    "reveal": "Im Explorer zeigen"
+    "reveal": "Im Explorer zeigen",
+    "title": "Screenshots",
+    "filter": "Nach Instanz filtern",
+    "allInstances": "Alle Instanzen"
   },
   "localServers": {
     "title": "Lokale Server",

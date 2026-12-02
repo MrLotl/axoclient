@@ -28,6 +28,7 @@ export type Page =
   | 'modpacks'
   | 'localServers'
   | 'skins'
+  | 'screenshots'
   | 'console'
   | 'settings'
   | 'welcome'

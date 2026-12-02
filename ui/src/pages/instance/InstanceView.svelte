@@ -13,7 +13,6 @@
   import ContentTab from './ContentTab.svelte';
   import WorldsTab from './WorldsTab.svelte';
   import ServersTab from './ServersTab.svelte';
-  import ScreenshotsTab from './ScreenshotsTab.svelte';
   import SettingsTab from './SettingsTab.svelte';
   import type { InstanceDetails } from '../../lib/types';
   import { fadeSlide, bounce, DUR } from '../../lib/util/motion';
@@ -64,7 +63,6 @@
     count('packs', 'content.list', { id, type: 'resourcePack' });
     count('shaders', 'content.list', { id, type: 'shaderPack' });
     count('servers', 'serverlist.list', { id });
-    count('shots', 'screenshots.list', { id });
   }
 
   // Instanzbild im Kopf bearbeiten (Zuschneiden übernimmt ImageBox), Hintergrund über das Bild-Menü
@@ -114,7 +112,6 @@
     { id: 'shaders', label: t('instance.tabs.shaders'), count: counts.shaders ?? null },
     { id: 'worlds', label: t('instance.tabs.worlds'), count: details?.worlds ?? null },
     { id: 'servers', label: t('instance.tabs.servers'), count: counts.servers ?? null },
-    { id: 'shots', label: t('instance.tabs.screenshots'), count: counts.shots ?? null },
     { id: 'settings', label: t('instance.tabs.settings'), count: null }
   ].filter((x) => !x.hidden));
 
@@ -236,8 +233,6 @@
         <WorldsTab instanceId={id} instance={details.instance} />
       {:else if tab === 'servers'}
         <ServersTab instanceId={id} bind:count={counts.servers} />
-      {:else if tab === 'shots'}
-        <ScreenshotsTab instanceId={id} bind:count={counts.shots} />
       {:else if tab === 'settings'}
         {#key details.instance.id + ':' + settingsVersion}<SettingsTab {details} onsaved={async () => { await load(); settingsVersion++; }} onrefresh={load} />{/key}
       {/if}

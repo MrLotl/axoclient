@@ -18,6 +18,7 @@
     { page: 'instances', label: 'app.nav.instances', also: ['instance', 'instanceCreate', 'modpacks'] },
     { page: 'localServers', label: 'app.nav.localServers' },
     { page: 'skins', label: 'app.nav.skins' },
+    { page: 'screenshots', label: 'app.nav.screenshots' },
     { page: 'console', label: 'app.nav.console' },
     { page: 'settings', label: 'app.nav.settings' }
   ];

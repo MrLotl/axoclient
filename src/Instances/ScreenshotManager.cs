@@ -4,16 +4,18 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>Screenshots einer Instanz: auflisten, umbenennen, löschen.</summary>
+    /// <summary>Screenshots aller Instanzen: auflisten, umbenennen, löschen.</summary>
     public sealed class ScreenshotManager : IScreenshotManager
     {
         private readonly AppPaths _paths;
         private readonly ITextHelper _textHelper;
         private readonly IPathGuard _pathGuard;
         private readonly IImageFormats _imageFormats;
+        private readonly IInstanceManager _instances;
 
-        public ScreenshotManager(AppPaths paths, ITextHelper textHelper, IPathGuard pathGuard, IImageFormats imageFormats)
+        public ScreenshotManager(AppPaths paths, ITextHelper textHelper, IPathGuard pathGuard, IImageFormats imageFormats, IInstanceManager instances)
         {
+            _instances = instances;
             _paths = paths;
             _textHelper = textHelper;
             _pathGuard = pathGuard;
@@ -21,6 +23,15 @@ namespace AxoClient.Instances
         }
 
         private string getDirectory(string id) => Path.Combine(_paths.GameDirectory(_textHelper.RequireId(id)), "screenshots");
+
+        public async Task<IReadOnlyList<ScreenshotInfo>> All(CancellationToken cancellationToken)
+        {
+            var instances = await _instances.List(cancellationToken);
+            return await Task.Run(() => instances
+                .SelectMany(instance => List(instance.Id).Select(shot => shot with { InstanceId = instance.Id, InstanceName = instance.Name }))
+                .OrderByDescending(shot => shot.TakenAt)
+                .ToList(), cancellationToken);
+        }
 
         public IReadOnlyList<ScreenshotInfo> List(string instanceId)
         {

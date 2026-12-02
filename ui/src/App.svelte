@@ -17,6 +17,7 @@
   import LocalServers from './pages/LocalServers.svelte';
   import Skins from './pages/Skins.svelte';
   import Console from './pages/Console.svelte';
+  import Screenshots from './pages/Screenshots.svelte';
   import Settings from './pages/Settings.svelte';
   import Welcome from './pages/Welcome.svelte';
   import WelcomeBack from './pages/WelcomeBack.svelte';
@@ -96,6 +97,8 @@
             <LocalServers />
           {:else if app.route.page === 'skins'}
             <Skins />
+          {:else if app.route.page === 'screenshots'}
+            <Screenshots />
           {:else if app.route.page === 'console'}
             <Console />
           {:else if app.route.page === 'settings'}

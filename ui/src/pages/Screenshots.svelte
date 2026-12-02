@@ -1,42 +1,65 @@
 <script lang="ts">
-  import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
+  import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
-  import { app } from '../../lib/stores/app.svelte';
-  import { call } from '../../lib/bridge/bridge';
-  import { t } from '../../lib/i18n';
-  import Icon from '../../lib/components/Icon.svelte';
-  import { bytes } from '../../lib/util/format';
-  import type { ScreenshotInfo } from '../../lib/types';
+  import { app } from '../lib/stores/app.svelte';
+  import { call, on } from '../lib/bridge/bridge';
+  import { t } from '../lib/i18n';
+  import Icon from '../lib/components/Icon.svelte';
+  import { bytes } from '../lib/util/format';
+  import type { ScreenshotInfo } from '../lib/types';
   import { fade } from 'svelte/transition';
-  import { fadeSlide, fadeOut, fadeLoad, pop, stagger, reducedMotion, DUR } from '../../lib/util/motion';
-  import { portal } from '../../lib/util/portal';
+  import { fadeSlide, fadeOut, fadeLoad, pop, stagger, reducedMotion, DUR } from '../lib/util/motion';
+  import { portal } from '../lib/util/portal';
 
+  // Screenshots aller Instanzen an einem Ort; app.route.id filtert auf eine Instanz
   const delay = stagger(25, 12);
-
-  let { instanceId, count = $bindable(null) }: { instanceId: string; count?: number | null } = $props();
   let shots = $state<ScreenshotInfo[]>([]);
   let loaded = $state(false);
-  // Gesucht wird über die Suche oben rechts (filtert zuerst diese Ansicht)
-  const search = usePageSearch({ label: () => t('instance.tabs.screenshots') });
-  const query = $derived(search.query);
+  let instanceFilter = $state<string>(app.route.id ?? '');
+  const search = usePageSearch({ label: () => t('screenshots.title') });
+  const query = $derived(search.query.trim().toLowerCase());
   let preview = $state<ScreenshotInfo | null>(null);
   let renaming = $state(false);
   let newName = $state('');
 
   async function load() {
     try {
-      shots = await call<ScreenshotInfo[]>('screenshots.list', { id: instanceId });
-      count = shots.length;
+      shots = await call<ScreenshotInfo[]>('screenshots.all');
       loaded = true;
     } catch (e) {
       app.error(e);
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    load();
+    // Nach dem Spielen sind meist neue dazugekommen
+    return on('game.exited', load);
+  });
 
-  const shown = $derived(shots.filter((s) => !query.trim() || s.file.toLowerCase().includes(query.trim().toLowerCase())));
-  const index = $derived(preview ? shown.findIndex((s) => s.file === preview!.file) : -1);
+  /** Instanzen mit Screenshots, für den Filter */
+  const instances = $derived(
+    [...new Map(shots.map((s) => [s.instanceId, s.instanceName])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  );
+  const shown = $derived(
+    shots.filter(
+      (s) =>
+        (!instanceFilter || s.instanceId === instanceFilter) &&
+        (!query || s.file.toLowerCase().includes(query) || s.instanceName.toLowerCase().includes(query))
+    )
+  );
+  /** Nach Tagen gruppiert, die neuesten zuerst */
+  const days = $derived.by(() => {
+    const groups: { day: string; items: ScreenshotInfo[] }[] = [];
+    for (const s of shown) {
+      const day = new Date(s.takenAt).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      const last = groups.at(-1);
+      if (last?.day === day) last.items.push(s);
+      else groups.push({ day, items: [s] });
+    }
+    return groups;
+  });
+  const index = $derived(preview ? shown.findIndex((s) => s.file === preview!.file && s.instanceId === preview!.instanceId) : -1);
 
   function step(delta: number) {
     if (index < 0) return;
@@ -47,9 +70,11 @@
 
   async function rename() {
     if (!preview || !newName.trim()) return;
+    const instanceId = preview.instanceId;
     try {
-      shots = await call<ScreenshotInfo[]>('screenshots.rename', { id: instanceId, file: preview.file, name: newName.trim() });
-      preview = shots.find((s) => s.file.startsWith(newName.trim())) ?? null;
+      await call('screenshots.rename', { id: instanceId, file: preview.file, name: newName.trim() });
+      await load();
+      preview = shots.find((s) => s.instanceId === instanceId && s.file.startsWith(newName.trim())) ?? null;
       renaming = false;
     } catch (e) {
       app.error(e);
@@ -58,9 +83,9 @@
 
   async function remove(s: ScreenshotInfo) {
     try {
-      shots = await call<ScreenshotInfo[]>('screenshots.delete', { id: instanceId, file: s.file });
-      count = shots.length;
+      await call('screenshots.delete', { id: s.instanceId, file: s.file });
       preview = null;
+      await load();
     } catch (e) {
       app.error(e);
     }
@@ -85,21 +110,35 @@
     if (e.key === 'ArrowLeft') step(-1);
   }} />
 
-<div class="tab">
+<div class="page">
   <div class="toolbar">
-    <span class="summary">{t('screenshots.count', { count: shots.length })}</span>
+    <h1>{t('screenshots.title')}</h1>
+    <span class="count-pill">{shown.length}</span>
     <div class="grow"></div>
-    <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'screenshots' })}><Icon name="folder" /></button>
+    <span class="field select">
+      <select bind:value={instanceFilter} aria-label={t('screenshots.filter')}>
+        <option value="">{t('screenshots.allInstances')}</option>
+        {#each instances as [id, name] (id)}<option value={id}>{name}</option>{/each}
+      </select>
+    </span>
+    {#if instanceFilter}
+      <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('screenshots.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceFilter, sub: 'screenshots' })}><Icon name="folder" /></button>
+    {/if}
   </div>
-  {#if loaded && shots.length === 0}
+  {#if loaded && shown.length === 0}
     <div class="empty"><Icon name="camera" size={24} /><span>{t('screenshots.empty')}</span></div>
   {:else}
-    <div class="grid">
-      {#each shown as s, i (s.file)}
-        <button class="shot" onclick={() => (preview = s)} aria-label={t('screenshots.open', { name: s.file })} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
-          <img src={s.url} alt="" loading="lazy" use:fadeLoad={s.url} />
-          <span class="date">{new Date(s.takenAt).toLocaleDateString('de-DE')}</span>
-        </button>
+    <div class="scroll">
+      {#each days as group (group.day)}
+        <h2>{group.day}</h2>
+        <div class="grid">
+          {#each group.items as s, i (s.instanceId + '/' + s.file)}
+            <button class="shot" onclick={() => (preview = s)} aria-label={t('screenshots.open', { name: s.file })} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
+              <img src={s.url} alt="" loading="lazy" use:fadeLoad={s.url} />
+              <span class="date">{s.instanceName} · {new Date(s.takenAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
+            </button>
+          {/each}
+        </div>
       {/each}
     </div>
   {/if}
@@ -121,10 +160,11 @@
         <button class="btn btn-ghost sm" onclick={() => (renaming = false)}>{t('common.cancel')}</button>
       {:else}
         <span class="grow truncate name">{preview.file}</span>
+        <button class="btn btn-flat sm" onclick={() => { const id = preview!.instanceId; preview = null; app.navigate({ page: 'instance', id }); }}>{preview.instanceName}</button>
         <span class="hint">{preview.width && preview.height ? `${preview.width}×${preview.height} · ` : ''}{bytes(preview.sizeBytes)}</span>
         <button class="icon-btn" aria-label={t('screenshots.copy')} title={t('screenshots.copy')} onclick={() => copyImage(preview!)}><Icon name="copy" size={14} /></button>
         <button class="icon-btn" aria-label={t('screenshots.rename')} title={t('screenshots.rename')} onclick={() => { renaming = true; newName = preview!.file.replace(/\.(png|jpg)$/i, ''); }}><Icon name="edit" size={14} /></button>
-        <button class="icon-btn" aria-label={t('screenshots.reveal')} title={t('screenshots.reveal')} onclick={() => call('screenshots.reveal', { id: instanceId, file: preview!.file })}><Icon name="folder" size={14} /></button>
+        <button class="icon-btn" aria-label={t('screenshots.reveal')} title={t('screenshots.reveal')} onclick={() => call('screenshots.reveal', { id: preview!.instanceId, file: preview!.file })}><Icon name="folder" size={14} /></button>
         <button class="icon-btn trash" aria-label={t('common.delete')} onclick={() => remove(preview!)}><Icon name="trash" size={14} /></button>
         <button class="icon-btn" aria-label={t('screenshots.close')} onclick={() => (preview = null)}><Icon name="x" size={14} /></button>
       {/if}
@@ -134,27 +174,49 @@
 {/if}
 
 <style>
-  .tab {
-    flex-grow: 1;
-    min-height: 0;
+  .page {
+    height: 100%;
+    padding: 24px 28px;
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  h1 {
+    font-family: var(--display);
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--text-strong);
+  }
+  h2 {
+    margin: 6px 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-2);
+  }
+  .select {
+    height: 36px;
+    min-width: 200px;
+  }
+  .scroll {
+    flex-grow: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
   .toolbar {
     display: flex;
     align-items: center;
     gap: 10px;
   }
-  .summary {
-    font-size: 13px;
-    color: var(--muted-2);
-  }
   .grid {
-    flex-grow: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     grid-auto-rows: max-content;

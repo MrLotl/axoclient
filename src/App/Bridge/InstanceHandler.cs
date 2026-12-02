@@ -387,6 +387,7 @@ namespace AxoClient.App.Bridge
 
             // ---- Screenshots ----
             router.On<IdData>("screenshots.list", (request, _) => Task.FromResult<object?>(_screenshots.List(request.Id)));
+            router.On("screenshots.all", async cancellationToken => await _screenshots.All(cancellationToken));
             router.On<RenameData>("screenshots.rename", (request, _) =>
             {
                 _screenshots.Rename(request.Id, request.File, request.Name);

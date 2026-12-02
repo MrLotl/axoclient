@@ -1,4 +1,5 @@
 namespace AxoClient.DataModel.Instances
 {
-    public sealed record ScreenshotInfo(string File, DateTimeOffset TakenAt, long SizeBytes, string Url, int? Width, int? Height);
+    public sealed record ScreenshotInfo(string File, DateTimeOffset TakenAt, long SizeBytes, string Url, int? Width, int? Height,
+        string InstanceId = "", string InstanceName = "");
 }

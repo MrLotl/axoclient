@@ -118,6 +118,7 @@
       ['app.nav.instances', 'instances', { page: 'instances' }],
       ['localServers.title', 'servers', { page: 'localServers' }],
       ['palette.items.skins', 'skins', { page: 'skins' }],
+      ['screenshots.title', 'camera', { page: 'screenshots' }],
       ['palette.items.console', 'console', { page: 'console' }],
       ['palette.items.settings', 'settings', { page: 'settings' }]
     ];
