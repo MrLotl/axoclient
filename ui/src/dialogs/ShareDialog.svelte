@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Segmented from '../lib/components/Segmented.svelte';
-  import type { SharedPackView } from '../lib/types';
+  import type { ScreenshotInfo, SharedPackView } from '../lib/types';
+  import { shrinkImage } from '../lib/util/shrink';
   import Dialog from '../lib/components/Dialog.svelte';
   import FriendPicker from '../lib/components/FriendPicker.svelte';
   import Checkbox from '../lib/components/Checkbox.svelte';
@@ -18,14 +19,16 @@
     instanceId = null,
     mod = null,
     server = null,
+    screenshot = null,
     preselect = [],
     permanent = false,
     onclose
   }: {
-    mode: 'instance' | 'mod' | 'server' | 'invite';
+    mode: 'instance' | 'mod' | 'server' | 'invite' | 'screenshot';
     instanceId?: string | null;
     mod?: { title: string; type: string; source: string; projectId: string; versionId: string } | null;
     server?: { name: string; address: string } | null;
+    screenshot?: ScreenshotInfo | null;
     preselect?: string[];
     /** Instanz dauerhaft teilen: Freunde abonnieren sie und bekommen jede neue Fassung */
     permanent?: boolean;
@@ -48,6 +51,7 @@
     mode === 'instance' ? t('share.instanceTitle', { name: instance?.name ?? '' })
       : mode === 'mod' ? t('share.modTitle', { name: mod?.title ?? '' })
       : mode === 'server' ? t('share.serverTitle', { name: server?.name ?? '' })
+      : mode === 'screenshot' ? t('share.screenshotTitle')
       : t('share.inviteTitle')
   );
 
@@ -65,6 +69,22 @@
       } else if (mode === 'instance') await call('inbox.sendInstance', { instanceId, recipients: selected, servers: includeServers, options: includeOptions, modLock: includeModLock });
       else if (mode === 'mod') await call('inbox.sendMod', { ...mod, recipients: selected });
       else if (mode === 'server') await call('inbox.sendServer', { ...server, recipients: selected });
+      else if (mode === 'screenshot' && screenshot) {
+        let image: string;
+        try {
+          image = await shrinkImage(screenshot.url);
+        } catch {
+          app.toast(t('share.screenshotTooLarge'), 'error');
+          return;
+        }
+        await call('inbox.sendScreenshot', {
+          file: screenshot.file,
+          image,
+          takenAt: screenshot.takenAt,
+          instanceName: screenshot.fromUuid ? null : screenshot.instanceName || null,
+          recipients: selected
+        });
+      }
       else await call('inbox.invite', { address: inviteAddress.trim(), instanceName: null, minecraft: null, recipients: selected });
       app.toast(t('share.sent', { count: selected.length }), 'success');
       onclose();
@@ -91,6 +111,9 @@
       onchange={(value) => (how = value)} />
     <p class="hint">{t(how === 'once' ? 'share.onceHint' : 'share.subscribeHint')}</p>
   {/if}
+  {#if mode === 'screenshot' && screenshot}
+    <img class="shot" src={screenshot.url} alt={screenshot.file} />
+  {/if}
   <FriendPicker bind:selected />
   {#if mode === 'instance' && how === 'once'}
     <div class="col" style="gap: 10px">
@@ -109,3 +132,13 @@
     </button>
   {/snippet}
 </Dialog>
+
+<style>
+  .shot {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    border-radius: 10px;
+    background: var(--field);
+  }
+</style>

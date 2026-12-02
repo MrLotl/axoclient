@@ -46,7 +46,7 @@ export const MOJANG_KEYS = [
 
 // ---------- v2 ----------
 
-export const V2_INBOX_KINDS = ["instance", "mod", "server", "invite"];
+export const V2_INBOX_KINDS = ["instance", "mod", "server", "invite", "screenshot"];
 export const V2_INBOX_DAYS = 14;
 export const V2_MAX_RECIPIENTS = 20;
 export const V2_MAX_SENDS_PER_HOUR = 60;      // Pakete je Stunde (jeder Empfänger zählt einzeln)

@@ -13,4 +13,6 @@ namespace AxoClient.App.Bridge.Requests
     public sealed record InviteData(string Address, string? InstanceName, string? Minecraft, List<string> Recipients);
 
     public sealed record AcceptData(string Id, string? InstanceId);
+
+    public sealed record SendScreenshotData(string File, string Image, DateTimeOffset TakenAt, string? InstanceName, List<string> Recipients);
 }

@@ -91,6 +91,11 @@ namespace AxoClient.App.Bridge
                 await _inbox.SendInvite(request.Address, request.InstanceName, request.Minecraft, request.Recipients, cancellationToken);
                 return null;
             });
+            router.On<SendScreenshotData>("inbox.sendScreenshot", async (request, cancellationToken) =>
+            {
+                await _inbox.SendScreenshot(request.File, request.Image, request.TakenAt, request.InstanceName, request.Recipients, cancellationToken);
+                return null;
+            });
             router.On<IdData>("inbox.preview", async (request, cancellationToken) => await _previews.Inbox(request.Id, cancellationToken));
             router.On<IdData>("packs.preview", async (request, cancellationToken) => await _previews.Pack(request.Id, cancellationToken));
             router.On<AcceptData>("inbox.accept", async (request, cancellationToken) => await _inbox.Accept(request.Id, request.InstanceId, cancellationToken));

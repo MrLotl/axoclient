@@ -282,6 +282,9 @@ export interface ScreenshotInfo {
   height: number | null;
   instanceId: string;
   instanceName: string;
+  /** Von einem Freund geschickt (instanceId ist dann "friends") */
+  fromUuid?: string | null;
+  fromName?: string | null;
 }
 
 export type JobState = 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -381,7 +384,7 @@ export interface Friend {
 
 /** Vorschau auf ein Paket bzw. eine geteilte Instanz */
 export interface RecipePreview {
-  kind: 'instance' | 'mod' | 'server' | 'pack';
+  kind: 'instance' | 'mod' | 'server' | 'pack' | 'screenshot';
   title: string;
   sender: { uuid: string; name: string };
   security: ChatSecurity;
@@ -393,12 +396,14 @@ export interface RecipePreview {
   includesOptions: boolean;
   modLock: string | null;
   note: string | null;
+  /** Nur bei Screenshots: das Bild als data-URL */
+  image?: string | null;
 }
 
 export interface InboxItem {
   id: string;
   sender: { uuid: string; name: string };
-  kind: 'instance' | 'mod' | 'server' | 'invite';
+  kind: 'instance' | 'mod' | 'server' | 'invite' | 'screenshot';
   title: string;
   created: number;
   expires: number;

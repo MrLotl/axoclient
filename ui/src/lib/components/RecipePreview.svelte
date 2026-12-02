@@ -51,7 +51,10 @@
       {#if preview.modLock}<span class="chip"><Icon name="lock" size={11} />{t(`modLock.levels.${preview.modLock}.name`)}</span>{/if}
     </div>
 
-    {#if preview.note}<p class="note-text">„{preview.note}“</p>{/if}
+    {#if preview.image}
+      <img class="shot" src={preview.image} alt={preview.title} />
+      {#if preview.note}<span class="from-instance">{t('preview.fromInstance', { name: preview.note })}</span>{/if}
+    {:else if preview.note}<p class="note-text">„{preview.note}“</p>{/if}
 
     {#each groups as group (group.type)}
       <span class="label">{t(`preview.types.${group.type}`, { count: group.items.length })}</span>
@@ -82,8 +85,8 @@
 
     <div class="facts">
       {#if preview.includesOptions}<span><Icon name="settings" size={12} />{t('preview.options')}</span>{/if}
-      {#if unknown > 0}<span class="warn"><Icon name="warning" size={12} />{t('preview.unknown', { count: unknown })}</span>{/if}
-      <span><Icon name="info" size={12} />{t('preview.trust', { name: preview.sender.name })}</span>
+      {#if preview.kind !== 'screenshot' && unknown > 0}<span class="warn"><Icon name="warning" size={12} />{t('preview.unknown', { count: unknown })}</span>{/if}
+      {#if preview.kind !== 'screenshot'}<span><Icon name="info" size={12} />{t('preview.trust', { name: preview.sender.name })}</span>{/if}
     </div>
   {/if}
 </div>
@@ -125,6 +128,17 @@
   .chip.ok {
     background: rgba(80, 200, 120, 0.14);
     color: #8fe0a8;
+  }
+  .shot {
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #000;
+  }
+  .from-instance {
+    font-size: 12px;
+    color: var(--muted);
   }
   .note-text {
     font-size: 12.5px;

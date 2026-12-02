@@ -6,6 +6,7 @@
   import { t } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
   import Select from '../lib/components/Select.svelte';
+  import Head from '../lib/components/Head.svelte';
   import { bytes } from '../lib/util/format';
   import type { ScreenshotInfo } from '../lib/types';
   import { fade } from 'svelte/transition';
@@ -38,15 +39,21 @@
     return on('game.exited', load);
   });
 
-  /** Instanzen mit Screenshots, für den Filter */
+  // Von Freunden geschickte Screenshots liegen unter der Kennung "friends"
+  const FRIENDS = 'friends';
+  const sourceName = (s: ScreenshotInfo) => (s.instanceId === FRIENDS ? t('screenshots.fromFriends') : s.instanceName);
+
+  /** Instanzen mit Screenshots, für den Filter; geschickte Screenshots zuletzt */
   const instances = $derived(
-    [...new Map(shots.map((s) => [s.instanceId, s.instanceName])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
+    [...new Map(shots.map((s) => [s.instanceId, sourceName(s)])).entries()].sort((a, b) =>
+      a[0] === FRIENDS ? 1 : b[0] === FRIENDS ? -1 : a[1].localeCompare(b[1])
+    )
   );
   const shown = $derived(
     shots.filter(
       (s) =>
         (!instanceFilter || s.instanceId === instanceFilter) &&
-        (!query || s.file.toLowerCase().includes(query) || s.instanceName.toLowerCase().includes(query))
+        (!query || s.file.toLowerCase().includes(query) || s.instanceName.toLowerCase().includes(query) || (s.fromName ?? '').toLowerCase().includes(query))
     )
   );
   /** Nach Tagen gruppiert, die neuesten zuerst */
@@ -123,7 +130,7 @@
       options={[{ value: '', label: t('screenshots.allInstances') }, ...instances.map(([id, name]) => ({ value: id, label: name }))]}
       onchange={(value) => (instanceFilter = value ?? '')} />
     {#if instanceFilter}
-      <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('screenshots.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceFilter, sub: 'screenshots' })}><Icon name="folder" /></button>
+      <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('screenshots.openFolder')} onclick={() => call('shell.openFolder', instanceFilter === FRIENDS ? { kind: 'receivedScreenshots' } : { kind: 'instanceSub', id: instanceFilter, sub: 'screenshots' })}><Icon name="folder" /></button>
     {/if}
   </div>
   {#if loaded && shown.length === 0}
@@ -136,7 +143,10 @@
           {#each group.items as s, i (s.instanceId + '/' + s.file)}
             <button class="shot" onclick={() => (preview = s)} aria-label={t('screenshots.open', { name: s.file })} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
               <img src={s.url} alt="" loading="lazy" use:fadeLoad={s.url} />
-              <span class="date">{s.instanceName} · {new Date(s.takenAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
+              <span class="date">{s.fromUuid ? s.fromName : s.instanceName} · {new Date(s.takenAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
+              {#if s.fromUuid}
+                <span class="from" title={t('screenshots.from', { name: s.fromName ?? '' })}><Head uuid={s.fromUuid} size={30} radius={6} /></span>
+              {/if}
             </button>
           {/each}
         </div>
@@ -161,8 +171,15 @@
         <button class="btn btn-ghost sm" onclick={() => (renaming = false)}>{t('common.cancel')}</button>
       {:else}
         <span class="grow truncate name">{preview.file}</span>
-        <button class="btn btn-flat sm" onclick={() => { const id = preview!.instanceId; preview = null; app.navigate({ page: 'instance', id }); }}>{preview.instanceName}</button>
+        {#if preview.fromUuid}
+          <span class="from-chip"><Head uuid={preview.fromUuid} size={20} radius={4} />{t('screenshots.from', { name: preview.fromName ?? '' })}</span>
+        {:else}
+          <button class="btn btn-flat sm" onclick={() => { const id = preview!.instanceId; preview = null; app.navigate({ page: 'instance', id }); }}>{preview.instanceName}</button>
+        {/if}
         <span class="hint">{preview.width && preview.height ? `${preview.width}×${preview.height} · ` : ''}{bytes(preview.sizeBytes)}</span>
+        {#if app.social.available}
+          <button class="icon-btn" aria-label={t('screenshots.share')} title={t('screenshots.share')} onclick={() => { const screenshot = $state.snapshot(preview); preview = null; app.dialog = { kind: 'share', data: { mode: 'screenshot', screenshot } }; }}><Icon name="send" size={14} /></button>
+        {/if}
         <button class="icon-btn" aria-label={t('screenshots.copy')} title={t('screenshots.copy')} onclick={() => copyImage(preview!)}><Icon name="copy" size={14} /></button>
         <button class="icon-btn" aria-label={t('screenshots.rename')} title={t('screenshots.rename')} onclick={() => { renaming = true; newName = preview!.file.replace(/\.(png|jpg)$/i, ''); }}><Icon name="edit" size={14} /></button>
         <button class="icon-btn" aria-label={t('screenshots.reveal')} title={t('screenshots.reveal')} onclick={() => call('screenshots.reveal', { id: preview!.instanceId, file: preview!.file })}><Icon name="folder" size={14} /></button>
@@ -250,6 +267,23 @@
     color: #f2f2f2;
     font-size: 11px;
     font-weight: 600;
+  }
+  .from {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    border-radius: 7px;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.5);
+  }
+  .from-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
   }
   .empty {
     flex-grow: 1;

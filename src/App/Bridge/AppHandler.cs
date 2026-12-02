@@ -147,6 +147,7 @@ namespace AxoClient.App.Bridge
                     "server" => paths.ServerData(TextHelper.RequireId(request.Id)),
                     "serverSub" when request.Sub is "plugins" or "mods" or "logs" or "world" => Path.Combine(paths.ServerData(TextHelper.RequireId(request.Id)), request.Sub),
                     "servers" => paths.Servers,
+                    "receivedScreenshots" => Directory.CreateDirectory(paths.ReceivedScreenshots).FullName,
                     "logs" => paths.Logs,
                     "data" => paths.Root,
                     _ => throw new AxoException("errors.invalidInput")

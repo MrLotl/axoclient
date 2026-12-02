@@ -1083,7 +1083,8 @@
       "instance": "Instanz",
       "mod": "Mod",
       "server": "Server",
-      "invite": "Einladung"
+      "invite": "Einladung",
+      "screenshot": "Screenshot"
     },
     "expires": "Verfällt am {when}",
     "install": "Herunterladen",
@@ -1098,7 +1099,9 @@
     "unreadable": "Dieses Paket ist auf diesem Gerät nicht lesbar. Bitte lass es dir noch einmal schicken.",
     "preview": "Ansehen",
     "installConfirm": "Jetzt installieren",
-    "acceptConfirm": "Jetzt übernehmen"
+    "acceptConfirm": "Jetzt übernehmen",
+    "openScreenshots": "Zu den Screenshots",
+    "saveScreenshot": "Behalten"
   },
   "updates": {
     "busy": "Bitte erst alle Spiele und Server beenden.",
@@ -1472,7 +1475,11 @@
     "reveal": "Im Explorer zeigen",
     "title": "Screenshots",
     "filter": "Nach Instanz filtern",
-    "allInstances": "Alle Instanzen"
+    "allInstances": "Alle Instanzen",
+    "share": "An Freunde senden",
+    "fromFriends": "Von Freunden",
+    "from": "Von {name}",
+    "openReceived": "Ordner mit geschickten Screenshots öffnen"
   },
   "localServers": {
     "title": "Lokale Server",
@@ -1574,7 +1581,9 @@
     "once": "Einmal schicken",
     "subscribe": "Dauerhaft teilen",
     "onceHint": "Deine Freunde bekommen eine Kopie. Spätere Änderungen gelten nur bei dir.",
-    "subscribeHint": "Deine Freunde abonnieren die Instanz. Veröffentlichst du eine neue Fassung, übernimmt ihr Launcher sie von selbst. Eigene zusätzliche Mods deiner Freunde bleiben erhalten."
+    "subscribeHint": "Deine Freunde abonnieren die Instanz. Veröffentlichst du eine neue Fassung, übernimmt ihr Launcher sie von selbst. Eigene zusätzliche Mods deiner Freunde bleiben erhalten.",
+    "screenshotTitle": "Screenshot senden",
+    "screenshotTooLarge": "Der Screenshot ließ sich nicht verkleinern."
   },
   "settings": {
     "title": "Einstellungen",
@@ -2092,7 +2101,8 @@
     "options": "Bringt Spieleinstellungen mit (Grafik, Tastenbelegung). Deine eigenen bleiben in anderen Instanzen unverändert.",
     "unknown": "Nicht auf Modrinth bzw. CurseForge zu finden und wird übersprungen: {count}",
     "unknownHint": "Nicht auf Modrinth bzw. CurseForge gefunden",
-    "trust": "Alles wird von Modrinth bzw. CurseForge geladen, nie Dateien von {name}. Nimm trotzdem nur an, wenn du {name} vertraust: Mods laufen mit vollen Rechten auf deinem PC."
+    "trust": "Alles wird von Modrinth bzw. CurseForge geladen, nie Dateien von {name}. Nimm trotzdem nur an, wenn du {name} vertraust: Mods laufen mit vollen Rechten auf deinem PC.",
+    "fromInstance": "Aus „{name}“"
   },
   "keys": {
     "title": "Tastenkonflikte",

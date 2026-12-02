@@ -3,6 +3,7 @@ using AxoClient.Accounts.Contract;
 using AxoClient.Common;
 using AxoClient.Content.Contract;
 using AxoClient.DataModel.Content;
+using AxoClient.DataModel.Instances;
 using AxoClient.DataModel.Social;
 using AxoClient.Instances.Contract;
 using AxoClient.Social.Contract;
@@ -26,7 +27,11 @@ namespace AxoClient.Social
         private readonly IServerPing _serverPing;
         private readonly IUuidHelper _uuidHelper;
         private readonly ISealedContent _sealed;
+        private readonly IScreenshotManager _screenshots;
+        private readonly IImageFormats _imageFormats;
         private const int MaxPayloadChars = 250_000;
+        // Screenshots: verkleinertes JPEG als Base64; verschlüsselt passt das noch in ein Paket des Dienstes (1,1 Mio. Zeichen)
+        private const int MaxScreenshotChars = 760_000;
 
         public InboxManager(
             IOnlineClient client,
@@ -39,8 +44,12 @@ namespace AxoClient.Social
             IJsonHelper jsonHelper,
             IServerPing serverPing,
             IUuidHelper uuidHelper,
-            ISealedContent sealedContent)
+            ISealedContent sealedContent,
+            IScreenshotManager screenshots,
+            IImageFormats imageFormats)
         {
+            _screenshots = screenshots;
+            _imageFormats = imageFormats;
             _sealed = sealedContent;
             _client = client;
             _social = social;
@@ -73,10 +82,36 @@ namespace AxoClient.Social
             CancellationToken cancellationToken) =>
             send("invite", address, new InvitePayload(address, instanceName, minecraft), recipients, cancellationToken);
 
-        private async Task send(string kind, string title, object payload, IReadOnlyCollection<string> recipients, CancellationToken cancellationToken)
+        public Task SendScreenshot(string fileName, string imageBase64, DateTimeOffset takenAt, string? instanceName,
+            IReadOnlyCollection<string> recipients, CancellationToken cancellationToken)
+        {
+            // Nur echte Bilder verschicken; was nicht passt, verkleinert die UI vorher
+            readImage(imageBase64);
+            var payload = new ScreenshotPayload(_textHelper.Clean(fileName, 100), imageBase64, takenAt,
+                instanceName == null ? null : _textHelper.Clean(instanceName, 60));
+            return send("screenshot", payload.File, payload, recipients, cancellationToken, MaxScreenshotChars);
+        }
+
+        private byte[] readImage(string base64)
+        {
+            byte[] image;
+            try
+            {
+                image = base64.Length <= MaxScreenshotChars ? Convert.FromBase64String(base64) : throw new AxoException("inbox.tooLarge");
+            }
+            catch (FormatException)
+            {
+                throw new AxoException("inbox.invalid");
+            }
+
+            return _imageFormats.IsPngOrJpeg(image) ? image : throw new AxoException("inbox.invalid");
+        }
+
+        private async Task send(string kind, string title, object payload, IReadOnlyCollection<string> recipients, CancellationToken cancellationToken,
+            int maxChars = MaxPayloadChars)
         {
             var json = JsonSerializer.Serialize(payload, _jsonHelper.Compact);
-            if (json.Length > MaxPayloadChars)
+            if (json.Length > maxChars)
             {
                 throw new AxoException("inbox.tooLarge");
             }
@@ -150,7 +185,7 @@ namespace AxoClient.Social
             var item = await Fetch(id, cancellationToken);
             var kind = item.Kind;
             var payloadText = item.Payload;
-            if (payloadText.Length > MaxPayloadChars)
+            if (payloadText.Length > (kind == "screenshot" ? MaxScreenshotChars + 1000 : MaxPayloadChars))
             {
                 throw new AxoException("inbox.tooLarge");
             }
@@ -184,6 +219,14 @@ namespace AxoClient.Social
                         result = target;
                         break;
                     }
+                case "screenshot":
+                    {
+                        var shot = ParseScreenshot(payloadText);
+                        await _screenshots.SaveReceived(readImage(shot.Image), shot.File,
+                            new ReceivedScreenshot(item.Sender.Uuid, item.Sender.Name, shot.TakenAt, shot.Instance), cancellationToken);
+                        result = _screenshots.FriendsId;
+                        break;
+                    }
                 case "invite":
                     // Einladungen werden in der UI über "Beitreten" angenommen
                     break;
@@ -192,6 +235,20 @@ namespace AxoClient.Social
             }
             await Discard(id, cancellationToken);
             return result;
+        }
+
+        public ScreenshotPayload ParseScreenshot(string payload)
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<ScreenshotPayload>(payload, _jsonHelper.Options) is { File: not null, Image: not null } shot
+                    ? shot
+                    : throw new AxoException("inbox.invalid");
+            }
+            catch (JsonException)
+            {
+                throw new AxoException("inbox.invalid");
+            }
         }
 
         private string requireId(string id) =>

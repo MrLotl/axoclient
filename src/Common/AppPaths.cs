@@ -53,6 +53,9 @@ namespace AxoClient.Common
         /// <summary>Gemeinsames Einstellungsprofil aller Instanzen (options.txt, Serverliste, Ressourcenpakete)</summary>
         public string Sync => combine("sync");
 
+        /// <summary>Screenshots, die Freunde geschickt haben (je Bild eine <c>.json</c> mit dem Absender daneben)</summary>
+        public string ReceivedScreenshots => combine("screenshots-received");
+
         public string Instance(string id) => combine("instances", id);
         public string InstanceJson(string id) => combine("instances", id, "instance.json");
         public string ContentJson(string id) => combine("instances", id, "content.json");

@@ -157,7 +157,7 @@
               {#if item.kind === 'instance'}
                 <ImageBox name={item.title} width={32} radius={6} />
               {:else}
-                <span class="kind-icon"><Icon name={item.kind === 'mod' ? 'puzzle' : item.kind === 'server' ? 'servers' : 'send'} /></span>
+                <span class="kind-icon"><Icon name={item.kind === 'mod' ? 'puzzle' : item.kind === 'server' ? 'servers' : item.kind === 'screenshot' ? 'camera' : 'send'} /></span>
               {/if}
               <span class="share-text">
                 <span class="share-name truncate">{item.title}</span>
@@ -175,6 +175,10 @@
                   {#if received && received.modLock !== 'off'}
                     <span class="note"><Icon name="lock" size={11} />{t('inbox.withModLock', { level: t(`modLock.levels.${received.modLock}.name`) })}</span>
                   {/if}
+                {:else if item.kind === 'screenshot'}
+                  <button class="btn btn-second sm" onclick={() => { onclose(); app.navigate({ page: 'screenshots', id: 'friends' }); }}>
+                    <Icon name="camera" size={13} />{t('inbox.openScreenshots')}
+                  </button>
                 {:else}
                   <span class="ok"><Icon name="check" size={13} />{t('inbox.accepted')}</span>
                 {/if}
@@ -199,11 +203,11 @@
                 {:else}
                   <button class="btn btn-second sm" disabled={busy[item.id] || (previewing[item.id] && !previewReady[item.id])} onclick={() => accept(item)}>
                     {#if busy[item.id]}<span class="spinner"></span>{:else}<Icon name={previewing[item.id] ? 'check' : 'eye'} size={13} stroke={1.8} />{/if}
-                    {previewing[item.id] ? t(item.kind === 'instance' ? 'inbox.installConfirm' : 'inbox.acceptConfirm') : t('inbox.preview')}
+                    {previewing[item.id] ? t(item.kind === 'instance' ? 'inbox.installConfirm' : item.kind === 'screenshot' ? 'inbox.saveScreenshot' : 'inbox.acceptConfirm') : t('inbox.preview')}
                   </button>
                 {/if}
                 <button class="btn btn-flat sm" onclick={() => discard(item)}>{t('inbox.decline')}</button>
-                <span class="grow note">{t('inbox.officialFiles')}</span>
+                {#if item.kind !== 'screenshot'}<span class="grow note">{t('inbox.officialFiles')}</span>{/if}
               </div>
             {/if}
           </div>

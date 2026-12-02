@@ -49,6 +49,13 @@ namespace AxoClient.Social
                         var server = JsonSerializer.Deserialize<RecipeServer>(item.Payload, _jsonHelper.Options) ?? throw new AxoException("inbox.invalid");
                         return new RecipePreview("server", item.Title, item.Sender, item.Security, null, null, null, [], [server], false, null, null);
                     }
+                case "screenshot":
+                    {
+                        var shot = _inbox.ParseScreenshot(item.Payload);
+                        var mime = shot.Image.StartsWith("iVBOR", StringComparison.Ordinal) ? "image/png" : "image/jpeg";
+                        return new RecipePreview("screenshot", item.Title, item.Sender, item.Security, null, null, null, [], [], false, null,
+                            shot.Instance, $"data:{mime};base64,{shot.Image}");
+                    }
                 default:
                     throw new AxoException("inbox.invalid");
             }

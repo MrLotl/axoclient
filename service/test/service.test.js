@@ -639,3 +639,14 @@ test("Aufräumen entfernt Abgelaufenes und lässt den Rest stehen", async () => 
   for (const table of ["messages", "notifications", "sessions", "tokens"])
     assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM " + table).first()).n, 0, table);
 });
+
+test("Screenshots gehen verschlüsselt ins Postfach, auch große", async () => {
+  const { anna, ben } = await friends();
+  const big = { ...envelope(), c: "A".repeat(1_000_000) };
+  const { status } = await anna.send("POST", "/inbox", { kind: "screenshot", title: "2026-12-01_20.10.00.png", envelope: big, recipients: [ben.uuid] });
+  assert.equal(status, 200);
+  const { inbox } = await ben.sync();
+  assert.deepEqual(inbox.map(item => [item.kind, item.title]), [["screenshot", "2026-12-01_20.10.00.png"]]);
+  const plain = await anna.send("POST", "/inbox", { kind: "screenshot", title: "x", payload: "{}", recipients: [ben.uuid] });
+  assert.equal(plain.status, 400);
+});
