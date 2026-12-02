@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using AxoClient.Accounts.Contract;
 using AxoClient.Common;
 using AxoClient.DataModel.Social;
@@ -12,13 +11,14 @@ namespace AxoClient.Social
     /// Dienst speichert und verteilt nur, was er nicht lesen kann. Neue Nachrichten kommen über den Push-Kanal, sonst beim
     /// nächsten Abgleich als Zahl.
     /// </summary>
-    public sealed partial class ChatManager : IChatManager
+    public sealed class ChatManager : IChatManager
     {
         private const string NotificationPrefix = "chat:";
         private readonly IOnlineClient _client;
         private readonly ISocialService _social;
         private readonly IPartyManager _party;
         private readonly ChatKeys _keys;
+        private readonly IChatCrypto _crypto;
         private readonly INotificationManager _notifications;
         private readonly IEventHub _events;
         private readonly IUuidHelper _uuidHelper;
@@ -32,6 +32,7 @@ namespace AxoClient.Social
             ISocialService social,
             IPartyManager party,
             ChatKeys keys,
+            IChatCrypto crypto,
             IPushChannel push,
             INotificationManager notifications,
             IEventHub events,
@@ -42,6 +43,7 @@ namespace AxoClient.Social
             _social = social;
             _party = party;
             _keys = keys;
+            _crypto = crypto;
             _notifications = notifications;
             _events = events;
             _uuidHelper = uuidHelper;
@@ -77,12 +79,12 @@ namespace AxoClient.Social
 
         public async Task<ChatMessage> Send(string? friend, string text, CancellationToken cancellationToken)
         {
-            text = clean(text);
+            text = _crypto.Clean(text);
             if (text.Length == 0)
             {
                 throw new AxoException("service.invalid_request");
             }
-            if (text.Length > ChatCrypto.MaxTextLength)
+            if (text.Length > _crypto.MaxTextLength)
             {
                 throw new AxoException("service.message_too_long");
             }
@@ -119,7 +121,7 @@ namespace AxoClient.Social
             }
 
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var envelope = ChatCrypto.Seal(channel, me, text, timestamp, own, recipients);
+            var envelope = _crypto.Seal(channel, me, text, timestamp, own, recipients);
             var sent = await _client.Send<EncryptedChatMessage>(HttpMethod.Post, pathOf(friend), new { envelope }, cancellationToken)
                        ?? throw new AxoException("service.error");
             await MarkRead(friend, cancellationToken);
@@ -180,7 +182,7 @@ namespace AxoClient.Social
             return await _client.Send<EncryptedChatPage>(HttpMethod.Get, path, cancellationToken: cancellationToken) ?? new EncryptedChatPage([], false);
         }
 
-        private static void addActive(Dictionary<string, byte[]> recipients, IEnumerable<DeviceKey> keys)
+        private void addActive(Dictionary<string, byte[]> recipients, IEnumerable<DeviceKey> keys)
         {
             foreach (var key in keys.Where(key => key.Active))
             {
@@ -189,7 +191,7 @@ namespace AxoClient.Social
         }
 
         /// <summary>Entschlüsselt und prüft den Absender. Was sich nicht öffnen lässt, bleibt sichtbar, aber als solches markiert.</summary>
-        private async Task<(ChatMessage Message, ChatCrypto.Payload? Payload)> open(EncryptedChatMessage message, string channel,
+        private async Task<(ChatMessage Message, ChatPayload? Payload)> open(EncryptedChatMessage message, string channel,
             CancellationToken cancellationToken)
         {
             if (message.Envelope is not { ValueKind: JsonValueKind.Object } element)
@@ -197,16 +199,16 @@ namespace AxoClient.Social
                 return (new ChatMessage(message.Id, message.Sender, message.Name, message.Text ?? "", message.Created, ChatSecurity.Plain), null);
             }
 
-            ChatCrypto.Envelope? envelope;
+            ChatEnvelope? envelope;
             try
             {
-                envelope = element.Deserialize<ChatCrypto.Envelope>();
+                envelope = element.Deserialize<ChatEnvelope>();
             }
             catch (JsonException)
             {
                 envelope = null;
             }
-            if (envelope?.K == null || ChatCrypto.Open(envelope, channel, _keys.Own) is not { } payload)
+            if (envelope?.K == null || _crypto.Open(envelope, channel, _keys.Own) is not { } payload)
             {
                 return (new ChatMessage(message.Id, message.Sender, message.Name, "", message.Created, ChatSecurity.Unreadable), null);
             }
@@ -215,7 +217,7 @@ namespace AxoClient.Social
             return (new ChatMessage(message.Id, message.Sender, message.Name, payload.Text, message.Created, security), payload);
         }
 
-        private async Task<bool> isFromSender(ChatCrypto.Payload payload, string channel, string sender, CancellationToken cancellationToken)
+        private async Task<bool> isFromSender(ChatPayload payload, string channel, string sender, CancellationToken cancellationToken)
         {
             try
             {
@@ -225,7 +227,7 @@ namespace AxoClient.Social
                 {
                     key = (await _keys.KeysOf(sender, refresh: true, cancellationToken)).FirstOrDefault(entry => entry.Kid == payload.Kid);
                 }
-                return key != null && ChatCrypto.Verify(payload, channel, sender, Convert.FromBase64String(key.Signing));
+                return key != null && _crypto.Verify(payload, channel, sender, Convert.FromBase64String(key.Signing));
             }
             catch (AxoException exception)
             {
@@ -239,23 +241,13 @@ namespace AxoClient.Social
         {
             if (friend != null)
             {
-                return ChatCrypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend));
+                return _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend));
             }
 
-            return ChatCrypto.PartyChannel(_party.Current?.Id ?? throw new AxoException("service.no_party"));
+            return _crypto.PartyChannel(_party.Current?.Id ?? throw new AxoException("service.no_party"));
         }
 
         private string pathOf(string? friend) => friend == null ? "/party/chat" : "/chat/" + _uuidHelper.RequireUuid(friend);
-
-        /// <summary>Zeilenumbrüche sind erlaubt, andere Steuerzeichen nicht; höchstens eine Leerzeile am Stück.</summary>
-        internal static string clean(string text) =>
-            ManyBreaks().Replace(ControlCharacters().Replace(text.ReplaceLineEndings("\n"), ""), "\n\n").Trim();
-
-        [GeneratedRegex(@"[\p{Cc}-[\n]]")]
-        private static partial Regex ControlCharacters();
-
-        [GeneratedRegex(@"\n{3,}")]
-        private static partial Regex ManyBreaks();
 
         private async Task onReceived(EncryptedChatEvent encrypted)
         {
@@ -263,8 +255,8 @@ namespace AxoClient.Social
             try
             {
                 var channel = encrypted.Friend is { } friend
-                    ? ChatCrypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend))
-                    : ChatCrypto.PartyChannel(encrypted.Party ?? _party.Current?.Id ?? "");
+                    ? _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend))
+                    : _crypto.PartyChannel(encrypted.Party ?? _party.Current?.Id ?? "");
                 chatEvent = new ChatEvent(encrypted.Friend, encrypted.Party, (await open(encrypted.Message, channel, CancellationToken.None)).Message);
             }
             catch (Exception exception) when (exception is AxoException or InvalidOperationException)

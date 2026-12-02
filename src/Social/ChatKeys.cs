@@ -22,15 +22,17 @@ namespace AxoClient.Social
         private readonly ITokenStore _tokens;
         private readonly IUuidHelper _uuidHelper;
         private readonly IAppLog _appLog;
+        private readonly IChatCrypto _crypto;
         private readonly SemaphoreSlim _uploadLock = new(1, 1);
         private readonly Lock _lock = new();
-        private readonly Dictionary<string, DeviceKeyPair> _own = [];
+        private readonly Dictionary<string, ChatDeviceKeys> _own = [];
         private readonly Dictionary<string, (DateTime Fetched, IReadOnlyList<DeviceKey> Keys)> _cache = [];
         private readonly Dictionary<string, bool> _verified = [];
         private string? _uploadedFor;
 
-        public ChatKeys(IOnlineClient client, IAccountManager accounts, ITokenStore tokens, IUuidHelper uuidHelper, IAppLog appLog)
+        public ChatKeys(IOnlineClient client, IAccountManager accounts, ITokenStore tokens, IUuidHelper uuidHelper, IChatCrypto crypto, IAppLog appLog)
         {
+            _crypto = crypto;
             _client = client;
             _accounts = accounts;
             _tokens = tokens;
@@ -39,10 +41,10 @@ namespace AxoClient.Social
         }
 
         /// <summary>Kompakte UUID des aktiven Kontos.</summary>
-        internal string Me => _uuidHelper.RequireUuid(_accounts.Active?.Uuid ?? throw new AxoException("service.notSignedIn"));
+        public string Me => _uuidHelper.RequireUuid(_accounts.Active?.Uuid ?? throw new AxoException("service.notSignedIn"));
 
         /// <summary>Eigene Schlüssel des aktiven Kontos; beim ersten Aufruf erzeugt und gespeichert.</summary>
-        internal DeviceKeyPair Own
+        public ChatDeviceKeys Own
         {
             get
             {
@@ -55,13 +57,13 @@ namespace AxoClient.Social
                     }
 
                     var storeKey = "chatkeys:" + uuid;
-                    DeviceKeyPair? keys = null;
+                    ChatDeviceKeys? keys = null;
                     if (_tokens.Get(storeKey) is JsonObject stored
                         && stored["agreement"]?.GetValue<string>() is { } agreement && stored["signing"]?.GetValue<string>() is { } signing)
                     {
                         try
                         {
-                            keys = DeviceKeyPair.Import(agreement, signing);
+                            keys = _crypto.ImportKeys(agreement, signing);
                         }
                         catch (Exception exception) when (exception is CryptographicException or FormatException)
                         {
@@ -71,8 +73,8 @@ namespace AxoClient.Social
                     if (keys == null)
                     {
                         // Neue Schlüssel: Nachrichten, die für die alten verschlüsselt waren, sind auf diesem Gerät nicht mehr lesbar
-                        keys = DeviceKeyPair.Create();
-                        var (newAgreement, newSigning) = keys.Export();
+                        keys = _crypto.CreateKeys();
+                        var (newAgreement, newSigning) = _crypto.ExportKeys(keys);
                         _tokens.Set(storeKey, new JsonObject { ["agreement"] = newAgreement, ["signing"] = newSigning });
                     }
                     _own[uuid] = keys;
@@ -104,7 +106,7 @@ namespace AxoClient.Social
                 player.ImportPkcs8PrivateKey(certificate.PrivateKey, out _);
                 var agreement = Convert.ToBase64String(own.AgreementSpki);
                 var signing = Convert.ToBase64String(own.SigningSpki);
-                var signature = player.SignData(Encoding.UTF8.GetBytes(ChatCrypto.BindingMessage(certificate.Uuid, agreement, signing)),
+                var signature = player.SignData(Encoding.UTF8.GetBytes(_crypto.BindingMessage(certificate.Uuid, agreement, signing)),
                     HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
                 CryptographicOperations.ZeroMemory(certificate.PrivateKey);
                 await _client.Send(HttpMethod.Put, "/keys", new
@@ -176,7 +178,7 @@ namespace AxoClient.Social
                 }
             }
 
-            var result = ChatCrypto.IsAuthentic(uuid, key, MojangKeys.PlayerCertificateKeys);
+            var result = _crypto.IsAuthentic(uuid, key);
             lock (_lock)
             {
                 _verified[cacheKey] = result;

@@ -218,6 +218,7 @@ namespace AxoClient.App
             services.AddSingleton<ISocialService, SocialService>();
             services.AddSingleton<IInstanceRecipes, InstanceRecipes>();
             services.AddSingleton<IInboxManager, InboxManager>();
+            services.AddSingleton<IChatCrypto, ChatCrypto>();
             services.AddSingleton<ChatKeys>();
             services.AddSingleton<IChatKeys>(provider => provider.GetRequiredService<ChatKeys>());
             services.AddSingleton<IChatManager, ChatManager>();
