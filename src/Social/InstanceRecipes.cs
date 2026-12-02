@@ -15,6 +15,9 @@ namespace AxoClient.Social
     public sealed class InstanceRecipes : IInstanceRecipes
     {
         private const int MaxItems = 500;
+
+        /// <summary>e4mc (Modrinth) für "Nachjoinen" legt der Launcher selbst in die Instanz.</summary>
+        private const string E4mcProject = "qANg5Jrr";
         private const int MaxServers = 50;
         private readonly IInstanceManager _instances;
         private readonly IContentManager _content;
@@ -138,8 +141,32 @@ namespace AxoClient.Social
                 }
             }
 
+            if (recipe.ModLock == "full")
+            {
+                await removeExtraMods(instanceId, wantedKeys, job.Token);
+            }
+
             await addServers(instanceId, recipe);
             await applyModLock(instanceId, recipe, job.Token);
+        }
+
+        /// <summary>
+        /// Komplett gesperrt heißt: nur die Mods des Hosts. Eigene Zusatz-Mods des Spielers kommen in den Papierkorb (statt
+        /// mitgesperrt zu werden); die AxoClient-Mod und e4mc (Nachjoinen) gehören zum Launcher und bleiben.
+        /// </summary>
+        private async Task removeExtraMods(string instanceId, IReadOnlySet<string> wantedKeys, CancellationToken cancellationToken)
+        {
+            var extras = (await _content.Sync(instanceId, cancellationToken)).Mods
+                .Where(entry => entry.Source != ContentSource.AxoClient && entry.ProjectId != E4mcProject
+                                && (entry.ProjectId == null || !wantedKeys.Contains(keyOf(ContentType.Mod, entry.ProjectId))))
+                .Select(entry => entry.File).ToList();
+            if (extras.Count == 0)
+            {
+                return;
+            }
+
+            _appLog.Info($"Komplett gesperrt: {extras.Count} eigene Mods entfernt ({string.Join(", ", extras.Take(10))})");
+            await _content.Remove(instanceId, ContentType.Mod, extras, cancellationToken);
         }
 
         public IReadOnlyList<string> ItemKeys(InstanceRecipe recipe) => recipe.Content.Take(MaxItems).Select(keyOf).Distinct().ToList();
