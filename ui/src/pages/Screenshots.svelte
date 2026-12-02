@@ -5,6 +5,7 @@
   import { call, on } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
+  import Select from '../lib/components/Select.svelte';
   import { bytes } from '../lib/util/format';
   import type { ScreenshotInfo } from '../lib/types';
   import { fade } from 'svelte/transition';
@@ -115,12 +116,12 @@
     <h1>{t('screenshots.title')}</h1>
     <span class="count-pill">{shown.length}</span>
     <div class="grow"></div>
-    <span class="field select">
-      <select bind:value={instanceFilter} aria-label={t('screenshots.filter')}>
-        <option value="">{t('screenshots.allInstances')}</option>
-        {#each instances as [id, name] (id)}<option value={id}>{name}</option>{/each}
-      </select>
-    </span>
+    <Select
+      value={instanceFilter}
+      label={t('screenshots.filter')}
+      width="220px"
+      options={[{ value: '', label: t('screenshots.allInstances') }, ...instances.map(([id, name]) => ({ value: id, label: name }))]}
+      onchange={(value) => (instanceFilter = value ?? '')} />
     {#if instanceFilter}
       <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('screenshots.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceFilter, sub: 'screenshots' })}><Icon name="folder" /></button>
     {/if}
@@ -197,10 +198,6 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted-2);
-  }
-  .select {
-    height: 36px;
-    min-width: 200px;
   }
   .scroll {
     flex-grow: 1;

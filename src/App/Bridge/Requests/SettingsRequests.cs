@@ -10,6 +10,8 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record AccentData(string From, string To, int Angle);
 
+    public sealed record FoldersData(List<InstanceFolder> Folders);
+
     public sealed record CleanData(string Area);
 
     public sealed record JavaRefData(string FileRef);

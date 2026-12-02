@@ -48,8 +48,17 @@ export interface LauncherSettings {
   setupDone: boolean;
 }
 
+/** Ordner der Instanzliste */
+export interface InstanceFolder {
+  id: string;
+  name: string;
+  collapsed: boolean;
+  instances: string[];
+}
+
 export interface UiState {
   lastInstance: string | null;
+  folders: InstanceFolder[];
   views: {
     instances: 'grid' | 'list';
     instancesSize: number;

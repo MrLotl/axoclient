@@ -16,5 +16,8 @@ namespace AxoClient.DataModel.Settings
 
         /// <summary>Eigene Reihenfolge der Instanzen (IDs), gilt bei Sortierung „custom“</summary>
         public List<string> InstanceOrder { get; set; } = [];
+
+        /// <summary>Ordner der Instanzliste; jede Instanz liegt in höchstens einem</summary>
+        public List<InstanceFolder> Folders { get; set; } = [];
     }
 }

@@ -93,6 +93,25 @@ namespace AxoClient.App.Bridge
                 return _settings.State;
             });
 
+            // Ordner der Instanzliste: höchstens 50, Namen gekürzt, jede Instanz in höchstens einem Ordner
+            router.On<FoldersData>("folders.save", async (request, _) =>
+            {
+                var seen = new HashSet<string>();
+                var folders = request.Folders.Take(50)
+                    .Where(folder => folder.Id is { Length: > 0 and <= 64 } && TextHelper.Clean(folder.Name, 40).Length > 0)
+                    .DistinctBy(folder => folder.Id)
+                    .Select(folder => new InstanceFolder
+                    {
+                        Id = folder.Id,
+                        Name = TextHelper.Clean(folder.Name, 40),
+                        Collapsed = folder.Collapsed,
+                        Instances = folder.Instances.Where(id => id is { Length: > 0 and <= 64 } && seen.Add(id)).Take(500).ToList()
+                    })
+                    .ToList();
+                await _settings.UpdateState(state => state.Folders = folders);
+                return _settings.State;
+            });
+
             router.On<AccentData>("appearance.contrast", (request, _) =>
             {
                 if (!_appearance.IsColor(request.From) || !_appearance.IsColor(request.To))

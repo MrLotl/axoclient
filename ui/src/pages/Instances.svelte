@@ -14,7 +14,7 @@
   import { flip } from 'svelte/animate';
   import { fadeOnly } from '../lib/util/motion';
   import { fadeSlide, reducedMotion, pop, DUR } from '../lib/util/motion';
-  import type { InstanceSort, InstanceSummary } from '../lib/types';
+  import type { InstanceFolder, InstanceSort, InstanceSummary } from '../lib/types';
 
   const flipMs = reducedMotion() ? 0 : 220;
 
@@ -42,7 +42,73 @@
     const q = text.trim().toLowerCase();
     return source.filter((i) => !q || (i.name + ' ' + i.minecraftVersion + ' ' + loaderName(i.loader)).toLowerCase().includes(q));
   }
-  let menu = $state<'new' | null>(null);
+  let menu = $state<'new' | 'folder' | null>(null);
+
+  // ---- Ordner ----
+  const folders = $derived(app.ui?.folders ?? []);
+  const folderOf = $derived(new Map(folders.flatMap((f) => f.instances.map((id) => [id, f.id] as const))));
+  let folderName = $state('');
+  let renamingFolder = $state<string | null>(null);
+  let contextMenu = $state<{ id: string; x: number; y: number } | null>(null);
+  let dropFolder = $state<string | null>(null);
+
+  async function saveFolders(next: InstanceFolder[]) {
+    if (app.ui) app.ui.folders = next; // sofort anzeigen, C# bestätigt nur
+    try {
+      app.ui = await call('folders.save', { folders: next });
+    } catch (e) {
+      app.error(e);
+    }
+  }
+
+  function createFolder(firstInstance: string | null = null) {
+    const name = folderName.trim();
+    if (!name) return;
+    const id = crypto.randomUUID().replaceAll('-', '');
+    const without = folders.map((f) => ({ ...f, instances: f.instances.filter((i) => i !== firstInstance) }));
+    saveFolders([...without, { id, name, collapsed: false, instances: firstInstance ? [firstInstance] : [] }]);
+    folderName = '';
+    menu = null;
+  }
+
+  function moveToFolder(instanceId: string, folderId: string | null) {
+    saveFolders(
+      folders.map((f) => ({
+        ...f,
+        instances: f.id === folderId ? [...f.instances.filter((i) => i !== instanceId), instanceId] : f.instances.filter((i) => i !== instanceId)
+      }))
+    );
+    contextMenu = null;
+  }
+
+  const toggleFolder = (id: string) => saveFolders(folders.map((f) => (f.id === id ? { ...f, collapsed: !f.collapsed } : f)));
+  const deleteFolder = (id: string) => saveFolders(folders.filter((f) => f.id !== id));
+
+  function renameFolder(id: string, name: string) {
+    renamingFolder = null;
+    if (name.trim()) saveFolders(folders.map((f) => (f.id === id ? { ...f, name: name.trim() } : f)));
+  }
+
+  function oncontextmenu(e: MouseEvent, id: string) {
+    e.preventDefault();
+    contextMenu = { id, x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 280) };
+  }
+
+  /** Ziehen auf einen Ordnerkopf legt die Instanz in den Ordner (null = ohne Ordner) */
+  function onFolderDragOver(e: DragEvent, folderId: string | null) {
+    if (!dragId) return;
+    e.preventDefault();
+    dropFolder = folderId ?? '';
+  }
+
+  function onFolderDrop(e: DragEvent, folderId: string | null) {
+    e.preventDefault();
+    const id = dragId;
+    dragId = null;
+    liveOrder = null;
+    dropFolder = null;
+    if (id) moveToFolder(id, folderId);
+  }
 
   const favorites = $derived(new Set(app.ui?.favorites ?? []));
   // Nur Loader als Filter anbieten, die es in den eigenen Instanzen gibt
@@ -63,7 +129,11 @@
       base = [...ordered].sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
     }
     return matches(
-      base.filter((i) => filter === 'all' || (filter === 'favorites' ? favorites.has(i.id) : i.loader === filter)),
+      base.filter(
+        (i) =>
+          filter === 'all' ||
+          (filter === 'favorites' ? favorites.has(i.id) : filter.startsWith('folder:') ? folderOf.get(i.id) === filter.slice(7) : i.loader === filter)
+      ),
       q
     );
   });
@@ -80,6 +150,16 @@
   // Was oben als große Kachel steht, erscheint nicht noch einmal in der Liste darunter
   const recentIds = $derived(new Set(recent.map((i) => i.id)));
   const rest = $derived(recentIds.size ? list.filter((i) => !recentIds.has(i.id)) : list);
+
+  /** Ungefiltert erscheinen die Ordner als eigene Abschnitte, darunter alles ohne Ordner */
+  const groups = $derived.by(() => {
+    const items = view === 'grid' ? rest : list;
+    if (filter !== 'all' || query.trim() || folders.length === 0) return [{ folder: null as InstanceFolder | null, items }];
+    return [
+      ...folders.map((folder) => ({ folder: folder as InstanceFolder | null, items: items.filter((i) => folderOf.get(i.id) === folder.id) })),
+      { folder: null, items: items.filter((i) => !folderOf.has(i.id)) }
+    ];
+  });
 
   // Kachelbreite bzw. Zeilenhöhe folgen dem Regler (0 = klein, 1 = groß)
   const tileMin = $derived(Math.round(190 + size * 190));
@@ -220,7 +300,46 @@
   </span>
 {/snippet}
 
-<svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest('.pw')) menu = null; }} />
+<svelte:window
+  onmousedown={(e) => {
+    const target = e.target as HTMLElement;
+    if (menu && !target.closest('.pw')) menu = null;
+    if (contextMenu && !target.closest('.ctx')) contextMenu = null;
+  }}
+  onkeydown={(e) => e.key === 'Escape' && (contextMenu = null)} />
+
+{#snippet folderHead(folder: InstanceFolder | null, count: number)}
+  <div
+    class="folder-head"
+    class:drop={dropFolder === (folder?.id ?? '')}
+    role="group"
+    aria-label={folder ? folder.name : t('instances.folders.none')}
+    ondragover={(e) => onFolderDragOver(e, folder?.id ?? null)}
+    ondragleave={() => (dropFolder = null)}
+    ondrop={(e) => onFolderDrop(e, folder?.id ?? null)}>
+    {#if folder}
+      <button class="collapse" aria-expanded={!folder.collapsed} aria-label={folder.collapsed ? t('instances.folders.expand') : t('instances.folders.collapse')} onclick={() => toggleFolder(folder.id)}>
+        <Icon name={folder.collapsed ? 'chevronRight' : 'chevronDown'} size={13} />
+      </button>
+      <Icon name="folder" size={14} />
+      {#if renamingFolder === folder.id}
+        <!-- svelte-ignore a11y_autofocus -->
+        <span class="field rename"><input value={folder.name} maxlength="40" autofocus aria-label={t('instances.folders.rename')}
+          onkeydown={(e) => { if (e.key === 'Enter') renameFolder(folder.id, e.currentTarget.value); if (e.key === 'Escape') renamingFolder = null; }}
+          onblur={(e) => renameFolder(folder.id, e.currentTarget.value)} /></span>
+      {:else}
+        <button class="fname" title={t('instances.folders.rename')} ondblclick={() => (renamingFolder = folder.id)} onclick={() => toggleFolder(folder.id)}>{folder.name}</button>
+      {/if}
+      <span class="count-pill">{count}</span>
+      <div class="grow"></div>
+      <button class="icon-btn flat" aria-label={t('instances.folders.rename')} title={t('instances.folders.rename')} onclick={() => (renamingFolder = folder.id)}><Icon name="edit" size={13} /></button>
+      <button class="icon-btn flat" aria-label={t('instances.folders.delete')} title={t('instances.folders.deleteHint')} onclick={() => deleteFolder(folder.id)}><Icon name="trash" size={13} /></button>
+    {:else}
+      <span class="fname plain">{t('instances.folders.none')}</span>
+      <span class="count-pill">{count}</span>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="page">
   {#if app.instances.length === 0}
@@ -238,9 +357,25 @@
       <div class="filters" role="group" aria-label={t('common.view')}>
         <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>{t('instances.all')} {app.instances.length}</button>
         <button class:on={filter === 'favorites'} onclick={() => (filter = 'favorites')}>{t('instances.favorites')}</button>
+        {#each folders as f (f.id)}
+          <button class="folder-chip" class:on={filter === 'folder:' + f.id} onclick={() => (filter = 'folder:' + f.id)}><Icon name="folder" size={12} />{f.name}</button>
+        {/each}
         {#each loaders as l (l)}
           <button class:on={filter === l} onclick={() => (filter = l)}>{loaderName(l)}</button>
         {/each}
+      </div>
+      <div class="pw">
+        <button class="btn btn-tool" aria-haspopup="dialog" aria-expanded={menu === 'folder'} title={t('instances.folders.new')} onclick={() => (menu = menu === 'folder' ? null : 'folder')}>
+          <Icon name="folder" />{t('instances.folders.button')}
+        </button>
+        {#if menu === 'folder'}
+          <form class="menu popup folder-form" onsubmit={(e) => { e.preventDefault(); createFolder(); }} in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
+            <!-- svelte-ignore a11y_autofocus -->
+            <span class="field"><input bind:value={folderName} maxlength="40" placeholder={t('instances.folders.namePlaceholder')} aria-label={t('instances.folders.name')} autofocus /></span>
+            <button class="btn btn-grad sm" disabled={!folderName.trim()}>{t('instances.folders.create')}</button>
+            <small>{t('instances.folders.hint')}</small>
+          </form>
+        {/if}
       </div>
       <div class="grow"></div>
       <Select
@@ -289,10 +424,13 @@
     {/if}
 
     {#if list.length === 0}
-      <p class="none">{query.trim() ? t('instances.noMatch', { query: query.trim() }) : filter === 'favorites' ? t('instances.noFavorites') : t('instances.noLoader')}</p>
+      <p class="none">{query.trim() ? t('instances.noMatch', { query: query.trim() }) : filter === 'favorites' ? t('instances.noFavorites') : filter.startsWith('folder:') ? t('instances.folders.empty') : t('instances.noLoader')}</p>
     {:else if view === 'grid'}
+      {#each groups as group (group.folder?.id ?? '')}
+      {#if groups.length > 1}{@render folderHead(group.folder, group.items.length)}{/if}
+      {#if !group.folder?.collapsed}
       <div class="grid" style="--min: {tileMin}px; --k: {size}" in:fadeOnly={{ duration: 160 }}>
-        {#each rest as i (i.id)}
+        {#each group.items as i (i.id)}
           <div
             class="card"
             class:dragging={dragId === i.id}
@@ -304,6 +442,7 @@
             style="background-image: {art(i)}"
             onclick={() => open(i.id)}
             onkeydown={(e) => e.key === 'Enter' && open(i.id)}
+            oncontextmenu={(e) => oncontextmenu(e, i.id)}
             ondragstart={(e) => ondragstart(e, i.id)}
             ondragover={(e) => ondragover(e, i.id)}
             ondrop={(e) => { e.preventDefault(); finishDrag(); }}
@@ -313,6 +452,8 @@
           </div>
         {/each}
       </div>
+      {/if}
+      {/each}
     {:else}
       <section class="list" style="--rh: {rowHeight}px; --k: {size}" in:fadeOnly={{ duration: 160 }}>
         <div class="lrow hd">
@@ -326,8 +467,11 @@
           {/each}
           <span></span>
         </div>
+        {#each groups as group (group.folder?.id ?? '')}
+        {#if groups.length > 1}{@render folderHead(group.folder, group.items.length)}{/if}
+        {#if !group.folder?.collapsed}
         <div class="rows">
-          {#each list as i (i.id)}
+          {#each group.items as i (i.id)}
             <div
               class="lrow"
               class:dragging={dragId === i.id}
@@ -338,6 +482,7 @@
               aria-label={t('instances.open', { name: i.name })}
               onclick={() => open(i.id)}
               onkeydown={(e) => e.key === 'Enter' && open(i.id)}
+              oncontextmenu={(e) => oncontextmenu(e, i.id)}
               ondragstart={(e) => ondragstart(e, i.id)}
               ondragover={(e) => ondragover(e, i.id)}
               ondrop={(e) => { e.preventDefault(); finishDrag(); }}
@@ -372,8 +517,27 @@
             </div>
           {/each}
         </div>
+        {/if}
+        {/each}
       </section>
     {/if}
+  {/if}
+
+  {#if contextMenu}
+    {@const current = folderOf.get(contextMenu.id) ?? null}
+    <div class="menu popup ctx" role="menu" tabindex="-1" style="left: {contextMenu.x}px; top: {contextMenu.y}px" in:pop={{ scale: 0.96, duration: DUR.fast }}>
+      <span class="ctx-title">{t('instances.folders.moveTo')}</span>
+      {#each folders as f (f.id)}
+        <button class="menu-item" class:active={current === f.id} role="menuitem" disabled={current === f.id} onclick={() => moveToFolder(contextMenu!.id, f.id)}><Icon name="folder" size={14} />{f.name}</button>
+      {/each}
+      {#if current}
+        <div class="menu-sep"></div>
+        <button class="menu-item" role="menuitem" onclick={() => moveToFolder(contextMenu!.id, null)}><Icon name="x" size={14} />{t('instances.folders.remove')}</button>
+      {/if}
+      <form class="ctx-new" onsubmit={(e) => { e.preventDefault(); const id = contextMenu!.id; contextMenu = null; createFolder(id); }}>
+        <span class="field"><input bind:value={folderName} maxlength="40" placeholder={t('instances.folders.newWith')} aria-label={t('instances.folders.name')} /></span>
+      </form>
+    </div>
   {/if}
 
   <DropOverlay icon="import" hint={t('instances.dropHint')} accept={(f) => /\.(mrpack|zip)$/i.test(f.name)} {ondrop} />
@@ -407,6 +571,88 @@
   .pw {
     position: relative;
     flex-shrink: 0;
+  }
+  .folder-form {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    width: 260px;
+    padding: 12px;
+    display: grid;
+    gap: 8px;
+  }
+  .folder-form .field,
+  .ctx-new .field {
+    height: 34px;
+  }
+  .folder-form small {
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--muted-2);
+  }
+  .folder-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 -6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    color: var(--muted);
+    transition: background 0.15s;
+  }
+  .folder-head.drop {
+    background: var(--accent-soft-strong);
+    color: var(--accent-text);
+  }
+  .collapse {
+    border: 0;
+    background: none;
+    color: inherit;
+    display: flex;
+    cursor: pointer;
+    padding: 2px;
+  }
+  .fname {
+    border: 0;
+    background: none;
+    color: var(--text-strong);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 0;
+  }
+  .fname.plain {
+    color: var(--muted);
+    cursor: default;
+  }
+  .rename {
+    height: 30px;
+    width: 220px;
+  }
+  .filters .folder-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ctx {
+    position: fixed;
+    z-index: 60;
+    min-width: 220px;
+  }
+  .ctx-title {
+    padding: 4px 8px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-2);
+  }
+  .ctx-new {
+    margin-top: 6px;
   }
   .pw .menu {
     position: absolute;

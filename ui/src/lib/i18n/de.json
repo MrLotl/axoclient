@@ -703,7 +703,25 @@
       "last": "Zuletzt"
     },
     "never": "noch nie",
-    "starting": "Startet …"
+    "starting": "Startet …",
+    "folders": {
+      "button": "Ordner",
+      "new": "Neuer Ordner",
+      "name": "Name des Ordners",
+      "namePlaceholder": "z. B. Survival, Modpacks, Tests",
+      "create": "Ordner anlegen",
+      "hint": "Instanzen legst du per Rechtsklick oder durch Ziehen auf den Ordner hinein.",
+      "none": "Ohne Ordner",
+      "expand": "Ordner aufklappen",
+      "collapse": "Ordner einklappen",
+      "rename": "Ordner umbenennen",
+      "delete": "Ordner löschen",
+      "deleteHint": "Ordner löschen (die Instanzen bleiben erhalten)",
+      "moveTo": "In Ordner verschieben",
+      "remove": "Aus dem Ordner nehmen",
+      "newWith": "Neuer Ordner … (Enter)",
+      "empty": "Dieser Ordner ist leer. Ziehe Instanzen hinein oder nutze den Rechtsklick."
+    }
   },
   "import": {
     "unknownFormat": "Unbekanntes Format. Unterstützt werden .mrpack, AxoClient-Backups und ZIP-Exporte anderer Launcher.",
