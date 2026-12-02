@@ -6,6 +6,9 @@ namespace AxoClient.DataModel.Settings
 
         /// <summary>Größe der Kacheln bzw. Zeilen auf der Instanzen-Seite, 0 = klein bis 1 = groß</summary>
         public double InstancesSize { get; set; } = 0.5;
+
+        /// <summary>Zuletzt gespielte Instanzen als große Kacheln oben zeigen</summary>
+        public bool InstancesRecent { get; set; } = true;
         public string LocalServers { get; set; } = "list";
         public string Modpacks { get; set; } = "grid";
 

@@ -11,9 +11,6 @@ namespace AxoClient.DataModel.Settings
         public SortState Sort { get; set; } = new();
         public SourceState ContentSource { get; set; } = new();
 
-        /// <summary>Als Favorit markierte Instanzen (stehen immer oben)</summary>
-        public List<string> Favorites { get; set; } = [];
-
         /// <summary>Eigene Reihenfolge der Instanzen (IDs), gilt bei Sortierung „custom“</summary>
         public List<string> InstanceOrder { get; set; } = [];
 

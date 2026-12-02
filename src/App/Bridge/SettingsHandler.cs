@@ -80,13 +80,9 @@ namespace AxoClient.App.Bridge
                     state.Sort.AddMods = Sort(request.SortAddMods) ?? state.Sort.AddMods;
                     state.Views.InstancesSize = Size(request.InstancesSize) ?? state.Views.InstancesSize;
                     state.Sort.Instances = InstanceSort(request.SortInstances) ?? state.Sort.Instances;
-                    // Favorit umschalten; nur echte Instanz-IDs, höchstens 200 Einträge
-                    if (request.Favorite is { Length: > 0 and <= 64 } fav)
+                    if (request.InstancesRecent is "true" or "false")
                     {
-                        if (!state.Favorites.Remove(fav) && state.Favorites.Count < 200)
-                        {
-                            state.Favorites.Add(fav);
-                        }
+                        state.Views.InstancesRecent = request.InstancesRecent == "true";
                     }
                     // Eigene Reihenfolge: nur plausible IDs, ohne Doppelte, höchstens 500
                     if (request.Order is { Length: <= 500 } order)

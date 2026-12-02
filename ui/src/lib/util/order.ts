@@ -10,7 +10,7 @@ export const sorters: Record<Exclude<InstanceSort, 'custom'>, (a: InstanceSummar
 
 /**
  * Instanzen in der gewählten Reihenfolge. Bei „Eigene Reihenfolge“ gilt die gespeicherte Position;
- * Instanzen ohne Position (z. B. neu angelegt) kommen ans Ende. Sonst stehen Favoriten oben.
+ * Instanzen ohne Position (z. B. neu angelegt) kommen ans Ende.
  */
 export function orderInstances(list: InstanceSummary[], ui: UiState | null | undefined, sort: InstanceSort = ui?.sort.instances ?? 'recent'): InstanceSummary[] {
   if (sort === 'custom') {
@@ -18,8 +18,7 @@ export function orderInstances(list: InstanceSummary[], ui: UiState | null | und
     const at = (i: InstanceSummary) => pos.get(i.id) ?? Number.MAX_SAFE_INTEGER;
     return [...list].sort((a, b) => at(a) - at(b) || sorters.recent(a, b));
   }
-  const fav = new Set(ui?.favorites ?? []);
-  return [...list].sort((a, b) => Number(fav.has(b.id)) - Number(fav.has(a.id)) || sorters[sort](a, b));
+  return [...list].sort(sorters[sort]);
 }
 
 /** Verschiebt `id` direkt vor bzw. hinter `target`. */

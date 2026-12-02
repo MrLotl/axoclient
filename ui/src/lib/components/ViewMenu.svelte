@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import Segmented from './Segmented.svelte';
+  import Checkbox from './Checkbox.svelte';
   import { t } from '../i18n';
   import { pop, DUR } from '../util/motion';
 
@@ -10,13 +11,18 @@
     size,
     sizeLabel,
     onview,
-    onsize
+    onsize,
+    recent = undefined,
+    onrecent = undefined
   }: {
     view: 'grid' | 'list';
     size: number;
     sizeLabel: string;
     onview: (view: 'grid' | 'list') => void;
     onsize: (size: number) => void;
+    /** Optional: zuletzt gespielte Instanzen oben zeigen (nur wo es das gibt) */
+    recent?: boolean;
+    onrecent?: (recent: boolean) => void;
   } = $props();
 
   let open = $state(false);
@@ -52,6 +58,9 @@
         <input type="range" min="0" max="1" step="0.01" value={size} oninput={(e) => onsize(parseFloat(e.currentTarget.value))} aria-label={sizeLabel} />
         <i class="b"></i>
       </label>
+      {#if recent !== undefined}
+        <Checkbox checked={recent} small label={t('instances.showRecent')} onchange={(v) => onrecent?.(v)} />
+      {/if}
     </div>
   {/if}
 </div>

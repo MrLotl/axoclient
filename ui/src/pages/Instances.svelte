@@ -22,6 +22,7 @@
   let size = $state(app.ui?.views.instancesSize ?? 0.5);
   let sort = $state<InstanceSort>(app.ui?.sort.instances ?? 'recent');
   let filter = $state<string>('all');
+  let showRecent = $state(app.ui?.views.instancesRecent ?? true);
   // Gesucht wird über die Suche oben rechts; Treffer öffnen die Instanz
   const search = usePageSearch({
     label: () => t('app.nav.instances'),
@@ -110,9 +111,6 @@
     if (id) moveToFolder(id, folderId);
   }
 
-  const favorites = $derived(new Set(app.ui?.favorites ?? []));
-  // Nur Loader als Filter anbieten, die es in den eigenen Instanzen gibt
-  const loaders = $derived([...new Set(app.instances.map((i) => i.loader))].sort());
 
   // Ziehen zum Sortieren: solange gezogen wird, gilt diese Reihenfolge (die Karten weichen per flip aus)
   let dragId = $state<string | null>(null);
@@ -129,18 +127,14 @@
       base = [...ordered].sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
     }
     return matches(
-      base.filter(
-        (i) =>
-          filter === 'all' ||
-          (filter === 'favorites' ? favorites.has(i.id) : filter.startsWith('folder:') ? folderOf.get(i.id) === filter.slice(7) : i.loader === filter)
-      ),
+      base.filter((i) => filter === 'all' || folderOf.get(i.id) === filter.slice(7)),
       q
     );
   });
 
   // Die zuletzt gespielten Instanzen stehen als größere Kacheln über der Liste (nur ungefiltert, Kachelansicht)
   const recent = $derived(
-    view === 'grid' && canDrag && app.instances.length >= 4
+    view === 'grid' && canDrag && showRecent && app.instances.length >= 4
       ? app.instances
           .filter((i) => i.lastPlayed)
           .sort((a, b) => String(b.lastPlayed).localeCompare(String(a.lastPlayed)))
@@ -175,17 +169,6 @@
     sort = value;
     if (app.ui) app.ui.sort.instances = value;
     app.updateUiState({ sortInstances: value });
-  }
-
-  function toggleFavorite(id: string) {
-    if (app.ui) {
-      // Sofort umschalten, die Antwort von C# bestätigt nur
-      const next = new Set(app.ui.favorites ?? []);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      app.ui.favorites = [...next];
-    }
-    app.updateUiState({ favorite: id });
   }
 
   function ondragstart(e: DragEvent, id: string) {
@@ -272,14 +255,6 @@
 
 {#snippet tileBody(i: InstanceSummary)}
   <span class="badge" class:live={app.running.includes(i.id)}>{badge(i)}</span>
-  <button
-    class="fav"
-    class:on={favorites.has(i.id)}
-    aria-pressed={favorites.has(i.id)}
-    aria-label={favorites.has(i.id) ? t('instances.unfavorite', { name: i.name }) : t('instances.favorite', { name: i.name })}
-    onclick={(e) => { e.stopPropagation(); toggleFavorite(i.id); }}>
-    <Icon name={favorites.has(i.id) ? 'starFill' : 'star'} size={15} />
-  </button>
   <span class="info">
     {#if i.hasIcon}<img class="ico" src={i.iconUrl} alt="" draggable="false" />{/if}
     <span class="txt">
@@ -356,26 +331,9 @@
     <div class="toolbar">
       <div class="filters" role="group" aria-label={t('common.view')}>
         <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>{t('instances.all')} {app.instances.length}</button>
-        <button class:on={filter === 'favorites'} onclick={() => (filter = 'favorites')}>{t('instances.favorites')}</button>
         {#each folders as f (f.id)}
           <button class="folder-chip" class:on={filter === 'folder:' + f.id} onclick={() => (filter = 'folder:' + f.id)}><Icon name="folder" size={12} />{f.name}</button>
         {/each}
-        {#each loaders as l (l)}
-          <button class:on={filter === l} onclick={() => (filter = l)}>{loaderName(l)}</button>
-        {/each}
-      </div>
-      <div class="pw">
-        <button class="btn btn-tool" aria-haspopup="dialog" aria-expanded={menu === 'folder'} title={t('instances.folders.new')} onclick={() => (menu = menu === 'folder' ? null : 'folder')}>
-          <Icon name="folder" />{t('instances.folders.button')}
-        </button>
-        {#if menu === 'folder'}
-          <form class="menu popup folder-form" onsubmit={(e) => { e.preventDefault(); createFolder(); }} in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
-            <!-- svelte-ignore a11y_autofocus -->
-            <span class="field"><input bind:value={folderName} maxlength="40" placeholder={t('instances.folders.namePlaceholder')} aria-label={t('instances.folders.name')} autofocus /></span>
-            <button class="btn btn-grad sm" disabled={!folderName.trim()}>{t('instances.folders.create')}</button>
-            <small>{t('instances.folders.hint')}</small>
-          </form>
-        {/if}
       </div>
       <div class="grow"></div>
       <Select
@@ -389,7 +347,9 @@
         {size}
         sizeLabel={view === 'grid' ? t('instances.gridSize') : t('instances.listSize')}
         onview={(v) => { view = v; app.updateUiState({ instances: v }); }}
-        onsize={(v) => { size = v; onSize(); }} />
+        onsize={(v) => { size = v; onSize(); }}
+        recent={view === 'grid' ? showRecent : undefined}
+        onrecent={(v) => { showRecent = v; app.updateUiState({ instancesRecent: v ? 'true' : 'false' }); }} />
       <div class="pw">
         <button class="btn btn-grad" aria-haspopup="menu" aria-expanded={menu === 'new'} onclick={() => (menu = menu === 'new' ? null : 'new')}>
           <Icon name="plus" stroke={2} />{t('instances.new')}<Icon name="chevronDown" size={14} />
@@ -399,14 +359,23 @@
             <button role="menuitem" onclick={() => { menu = null; app.navigate({ page: 'instanceCreate' }); }}><Icon name="plus" size={15} />{t('instances.createNew')}</button>
             <button role="menuitem" onclick={() => { menu = null; importFile(); }}><Icon name="import" size={15} />{t('instances.import')}</button>
             <button role="menuitem" onclick={() => { menu = null; app.navigate({ page: 'modpacks' }); }}><Icon name="download" size={15} />{t('instances.browseModpacks')}</button>
+            <button role="menuitem" onclick={() => (menu = 'folder')}><Icon name="folder" size={15} />{t('instances.folders.new')}</button>
           </div>
+        {:else if menu === 'folder'}
+          <form class="menu popup folder-form" onsubmit={(e) => { e.preventDefault(); createFolder(); }} in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
+            <!-- svelte-ignore a11y_autofocus -->
+            <span class="field"><input bind:value={folderName} maxlength="40" placeholder={t('instances.folders.namePlaceholder')} aria-label={t('instances.folders.name')} autofocus /></span>
+            <button class="btn btn-grad sm" disabled={!folderName.trim()}>{t('instances.folders.create')}</button>
+            <small>{t('instances.folders.hint')}</small>
+          </form>
         {/if}
       </div>
     </div>
 
+    <div class="scroll">
     {#if recent.length}
       <h2 class="sec">{t('instances.recentTitle')}</h2>
-      <div class="hero" in:fadeOnly={{ duration: 160 }}>
+      <div class="grid" style="--min: {tileMin}px; --k: {size}" in:fadeOnly={{ duration: 160 }}>
         {#each recent as i (i.id)}
           <div
             class="card"
@@ -415,7 +384,8 @@
             aria-label={t('instances.open', { name: i.name })}
             style="background-image: {art(i)}"
             onclick={() => open(i.id)}
-            onkeydown={(e) => e.key === 'Enter' && open(i.id)}>
+            onkeydown={(e) => e.key === 'Enter' && open(i.id)}
+            oncontextmenu={(e) => oncontextmenu(e, i.id)}>
             {@render tileBody(i)}
           </div>
         {/each}
@@ -424,7 +394,7 @@
     {/if}
 
     {#if list.length === 0}
-      <p class="none">{query.trim() ? t('instances.noMatch', { query: query.trim() }) : filter === 'favorites' ? t('instances.noFavorites') : filter.startsWith('folder:') ? t('instances.folders.empty') : t('instances.noLoader')}</p>
+      <p class="none">{query.trim() ? t('instances.noMatch', { query: query.trim() }) : t('instances.folders.empty')}</p>
     {:else if view === 'grid'}
       {#each groups as group (group.folder?.id ?? '')}
       {#if groups.length > 1}{@render folderHead(group.folder, group.items.length)}{/if}
@@ -457,7 +427,7 @@
     {:else}
       <section class="list" style="--rh: {rowHeight}px; --k: {size}" in:fadeOnly={{ duration: 160 }}>
         <div class="lrow hd">
-          <span></span><span></span>
+          <span></span>
           {#each columns as c (c.label)}
             {#if c.key}
               <button class:on={sort === c.key} onclick={() => setSort(c.key!)}>{t(c.label)}{sort === c.key ? ' ↓' : ''}</button>
@@ -488,14 +458,6 @@
               ondrop={(e) => { e.preventDefault(); finishDrag(); }}
               ondragend={finishDrag}
               animate:flip={{ duration: flipMs }}>
-              <button
-                class="fav"
-                class:on={favorites.has(i.id)}
-                aria-pressed={favorites.has(i.id)}
-                aria-label={favorites.has(i.id) ? t('instances.unfavorite', { name: i.name }) : t('instances.favorite', { name: i.name })}
-                onclick={(e) => { e.stopPropagation(); toggleFavorite(i.id); }}>
-                <Icon name={favorites.has(i.id) ? 'starFill' : 'star'} size={15} />
-              </button>
               <span class="thumb" style="background-image: {art(i)}">
                 {#if i.hasIcon}<img src={i.iconUrl} alt="" draggable="false" />{/if}
               </span>
@@ -521,6 +483,7 @@
         {/each}
       </section>
     {/if}
+    </div>
   {/if}
 
   {#if contextMenu}
@@ -559,14 +522,6 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
-  }
-  .hero {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .hero .card {
-    aspect-ratio: 21 / 9;
   }
   .pw {
     position: relative;
@@ -708,6 +663,12 @@
     gap: 14px;
     white-space: nowrap;
   }
+  /* Auswahl, Ansicht und "Neue Instanz" gleich hoch */
+  .toolbar :global(.trigger.field),
+  .toolbar :global(.btn),
+  .toolbar :global(.btn-tool) {
+    height: 40px;
+  }
   .filters {
     display: flex;
     gap: 14px;
@@ -737,17 +698,27 @@
     padding: 40px 0;
     text-align: center;
   }
+  /* Kacheln, Ordner und Liste scrollen gemeinsam; so behält jede Kachel ihre Höhe */
+  .scroll {
+    flex-grow: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 6px 6px 10px;
+    margin: -6px -6px 0;
+  }
+  .scroll > * {
+    flex-shrink: 0;
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--min), 1fr));
     grid-auto-rows: max-content;
     gap: calc(12px + var(--k) * 10px);
     align-content: start;
-    overflow-y: auto;
-    overflow-x: hidden;
-    min-height: 0;
-    padding: 6px 6px 10px;
-    margin: -6px -6px 0;
   }
   .card {
     position: relative;
@@ -793,40 +764,6 @@
   .badge.live {
     background: var(--green);
     color: #0b130e;
-  }
-  .fav {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: transparent;
-    color: var(--faint);
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .card .fav {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 2;
-    background: rgba(10, 11, 13, 0.55);
-    color: rgba(255, 255, 255, 0.85);
-    opacity: 0;
-    transition: opacity var(--dur-fast) ease;
-  }
-  .card:hover .fav,
-  .card:focus-within .fav,
-  .fav.on {
-    opacity: 1;
-  }
-  .fav:hover {
-    color: var(--text-strong);
-  }
-  .fav.on {
-    color: var(--yellow) !important;
   }
   .info {
     position: absolute;
@@ -889,7 +826,6 @@
     transform: none;
   }
   .list {
-    min-height: 0;
     display: flex;
     flex-direction: column;
     border-radius: var(--radius-l);
@@ -904,7 +840,7 @@
   .lrow {
     --th: calc(48px + var(--k) * 80px);
     display: grid;
-    grid-template-columns: 30px var(--th) minmax(0, 1fr) 70px 90px 56px 90px 110px 44px;
+    grid-template-columns: var(--th) minmax(0, 1fr) 70px 90px 56px 90px 110px 44px;
     gap: 14px;
     align-items: center;
     height: var(--rh);

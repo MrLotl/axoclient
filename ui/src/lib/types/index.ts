@@ -69,6 +69,7 @@ export interface UiState {
   views: {
     instances: 'grid' | 'list';
     instancesSize: number;
+    instancesRecent: boolean;
     localServers: 'grid' | 'list';
     modpacks: 'grid' | 'list';
     content: 'grid' | 'list';
@@ -77,7 +78,6 @@ export interface UiState {
   };
   sort: { modpacks: SearchSort; addMods: SearchSort; instances: InstanceSort };
   contentSource: { addMods: string; modpacks: string };
-  favorites: string[];
   instanceOrder: string[];
 }
 

@@ -24,7 +24,7 @@ const inst = (id: string, lastPlayed: string | null, extra: Partial<InstanceSumm
 });
 
 const ui = (patch: Partial<UiState>): UiState =>
-  ({ favorites: [], instanceOrder: [], sort: { modpacks: 'popular', addMods: 'popular', instances: 'recent' }, ...patch }) as UiState;
+  ({ instanceOrder: [], sort: { modpacks: 'popular', addMods: 'popular', instances: 'recent' }, ...patch }) as UiState;
 
 const list = [inst('a', '2026-03-01T00:00:00Z'), inst('b', '2026-05-01T00:00:00Z'), inst('c', null)];
 
@@ -33,12 +33,8 @@ describe('orderInstances', () => {
     expect(orderInstances(list, ui({})).map((i) => i.id)).toEqual(['b', 'a', 'c']);
   });
 
-  it('stellt Favoriten nach oben', () => {
-    expect(orderInstances(list, ui({ favorites: ['c'] })).map((i) => i.id)).toEqual(['c', 'b', 'a']);
-  });
-
   it('nutzt die eigene Reihenfolge und hängt Unbekannte hinten an', () => {
-    const order = orderInstances(list, ui({ instanceOrder: ['c', 'a'], favorites: ['b'] }), 'custom');
+    const order = orderInstances(list, ui({ instanceOrder: ['c', 'a'] }), 'custom');
     expect(order.map((i) => i.id)).toEqual(['c', 'a', 'b']);
   });
 });
