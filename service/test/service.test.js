@@ -509,7 +509,7 @@ test("Zwei-Faktor: Admin-Aktionen erst nach Code, jeder Code nur einmal, Sperre 
 // ---------- Releases ----------
 
 /** GitHub nachbilden: Releases, Workflow-Läufe, und was der Dienst dorthin schickt */
-function fakeGithub(releases) {
+function fakeGithub(releases, hidden = []) {
   const calls = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
@@ -517,6 +517,13 @@ function fakeGithub(releases) {
     calls.push({ method: init.method ?? "GET", path, body: init.body ? JSON.parse(init.body) : null, auth: init.headers?.Authorization });
     if (path === "/releases")
       return Response.json(releases);
+    // Releases, die GitHubs Liste (noch) nicht führt, gibt es über ihren Tag
+    if (path === "/tags")
+      return Response.json([...hidden, ...releases].map(release => ({ name: release.tag_name })));
+    if (path.startsWith("/releases/tags/")) {
+      const found = [...hidden, ...releases].find(release => release.tag_name === decodeURIComponent(path.slice(15)));
+      return found ? Response.json(found) : Response.json({ message: "Not Found" }, { status: 404 });
+    }
     if (path.endsWith("/runs"))
       return Response.json({ workflow_runs: [{ id: 1, display_title: "AxoClient 2.1.0 (stable)", status: "completed", conclusion: "success",
         created_at: "2026-12-01T10:00:00Z", html_url: "https://github.com/x" }] });
@@ -556,6 +563,21 @@ test("Releases: nur Besitzer mit Zwei-Faktor, Vorschlag der nächsten Version, W
     assert.equal((await admin.send("POST", "/admin/release", { version: "9.9.9", channel: "stable" })).code, "forbidden");
     const log = (await owner.send("GET", "/admin/log")).data.map(entry => entry.action);
     assert.deepEqual(log, ["release.promote", "release"]);
+  } finally {
+    github.restore();
+  }
+});
+
+test("Releases: neue Beta, die GitHubs Liste noch nicht führt, wird über den Tag gefunden", async () => {
+  const release = (tag, prerelease, id) => ({ id, tag_name: tag, prerelease, draft: false, created_at: "2026-12-02T18:00:00Z", html_url: "u" });
+  const github = fakeGithub([release("v2.1.0", false, 1)], [release("v2.2.0", true, 7)]);
+  try {
+    const service = await createService({ GITHUB_REPO: "MrLotl/axoclient", GITHUB_TOKEN: "t" });
+    const owner = await service.player("Chef", OWNER);
+    await owner.elevate();
+    const state = (await owner.send("GET", "/admin/release")).data;
+    assert.deepEqual([state.beta?.version, state.promotable?.version, state.next.patch], ["2.2.0", "2.2.0", "2.2.1"]);
+    assert.equal((await owner.send("POST", "/admin/release", { version: "2.2.0", channel: "beta" })).code, "version_exists");
   } finally {
     github.restore();
   }

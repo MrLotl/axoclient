@@ -126,9 +126,11 @@ namespace AxoClient.Updates
             }
 
             var beta = _settings.Current.Updates.Channel == UpdateChannel.Beta;
-            var newest = (beta
-                    ? await _api.GetJson<List<GithubRelease>>($"{_apiBase}/releases?per_page=20", cancellationToken: cancellationToken, configure: accept)
-                    : [await _api.GetJson<GithubRelease>($"{_apiBase}/releases/latest", cancellationToken: cancellationToken, configure: accept)])
+            var releases = beta
+                ? await withRecentTags(await _api.GetJson<List<GithubRelease>>($"{_apiBase}/releases?per_page=20", cancellationToken: cancellationToken,
+                    configure: accept), cancellationToken)
+                : [await _api.GetJson<GithubRelease>($"{_apiBase}/releases/latest", cancellationToken: cancellationToken, configure: accept)];
+            var newest = releases
                 .Select(toRelease)
                 .OfType<Release>()
                 .MaxBy(release => release.Version);
@@ -210,6 +212,42 @@ namespace AxoClient.Updates
             }
         }
 
+        /// <summary>
+        /// GitHubs Release-Liste führt neue Releases manchmal erst verzögert (das Release selbst ist schon abrufbar). Deshalb
+        /// die neuesten Tags prüfen und ihre Releases direkt laden, wenn sie neuer sind als alles in der Liste.
+        /// </summary>
+        private async Task<List<GithubRelease>> withRecentTags(List<GithubRelease> listed, CancellationToken cancellationToken)
+        {
+            var known = listed.Select(release => release.TagName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var newestListed = listed.Select(release => ParseVersion(release.TagName)).OfType<Version>().DefaultIfEmpty(new Version(0, 0, 0)).Max()!;
+            List<GithubTag> tags;
+            try
+            {
+                tags = await _api.GetJson<List<GithubTag>>($"{_apiBase}/tags?per_page=10", cancellationToken: cancellationToken, configure: accept);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or AxoException or System.Text.Json.JsonException)
+            {
+                _appLog.Info($"Tags für Updates nicht abrufbar: {exception.Message}");
+                return listed;
+            }
+
+            var result = listed.ToList();
+            foreach (var tag in tags.Where(tag => !known.Contains(tag.Name) && ParseVersion(tag.Name) is { } version && version > newestListed).Take(3))
+            {
+                try
+                {
+                    result.Add(await _api.GetJson<GithubRelease>($"{_apiBase}/releases/tags/{Uri.EscapeDataString(tag.Name)}",
+                        cancellationToken: cancellationToken, configure: accept));
+                }
+                catch (Exception exception) when (exception is HttpRequestException or AxoException or System.Text.Json.JsonException)
+                {
+                    // Tag ohne Release (z. B. während der Workflow noch baut)
+                    _appLog.Info($"Kein Release zu {tag.Name}: {exception.Message}");
+                }
+            }
+            return result;
+        }
+
         private void accept(HttpRequestMessage request) => request.Headers.Accept.ParseAdd("application/vnd.github+json");
 
         private Release? toRelease(GithubRelease githubRelease)
@@ -249,6 +287,8 @@ namespace AxoClient.Updates
             [property: JsonPropertyName("body")] string? Body,
             [property: JsonPropertyName("draft")] bool Draft,
             [property: JsonPropertyName("assets")] List<GithubAsset>? Assets);
+
+        private sealed record GithubTag([property: JsonPropertyName("name")] string Name);
 
         private sealed record GithubAsset(
             [property: JsonPropertyName("name")] string Name,

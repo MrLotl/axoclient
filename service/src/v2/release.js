@@ -55,6 +55,17 @@ export function suggestions(versions) {
 
 async function releases(env) {
   const list = await github(env, "GET", "/releases?per_page=30");
+  // GitHubs Liste führt neue Releases manchmal erst verzögert: die neuesten Tags direkt nachsehen
+  const known = new Set(list.map(release => release.tag_name));
+  const newestListed = list.map(release => parseVersion(release.tag_name)).filter(Boolean)
+    .reduce((best, version) => (!best || compare(version, best) > 0 ? version : best), null);
+  const tags = await github(env, "GET", "/tags?per_page=10").catch(() => []);
+  for (const tag of tags.filter(tag => !known.has(tag.name) && parseVersion(tag.name)
+    && (!newestListed || compare(parseVersion(tag.name), newestListed) > 0)).slice(0, 3)) {
+    const release = await github(env, "GET", `/releases/tags/${encodeURIComponent(tag.name)}`).catch(() => null);
+    if (release)
+      list.push(release);
+  }
   return list.filter(release => !release.draft && parseVersion(release.tag_name))
     .map(release => ({
       id: release.id, version: format(parseVersion(release.tag_name)), beta: release.prerelease, created: Date.parse(release.created_at),
