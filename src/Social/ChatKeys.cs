@@ -144,13 +144,6 @@ namespace AxoClient.Social
             return remember(uuid, response?.Keys ?? []);
         }
 
-        public async Task<IReadOnlyDictionary<string, IReadOnlyList<DeviceKey>>> PartyKeys(CancellationToken cancellationToken)
-        {
-            var response = await _client.Send<PartyKeysResponse>(HttpMethod.Get, "/party/keys", cancellationToken: cancellationToken)
-                           ?? throw new AxoException("service.error");
-            return response.Members.ToDictionary(entry => entry.Key, entry => remember(entry.Key, entry.Value));
-        }
-
         private IReadOnlyList<DeviceKey> remember(string uuid, List<DeviceKey> keys)
         {
             var verified = keys.Where(key => isAuthentic(uuid, key)).ToList();

@@ -1,12 +1,15 @@
 // Geteilte Instanzen: der Besitzer (Host) hinterlegt ein Rezept (nur IDs von Modrinth/CurseForge), Freunde abonnieren es.
 // Alle teilen sich denselben Stand; er ändert sich nur, wenn der Host eine neue Fassung veröffentlicht.
+// Das Rezept ist Ende-zu-Ende verschlüsselt ("envelope") für die Geräte des Hosts und der Mitglieder. Lädt der Host
+// jemanden ein, schickt er die aktuelle Fassung neu verschlüsselt mit (ohne neue Fassungsnummer).
 
-import { MAX_PACK_CHARS, MAX_PACK_MEMBERS, MAX_PACKS_PER_OWNER, V2_MAX_RECIPIENTS } from "../constants.js";
+import { MAX_PACK_MEMBERS, MAX_PACKS_PER_OWNER, MAX_SEALED_CHARS, MAX_SEALED_KEYS, V2_MAX_RECIPIENTS } from "../constants.js";
 import { json, need } from "../http.js";
 import { pushSync } from "../push.js";
 import { notify } from "../shared.js";
 import { cleanText, parseJson, randomHex } from "../util.js";
 import { friendsAmong, recipientsOf } from "./inbox.js";
+import { sealedText } from "./sealed.js";
 
 /** Eigene und abonnierte Instanzen ohne Rezept; beim Host mit dem Stand der Abonnenten. */
 export async function packsOf(db, me) {
@@ -40,10 +43,7 @@ export async function v2Packs({ db, me }) {
 }
 
 function payloadOf(body) {
-  need(typeof body.payload === "string" && body.payload.length > 0);
-  need(body.payload.length <= MAX_PACK_CHARS, 413, "too_large");
-  need(parseJson(body.payload), 400, "invalid_request");
-  return body.payload;
+  return sealedText(body.envelope, MAX_SEALED_CHARS, "too_large", MAX_SEALED_KEYS);
 }
 
 async function ownPack({ db, me }, id) {
@@ -70,7 +70,7 @@ export async function v2CreatePack({ db, me, body }) {
   need(n < MAX_PACKS_PER_OWNER, 429, "too_many_packs");
   const id = randomHex(16);
   const now = Date.now();
-  await db.prepare("INSERT INTO packs (id, owner, name, revision, note, payload, created, updated) VALUES (?1, ?2, ?3, 1, NULL, ?4, ?5, ?5)")
+  await db.prepare("INSERT INTO packs (id, owner, name, revision, note, payload, sealed, created, updated) VALUES (?1, ?2, ?3, 1, NULL, ?4, 1, ?5, ?5)")
     .bind(id, me, name, payload, now).run();
   return json({ id, revision: 1 });
 }
@@ -84,7 +84,7 @@ export async function v2UpdatePack(context, id) {
   const note = cleanText(body.note, 300) || null;
   const now = Date.now();
   const row = await db.prepare(
-    "UPDATE packs SET name = ?1, note = ?2, payload = ?3, updated = ?4, revision = revision + 1 WHERE id = ?5 RETURNING revision"
+    "UPDATE packs SET name = ?1, note = ?2, payload = ?3, sealed = 1, updated = ?4, revision = revision + 1 WHERE id = ?5 RETURNING revision"
   ).bind(name, note, payload, now, id).first();
   const { results } = await db.prepare("SELECT uuid FROM pack_members WHERE pack = ?1 AND state = 'subscribed'").bind(id).all();
   const statements = results.flatMap(({ uuid }) => [
@@ -122,6 +122,9 @@ export async function v2InvitePack(context, id) {
   const added = recipients.filter(uuid => !existing.has(uuid));
   need(existing.size + added.length <= MAX_PACK_MEMBERS, 429, "too_many_members");
   const now = Date.now();
+  // Die aktuelle Fassung, neu verschlüsselt auch für die Eingeladenen
+  if (body.envelope !== undefined)
+    await db.prepare("UPDATE packs SET payload = ?1, sealed = 1 WHERE id = ?2").bind(payloadOf(body), id).run();
   if (added.length > 0)
     await db.batch(added.flatMap(uuid => [
       db.prepare("INSERT OR IGNORE INTO pack_members (pack, uuid, state, joined) VALUES (?1, ?2, 'invited', ?3)").bind(id, uuid, now),
@@ -148,13 +151,14 @@ export async function v2RemovePackMember(context, id, uuid) {
 /** Rezept der aktuellen Fassung; nur für den Host und wen er eingeladen hat. */
 export async function v2GetPack({ db, me }, id) {
   const row = await db.prepare(
-    "SELECT p.id, p.owner, u.name AS owner_name, p.name, p.revision, p.note, p.payload, p.updated FROM packs p JOIN users u ON u.uuid = p.owner " +
+    "SELECT p.id, p.owner, u.name AS owner_name, p.name, p.revision, p.note, p.payload, p.sealed, p.updated FROM packs p " +
+    "JOIN users u ON u.uuid = p.owner " +
     "WHERE p.id = ?1 AND (p.owner = ?2 OR EXISTS (SELECT 1 FROM pack_members m WHERE m.pack = p.id AND m.uuid = ?2))"
   ).bind(id, me).first();
   need(row, 404, "not_found");
   return json({
     id: row.id, owner: { uuid: row.owner, name: row.owner_name }, name: row.name, revision: row.revision, note: row.note,
-    payload: row.payload, updated: row.updated
+    payload: row.sealed ? null : row.payload, envelope: row.sealed ? parseJson(row.payload) : null, updated: row.updated
   });
 }
 

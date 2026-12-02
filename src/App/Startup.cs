@@ -72,6 +72,7 @@ namespace AxoClient.App
             services.AddSingleton<IAppLog, AppLog>();
             services.AddSingleton<ILogRedactor, LogRedactor>();
             services.AddSingleton<ITextHelper, TextHelper>();
+            services.AddSingleton<IQrCodeHelper, QrCodeHelper>();
             services.AddSingleton<IJsonHelper, JsonHelper>();
             services.AddSingleton<IJsonStoreFactory, JsonStoreFactory>();
             services.AddSingleton<IPathGuard, PathGuard>();
@@ -221,6 +222,7 @@ namespace AxoClient.App
             services.AddSingleton<IChatCrypto, ChatCrypto>();
             services.AddSingleton<ChatKeys>();
             services.AddSingleton<IChatKeys>(provider => provider.GetRequiredService<ChatKeys>());
+            services.AddSingleton<ISealedContent, SealedContent>();
             services.AddSingleton<IChatManager, ChatManager>();
             services.AddSingleton<IPartyManager, PartyManager>();
             services.AddSingleton<ISharedInstanceManager, SharedInstanceManager>();

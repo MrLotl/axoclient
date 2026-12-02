@@ -25,6 +25,7 @@ namespace AxoClient.Social
         private readonly IUuidHelper _uuidHelper;
         private readonly ITextHelper _textHelper;
         private readonly IAppLog _appLog;
+        private readonly ISealedContent _sealed;
         private readonly SemaphoreSlim _updateLock = new(1, 1);
         private readonly HashSet<string> _failed = [];
         private IReadOnlyList<SharedPack> _packs = [];
@@ -39,8 +40,10 @@ namespace AxoClient.Social
             IEventHub events,
             IUuidHelper uuidHelper,
             ITextHelper textHelper,
+            ISealedContent sealedContent,
             IAppLog appLog)
         {
+            _sealed = sealedContent;
             _client = client;
             _social = social;
             _recipes = recipes;
@@ -89,8 +92,11 @@ namespace AxoClient.Social
             }
 
             var recipe = await _recipes.Build(instanceId, includeServers: true, includeOptions: false, includeModLock: true, cancellationToken);
-            var body = new { name = instance.Name, payload = _recipes.Serialize(recipe), note = _textHelper.Clean(note, 300) };
             var existing = instance.Shared is { } link && link.Account == account && _packs.Any(pack => pack.Id == link.PackId) ? link.PackId : null;
+            // Verschlüsselt für alle Mitglieder; wer noch keine Schlüssel hat, bekommt die Fassung, sobald man ihn neu einlädt
+            var members = _packs.FirstOrDefault(pack => pack.Id == existing)?.Members.Select(member => member.Uuid).ToList() ?? [];
+            var (envelope, _) = await _sealed.Seal(channelOf(account), _recipes.Serialize(recipe), members, cancellationToken);
+            var body = new { name = instance.Name, envelope, note = _textHelper.Clean(note, 300) };
             var published = existing != null
                 ? await _client.Send<SharedPackRevision>(HttpMethod.Put, $"/packs/{existing}", body, cancellationToken)
                 : await _client.Send<SharedPackRevision>(HttpMethod.Post, "/packs", body, cancellationToken);
@@ -120,8 +126,19 @@ namespace AxoClient.Social
                 throw new AxoException("inbox.noRecipients");
             }
 
-            await _client.Send(HttpMethod.Post, $"/packs/{_uuidHelper.RequireUuid(packId)}/members",
-                new { recipients = recipients.Select(_uuidHelper.RequireUuid).ToArray() }, cancellationToken);
+            var added = recipients.Select(_uuidHelper.RequireUuid).ToArray();
+            // Die aktuelle Fassung neu verschlüsseln, damit auch die Eingeladenen sie lesen können
+            var content = await fetch(packId, cancellationToken);
+            var members = _packs.FirstOrDefault(pack => pack.Id == content.Id)?.Members.Select(member => member.Uuid) ?? [];
+            var (envelope, withoutKeys) = await _sealed.Seal(channelOf(requireAccount()), content.Payload!, [.. members.Concat(added).Distinct()],
+                cancellationToken);
+            if (withoutKeys.Intersect(added).ToList() is { Count: > 0 } missing)
+            {
+                var names = missing.Select(uuid => _social.Friends.FirstOrDefault(friend => friend.Uuid == uuid)?.Name ?? "?");
+                throw new AxoException("inbox.noKeys", new() { ["names"] = string.Join(", ", names) });
+            }
+
+            await _client.Send(HttpMethod.Post, $"/packs/{_uuidHelper.RequireUuid(packId)}/members", new { recipients = added, envelope }, cancellationToken);
             await _social.SyncNow(cancellationToken);
         }
 
@@ -153,7 +170,7 @@ namespace AxoClient.Social
             }
 
             var content = await fetch(packId, cancellationToken);
-            var recipe = _recipes.Parse(content.Payload);
+            var recipe = _recipes.Parse(content.Payload!);
             var instanceId = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", _textHelper.Clean(content.Name, 60))),
                 async job =>
                 {
@@ -284,7 +301,7 @@ namespace AxoClient.Social
                     return;
                 }
 
-                var recipe = _recipes.Parse(content.Payload);
+                var recipe = _recipes.Parse(content.Payload!);
                 await _jobs.Run("shared.update", new TextRef("packs.updating", ("name", instance.Name)), async job =>
                 {
                     await _recipes.Apply(instanceId, recipe, link.Items, job);
@@ -304,9 +321,27 @@ namespace AxoClient.Social
             }
         }
 
-        private async Task<SharedPackContent> fetch(string packId, CancellationToken cancellationToken) =>
-            await _client.Send<SharedPackContent>(HttpMethod.Get, $"/packs/{_uuidHelper.RequireUuid(packId)}", cancellationToken: cancellationToken)
-            ?? throw new AxoException("service.error");
+        /// <summary>Bindet das Rezept an den Host: der Dienst kann keine fremde Fassung unterschieben.</summary>
+        private string channelOf(string owner) => "pack:" + owner;
+
+        /// <summary>Aktuelle Fassung, entschlüsselt. Übernommen wird nur, was der Host nachweislich unterschrieben hat.</summary>
+        private async Task<SharedPackContent> fetch(string packId, CancellationToken cancellationToken)
+        {
+            var content = await _client.Send<SharedPackContent>(HttpMethod.Get, $"/packs/{_uuidHelper.RequireUuid(packId)}", cancellationToken: cancellationToken)
+                          ?? throw new AxoException("service.error");
+            if (content.Envelope is not { ValueKind: System.Text.Json.JsonValueKind.Object } envelope)
+            {
+                return content.Payload != null ? content : throw new AxoException("packs.unreadable");
+            }
+
+            var opened = await _sealed.Open(envelope, channelOf(content.Owner.Uuid), content.Owner.Uuid, cancellationToken);
+            return opened.Security switch
+            {
+                ChatSecurity.Encrypted => content with { Payload = opened.Text },
+                ChatSecurity.Unverified => throw new AxoException("inbox.unverified", new() { ["name"] = content.Owner.Name }),
+                _ => throw new AxoException("packs.unreadable", new() { ["name"] = content.Owner.Name })
+            };
+        }
 
         /// <summary>Nur zur Anzeige beim Host; scheitert leise.</summary>
         private async Task reportInstalled(SharedPackContent content, CancellationToken cancellationToken)

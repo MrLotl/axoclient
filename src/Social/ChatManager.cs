@@ -19,6 +19,7 @@ namespace AxoClient.Social
         private readonly IPartyManager _party;
         private readonly ChatKeys _keys;
         private readonly IChatCrypto _crypto;
+        private readonly ISealedContent _sealed;
         private readonly INotificationManager _notifications;
         private readonly IEventHub _events;
         private readonly IUuidHelper _uuidHelper;
@@ -33,6 +34,7 @@ namespace AxoClient.Social
             IPartyManager party,
             ChatKeys keys,
             IChatCrypto crypto,
+            ISealedContent sealedContent,
             IPushChannel push,
             INotificationManager notifications,
             IEventHub events,
@@ -44,6 +46,7 @@ namespace AxoClient.Social
             _party = party;
             _keys = keys;
             _crypto = crypto;
+            _sealed = sealedContent;
             _notifications = notifications;
             _events = events;
             _uuidHelper = uuidHelper;
@@ -89,39 +92,18 @@ namespace AxoClient.Social
                 throw new AxoException("service.message_too_long");
             }
 
-            await _keys.EnsureUploaded(cancellationToken);
-            var me = _keys.Me;
-            var own = _keys.Own;
             var channel = channelOf(friend);
-            var recipients = new Dictionary<string, byte[]> { [own.Kid] = own.AgreementSpki };
-            if (friend == null)
+            IReadOnlyCollection<string> members = friend == null
+                ? (_party.Current ?? throw new AxoException("service.no_party")).Members.Select(member => member.Uuid).ToList()
+                : [_uuidHelper.RequireUuid(friend)];
+            var (envelope, withoutKeys) = await _sealed.Seal(channel, text, members, cancellationToken);
+            if (friend != null && withoutKeys.Count > 0)
             {
-                foreach (var keys in (await _keys.PartyKeys(cancellationToken)).Values)
-                {
-                    addActive(recipients, keys);
-                }
-            }
-            else
-            {
-                var uuid = _uuidHelper.RequireUuid(friend);
-                var theirs = await _keys.KeysOf(uuid, refresh: false, cancellationToken);
-                if (!theirs.Any(key => key.Active))
-                {
-                    theirs = await _keys.KeysOf(uuid, refresh: true, cancellationToken);
-                }
-                if (!theirs.Any(key => key.Active))
-                {
-                    // Der Freund hat AxoClient seit der Verschlüsselung noch nicht geöffnet
-                    var name = _social.Friends.FirstOrDefault(entry => entry.Uuid == uuid)?.Name ?? "?";
-                    throw new AxoException("chat.noKeys", new() { ["name"] = name });
-                }
-                addActive(recipients, theirs);
-                // Eigene andere Geräte lesen mit
-                addActive(recipients, await _keys.KeysOf(me, refresh: false, cancellationToken));
+                // Der Freund hat AxoClient seit der Verschlüsselung noch nicht geöffnet
+                var name = _social.Friends.FirstOrDefault(entry => entry.Uuid == withoutKeys[0])?.Name ?? "?";
+                throw new AxoException("chat.noKeys", new() { ["name"] = name });
             }
 
-            var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var envelope = _crypto.Seal(channel, me, text, timestamp, own, recipients);
             var sent = await _client.Send<EncryptedChatMessage>(HttpMethod.Post, pathOf(friend), new { envelope }, cancellationToken)
                        ?? throw new AxoException("service.error");
             await MarkRead(friend, cancellationToken);
@@ -182,59 +164,17 @@ namespace AxoClient.Social
             return await _client.Send<EncryptedChatPage>(HttpMethod.Get, path, cancellationToken: cancellationToken) ?? new EncryptedChatPage([], false);
         }
 
-        private void addActive(Dictionary<string, byte[]> recipients, IEnumerable<DeviceKey> keys)
-        {
-            foreach (var key in keys.Where(key => key.Active))
-            {
-                recipients.TryAdd(key.Kid, Convert.FromBase64String(key.Agreement));
-            }
-        }
-
         /// <summary>Entschlüsselt und prüft den Absender. Was sich nicht öffnen lässt, bleibt sichtbar, aber als solches markiert.</summary>
         private async Task<(ChatMessage Message, ChatPayload? Payload)> open(EncryptedChatMessage message, string channel,
             CancellationToken cancellationToken)
         {
-            if (message.Envelope is not { ValueKind: JsonValueKind.Object } element)
+            if (message.Envelope is not { ValueKind: JsonValueKind.Object } envelope)
             {
                 return (new ChatMessage(message.Id, message.Sender, message.Name, message.Text ?? "", message.Created, ChatSecurity.Plain), null);
             }
 
-            ChatEnvelope? envelope;
-            try
-            {
-                envelope = element.Deserialize<ChatEnvelope>();
-            }
-            catch (JsonException)
-            {
-                envelope = null;
-            }
-            if (envelope?.K == null || _crypto.Open(envelope, channel, _keys.Own) is not { } payload)
-            {
-                return (new ChatMessage(message.Id, message.Sender, message.Name, "", message.Created, ChatSecurity.Unreadable), null);
-            }
-
-            var security = await isFromSender(payload, channel, message.Sender, cancellationToken) ? ChatSecurity.Encrypted : ChatSecurity.Unverified;
-            return (new ChatMessage(message.Id, message.Sender, message.Name, payload.Text, message.Created, security), payload);
-        }
-
-        private async Task<bool> isFromSender(ChatPayload payload, string channel, string sender, CancellationToken cancellationToken)
-        {
-            try
-            {
-                var keys = await _keys.KeysOf(sender, refresh: false, cancellationToken);
-                var key = keys.FirstOrDefault(entry => entry.Kid == payload.Kid);
-                if (key == null)
-                {
-                    key = (await _keys.KeysOf(sender, refresh: true, cancellationToken)).FirstOrDefault(entry => entry.Kid == payload.Kid);
-                }
-                return key != null && _crypto.Verify(payload, channel, sender, Convert.FromBase64String(key.Signing));
-            }
-            catch (AxoException exception)
-            {
-                // Z. B. ein ehemaliges Gruppenmitglied, dessen Schlüssel man nicht mehr abrufen darf
-                _appLog.Info($"Absender einer Nachricht nicht prüfbar: {exception.Message}");
-                return false;
-            }
+            var opened = await _sealed.Open(envelope, channel, message.Sender, cancellationToken);
+            return (new ChatMessage(message.Id, message.Sender, message.Name, opened.Text ?? "", message.Created, opened.Security), opened.Payload);
         }
 
         private string channelOf(string? friend)

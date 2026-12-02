@@ -458,11 +458,8 @@ namespace AxoClient.Integrations
                 name = invite.Sender.Name;
                 uuid ??= invite.Sender.Uuid;
                 var item = await _inbox.Fetch(inviteId, CancellationToken.None);
-                if (item.TryGetProperty("payload", out var payload) && payload.ValueKind == JsonValueKind.String)
-                {
-                    using var document = JsonDocument.Parse(payload.GetString()!);
-                    address = readString(document.RootElement, "address");
-                }
+                using var document = JsonDocument.Parse(item.Payload);
+                address = readString(document.RootElement, "address");
             }
             else if (uuid != null)
             {

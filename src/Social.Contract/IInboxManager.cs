@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AxoClient.DataModel.Social;
 
 namespace AxoClient.Social.Contract
@@ -15,7 +14,8 @@ namespace AxoClient.Social.Contract
         Task SendInvite(string address, string? instanceName, string? minecraft, IReadOnlyCollection<string> recipients,
         CancellationToken cancellationToken);
 
-        Task<JsonElement> Fetch(string id, CancellationToken cancellationToken);
+        /// <summary>Paket laden und entschlüsseln; nur, was der Absender nachweislich unterschrieben hat.</summary>
+        Task<InboxContent> Fetch(string id, CancellationToken cancellationToken);
 
         Task Discard(string id, CancellationToken cancellationToken);
 

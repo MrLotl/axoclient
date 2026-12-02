@@ -406,6 +406,8 @@ export interface TotpStatus {
 export interface TotpSetup {
   secret: string;
   uri: string;
+  /** QR-Code als SVG, im Launcher erzeugt */
+  qr: string | null;
 }
 
 /** Ungelesene Nachrichten je Freund und in der Gruppe. */

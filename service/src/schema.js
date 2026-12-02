@@ -114,6 +114,11 @@ const MIGRATIONS = [
     // Bis wann dieses Gerät Admin-Aktionen ausführen darf (nach Eingabe des Zwei-Faktor-Codes)
     await addColumn(db, "tokens", "elevated INTEGER");
     await db.batch(STEP_2.map(sql => db.prepare(sql)));
+  },
+  async db => {
+    // Pakete und geteilte Instanzen Ende-zu-Ende verschlüsselt: "payload" enthält dann einen Umschlag statt Klartext
+    await addColumn(db, "inbox", "sealed INTEGER");
+    await addColumn(db, "packs", "sealed INTEGER");
   }
 ];
 

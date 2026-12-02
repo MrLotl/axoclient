@@ -138,6 +138,9 @@
       {#if setup}
         <h3>{t('admin.totp.setupTitle')}</h3>
         <p class="desc">{t('admin.totp.setupStep')}</p>
+        {#if setup.qr}
+          <div class="qr" role="img" aria-label={t('admin.totp.qr')}>{@html setup.qr}</div>
+        {/if}
         <div class="secret">
           <code>{grouped(setup.secret)}</code>
           <button class="icon-btn flat" aria-label={t('admin.totp.copy')} title={t('admin.totp.copy')} onclick={copySecret}><Icon name="copy" size={14} /></button>
@@ -281,6 +284,17 @@
   }
   .gate .warn {
     color: var(--yellow);
+  }
+  .qr {
+    width: 168px;
+    height: 168px;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .qr :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
   .secret {
     display: flex;

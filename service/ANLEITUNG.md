@@ -57,7 +57,11 @@ mit „error code: 1042“.
   prüft diese Kette selbst. Auch der Dienst kann so keinen fremden Schlüssel unterschieben.
 - Jede Nachricht trägt eine Unterschrift des Absenders (ECDSA). Bei einer Chat-Meldung schickt der Melder die letzten
   Nachrichten entschlüsselt mit, der Dienst übernimmt nur, was zur Unterschrift passt.
-- Sichtbar bleibt für den Dienst: wer wann wem schreibt und wie lang die Nachricht ungefähr ist.
+- Pakete im Postfach (Instanz, Mod, Server) und geteilte Instanzen sind genauso verschlüsselt (`inbox.sealed`,
+  `packs.sealed`). Lädt der Host jemanden in eine geteilte Instanz ein, verschlüsselt er die aktuelle Fassung neu.
+  Einladungen auf einen Server bleiben lesbar, weil ihre Adresse auch in der Benachrichtigung steht.
+- Sichtbar bleibt für den Dienst: wer wann wem schreibt und wie lang die Nachricht ungefähr ist, dazu Titel von Paketen
+  und Name und Notiz geteilter Instanzen.
 - Wer ein neues Gerät anmeldet oder die Schlüssel verliert (z. B. neues Windows), kann ältere Nachrichten dort nicht lesen.
 
 ## Zwei-Faktor für Admins

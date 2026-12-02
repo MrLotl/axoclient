@@ -4,33 +4,21 @@
 // Ende-zu-Ende verschlüsselt: der Launcher schickt einen "envelope" (siehe envelopeOf), der Dienst speichert und verteilt
 // ihn nur. Ältere Nachrichten aus der Zeit davor stehen noch als "text" da, bis sie nach 30 Tagen gelöscht werden.
 
-import { BASE64, DAY, KEY_ID, MAX_ENVELOPE_CHARS, MAX_ENVELOPE_KEYS, MAX_KEY_CHARS, MAX_MESSAGES_PER_MINUTE, MESSAGE_DAYS, MESSAGE_PAGE,
-  MINUTE } from "../constants.js";
+import { DAY, MAX_ENVELOPE_CHARS, MAX_MESSAGES_PER_MINUTE, MESSAGE_DAYS, MESSAGE_PAGE, MINUTE } from "../constants.js";
 import { json, need } from "../http.js";
 import { push } from "../push.js";
 import { areMutualFriends, isBlockedEitherWay } from "../shared.js";
-import { isString, parseJson } from "../util.js";
+import { parseJson } from "../util.js";
 import { partyIdOf, partyMembers } from "./party.js";
+import { sealedText } from "./sealed.js";
 
 export function dmChannel(a, b) {
   return a < b ? `dm:${a}:${b}` : `dm:${b}:${a}`;
 }
 
-const isBase64 = (value, max) => isString(value, BASE64) && value.length <= max;
-
-/**
- * Prüft nur die Form, nicht den Inhalt (den kennt der Dienst nicht):
- * { v: 1, e: Einmal-Schlüssel, n: Nonce, c: Inhalt (AES-256-GCM), k: [{ id: Geräteschlüssel, n, w: Inhaltsschlüssel }] }
- */
+/** Prüft nur die Form, nicht den Inhalt (den kennt der Dienst nicht); siehe sealed.js. */
 function envelopeOf(value) {
-  need(value && typeof value === "object" && !Array.isArray(value), 400, "encryption_required");
-  const { v, e, n, c, k } = value;
-  need(v === 1 && isBase64(e, MAX_KEY_CHARS) && isBase64(n, 24) && isBase64(c, MAX_ENVELOPE_CHARS)
-    && Array.isArray(k) && k.length > 0 && k.length <= MAX_ENVELOPE_KEYS
-    && k.every(entry => entry && isString(entry.id, KEY_ID) && isBase64(entry.n, 24) && isBase64(entry.w, 96)));
-  const text = JSON.stringify({ v, e, n, c, k: k.map(entry => ({ id: entry.id, n: entry.n, w: entry.w })) });
-  need(text.length <= MAX_ENVELOPE_CHARS, 413, "message_too_long");
-  return text;
+  return sealedText(value, MAX_ENVELOPE_CHARS, "message_too_long");
 }
 
 function view(row) {

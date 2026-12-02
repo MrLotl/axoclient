@@ -1046,7 +1046,10 @@
     "accepted": "Angenommen",
     "openInstance": "Instanz öffnen",
     "officialFiles": "Offizielle Dateien von Modrinth",
-    "withModLock": "Mit Mod-Schutz: {level}"
+    "withModLock": "Mit Mod-Schutz: {level}",
+    "noKeys": "{names} kann verschlüsselte Pakete noch nicht empfangen. Er muss AxoClient einmal in der neuen Version öffnen.",
+    "unverified": "Dieses Paket ließ sich {name} nicht sicher zuordnen und wird deshalb nicht installiert.",
+    "unreadable": "Dieses Paket ist auf diesem Gerät nicht lesbar. Bitte lass es dir noch einmal schicken."
   },
   "updates": {
     "busy": "Bitte erst alle Spiele und Server beenden.",
@@ -1877,7 +1880,8 @@
     "leaveText": "Die Instanz bleibt bei dir, bekommt aber keine neuen Fassungen mehr.",
     "chipOwner": "Geteilt · Fassung {revision}",
     "chipFrom": "Von {name} · Fassung {revision}",
-    "notOwner": "Diese Instanz gehört einem Freund; nur er kann sie teilen."
+    "notOwner": "Diese Instanz gehört einem Freund; nur er kann sie teilen.",
+    "unreadable": "Diese Fassung ist auf diesem Gerät nicht lesbar. Bitte {name}, sie neu zu veröffentlichen."
   },
   "report": {
     "title": "{name} melden",
@@ -1947,7 +1951,7 @@
       "setupTitle": "Zwei-Faktor einrichten",
       "setupText": "Admin-Aktionen brauchen einen zweiten Faktor. So reicht ein gestohlenes Anmelde-Token allein nicht für Admin-Rechte. Du brauchst eine Authenticator-App, z. B. Aegis, Google Authenticator oder 1Password.",
       "setupStart": "Einrichten",
-      "setupStep": "Lege in deiner Authenticator-App ein neues Konto an und gib diesen Schlüssel ein (Typ: zeitbasiert). Bestätige danach mit dem ersten Code.",
+      "setupStep": "Scanne den QR-Code mit deiner Authenticator-App oder gib den Schlüssel von Hand ein (Typ: zeitbasiert). Bestätige danach mit dem ersten Code.",
       "setupDetails": "Der Schlüssel wird nur jetzt angezeigt. Bewahre ihn nicht als Bildschirmfoto oder Datei auf.",
       "copy": "Schlüssel kopieren",
       "copied": "Schlüssel kopiert",
@@ -1958,7 +1962,8 @@
       "lock": "Sperren",
       "reset": "2FA zurücksetzen",
       "resetHint": "Der Admin muss die Zwei-Faktor-Bestätigung neu einrichten, z. B. nach Verlust des Handys.",
-      "resetDone": "Zwei-Faktor von {name} zurückgesetzt"
+      "resetDone": "Zwei-Faktor von {name} zurückgesetzt",
+      "qr": "QR-Code für die Authenticator-App"
     }
   }
 }

@@ -1,11 +1,14 @@
 // Postfach: Instanzen (als Rezept), Mods, Server und Einladungen. Der Dienst prüft nur Größe und Format, den Inhalt der Empfänger.
+// Instanzen, Mods und Server kommen Ende-zu-Ende verschlüsselt ("envelope"), lesbar nur für die Geräte der Empfänger und
+// des Absenders. Einladungen bleiben lesbar: ihre Adresse steht auch in der Benachrichtigung (alte Launcher brauchen sie).
 
-import { DAY, HOUR, MAX_INBOX, MAX_PENDING_PER_PAIR, MAX_SHARE_CHARS, SERVER_ADDRESS, UUID, V2_INBOX_DAYS, V2_INBOX_KINDS,
-  V2_MAX_RECIPIENTS, V2_MAX_SENDS_PER_HOUR } from "../constants.js";
+import { DAY, HOUR, MAX_INBOX, MAX_PENDING_PER_PAIR, MAX_SEALED_CHARS, MAX_SEALED_KEYS, MAX_SHARE_CHARS, SERVER_ADDRESS, UUID,
+  V2_INBOX_DAYS, V2_INBOX_KINDS, V2_MAX_RECIPIENTS, V2_MAX_SENDS_PER_HOUR } from "../constants.js";
 import { json, need } from "../http.js";
 import { pushSync } from "../push.js";
 import { notify } from "../shared.js";
 import { cleanText, isString, parseJson, randomHex } from "../util.js";
+import { sealedText } from "./sealed.js";
 
 /** Gültige Empfänger aus einer Liste: gegenseitig befreundet, nicht blockiert, samt Füllstand des Postfachs – in einer Abfrage. */
 export async function friendsAmong(db, me, uuids) {
@@ -30,10 +33,18 @@ export function recipientsOf(value, me, max) {
 export async function v2InboxSend(context) {
   const { db, body, me } = context;
   need(V2_INBOX_KINDS.includes(body.kind));
-  need(typeof body.payload === "string" && body.payload.length > 0);
-  need(body.payload.length <= MAX_SHARE_CHARS, 413, "too_large");
-  const payload = parseJson(body.payload);
-  need(payload, 400, "invalid_request");
+  const invite = body.kind === "invite";
+  let stored;
+  let payload = {};
+  if (invite) {
+    need(typeof body.payload === "string" && body.payload.length > 0);
+    need(body.payload.length <= MAX_SHARE_CHARS, 413, "too_large");
+    payload = parseJson(body.payload);
+    need(payload, 400, "invalid_request");
+    stored = body.payload;
+  } else {
+    stored = sealedText(body.envelope, MAX_SEALED_CHARS, "too_large", MAX_SEALED_KEYS);
+  }
   const recipients = recipientsOf(body.recipients, me, V2_MAX_RECIPIENTS);
   const known = await friendsAmong(db, me, recipients);
   need(known.length === recipients.length, 403, "not_mutual");
@@ -47,7 +58,6 @@ export async function v2InboxSend(context) {
   need(hour + recipients.length <= V2_MAX_SENDS_PER_HOUR, 429, "rate_limited");
 
   const title = cleanText(body.title, 100) || body.kind;
-  const invite = body.kind === "invite";
   const address = invite && isString(payload.address, SERVER_ADDRESS) ? payload.address : null;
   const minecraft = invite && typeof payload.minecraft === "string" ? payload.minecraft.slice(0, 64) : null;
   const statements = [];
@@ -57,8 +67,8 @@ export async function v2InboxSend(context) {
       statements.push(...withdrawStatements(db, me, to));
     const id = randomHex(16);
     statements.push(db.prepare(
-      "INSERT INTO inbox (id, sender, recipient, kind, title, payload, created, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
-    ).bind(id, me, to, body.kind, title, body.payload, now, now + V2_INBOX_DAYS * DAY));
+      "INSERT INTO inbox (id, sender, recipient, kind, title, payload, sealed, created, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+    ).bind(id, me, to, body.kind, title, stored, invite ? null : 1, now, now + V2_INBOX_DAYS * DAY));
     // Einladungen als "invite" (sehen auch alte Launcher), alles andere als "inbox"
     statements.push(invite
       ? notify(db, to, "invite", me, now, address, minecraft)
@@ -71,12 +81,14 @@ export async function v2InboxSend(context) {
 
 export async function v2InboxGet({ db, me }, id) {
   const row = await db.prepare(
-    "SELECT i.id, i.kind, i.title, i.payload, i.created, i.expires, u.uuid, u.name FROM inbox i " +
+    "SELECT i.id, i.kind, i.title, i.payload, i.sealed, i.created, i.expires, u.uuid, u.name FROM inbox i " +
     "JOIN users u ON u.uuid = i.sender WHERE i.id = ?1 AND i.recipient = ?2 AND i.expires > ?3"
   ).bind(id, me, Date.now()).first();
   need(row, 404, "not_found");
   return json({
-    id: row.id, kind: row.kind, title: row.title, payload: row.payload, created: row.created, expires: row.expires,
+    id: row.id, kind: row.kind, title: row.title, created: row.created, expires: row.expires,
+    // Verschlüsselt als "envelope", ältere und Einladungen als "payload"
+    payload: row.sealed ? null : row.payload, envelope: row.sealed ? parseJson(row.payload) : null,
     sender: { uuid: row.uuid, name: row.name }
   });
 }

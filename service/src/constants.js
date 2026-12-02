@@ -75,7 +75,7 @@ export const PARTY_IDLE_MILLIS = 24 * HOUR;
 
 export const MAX_PACKS_PER_OWNER = 10;
 export const MAX_PACK_MEMBERS = 50;
-export const MAX_PACK_CHARS = 250_000;
+export const MAX_PACK_CHARS = 250_000;           // Klartext; prüft der Launcher, der Dienst sieht nur den Umschlag
 
 export const MAX_REPORTS_PER_DAY = 10;
 export const ADMIN_LOG_DAYS = 365;
@@ -89,6 +89,8 @@ export const MAX_KEY_CHARS = 2048;              // öffentliche Schlüssel und S
 export const MAX_KEY_DEVICES = 8;               // so viele Geräte je Spieler bekommen eine Nachricht
 export const MAX_ENVELOPE_CHARS = 32_000;       // verschlüsselte Nachricht samt Schlüssel für alle Geräte der Gruppe
 export const MAX_ENVELOPE_KEYS = MAX_PARTY * MAX_KEY_DEVICES;
+export const MAX_SEALED_CHARS = 1_100_000;     // verschlüsselte Pakete und geteilte Instanzen (bis 250 000 Zeichen Klartext)
+export const MAX_SEALED_KEYS = 200;            // Geräte, die ein Paket bzw. eine geteilte Instanz lesen dürfen
 export const EVIDENCE_SKEW = 10 * MINUTE;       // Zeitstempel in der Signatur gegenüber dem Eingang beim Dienst
 
 // ---------- Zwei-Faktor für Admins (TOTP, RFC 6238) ----------

@@ -187,7 +187,7 @@ test("Paket an 20 Freunde bleibt weit unter 50 Abfragen", async () => {
     };
     return statement;
   };
-  const { status } = await anna.send("POST", "/inbox", { kind: "server", title: "x", payload: "{}", recipients: others.map(other => other.uuid) });
+  const { status } = await anna.send("POST", "/inbox", { kind: "server", title: "x", envelope: envelope(), recipients: others.map(other => other.uuid) });
   assert.equal(status, 200);
   assert.ok(calls < 12, "Abfragen: " + calls);
   assert.equal((await others[19].sync()).inbox.length, 1);
@@ -204,7 +204,28 @@ test("Neue Einladung ersetzt die alte, fremde Empfänger sind verboten", async (
   assert.deepEqual(inbox.map(item => item.title), ["b.de"]);
   assert.equal(notifications.filter(item => item.kind === "invite").length, 1);
   const stranger = await service.player("Fremd");
-  assert.equal((await anna.send("POST", "/inbox", { kind: "server", payload: "{}", recipients: [stranger.uuid] })).code, "not_mutual");
+  assert.equal((await anna.send("POST", "/inbox", { kind: "server", envelope: envelope(), recipients: [stranger.uuid] })).code, "not_mutual");
+});
+
+test("Pakete und geteilte Instanzen nur verschlüsselt; Einladung erneuert die Fassung ohne neue Nummer", async () => {
+  const { service, anna, ben, db } = await friends();
+  assert.equal((await anna.send("POST", "/inbox", { kind: "instance", title: "x", payload: "{}", recipients: [ben.uuid] })).code,
+    "encryption_required");
+  const sealed = envelope();
+  await anna.send("POST", "/inbox", { kind: "instance", title: "Survival", envelope: sealed, recipients: [ben.uuid] });
+  const [item] = (await ben.sync()).inbox;
+  const fetched = (await ben.send("GET", "/inbox/" + item.id)).data;
+  assert.deepEqual([fetched.payload, fetched.envelope], [null, sealed]);
+
+  assert.equal((await anna.send("POST", "/packs", { name: "P", payload: "{}" })).code, "encryption_required");
+  const { id } = (await anna.send("POST", "/packs", { name: "P", envelope: envelope() })).data;
+  const carla = await service.player("Carla");
+  await service.befriend(anna, carla);
+  const forAll = envelope();
+  await anna.send("POST", `/packs/${id}/members`, { recipients: [ben.uuid, carla.uuid], envelope: forAll });
+  const pack = (await carla.send("GET", "/packs/" + id)).data;
+  assert.deepEqual([pack.revision, pack.envelope], [1, forAll]);
+  assert.equal((await db.prepare("SELECT payload FROM packs").first()).payload.includes('"c"'), true);
 });
 
 // ---------- Umhänge ----------
@@ -277,7 +298,7 @@ test("Chat: nur noch verschlüsselt, der Dienst speichert keinen Klartext", asyn
   assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { envelope: { ...envelope(), k: [] } })).code, "invalid_request");
   const huge = envelope();
   huge.c = "A".repeat(40_000);
-  assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { envelope: huge })).status, 400);
+  assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { envelope: huge })).code, "message_too_long");
   const sealed = envelope();
   sealed.extra = "wird verworfen";
   await anna.send("POST", "/chat/" + ben.uuid, { envelope: sealed });
@@ -344,21 +365,22 @@ test("Gruppe: rauswerfen, und Chat von vor dem Beitritt bleibt verborgen", async
 
 test("Geteilte Instanz: nur der Host ändert, Abonnenten werden benachrichtigt", async () => {
   const { service, anna, ben } = await friends();
-  const { id } = (await anna.send("POST", "/packs", { name: "Survival", payload: '{"v":1}' })).data;
+  const { id } = (await anna.send("POST", "/packs", { name: "Survival", envelope: envelope() })).data;
   assert.equal((await ben.send("GET", "/packs/" + id)).status, 404, "ohne Einladung unsichtbar");
   await anna.send("POST", `/packs/${id}/members`, { recipients: [ben.uuid] });
   assert.equal((await ben.sync()).packs[0].role, "invited");
   await ben.send("POST", `/packs/${id}/subscribe`);
   await ben.send("PUT", `/packs/${id}/installed`, { revision: 1 });
-  assert.equal((await ben.send("PUT", "/packs/" + id, { payload: "{}" })).status, 404, "Abonnent darf nicht ändern");
+  assert.equal((await ben.send("PUT", "/packs/" + id, { envelope: envelope() })).status, 404, "Abonnent darf nicht ändern");
 
   service.env.PUSH.sent.length = 0;
-  assert.equal((await anna.send("PUT", "/packs/" + id, { payload: '{"v":2}', note: "Neue Mods" })).data.revision, 2);
+  const second = envelope();
+  assert.equal((await anna.send("PUT", "/packs/" + id, { envelope: second, note: "Neue Mods" })).data.revision, 2);
   assert.ok(service.env.PUSH.sent.some(entry => entry.uuid === ben.uuid && entry.message.type === "sync"));
   const sync = await ben.sync();
   assert.deepEqual([sync.packs[0].revision, sync.packs[0].installed, sync.packs[0].note], [2, 1, "Neue Mods"]);
   assert.equal(sync.notifications.find(item => item.kind === "packUpdate").data.revision, 2);
-  assert.equal((await ben.send("GET", "/packs/" + id)).data.payload, '{"v":2}');
+  assert.deepEqual((await ben.send("GET", "/packs/" + id)).data.envelope, second);
   await ben.send("PUT", `/packs/${id}/installed`, { revision: 2 });
   assert.equal((await ben.sync()).notifications.some(item => item.kind === "packUpdate"), false);
   assert.equal((await anna.sync()).packs[0].members[0].revision, 2);
@@ -366,7 +388,7 @@ test("Geteilte Instanz: nur der Host ändert, Abonnenten werden benachrichtigt",
 
 test("Ende der Freundschaft beendet das Abo", async () => {
   const { anna, ben } = await friends();
-  const { id } = (await anna.send("POST", "/packs", { name: "P", payload: "{}" })).data;
+  const { id } = (await anna.send("POST", "/packs", { name: "P", envelope: envelope() })).data;
   await anna.send("POST", `/packs/${id}/members`, { recipients: [ben.uuid] });
   await ben.send("DELETE", "/friends/" + anna.uuid);
   assert.equal((await ben.send("GET", "/packs/" + id)).status, 404);

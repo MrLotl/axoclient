@@ -25,6 +25,7 @@ namespace AxoClient.Social
         private readonly IJsonHelper _jsonHelper;
         private readonly IServerPing _serverPing;
         private readonly IUuidHelper _uuidHelper;
+        private readonly ISealedContent _sealed;
         private const int MaxPayloadChars = 250_000;
 
         public InboxManager(
@@ -37,8 +38,10 @@ namespace AxoClient.Social
             ITextHelper textHelper,
             IJsonHelper jsonHelper,
             IServerPing serverPing,
-            IUuidHelper uuidHelper)
+            IUuidHelper uuidHelper,
+            ISealedContent sealedContent)
         {
+            _sealed = sealedContent;
             _client = client;
             _social = social;
             _recipes = recipes;
@@ -83,20 +86,56 @@ namespace AxoClient.Social
                 throw new AxoException("inbox.noRecipients");
             }
 
-            await _client.Send(HttpMethod.Post, "/inbox", new
+            var uuids = recipients.Select(_uuidHelper.RequireUuid).ToArray();
+            var cleanTitle = _textHelper.Clean(title, 80);
+            if (kind == "invite")
             {
-                recipients = recipients.Select(_uuidHelper.RequireUuid).ToArray(),
-                kind,
-                title = _textHelper.Clean(title, 80),
-                payload = json
-            }, cancellationToken);
+                // Einladungen bleiben lesbar: die Adresse steht auch in der Benachrichtigung
+                await _client.Send(HttpMethod.Post, "/inbox", new { recipients = uuids, kind, title = cleanTitle, payload = json }, cancellationToken);
+                return;
+            }
+
+            var me = _social.Me?.Uuid ?? throw new AxoException("service.notSignedIn");
+            var (envelope, withoutKeys) = await _sealed.Seal(channelOf(me, kind), json, uuids, cancellationToken);
+            if (withoutKeys.Count > 0)
+            {
+                var names = withoutKeys.Select(uuid => _social.Friends.FirstOrDefault(friend => friend.Uuid == uuid)?.Name ?? "?");
+                throw new AxoException("inbox.noKeys", new() { ["names"] = string.Join(", ", names) });
+            }
+
+            await _client.Send(HttpMethod.Post, "/inbox", new { recipients = uuids, kind, title = cleanTitle, envelope }, cancellationToken);
         }
 
-        public async Task<JsonElement> Fetch(string id, CancellationToken cancellationToken)
+        /// <summary>Bindet den Inhalt an Absender und Art: der Dienst kann ihn nicht unbemerkt umdeuten.</summary>
+        private string channelOf(string sender, string kind) => $"inbox:{sender}:{kind}";
+
+        public async Task<InboxContent> Fetch(string id, CancellationToken cancellationToken)
         {
             requireId(id);
             var item = await _client.Send<JsonElement>(HttpMethod.Get, $"/inbox/{id}", cancellationToken: cancellationToken);
-            return item;
+            var kind = item.GetProperty("kind").GetString() ?? "";
+            var sender = item.GetProperty("sender").Deserialize<InboxSender>(_jsonHelper.Options) ?? throw new AxoException("inbox.invalid");
+            string payload;
+            var security = ChatSecurity.Plain;
+            if (item.TryGetProperty("envelope", out var envelope) && envelope.ValueKind == JsonValueKind.Object)
+            {
+                var opened = await _sealed.Open(envelope, channelOf(sender.Uuid, kind), sender.Uuid, cancellationToken);
+                // Installiert wird nur, was der Absender nachweislich selbst verschickt hat
+                payload = opened.Security switch
+                {
+                    ChatSecurity.Encrypted => opened.Text!,
+                    ChatSecurity.Unverified => throw new AxoException("inbox.unverified", new() { ["name"] = sender.Name }),
+                    _ => throw new AxoException("inbox.unreadable")
+                };
+                security = opened.Security;
+            }
+            else
+            {
+                payload = item.TryGetProperty("payload", out var plain) ? plain.GetString() ?? "{}" : "{}";
+            }
+
+            return new InboxContent(item.GetProperty("id").GetString() ?? id, kind, item.GetProperty("title").GetString() ?? "", sender,
+                item.GetProperty("created").GetInt64(), item.GetProperty("expires").GetInt64(), payload, security);
         }
 
         public async Task Discard(string id, CancellationToken cancellationToken)
@@ -109,8 +148,8 @@ namespace AxoClient.Social
         public async Task<string?> Accept(string id, string? targetInstanceId, CancellationToken cancellationToken)
         {
             var item = await Fetch(id, cancellationToken);
-            var kind = item.GetProperty("kind").GetString();
-            var payloadText = item.GetProperty("payload").GetString() ?? "{}";
+            var kind = item.Kind;
+            var payloadText = item.Payload;
             if (payloadText.Length > MaxPayloadChars)
             {
                 throw new AxoException("inbox.tooLarge");

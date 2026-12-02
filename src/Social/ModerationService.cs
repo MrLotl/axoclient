@@ -13,9 +13,12 @@ namespace AxoClient.Social
         private readonly IUuidHelper _uuidHelper;
         private readonly ITextHelper _textHelper;
         private readonly IAppLog _appLog;
+        private readonly IQrCodeHelper _qrCodes;
 
-        public ModerationService(IOnlineClient client, IChatManager chat, IUuidHelper uuidHelper, ITextHelper textHelper, IAppLog appLog)
+        public ModerationService(IOnlineClient client, IChatManager chat, IUuidHelper uuidHelper, ITextHelper textHelper, IQrCodeHelper qrCodes,
+            IAppLog appLog)
         {
+            _qrCodes = qrCodes;
             _client = client;
             _chat = chat;
             _uuidHelper = uuidHelper;
@@ -49,8 +52,11 @@ namespace AxoClient.Social
         public async Task<TotpStatus> TotpStatus(CancellationToken cancellationToken) =>
             await _client.Send<TotpStatus>(HttpMethod.Get, "/admin/totp", cancellationToken: cancellationToken) ?? throw new AxoException("service.error");
 
-        public async Task<TotpSetup> TotpSetup(CancellationToken cancellationToken) =>
-            await _client.Send<TotpSetup>(HttpMethod.Post, "/admin/totp", new { }, cancellationToken) ?? throw new AxoException("service.error");
+        public async Task<TotpSetup> TotpSetup(CancellationToken cancellationToken)
+        {
+            var setup = await _client.Send<TotpSetup>(HttpMethod.Post, "/admin/totp", new { }, cancellationToken) ?? throw new AxoException("service.error");
+            return setup with { Qr = _qrCodes.Svg(setup.Uri) };
+        }
 
         public async Task<TotpStatus> TotpVerify(string code, CancellationToken cancellationToken)
         {

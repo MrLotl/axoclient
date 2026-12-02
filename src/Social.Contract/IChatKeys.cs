@@ -17,7 +17,5 @@ namespace AxoClient.Social.Contract
         /// </summary>
         Task<IReadOnlyList<DeviceKey>> KeysOf(string uuid, bool refresh, CancellationToken cancellationToken);
 
-        /// <summary>Geprüfte Schlüssel aller Mitglieder der eigenen Gruppe, immer frisch vom Dienst.</summary>
-        Task<IReadOnlyDictionary<string, IReadOnlyList<DeviceKey>>> PartyKeys(CancellationToken cancellationToken);
     }
 }
