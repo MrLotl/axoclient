@@ -19,7 +19,7 @@ import java.util.List;
  */
 public final class MenuScreen extends Screen {
 	public enum Tab {
-		FRIENDS("Freunde"), EMOTES("Emotes"), OVERLAY("Overlay"), CAPE("Cape");
+		FRIENDS("Freunde"), EMOTES("Emotes"), OVERLAY("Overlay"), CAPE("Cape"), KEYS("Tasten");
 
 		final String label;
 
@@ -46,6 +46,7 @@ public final class MenuScreen extends Screen {
 	final EmotesTab emotes = new EmotesTab(this);
 	final OverlayTab overlay = new OverlayTab(this);
 	final CapeTab cape = new CapeTab(this);
+	final KeysTab keys = new KeysTab(this);
 	final JoinDialog join = new JoinDialog(this);
 
 	/** Kurzer Hinweis unten im Fenster (z. B. "Einladung an … gesendet") und was "Zurückziehen" tut. */
@@ -145,6 +146,7 @@ public final class MenuScreen extends Screen {
 			case EMOTES -> emotes.render(g, innerX, innerY, innerW, innerH);
 			case OVERLAY -> overlay.render(g, innerX, innerY, innerW, innerH);
 			case CAPE -> cape.render(g, innerX, innerY, innerW, innerH);
+			case KEYS -> keys.render(g, innerX, innerY, innerW, innerH);
 		} + 38;
 		ui.popClip();
 		clampScroll();
@@ -168,7 +170,7 @@ public final class MenuScreen extends Screen {
 			boolean on = t == tab;
 			int weight = on ? Gfx.SEMIBOLD : Gfx.MEDIUM;
 			float tw = g.width(t.label, 13.5F, weight);
-			int badge = t == Tab.FRIENDS && !offline ? requestCount() : 0;
+			int badge = t == Tab.FRIENDS && !offline ? requestCount() : t == Tab.KEYS ? KeysTab.count() : 0;
 			boolean warn = t == Tab.FRIENDS && offline;
 			int extra = badge > 0 ? 7 + Math.max(18, Math.round(g.width(String.valueOf(badge), 10.5F, Gfx.BOLD)) + 10) : warn ? 7 + 7 : 0;
 			int w = Math.round(tw) + 22 + extra;
@@ -344,6 +346,8 @@ public final class MenuScreen extends Screen {
 			join.close();
 			return true;
 		}
+		if (tab == Tab.KEYS && keys.mouseClicked(event.button()))
+			return true;
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT)
 			return true;
 		ui.click(mx, my);
@@ -377,6 +381,9 @@ public final class MenuScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		// Neu belegen: der nächste Tastendruck gehört der Belegung, auch Esc (bricht ab) und Tab
+		if (tab == Tab.KEYS && keys.keyPressed(event))
+			return true;
 		if (event.isEscape()) {
 			if (join.open())
 				join.close();

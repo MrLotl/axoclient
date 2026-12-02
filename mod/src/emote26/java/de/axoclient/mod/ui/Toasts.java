@@ -25,6 +25,16 @@ public final class Toasts {
 
 	private Toasts() {}
 
+	/** Hinweis auf doppelt belegte Tasten (einmal je Spielstart, sobald man in einer Welt ist). */
+	static void keyConflicts(int count) {
+		if (!MenuConfig.toastsOn)
+			return;
+		long now = System.currentTimeMillis();
+		SHOWN.add(new Toast("keys", null, count == 1 ? "1 Tastenkonflikt" : count + " Tastenkonflikte", null, null, now, now + 12_000));
+		while (SHOWN.size() > MAX)
+			SHOWN.remove(0);
+	}
+
 	static void add(JsonObject data) {
 		String kind = MenuData.str(data, "kind");
 		if (kind == null || !MenuConfig.toastsOn || !MenuConfig.TOAST_KIND_ON.getOrDefault(kind, true))
@@ -124,7 +134,11 @@ public final class Toasts {
 		int w = WIDTH, h = 48;
 		g.shadow(x, y, w, h, 12, 14, 10, 0.4F);
 		g.box(x, y, w, h, 12, Theme.alpha(0xFF222222, 0.94F), 0xFF363636);
-		g.head(MenuData.skin(t.uuid()), x + 12, y + 10, 28, 6, 0xF0222222, false);
+		if ("keys".equals(t.kind())) {
+			g.rect(x + 12, y + 10, 28, 28, 7, Theme.alpha(Theme.YELLOW, 0.16F));
+			g.icon(Icons.WARN, x + 19, y + 17, 14, Theme.YELLOW_TEXT);
+		} else
+			g.head(MenuData.skin(t.uuid()), x + 12, y + 10, 28, 6, 0xF0222222, false);
 		String name = t.name() == null ? "" : t.name();
 		String rest = switch (t.kind()) {
 			case "accepted" -> " hat deine Anfrage angenommen";
@@ -132,6 +146,7 @@ public final class Toasts {
 			case "onServer" -> t.server() != null ? " spielt auf " + t.server() : " ist auf deinem Server";
 			case "openWorld" -> " hat eine Welt zum Nachjoinen geöffnet";
 			case "share" -> t.title() != null ? " hat dir „" + t.title() + "“ geschickt" : " hat dir etwas geschickt";
+			case "keys" -> " – im Axo-Menü unter „Tasten“ lösen (" + Keys.label(Keys.menu) + ")";
 			default -> "";
 		};
 		int tx = x + 12 + 28 + 10;
