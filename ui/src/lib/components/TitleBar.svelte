@@ -26,6 +26,43 @@
     return app.route.page === item.page || (item.also?.includes(app.route.page) ?? false);
   }
 
+  // Schmale Fenster: was nicht in die Leiste passt, wandert ins Menü "Mehr". Die Fensterknöpfe schrumpfen nie.
+  let navEl = $state<HTMLElement | null>(null);
+  let measureEl = $state<HTMLElement | null>(null);
+  let fitting = $state(items.length);
+  let moreOpen = $state(false);
+  const hidden = $derived(items.slice(fitting));
+
+  function fit() {
+    if (!navEl || !measureEl) return;
+    const available = navEl.clientWidth;
+    const gap = parseFloat(getComputedStyle(navEl).columnGap) || 0;
+    const widths = [...measureEl.children].map((child) => (child as HTMLElement).offsetWidth);
+    const total = widths.reduce((sum, width) => sum + width, 0) + gap * (widths.length - 1);
+    if (total <= available) {
+      fitting = items.length;
+      return;
+    }
+    // Platz für den Knopf "Mehr" freihalten
+    let used = 36;
+    let count = 0;
+    for (const width of widths) {
+      if (used + gap + width > available) break;
+      used += gap + width;
+      count++;
+    }
+    fitting = count;
+  }
+
+  $effect(() => {
+    if (!navEl) return;
+    const observer = new ResizeObserver(() => fit());
+    observer.observe(navEl);
+    if (measureEl) observer.observe(measureEl);
+    fit();
+    return () => observer.disconnect();
+  });
+
   // Wer gerade online ist (Launcher oder Spiel), als kleiner Stapel neben der Suche
   const online = $derived(app.social.friends.filter((f) => f.relation === 'friends' && f.state !== 'offline'));
 
@@ -74,11 +111,20 @@
   }
 
   function onWindowKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && accountOpen) accountOpen = false;
+    if (e.key === 'Escape') {
+      accountOpen = false;
+      moreOpen = false;
+    }
   }
 </script>
 
-<svelte:window onkeydown={onWindowKey} onmousedown={(e) => { if (accountOpen && !(e.target as HTMLElement).closest('.account-area')) accountOpen = false; }} />
+<svelte:window
+  onkeydown={onWindowKey}
+  onmousedown={(e) => {
+    const target = e.target as HTMLElement;
+    if (accountOpen && !target.closest('.account-area')) accountOpen = false;
+    if (moreOpen && !target.closest('.more-area')) moreOpen = false;
+  }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="titlebar" class:minimal {onmousedown}>
@@ -89,8 +135,12 @@
   </div>
 
   {#if !minimal}
-    <nav class="nav" aria-label={t('app.nav.main')}>
-      {#each items as item (item.page)}
+    <nav class="nav" aria-label={t('app.nav.main')} bind:this={navEl}>
+      <!-- Unsichtbare Messzeile: wie breit wäre jeder Punkt? -->
+      <span class="measure" aria-hidden="true" bind:this={measureEl}>
+        {#each items as item (item.page)}<span class="nav-btn">{t(item.label)}{#if item.page === 'console' && app.running.length > 0}<i class="live"></i>{/if}</span>{/each}
+      </span>
+      {#each items.slice(0, fitting) as item (item.page)}
         <button
           class="nav-btn"
           class:on={isCurrent(item)}
@@ -100,10 +150,34 @@
           {#if item.page === 'console' && app.running.length > 0}<i class="live" aria-hidden="true"></i>{/if}
         </button>
       {/each}
+      {#if hidden.length > 0}
+        <div class="more-area">
+          <button
+            class="nav-btn more"
+            class:on={hidden.some(isCurrent)}
+            aria-label={t('app.nav.more')}
+            title={t('app.nav.more')}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            onclick={() => (moreOpen = !moreOpen)}>
+            <Icon name="more" size={18} />
+          </button>
+          {#if moreOpen}
+            <div class="menu more-menu" role="menu" in:pop={{ origin: 'top left', scale: 0.94, y: -6, duration: DUR.med }}>
+              {#each hidden as item (item.page)}
+                <button class="menu-item" class:active={isCurrent(item)} role="menuitem" onclick={() => { moreOpen = false; app.navigate({ page: item.page }); }}>
+                  {t(item.label)}
+                  {#if item.page === 'console' && app.running.length > 0}<i class="live" aria-hidden="true"></i>{/if}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
     </nav>
+  {:else}
+    <div class="grow"></div>
   {/if}
-
-  <div class="grow"></div>
 
   <div class="actions">
     {#if !minimal}
@@ -253,10 +327,46 @@
     color: var(--faint);
   }
   .nav {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
     display: flex;
     gap: 20px;
     height: 100%;
     margin-left: 10px;
+  }
+  .measure {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 0;
+    display: flex;
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .measure .nav-btn {
+    height: auto;
+    flex-shrink: 0;
+  }
+  .more-area {
+    position: relative;
+    height: 100%;
+    flex-shrink: 0;
+  }
+  .more {
+    width: 36px;
+    justify-content: center;
+  }
+  .more-menu {
+    position: absolute;
+    top: 54px;
+    left: 0;
+    z-index: 40;
+    min-width: 190px;
+  }
+  .more-menu .menu-item {
+    justify-content: space-between;
   }
   .nav-btn {
     position: relative;
@@ -301,6 +411,7 @@
     background: var(--green);
   }
   .actions {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -496,7 +607,7 @@
     color: #fff;
   }
   /* Schmale Fenster: erst Beschriftungen, dann den Freunde-Stapel einklappen, damit nichts umbricht */
-  @media (max-width: 1260px) {
+  @media (max-width: 1360px) {
     .search-label,
     .stack-count {
       display: none;
@@ -512,6 +623,20 @@
     .nav-btn {
       font-size: 14px;
       letter-spacing: 0.05em;
+    }
+  }
+  @media (max-width: 1000px) {
+    kbd {
+      display: none;
+    }
+    .titlebar {
+      gap: 14px;
+      padding-left: 18px;
+    }
+  }
+  @media (max-width: 860px) {
+    .word {
+      display: none;
     }
   }
 </style>
