@@ -506,6 +506,69 @@ test("Zwei-Faktor: Admin-Aktionen erst nach Code, jeder Code nur einmal, Sperre 
   assert.deepEqual((await secured.env.DB.prepare("SELECT action FROM admin_log").all()).results.map(row => row.action), ["totp.setup"]);
 });
 
+// ---------- Releases ----------
+
+/** GitHub nachbilden: Releases, Workflow-Läufe, und was der Dienst dorthin schickt */
+function fakeGithub(releases) {
+  const calls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const path = new URL(url).pathname.replace("/repos/MrLotl/axoclient", "");
+    calls.push({ method: init.method ?? "GET", path, body: init.body ? JSON.parse(init.body) : null, auth: init.headers?.Authorization });
+    if (path === "/releases")
+      return Response.json(releases);
+    if (path.endsWith("/runs"))
+      return Response.json({ workflow_runs: [{ id: 1, display_title: "AxoClient 2.1.0 (stable)", status: "completed", conclusion: "success",
+        created_at: "2026-12-01T10:00:00Z", html_url: "https://github.com/x" }] });
+    return new Response(null, { status: 204 });
+  };
+  return { calls, restore: () => (globalThis.fetch = original) };
+}
+
+test("Releases: nur Besitzer mit Zwei-Faktor, Vorschlag der nächsten Version, Workflow starten, Beta übernehmen", async () => {
+  const release = (tag, prerelease, id) => ({ id, tag_name: tag, prerelease, draft: false, created_at: "2026-12-01T10:00:00Z", html_url: "u" });
+  const github = fakeGithub([release("v2.1.0", false, 1), release("v2.1.1", true, 2), release("v2.0.2", false, 3)]);
+  try {
+    const service = await createService({ GITHUB_REPO: "MrLotl/axoclient", GITHUB_TOKEN: "ghp_test" });
+    const owner = await service.player("Chef", OWNER);
+    assert.equal((await owner.send("GET", "/admin/release")).code, "totp_setup_required");
+    await owner.elevate();
+    const state = (await owner.send("GET", "/admin/release")).data;
+    assert.deepEqual([state.stable.version, state.beta.version, state.promotable.version], ["2.1.0", "2.1.1", "2.1.1"]);
+    assert.deepEqual(state.next, { patch: "2.1.2", minor: "2.2.0", major: "3.0.0" });
+    assert.equal(state.runs[0].title, "AxoClient 2.1.0 (stable)");
+
+    assert.equal((await owner.send("POST", "/admin/release", { version: "2.1.1", channel: "stable" })).code, "version_exists");
+    assert.equal((await owner.send("POST", "/admin/release", { version: "2.2", channel: "beta" })).code, "invalid_version");
+    assert.equal((await owner.send("POST", "/admin/release", { version: "2.1.2", channel: "beta" })).status, 200);
+    const dispatch = github.calls.find(call => call.method === "POST");
+    assert.deepEqual([dispatch.path, dispatch.body, dispatch.auth],
+      ["/actions/workflows/release.yml/dispatches", { ref: "dev", inputs: { version: "2.1.2", channel: "beta" } }, "Bearer ghp_test"]);
+
+    assert.equal((await owner.send("POST", "/admin/release/promote", { version: "2.1.1" })).status, 200);
+    const patch = github.calls.find(call => call.method === "PATCH");
+    assert.deepEqual([patch.path, patch.body], ["/releases/2", { prerelease: false, make_latest: "true" }]);
+    assert.equal((await owner.send("POST", "/admin/release/promote", { version: "2.1.0" })).code, "not_found");
+
+    const admin = await service.player("Admin");
+    await service.env.DB.prepare("INSERT INTO admins (uuid, name, added_by, created) VALUES (?1, 'Admin', ?2, 1)").bind(admin.uuid, OWNER).run();
+    await admin.elevate();
+    assert.equal((await admin.send("POST", "/admin/release", { version: "9.9.9", channel: "stable" })).code, "forbidden");
+    const log = (await owner.send("GET", "/admin/log")).data.map(entry => entry.action);
+    assert.deepEqual(log, ["release.promote", "release"]);
+  } finally {
+    github.restore();
+  }
+});
+
+test("Releases ohne Token: nicht eingerichtet statt Fehler", async () => {
+  const service = await createService();
+  const owner = await service.player("Chef", OWNER);
+  await owner.elevate();
+  assert.equal((await owner.send("GET", "/admin/release")).data.configured, false);
+  assert.equal((await owner.send("POST", "/admin/release", { version: "1.0.0", channel: "beta" })).code, "release_unavailable");
+});
+
 test("Alte Schnittstelle: keine Verwaltung mehr ohne Zwei-Faktor", async () => {
   const service = await createService();
   const owner = await service.player("Chef", OWNER);

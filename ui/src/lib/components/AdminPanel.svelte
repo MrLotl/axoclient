@@ -8,7 +8,7 @@
   import { t } from '../i18n';
   import { ago } from '../util/format';
   import { copyText } from '../util/clipboard';
-  import type { AdminLogEntry, BanEntry, CapeSubmission, PlayerReport, TotpSetup, TotpStatus } from '../types';
+  import type { AdminLogEntry, BanEntry, CapeSubmission, PlayerReport, ReleaseState, TotpSetup, TotpStatus } from '../types';
 
   // Rollen prüft immer der Dienst; hier wird nur ausgeblendet, was nicht geht
   const isOwner = $derived(app.social.me?.role === 'owner');
@@ -26,7 +26,9 @@
     { value: 'capes', label: t('admin.capes') },
     { value: 'reports', label: t('admin.reports') },
     { value: 'bans', label: t('admin.bans') },
-    ...(isOwner ? [{ value: 'admins', label: t('admin.admins') }, { value: 'log', label: t('admin.log') }] : [])
+    ...(isOwner
+      ? [{ value: 'admins', label: t('admin.admins') }, { value: 'log', label: t('admin.log') }, { value: 'releases', label: t('admin.release.tab') }]
+      : [])
   ]);
 
   // Zwei-Faktor: ohne gültigen Code sperrt der Dienst alle Admin-Aktionen
@@ -91,6 +93,48 @@
       app.toast(t('admin.totp.resetDone', { name }), 'success');
     });
 
+  // ---- Releases: Workflow auf GitHub starten, Beta übernehmen ----
+  let release = $state<ReleaseState | null>(null);
+  let step = $state<'patch' | 'minor' | 'major'>('patch');
+  let customVersion = $state('');
+  // Zweiter Klick bestätigt (Kanal bzw. "promote"), nach 4 Sekunden verfällt die Rückfrage
+  let confirming = $state<string | null>(null);
+  let confirmTimer: ReturnType<typeof setTimeout> | undefined;
+  const version = $derived(customVersion.trim() || release?.next?.[step] || '');
+  const running = $derived(release?.runs?.some((r) => r.status !== 'completed') ?? false);
+
+  function confirmFirst(what: string, action: () => Promise<unknown>) {
+    if (confirming !== what) {
+      confirming = what;
+      clearTimeout(confirmTimer);
+      confirmTimer = setTimeout(() => (confirming = null), 4000);
+      return;
+    }
+    confirming = null;
+    run(action);
+  }
+
+  const publish = (channel: 'stable' | 'beta') =>
+    confirmFirst(channel, async () => {
+      release = await call<ReleaseState>('admin.release.publish', { version, channel });
+      customVersion = '';
+      app.toast(t('admin.release.started', { version, channel: t(`admin.release.channels.${channel}`) }), 'success');
+    });
+
+  const promote = () =>
+    confirmFirst('promote', async () => {
+      const promoted = release!.promotable!.version;
+      release = await call<ReleaseState>('admin.release.promote', { version: promoted });
+      app.toast(t('admin.release.promoted', { version: promoted }), 'success');
+    });
+
+  // Solange ein Lauf noch baut, den Stand alle 15 Sekunden auffrischen
+  $effect(() => {
+    if (tab !== 'releases' || !running) return;
+    const timer = setInterval(() => call<ReleaseState>('admin.release.state').then((r) => (release = r)).catch(() => {}), 15_000);
+    return () => clearInterval(timer);
+  });
+
   /** Geheimnis in Vierergruppen, damit man es leichter abtippt */
   const grouped = (secret: string) => secret.match(/.{1,4}/g)?.join(' ') ?? secret;
 
@@ -101,6 +145,7 @@
       else if (which === 'reports') reports = await call('moderation.reports');
       else if (which === 'bans') bans = await call('moderation.bans');
       else if (which === 'log') log = await call('moderation.log');
+      else if (which === 'releases') release = await call<ReleaseState>('admin.release.state');
       else admins = await call('admin.admins');
     });
   }
@@ -237,6 +282,65 @@
         <button class="btn btn-flat sm" disabled={busy} onclick={() => addAdmin(friend.uuid)}>{t('admin.addAdmin')}</button>
       </div>
     {/each}
+  {:else if tab === 'releases'}
+    {#if release === null}
+      <p class="desc">{t('admin.loading')}</p>
+    {:else if !release.configured}
+      <div class="item column">
+        <span class="name">{t('admin.release.setupTitle')}</span>
+        <p class="desc multiline">{t('admin.release.setupText')}</p>
+      </div>
+    {:else}
+      <div class="item">
+        <div class="text">
+          <span class="name">{t('admin.release.current')}</span>
+          <span class="desc">
+            {t('admin.release.stableIs', { version: release.stable?.version ?? '–' })} · {t('admin.release.betaIs', { version: release.beta?.version ?? '–' })} ·
+            {release.repo} ({release.branch})
+          </span>
+        </div>
+      </div>
+      <div class="item column">
+        <span class="name">{t('admin.release.nextTitle')}</span>
+        <div class="line wrap">
+          <Segmented
+            value={step}
+            label={t('admin.release.step')}
+            options={[
+              { value: 'patch', label: `${t('admin.release.patch')} ${release.next?.patch ?? ''}` },
+              { value: 'minor', label: `${t('admin.release.minor')} ${release.next?.minor ?? ''}` },
+              { value: 'major', label: `${t('admin.release.major')} ${release.next?.major ?? ''}` }
+            ]}
+            onchange={(value) => { step = value as typeof step; customVersion = ''; }} />
+          <span class="field version"><input bind:value={customVersion} placeholder={release.next?.[step] ?? ''} aria-label={t('admin.release.version')} maxlength="14" /></span>
+        </div>
+        <div class="line wrap">
+          <button class="btn btn-second sm" disabled={busy || running || !version} onclick={() => publish('beta')}>
+            <Icon name="upload" size={13} />{confirming === 'beta' ? t('admin.release.confirm', { version }) : t('admin.release.publishBeta', { version })}
+          </button>
+          <button class="btn btn-grad sm" disabled={busy || running || !version} onclick={() => publish('stable')}>
+            <Icon name="upload" size={13} />{confirming === 'stable' ? t('admin.release.confirm', { version }) : t('admin.release.publishStable', { version })}
+          </button>
+          {#if release.promotable}
+            <button class="btn btn-flat sm" disabled={busy || running} onclick={promote}>
+              <Icon name="arrowRight" size={13} />{confirming === 'promote' ? t('admin.release.confirm', { version: release.promotable.version }) : t('admin.release.promote', { version: release.promotable.version })}
+            </button>
+          {/if}
+        </div>
+        <p class="desc multiline">{t('admin.release.hint')}</p>
+      </div>
+      {#each release.runs ?? [] as runEntry (runEntry.id)}
+        {@const state = runEntry.status !== 'completed' ? 'running' : runEntry.conclusion === 'success' ? 'ok' : 'failed'}
+        <div class="item">
+          <span class="run-dot {state}"></span>
+          <div class="text">
+            <span class="name truncate">{runEntry.title}</span>
+            <span class="desc">{t(`admin.release.runStates.${state}`)} · {ago(runEntry.created)}</span>
+          </div>
+          <button class="btn btn-flat sm" onclick={() => call('shell.openUrl', { url: runEntry.url })}><Icon name="external" size={12} />{t('admin.release.openRun')}</button>
+        </div>
+      {/each}
+    {/if}
   {:else}
     {#each log ?? [] as entry (entry.id)}
       <div class="item">
@@ -335,6 +439,39 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .wrap {
+    flex-wrap: wrap;
+  }
+  .version {
+    width: 120px;
+    height: 34px;
+  }
+  .multiline {
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+  .run-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    background: var(--muted-2);
+  }
+  .run-dot.ok {
+    background: #5fd38a;
+  }
+  .run-dot.failed {
+    background: var(--red);
+  }
+  .run-dot.running {
+    background: var(--yellow);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.35;
+    }
   }
   .card {
     margin-top: 14px;

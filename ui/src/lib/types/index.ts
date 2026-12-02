@@ -431,6 +431,26 @@ export interface ChatMessage {
   security: ChatSecurity;
 }
 
+/** Launcher-Veröffentlichungen (nur Besitzer) */
+export interface ReleaseInfo {
+  id: number;
+  version: string;
+  beta: boolean;
+  created: number;
+  url: string;
+}
+
+export interface ReleaseState {
+  configured: boolean;
+  repo: string | null;
+  branch: string | null;
+  stable: ReleaseInfo | null;
+  beta: ReleaseInfo | null;
+  promotable: ReleaseInfo | null;
+  next: { patch: string; minor: string; major: string } | null;
+  runs: { id: number; title: string; status: string; conclusion: string | null; created: number; url: string }[] | null;
+}
+
 /** Zwei-Faktor für Admin-Aktionen */
 export interface TotpStatus {
   configured: boolean;

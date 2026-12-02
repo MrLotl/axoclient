@@ -21,4 +21,6 @@ namespace AxoClient.App.Bridge.Requests
     public sealed record BanData(string Uuid, string? Reason, int? Days);
 
     public sealed record TotpCodeData(string Code);
+
+    public sealed record ReleaseData(string Version, string? Channel = null);
 }

@@ -75,6 +75,18 @@ mit „error code: 1042“.
   und danach im Launcher neu einrichten.
 - Die alte Schnittstelle kann keine Verwaltung mehr (410), weil sie keinen zweiten Faktor kennt.
 
+## Launcher veröffentlichen (aus dem Launcher)
+
+Unter Einstellungen → Verwaltung → Releases (nur Besitzer, mit Zwei-Faktor) startet ein Knopf den Workflow „Release“ auf
+GitHub: Tests, Mod für alle Versionen, Launcher, Veröffentlichung als stabile Version oder Beta. Die nächste Versionsnummer
+schlägt der Launcher vor. Eine getestete Beta lässt sich ohne Neubau für alle freigeben.
+
+Einmalig einrichten:
+1. Auf GitHub (Settings → Developer settings → Fine-grained tokens) ein Token nur für dieses Repository anlegen, mit
+   „Actions: Read and write“ und „Contents: Read and write“.
+2. Im Ordner `service`: `npx wrangler secret put GITHUB_TOKEN` und das Token einfügen.
+3. `GITHUB_REPO` und `RELEASE_BRANCH` (Branch, von dem gebaut wird) stehen in `wrangler.toml`.
+
 ## Push
 
 - Der Launcher hält `wss://<worker>/v2/push` offen (Token im `Authorization`-Header), solange er läuft.
@@ -110,6 +122,7 @@ mit „error code: 1042“.
 | `DELETE /v2/capes/custom/{localId}` | eigenes freigegebenes Cape löschen |
 | `GET|POST /v2/admin/totp`, `POST /v2/admin/totp/verify`, `DELETE /v2/admin/totp/session` | Zwei-Faktor einrichten, Code eingeben, Freigabe beenden |
 | `DELETE /v2/admin/totp/{uuid}` | Zwei-Faktor eines Admins zurücksetzen (nur Besitzer) |
+| `GET|POST /v2/admin/release`, `POST /v2/admin/release/promote` | Launcher veröffentlichen, Beta freigeben (nur Besitzer) |
 | `/v2/admin/…` | Einreichungen, offizielle Capes, Meldungen, Sperren; Admins und Protokoll nur für den Besitzer (alles mit Zwei-Faktor) |
 | `POST /v2/players` | für die Mod: wer nutzt AxoClient, welcher Umhang |
 | `GET /v2/live` | WebSocket für Emotes |

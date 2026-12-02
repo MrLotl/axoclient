@@ -18,6 +18,7 @@ import { v2CreatePack, v2DeletePack, v2GetPack, v2InvitePack, v2Packs, v2PackIns
   v2UpdatePack } from "./packs.js";
 import { v2CreateParty, v2DeclineParty, v2InviteParty, v2JoinParty, v2KickParty, v2LeaveParty, v2MoveParty } from "./party.js";
 import { v2Live, v2Players, v2Push } from "./players.js";
+import { v2ReleasePromote, v2ReleasePublish, v2ReleaseState } from "./release.js";
 import { v2Status, v2Sync } from "./sync.js";
 import { v2TotpEnd, v2TotpReset, v2TotpSetup, v2TotpStatus, v2TotpVerify } from "./totp.js";
 
@@ -112,6 +113,9 @@ const ROUTES = [
   ["PUT", path("/admin/bans/:id"), "admin", v2Ban],
   ["DELETE", path("/admin/bans/:id"), "admin", v2Unban],
   ["GET", path("/admin/log"), "owner", v2AdminLog],
+  ["GET", path("/admin/release"), "owner", v2ReleaseState],
+  ["POST", path("/admin/release"), "owner", v2ReleasePublish],
+  ["POST", path("/admin/release/promote"), "owner", v2ReleasePromote],
   ["GET", path("/admin/admins"), "owner", v2Admins],
   ["PUT", path("/admin/admins/:id"), "owner", v2AddAdmin],
   ["DELETE", path("/admin/admins/:id"), "owner", v2RemoveAdmin],

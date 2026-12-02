@@ -61,5 +61,10 @@ LEGACY_UNTIL = "2027-06-30"
 # Optional: kleinste Launcher-Version für v2
 # MIN_LAUNCHER = "1.0.0"
 
+# Veröffentlichen aus dem Launcher (Verwaltung → Releases): Repository und Branch, von dem gebaut wird.
+# Dazu das Secret GITHUB_TOKEN (Fine-grained Token, Actions und Contents: Lesen und Schreiben): npx wrangler secret put GITHUB_TOKEN
+GITHUB_REPO = "MrLotl/axoclient"
+RELEASE_BRANCH = "dev"
+
 # Secret (nicht hier eintragen): TOTP_KEY verschlüsselt die Zwei-Faktor-Geheimnisse der Admins.
 # Einmalig setzen mit: npx wrangler secret put TOTP_KEY

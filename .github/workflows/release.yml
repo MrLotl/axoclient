@@ -1,8 +1,10 @@
-# Neue Launcher-Version veröffentlichen: auf GitHub unter "Actions" → "Release" → "Run workflow",
-# Version eintragen (z. B. 1.2.0), fertig. Baut Oberfläche und Launcher als eine einzige Datei und legt das
+# Neue Launcher-Version veröffentlichen: im Launcher unter Einstellungen → Verwaltung → Releases (nur Besitzer), oder
+# auf GitHub unter "Actions" → "Release" → "Run workflow", Version eintragen (z. B. 1.2.0), fertig. Baut Oberfläche und Launcher als eine einzige Datei und legt das
 # Release mit AxoClient-Setup.exe an. Installierte Launcher finden es dann von selbst.
 # Die Mod wird jedes Mal frisch für alle Minecraft-Versionen gebaut und in den Launcher eingebettet.
 name: Release
+# Name des Laufs, damit man ihn auch in der Verwaltung des Launchers wiedererkennt
+run-name: AxoClient ${{ inputs.version }} (${{ inputs.channel }})
 
 on:
   workflow_dispatch:

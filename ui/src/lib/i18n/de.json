@@ -281,7 +281,12 @@
     "totp_invalid": "Der Code stimmt nicht. Prüfe, ob die Uhr deines Handys stimmt.",
     "totp_locked": "Zu viele falsche Codes. Versuche es in 15 Minuten erneut.",
     "totp_exists": "Die Zwei-Faktor-Bestätigung ist schon eingerichtet.",
-    "totp_unavailable": "Zwei-Faktor ist auf dem Dienst noch nicht eingerichtet (Secret TOTP_KEY fehlt)."
+    "totp_unavailable": "Zwei-Faktor ist auf dem Dienst noch nicht eingerichtet (Secret TOTP_KEY fehlt).",
+    "release_unavailable": "Veröffentlichen ist beim Dienst nicht eingerichtet (GITHUB_TOKEN fehlt).",
+    "release_forbidden": "GitHub lehnt das Token ab. Es braucht Actions und Contents mit Lesen und Schreiben.",
+    "release_failed": "GitHub hat die Anfrage abgelehnt. Versuche es gleich noch einmal.",
+    "version_exists": "Diese Version ist nicht höher als die letzte.",
+    "invalid_version": "Die Version braucht drei Teile, z. B. 2.1.1."
   },
   "game": {
     "loaderUnsupported": "{loader} unterstützt Minecraft {version} nicht."
@@ -2010,7 +2015,9 @@
       "cape_upload": "lädt offizielles Cape hoch",
       "cape_delete": "löscht Cape",
       "totp_setup": "richtet Zwei-Faktor ein:",
-      "totp_reset": "setzt Zwei-Faktor zurück von"
+      "totp_reset": "setzt Zwei-Faktor zurück von",
+      "release": "veröffentlicht",
+      "release_promote": "gibt Beta frei:"
     },
     "totp": {
       "title": "Zwei-Faktor-Bestätigung",
@@ -2031,6 +2038,37 @@
       "resetHint": "Der Admin muss die Zwei-Faktor-Bestätigung neu einrichten, z. B. nach Verlust des Handys.",
       "resetDone": "Zwei-Faktor von {name} zurückgesetzt",
       "qr": "QR-Code für die Authenticator-App"
+    },
+    "release": {
+      "tab": "Releases",
+      "setupTitle": "Veröffentlichen ist noch nicht eingerichtet",
+      "setupText": "Einmalig auf GitHub ein Fine-grained Token für dieses Repository anlegen (Actions und Contents: Lesen und Schreiben) und beim Dienst hinterlegen:\nnpx wrangler secret put GITHUB_TOKEN\nDanach veröffentlichst du hier per Knopfdruck.",
+      "current": "Veröffentlicht",
+      "stableIs": "Stabil {version}",
+      "betaIs": "Beta {version}",
+      "nextTitle": "Nächste Version",
+      "step": "Art der Änderung",
+      "patch": "Fehlerbehebung",
+      "minor": "Neue Funktionen",
+      "major": "Großes Update",
+      "version": "Version",
+      "publishBeta": "{version} als Beta",
+      "publishStable": "{version} für alle",
+      "promote": "Beta {version} für alle freigeben",
+      "confirm": "Wirklich {version}? Nochmal klicken",
+      "hint": "GitHub prüft (Tests), baut Mod und Launcher und veröffentlicht. Das dauert etwa 10 bis 15 Minuten; installierte Launcher finden die Version danach von selbst. Eine Beta sehen nur Launcher mit Update-Kanal Beta.",
+      "started": "{version} ({channel}) wird gebaut und veröffentlicht",
+      "promoted": "{version} ist jetzt für alle freigegeben",
+      "channels": {
+        "stable": "für alle",
+        "beta": "Beta"
+      },
+      "openRun": "Ansehen",
+      "runStates": {
+        "running": "Läuft …",
+        "ok": "Veröffentlicht",
+        "failed": "Fehlgeschlagen"
+      }
     }
   },
   "preview": {

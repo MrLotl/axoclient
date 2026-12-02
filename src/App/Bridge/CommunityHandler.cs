@@ -13,6 +13,7 @@ namespace AxoClient.App.Bridge
         private readonly ISharedInstanceManager _packs;
         private readonly IDeviceManager _devices;
         private readonly IModerationService _moderation;
+        private readonly IReleaseAdmin _releases;
 
         public CommunityHandler(
             ISocialService social,
@@ -21,6 +22,7 @@ namespace AxoClient.App.Bridge
             ISharedInstanceManager packs,
             IDeviceManager devices,
             IModerationService moderation,
+            IReleaseAdmin releases,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -31,6 +33,7 @@ namespace AxoClient.App.Bridge
             _packs = packs;
             _devices = devices;
             _moderation = moderation;
+            _releases = releases;
         }
 
         public override void Register(MessageRouter router, MainWindow window)
@@ -152,6 +155,19 @@ namespace AxoClient.App.Bridge
                 return await _moderation.Bans(cancellationToken);
             });
             router.On("moderation.log", async cancellationToken => await _moderation.Log(cancellationToken));
+
+            // ---- Launcher veröffentlichen (nur Besitzer) ----
+            router.On("admin.release.state", async cancellationToken => await _releases.State(cancellationToken));
+            router.On<ReleaseData>("admin.release.publish", async (request, cancellationToken) =>
+            {
+                await _releases.Publish(request.Version, request.Channel ?? "", cancellationToken);
+                return await _releases.State(cancellationToken);
+            });
+            router.On<ReleaseData>("admin.release.promote", async (request, cancellationToken) =>
+            {
+                await _releases.Promote(request.Version, cancellationToken);
+                return await _releases.State(cancellationToken);
+            });
 
             // ---- Zwei-Faktor für Admins ----
             router.On("admin.totp.status", async cancellationToken => await _moderation.TotpStatus(cancellationToken));
