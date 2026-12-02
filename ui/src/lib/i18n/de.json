@@ -403,7 +403,25 @@
       "install": "Richte das Nachjoinen für Freunde ein (e4mc) …",
       "unavailable": "e4mc gibt es für diese Version nicht. Freunde können deinen Einzelspieler-Welten nicht nachjoinen."
     },
-    "modLockSkipped": "Wegen des Mod-Schutzes nicht automatisch behoben: {what}"
+    "modLockSkipped": "Wegen des Mod-Schutzes nicht automatisch behoben: {what}",
+    "malware": {
+      "system": "Auf diesem PC gibt es Spuren der Schadsoftware Fractureiser. Bitte prüfe den PC mit einem Virenscanner und ändere danach deine Passwörter.",
+      "systemDetail": "Gefunden:\n{files}",
+      "severe": "„{name}“ enthält Merkmale von Schadsoftware. Starte nur, wenn du sicher bist, dass die Mod echt ist.",
+      "unusual": "„{name}“ enthält etwas Ungewöhnliches für eine Mod.",
+      "codes": {
+        "webhook": "Schickt Daten an einen Discord-Webhook, so verschicken Token-Diebe ihre Beute (in {where}).",
+        "telegram": "Schickt Daten an einen Telegram-Bot, so verschicken Token-Diebe ihre Beute (in {where}).",
+        "autostart": "Trägt sich in den Windows-Autostart ein (in {where}).",
+        "wallets": "Sucht nach Krypto-Wallets (in {where}).",
+        "launcherAccounts": "Liest Anmeldedaten anderer Launcher (in {where}).",
+        "browserData": "Liest gespeicherte Browser-Passwörter (in {where}).",
+        "browserKey": "Liest den Schlüssel, mit dem der Browser Passwörter schützt (in {where}).",
+        "discordToken": "Liest das Discord-Anmeldetoken (in {where}).",
+        "fractureiser": "Enthält Adressen der Schadsoftware Fractureiser (in {where}).",
+        "executable": "Bringt ein Windows-Programm mit ({where}). Bei Mods ist das selten nötig."
+      }
+    }
   },
   "crash": {
     "title": "Minecraft ist abgestürzt",

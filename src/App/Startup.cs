@@ -86,6 +86,7 @@ namespace AxoClient.App
             services.AddSingleton<IGameVersionHelper, GameVersionHelper>();
             services.AddSingleton<ILoaderNames, LoaderNames>();
             services.AddSingleton<IContentFolders, ContentFolders>();
+            services.AddSingleton<IModScanner, ModScanner>();
             services.AddSingleton<IModMetadataReader, ModMetadataReader>();
             services.AddSingleton<IModCompatibility, ModCompatibility>();
             services.AddSingleton<ISqliteReader, SqliteReader>();
@@ -183,6 +184,7 @@ namespace AxoClient.App
             services.AddSingleton<ILaunchCheck, ContentFilesCheck>();
             services.AddSingleton<ILaunchCheck, UnknownFilesCheck>();
             services.AddSingleton<ILaunchCheck, DuplicateModCheck>();
+            services.AddSingleton<ILaunchCheck, MalwareCheck>();
             services.AddSingleton<ILaunchCheck, AxoModCheck>();
             services.AddSingleton<ILaunchCheck, JoinRelayCheck>();
             services.AddSingleton<ILaunchCheck, CompatibilityCheck>();
