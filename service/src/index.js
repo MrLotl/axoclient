@@ -13,6 +13,7 @@
 //   OWNER_UUID    Minecraft-UUID des Besitzers (mehrere mit Komma getrennt); er ernennt die Admins
 //   MIN_LAUNCHER  optional: kleinste Launcher-Version für v2 (z. B. "1.0.0"); ältere bekommen "update_required"
 //   LEGACY_UNTIL  optional: Datum, ab dem die alte Schnittstelle mit 410 antwortet (z. B. "2027-06-30")
+//   TOTP_KEY      Secret: verschlüsselt die Zwei-Faktor-Geheimnisse der Admins; ohne es lässt sich Zwei-Faktor nicht einrichten
 
 import { cleanUp } from "./cron.js";
 import { legacyError, v2Error } from "./http.js";

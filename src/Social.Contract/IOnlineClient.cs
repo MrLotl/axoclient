@@ -1,3 +1,5 @@
+using AxoClient.DataModel.Social;
+
 namespace AxoClient.Social.Contract
 {
     public interface IOnlineClient
@@ -21,6 +23,9 @@ namespace AxoClient.Social.Contract
 
         /// <summary>Anmeldung beim Service mit einem Mojang-Spielerzertifikat. Gibt das neue Geräte-Token zurück.</summary>
         Task<string> Register(CancellationToken cancellationToken);
+
+        /// <summary>Frisches Spieler-Zertifikat von Mojang samt privatem Schlüssel (nur im Speicher) zum Unterschreiben.</summary>
+        Task<PlayerCertificate> Certificate(CancellationToken cancellationToken);
 
         /// <summary>Geräte-Token des aktiven Kontos (meldet bei Bedarf neu an), z. B. für den Echtzeit-Kanal.</summary>
         Task<string> Token(CancellationToken cancellationToken);

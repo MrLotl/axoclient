@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { cleanUp } from "../src/cron.js";
 import { DAY, HOUR } from "../src/constants.js";
 import { ensureSchema } from "../src/schema.js";
+import { totpCode } from "../src/v2/totp.js";
+import { certificate, envelope, toBase64, uploadKeys } from "./crypto.js";
 import { capeForm, createService, Database, OWNER } from "./helpers.js";
 
 async function friends() {
@@ -52,6 +54,24 @@ test("Zu große Anfragen werden abgelehnt, bevor sie verarbeitet werden", async 
 test("Rate-Limit antwortet mit 429", async () => {
   const { call } = await createService({ LIMIT_PUBLIC: { limit: async () => ({ success: false }) } });
   assert.equal((await call("POST", "/v2/players", { body: { uuids: [] } })).status, 429);
+});
+
+test("Anmeldung: Uhr darf höchstens eine Minute abweichen", async () => {
+  const { call } = await createService();
+  const uuid = "a".repeat(32);
+  const { certificate: cert, privateKey } = await certificate(uuid);
+  const register = async offset => {
+    const timestamp = Date.now() + offset;
+    const signature = toBase64(new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey,
+      new TextEncoder().encode(`axoclient:register:${uuid}:${timestamp}`))));
+    const response = await call("POST", "/v2/auth/register", { body: {
+      uuid, name: "Anna", publicKey: cert.key, publicKeySignature: cert.signature, expiresAt: cert.expiresAt, timestamp, signature } });
+    return { status: response.status, code: (await response.json()).error?.code };
+  };
+  assert.equal((await register(90_000)).code, "clock_skew", "90 s vor");
+  assert.equal((await register(-90_000)).code, "clock_skew", "90 s nach");
+  assert.equal((await register(-40_000)).status, 200);
+  assert.equal((await register(40_000)).status, 200);
 });
 
 test("Beschädigtes Zertifikat ist 403 statt 500", async () => {
@@ -193,6 +213,7 @@ test("Eigener Umhang: einreichen, freigeben, Limit schon beim Einreichen, lösch
   const service = await createService();
   const anna = await service.player("Anna");
   const admin = await service.player("Chef", OWNER);
+  await admin.elevate();
   const submit = localId => service.call("POST", "/v2/capes/submissions", { token: anna.token, body: capeForm("Cape", localId) });
   for (let i = 0; i < 5; i++) {
     const { id } = await (await submit("c" + i)).json();
@@ -234,17 +255,35 @@ test("Geräte auflisten und abmelden", async () => {
 
 test("Chat: senden, ungelesen, gelesen, Push, nur unter Freunden", async () => {
   const { service, anna, ben } = await friends();
-  const { data: message } = await anna.send("POST", "/chat/" + ben.uuid, { text: "  Hallo\u0007 \n\n\n\n Welt " });
-  assert.equal(message.text, "Hallo \n\n Welt");
+  const sealed = envelope();
+  const { data: message } = await anna.send("POST", "/chat/" + ben.uuid, { envelope: sealed });
+  assert.deepEqual([message.envelope, message.text], [sealed, null]);
   assert.deepEqual(service.env.PUSH.sent.map(entry => [entry.uuid, entry.message.friend]), [[ben.uuid, anna.uuid], [anna.uuid, ben.uuid]]);
+  assert.deepEqual(service.env.PUSH.sent[0].message.message.envelope, sealed);
   assert.equal((await ben.sync()).unread.friends[anna.uuid], 1);
   assert.deepEqual((await anna.sync()).unread.friends, {});
-  assert.equal((await ben.send("GET", "/chat/" + anna.uuid)).data.messages[0].name, "Anna");
+  const loaded = (await ben.send("GET", "/chat/" + anna.uuid)).data.messages[0];
+  assert.deepEqual([loaded.name, loaded.envelope], ["Anna", sealed]);
   await ben.send("POST", `/chat/${anna.uuid}/read`);
   assert.deepEqual((await ben.sync()).unread.friends, {});
   const stranger = await service.player("Fremd");
-  assert.equal((await stranger.send("POST", "/chat/" + ben.uuid, { text: "x" })).code, "not_mutual");
-  assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { text: "x".repeat(501) })).code, "message_too_long");
+  assert.equal((await stranger.send("POST", "/chat/" + ben.uuid, { envelope: envelope() })).code, "not_mutual");
+});
+
+test("Chat: nur noch verschlüsselt, der Dienst speichert keinen Klartext", async () => {
+  const { anna, ben, db } = await friends();
+  assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { text: "Hallo" })).code, "encryption_required");
+  assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { envelope: { ...envelope(), v: 2 } })).code, "invalid_request");
+  assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { envelope: { ...envelope(), k: [] } })).code, "invalid_request");
+  const huge = envelope();
+  huge.c = "A".repeat(40_000);
+  assert.equal((await anna.send("POST", "/chat/" + ben.uuid, { envelope: huge })).status, 400);
+  const sealed = envelope();
+  sealed.extra = "wird verworfen";
+  await anna.send("POST", "/chat/" + ben.uuid, { envelope: sealed });
+  const row = await db.prepare("SELECT text, body FROM messages").first();
+  assert.equal(row.text, "");
+  assert.equal(JSON.parse(row.body).extra, undefined);
 });
 
 test("Chat: Seitenweise ältere Nachrichten", async () => {
@@ -253,7 +292,8 @@ test("Chat: Seitenweise ältere Nachrichten", async () => {
   for (let i = 1; i <= 60; i++)
     await db.prepare("INSERT INTO messages (channel, sender, text, created) VALUES (?1, ?2, ?3, ?4)").bind(channel, anna.uuid, "n" + i, Date.now()).run();
   const first = (await ben.send("GET", "/chat/" + anna.uuid)).data;
-  assert.deepEqual([first.messages.length, first.more, first.messages.at(-1).text], [50, true, "n60"]);
+  // Ältere Nachrichten von vor der Verschlüsselung kommen weiter als Klartext
+  assert.deepEqual([first.messages.length, first.more, first.messages.at(-1).text, first.messages.at(-1).envelope], [50, true, "n60", null]);
   const older = (await ben.send("GET", `/chat/${anna.uuid}?before=${first.messages[0].id}`)).data;
   assert.deepEqual([older.messages.length, older.more], [10, false]);
 });
@@ -273,7 +313,7 @@ test("Gruppe: einladen, beitreten, umziehen, Nachfolge, auflösen", async () => 
   await anna.send("POST", "/party/move", { address: "a.de", minecraft: "1.21" });
   assert.equal((await ben.sync()).notifications.find(item => item.kind === "partyMove").data.address, "a.de");
 
-  await ben.send("POST", "/party/chat", { text: "hi" });
+  await ben.send("POST", "/party/chat", { envelope: envelope() });
   assert.equal((await anna.sync()).unread.party, 1);
   await anna.send("POST", "/party/chat/read");
   assert.equal((await anna.sync()).unread.party, 0);
@@ -335,13 +375,26 @@ test("Ende der Freundschaft beendet das Abo", async () => {
 // ---------- Melden, Sperren ----------
 
 test("Meldung mit Chatverlauf, Sperre, Protokoll", async () => {
-  const { service, anna, ben } = await friends();
+  const { service, anna, ben, db } = await friends();
   const owner = await service.player("Chef", OWNER);
-  await ben.send("POST", "/chat/" + anna.uuid, { text: "böse" });
-  await anna.send("POST", "/reports", { uuid: ben.uuid, kind: "chat", text: "Beleidigung" });
+  await owner.elevate();
+  const channel = `dm:${anna.uuid}:${ben.uuid}`;
+  // Eine alte Nachricht von vor der Verschlüsselung, dann zwei verschlüsselte
+  await db.prepare("INSERT INTO messages (channel, sender, text, created) VALUES (?1, ?2, 'alt', ?3)").bind(channel, ben.uuid, Date.now() - 1000).run();
+  const keys = await uploadKeys(ben);
+  const evil = (await ben.send("POST", "/chat/" + anna.uuid, { envelope: envelope(keys.kid) })).data;
+  const nice = (await ben.send("POST", "/chat/" + anna.uuid, { envelope: envelope(keys.kid) })).data;
+  const ts = evil.created;
+  const messages = [
+    { id: evil.id, text: "böse", ts, kid: keys.kid, sig: await keys.sign(channel, ts, "böse") },
+    // Anna behauptet einen anderen Text, als Ben unterschrieben hat: fliegt raus
+    { id: nice.id, text: "noch böser", ts, kid: keys.kid, sig: await keys.sign(channel, ts, "nett") }
+  ];
+  await anna.send("POST", "/reports", { uuid: ben.uuid, kind: "chat", text: "Beleidigung", messages });
   assert.equal((await anna.send("GET", "/admin/reports")).code, "forbidden");
   const report = (await owner.send("GET", "/admin/reports")).data[0];
-  assert.deepEqual([report.target.name, report.messages[0].text, report.messages[0].fromTarget], ["Ben", "böse", true]);
+  assert.equal(report.target.name, "Ben");
+  assert.deepEqual(report.messages.map(message => [message.text, message.fromTarget]), [["alt", true], ["böse", true]]);
 
   await owner.send("PUT", "/admin/bans/" + ben.uuid, { reason: "Beleidigung", days: 7 });
   assert.equal((await ben.send("GET", "/sync")).status, 401, "Token ist weg");
@@ -354,11 +407,121 @@ test("Meldung mit Chatverlauf, Sperre, Protokoll", async () => {
   assert.equal((await owner.send("PUT", "/admin/bans/" + OWNER, {})).status, 400);
 });
 
+// ---------- Schlüssel ----------
+
+test("Geräteschlüssel: nur mit Mojang-Zertifikat, sichtbar für Freunde und die Gruppe", async () => {
+  const { service, anna, ben } = await friends();
+  const keys = await uploadKeys(anna);
+  assert.equal(keys.result.status, 200);
+  assert.match(keys.kid, /^[0-9a-f]{32}$/);
+
+  const listed = (await ben.send("GET", "/keys/" + anna.uuid)).data.keys;
+  assert.deepEqual(listed.map(key => [key.kid, key.active, key.agreement]), [[keys.kid, true, keys.body.agreement]]);
+  assert.deepEqual(listed[0].certificate, keys.body.certificate);
+  assert.equal((await anna.send("GET", "/keys/" + anna.uuid)).data.keys.length, 1);
+
+  const stranger = await service.player("Fremd");
+  assert.equal((await stranger.send("GET", "/keys/" + anna.uuid)).code, "not_mutual");
+
+  // Fremder Schlüssel unter Annas Namen: die Unterschrift passt nicht
+  const forged = { ...keys.body, signing: (await uploadKeys(stranger)).body.signing };
+  assert.equal((await anna.send("PUT", "/keys", forged)).code, "invalid_signature");
+  // Zertifikat eines anderen Spielers
+  assert.equal((await stranger.send("PUT", "/keys", keys.body)).code, "invalid_certificate");
+
+  // Gerät abgemeldet: Schlüssel bleibt zum Prüfen, bekommt aber keine neuen Nachrichten
+  await anna.send("DELETE", "/devices");
+  await service.env.DB.prepare("DELETE FROM tokens WHERE uuid = ?1").bind(anna.uuid).run();
+  assert.equal((await ben.send("GET", "/keys/" + anna.uuid)).data.keys[0].active, false);
+});
+
+test("Gruppenschlüssel: alle Mitglieder, auch ohne Freundschaft untereinander", async () => {
+  const { service, anna, ben } = await friends();
+  const carla = await service.player("Carla");
+  await service.befriend(anna, carla);
+  const party = (await anna.send("POST", "/party")).data;
+  for (const member of [ben, carla]) {
+    await anna.send("POST", "/party/invites", { uuid: member.uuid });
+    await member.send("POST", `/party/${party.id}/join`);
+  }
+  const carlaKeys = await uploadKeys(carla);
+  assert.equal((await ben.send("GET", "/keys/" + carla.uuid)).data.keys[0].kid, carlaKeys.kid);
+  const { members } = (await ben.send("GET", "/party/keys")).data;
+  assert.deepEqual(Object.keys(members).sort(), [anna.uuid, ben.uuid, carla.uuid].sort());
+  assert.equal(members[carla.uuid].length, 1);
+});
+
+// ---------- Zwei-Faktor ----------
+
+test("Zwei-Faktor: Admin-Aktionen erst nach Code, jeder Code nur einmal, Sperre nach Fehlversuchen", async () => {
+  const { service } = await friends();
+  const owner = await service.player("Chef", OWNER);
+  assert.equal((await owner.send("GET", "/admin/reports")).code, "totp_setup_required");
+  assert.equal((await owner.send("POST", "/admin/totp")).code, "totp_unavailable");
+
+  const secured = await createService({ TOTP_KEY: "x".repeat(32) });
+  const chef = await secured.player("Chef", OWNER);
+  const setup = (await chef.send("POST", "/admin/totp")).data;
+  assert.match(setup.uri, /^otpauth:\/\/totp\/AxoClient:Chef\?secret=[A-Z2-7]+&issuer=AxoClient/);
+  const secret = base32Decode(setup.secret);
+  const step = Math.floor(Date.now() / 30_000);
+  const wrong = await wrongCode(secret, step);
+  assert.equal((await chef.send("POST", "/admin/totp/verify", { code: wrong })).code, "totp_invalid");
+  assert.equal((await chef.send("POST", "/admin/totp/verify", { code: await totpCode(secret, step) })).status, 200);
+  assert.equal((await chef.send("GET", "/admin/reports")).status, 200);
+  assert.equal((await chef.send("POST", "/admin/totp")).code, "totp_exists", "kein Überschreiben ohne Code");
+
+  // Freigabe beenden: wieder Code nötig, und derselbe Code gilt nicht noch einmal
+  await chef.send("DELETE", "/admin/totp/session");
+  assert.equal((await chef.send("GET", "/admin/reports")).code, "totp_required");
+  assert.equal((await chef.send("POST", "/admin/totp/verify", { code: await totpCode(secret, step) })).code, "totp_invalid");
+  assert.equal((await chef.send("POST", "/admin/totp/verify", { code: await totpCode(secret, step + 1) })).status, 200);
+
+  await chef.send("DELETE", "/admin/totp/session");
+  for (let i = 0; i < 5; i++)
+    await chef.send("POST", "/admin/totp/verify", { code: wrong });
+  assert.equal((await chef.send("POST", "/admin/totp/verify", { code: await totpCode(secret, step - 1) })).code, "totp_locked");
+  assert.deepEqual((await secured.env.DB.prepare("SELECT action FROM admin_log").all()).results.map(row => row.action), ["totp.setup"]);
+});
+
+test("Alte Schnittstelle: keine Verwaltung mehr ohne Zwei-Faktor", async () => {
+  const service = await createService();
+  const owner = await service.player("Chef", OWNER);
+  for (const path of ["/admins", "/admins/add", "/admins/remove"])
+    assert.equal((await service.call("POST", path, { body: { token: owner.token } })).status, 410, path);
+  const upload = await service.call("POST", "/capes/upload", { body: { token: owner.token, global: true, name: "x", png: "x" } });
+  assert.equal(upload.status, 410);
+});
+
+/** Ein Code, der in keinem der gerade gültigen Zeitschritte passt */
+async function wrongCode(secret, step) {
+  const valid = new Set(await Promise.all([-2, -1, 0, 1, 2].map(offset => totpCode(secret, step + offset))));
+  for (let code = 0; ; code++)
+    if (!valid.has(String(code).padStart(6, "0")))
+      return String(code).padStart(6, "0");
+}
+
+function base32Decode(text) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  const bytes = [];
+  for (const character of text) {
+    value = (value << 5) | alphabet.indexOf(character);
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
 // ---------- Aufräumen ----------
 
 test("Aufräumen entfernt Abgelaufenes und lässt den Rest stehen", async () => {
   const { anna, ben, db } = await friends();
-  await anna.send("POST", "/chat/" + ben.uuid, { text: "neu" });
+  await anna.send("POST", "/chat/" + ben.uuid, { envelope: envelope() });
   await anna.send("POST", "/party");
   await cleanUp(db);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM messages").first()).n, 1);

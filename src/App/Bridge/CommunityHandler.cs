@@ -152,6 +152,21 @@ namespace AxoClient.App.Bridge
                 return await _moderation.Bans(cancellationToken);
             });
             router.On("moderation.log", async cancellationToken => await _moderation.Log(cancellationToken));
+
+            // ---- Zwei-Faktor für Admins ----
+            router.On("admin.totp.status", async cancellationToken => await _moderation.TotpStatus(cancellationToken));
+            router.On("admin.totp.setup", async cancellationToken => await _moderation.TotpSetup(cancellationToken));
+            router.On<TotpCodeData>("admin.totp.verify", async (request, cancellationToken) => await _moderation.TotpVerify(request.Code, cancellationToken));
+            router.On("admin.totp.end", async cancellationToken =>
+            {
+                await _moderation.TotpEnd(cancellationToken);
+                return await _moderation.TotpStatus(cancellationToken);
+            });
+            router.On<UuidData>("admin.totp.reset", async (request, cancellationToken) =>
+            {
+                await _moderation.TotpReset(request.Uuid, cancellationToken);
+                return null;
+            });
         }
     }
 }

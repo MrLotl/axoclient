@@ -4,10 +4,11 @@
   import Head from './Head.svelte';
   import Segmented from './Segmented.svelte';
   import { app } from '../stores/app.svelte';
-  import { call } from '../bridge/bridge';
+  import { BridgeError, call } from '../bridge/bridge';
   import { t } from '../i18n';
   import { ago } from '../util/format';
-  import type { AdminLogEntry, BanEntry, CapeSubmission, PlayerReport } from '../types';
+  import { copyText } from '../util/clipboard';
+  import type { AdminLogEntry, BanEntry, CapeSubmission, PlayerReport, TotpSetup, TotpStatus } from '../types';
 
   // Rollen prüft immer der Dienst; hier wird nur ausgeblendet, was nicht geht
   const isOwner = $derived(app.social.me?.role === 'owner');
@@ -28,18 +29,70 @@
     ...(isOwner ? [{ value: 'admins', label: t('admin.admins') }, { value: 'log', label: t('admin.log') }] : [])
   ]);
 
-  onMount(() => load('capes'));
+  // Zwei-Faktor: ohne gültigen Code sperrt der Dienst alle Admin-Aktionen
+  let totp = $state<TotpStatus | null>(null);
+  let setup = $state<TotpSetup | null>(null);
+  let code = $state('');
+  let now = $state(Date.now());
+  const unlocked = $derived(!!totp?.elevatedUntil && totp.elevatedUntil > now);
+  const minutesLeft = $derived(totp?.elevatedUntil ? Math.max(1, Math.ceil((totp.elevatedUntil - now) / 60_000)) : 0);
+
+  onMount(() => {
+    loadTotp();
+    const timer = setInterval(() => (now = Date.now()), 15_000);
+    return () => clearInterval(timer);
+  });
+
+  async function loadTotp() {
+    try {
+      totp = await call<TotpStatus>('admin.totp.status');
+      if (unlocked) load(tab);
+    } catch (e) {
+      app.error(e);
+    }
+  }
+
+  const isTotpError = (e: unknown) => e instanceof BridgeError && ['service.totp_required', 'service.totp_setup_required'].includes(e.text.code);
 
   async function run(work: () => Promise<unknown>) {
     busy = true;
     try {
       await work();
     } catch (e) {
-      app.error(e);
+      // Freigabe abgelaufen: zurück zur Code-Eingabe
+      if (isTotpError(e) && totp) totp = { ...totp, elevatedUntil: null };
+      else app.error(e);
     } finally {
       busy = false;
     }
   }
+
+  const startSetup = () => run(async () => (setup = await call<TotpSetup>('admin.totp.setup')));
+
+  function verify() {
+    run(async () => {
+      totp = await call<TotpStatus>('admin.totp.verify', { code });
+      code = '';
+      setup = null;
+      load(tab);
+    });
+  }
+
+  const lock = () => run(async () => (totp = await call<TotpStatus>('admin.totp.end')));
+
+  function copySecret() {
+    if (!setup) return;
+    copyText(setup.secret).then(() => app.toast(t('admin.totp.copied'), 'success'), (e) => app.error(e));
+  }
+
+  const resetTotp = (uuid: string, name: string) =>
+    run(async () => {
+      await call('admin.totp.reset', { uuid });
+      app.toast(t('admin.totp.resetDone', { name }), 'success');
+    });
+
+  /** Geheimnis in Vierergruppen, damit man es leichter abtippt */
+  const grouped = (secret: string) => secret.match(/.{1,4}/g)?.join(' ') ?? secret;
 
   function load(which: string) {
     tab = which;
@@ -71,6 +124,45 @@
   const addAdmin = (uuid: string) => run(async () => (admins = await call('admin.setAdmin', { uuid, admin: true })));
   const candidates = $derived(app.social.friends.filter((f) => f.relation === 'friends' && !admins?.some((a) => a.uuid === f.uuid)));
 </script>
+
+{#if !totp}
+  <div class="card"><p class="desc">{t('admin.loading')}</p></div>
+{:else if !unlocked}
+  <div class="card gate">
+    <span class="gate-icon"><Icon name="shield" size={22} /></span>
+    {#if !totp.configured && !setup}
+      <h3>{t('admin.totp.setupTitle')}</h3>
+      <p class="desc">{t('admin.totp.setupText')}</p>
+      <button class="btn btn-second" disabled={busy} onclick={startSetup}>{t('admin.totp.setupStart')}</button>
+    {:else}
+      {#if setup}
+        <h3>{t('admin.totp.setupTitle')}</h3>
+        <p class="desc">{t('admin.totp.setupStep')}</p>
+        <div class="secret">
+          <code>{grouped(setup.secret)}</code>
+          <button class="icon-btn flat" aria-label={t('admin.totp.copy')} title={t('admin.totp.copy')} onclick={copySecret}><Icon name="copy" size={14} /></button>
+        </div>
+        <p class="desc small">{t('admin.totp.setupDetails')}</p>
+      {:else}
+        <h3>{t('admin.totp.title')}</h3>
+        <p class="desc">{t('admin.totp.text')}</p>
+      {/if}
+      {#if totp.lockedUntil && totp.lockedUntil > now}
+        <p class="desc warn">{t('admin.totp.locked', { when: new Date(totp.lockedUntil).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })}</p>
+      {/if}
+      <form class="code" onsubmit={(e) => { e.preventDefault(); verify(); }}>
+        <span class="field">
+          <input bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" aria-label={t('admin.totp.code')} />
+        </span>
+        <button class="btn btn-second" disabled={busy || code.replace(/\D/g, '').length !== 6}>{t('admin.totp.confirm')}</button>
+      </form>
+    {/if}
+  </div>
+{:else}
+<div class="unlocked">
+  <span class="desc"><Icon name="shield" size={12} />{t('admin.totp.unlocked', { minutes: minutesLeft })}</span>
+  <button class="btn btn-flat sm" disabled={busy} onclick={lock}><Icon name="lock" size={12} />{t('admin.totp.lock')}</button>
+</div>
 
 <Segmented value={tab} label={t('admin.title')} options={tabs} onchange={load} />
 
@@ -131,6 +223,7 @@
       <div class="item">
         <Head uuid={entry.uuid} size={34} radius={6} />
         <div class="text"><span class="name truncate">{entry.name}</span></div>
+        <button class="btn btn-flat sm" disabled={busy} title={t('admin.totp.resetHint')} onclick={() => resetTotp(entry.uuid, entry.name)}>{t('admin.totp.reset')}</button>
         <button class="btn btn-danger sm" disabled={busy} onclick={() => removeAdmin(entry.uuid)}>{t('admin.removeAdmin')}</button>
       </div>
     {:else}<p class="desc">{admins === null ? t('admin.loading') : t('admin.noAdmins')}</p>{/each}
@@ -152,8 +245,83 @@
     {:else}<p class="desc">{log === null ? t('admin.loading') : t('admin.noLog')}</p>{/each}
   {/if}
 </div>
+{/if}
 
 <style>
+  .gate {
+    margin-top: 0;
+    padding: 22px 22px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    max-width: 520px;
+  }
+  .gate-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--accent-soft-strong);
+    color: var(--accent-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  h3 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-strong);
+  }
+  .gate .desc {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .gate .small {
+    font-size: 11.5px;
+  }
+  .gate .warn {
+    color: var(--yellow);
+  }
+  .secret {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 14px;
+    border-radius: 8px;
+    background: var(--field);
+    user-select: all;
+  }
+  .secret code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    color: var(--text-strong);
+  }
+  .code {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .code .field {
+    width: 130px;
+    height: 36px;
+  }
+  .code input {
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.12em;
+  }
+  .unlocked {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .unlocked .desc {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
   .card {
     margin-top: 14px;
     padding: 4px 18px;

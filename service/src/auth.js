@@ -71,18 +71,29 @@ export async function verifyCertificate(b, prefix = "mclauncher-badge", keySigna
 
 async function checkCertificate(b, prefix, keySignature) {
   const publicKey = base64ToBytes(b.publicKey);
-
-  const certified = new Uint8Array(24 + publicKey.length);
-  certified.set(hexToBytes(b.uuid), 0);
-  new DataView(certified.buffer).setBigUint64(16, BigInt(b.expiresAt));
-  certified.set(publicKey, 24);
-  let issuedByMojang = false;
-  for (const key of MOJANG_KEYS)
-    issuedByMojang ||= await verifyRsa(base64ToBytes(key), "SHA-1", keySignature, certified);
-  expect(issuedByMojang, "Spieler-Zertifikat wurde nicht von Mojang ausgestellt", 403);
+  expect(await isIssuedByMojang(b.uuid, publicKey, b.expiresAt, keySignature), "Spieler-Zertifikat wurde nicht von Mojang ausgestellt", 403);
 
   const message = new TextEncoder().encode(`${prefix}:register:${b.uuid}:${b.timestamp}`);
   expect(await verifyRsa(publicKey, "SHA-256", b.signature, message), "Signatur ungültig", 403);
+}
+
+let mojangKeys = MOJANG_KEYS;
+
+/** Nur für die Tests: eigene "Mojang"-Schlüssel, damit sich Zertifikate erzeugen lassen. */
+export function useMojangKeysForTests(keys) {
+  mojangKeys = keys ?? MOJANG_KEYS;
+}
+
+/** Hat Mojang diesen Schlüssel für diese UUID (bis expiresAt) unterschrieben? Wie in Minecraft: UUID, Ablauf, Schlüssel. */
+export async function isIssuedByMojang(uuid, publicKey, expiresAt, keySignature) {
+  const certified = new Uint8Array(24 + publicKey.length);
+  certified.set(hexToBytes(uuid), 0);
+  new DataView(certified.buffer).setBigUint64(16, BigInt(expiresAt));
+  certified.set(publicKey, 24);
+  for (const key of mojangKeys)
+    if (await verifyRsa(base64ToBytes(key), "SHA-1", keySignature, certified))
+      return true;
+  return false;
 }
 
 export async function verifyRsa(spki, hash, signatureBase64, data) {
@@ -113,7 +124,7 @@ export async function authenticateV2(db, request) {
   const hash = await sha256(token);
   const now = Date.now();
   const row = await db.prepare(
-    "SELECT t.uuid, t.used, u.last_seen, b.uuid AS banned, b.until FROM tokens t JOIN users u ON u.uuid = t.uuid " +
+    "SELECT t.uuid, t.used, t.elevated, u.last_seen, b.uuid AS banned, b.until FROM tokens t JOIN users u ON u.uuid = t.uuid " +
     "LEFT JOIN bans b ON b.uuid = t.uuid WHERE t.hash = ?1 AND t.created > ?2"
   ).bind(hash, now - TOKEN_DAYS * DAY).first();
   need(row, 401, "unauthorized");
@@ -121,10 +132,21 @@ export async function authenticateV2(db, request) {
   await markSeen(db, row.uuid, row.last_seen ?? 0, SEEN_WRITE_MILLIS_V2);
   if (now - (row.used ?? 0) > DAY)
     await db.prepare("UPDATE tokens SET used = ?1 WHERE hash = ?2").bind(now, hash).run();
-  return { uuid: row.uuid, device: hash.slice(0, 32) };
+  return { uuid: row.uuid, device: hash.slice(0, 32), elevated: row.elevated ?? 0 };
 }
 
+/**
+ * Rollen "admin" und "owner" brauchen zusätzlich den Zwei-Faktor-Code (gilt eine Weile je Gerät).
+ * "admin-setup" nur die Rolle: dort richtet man den Code ein bzw. gibt ihn ein.
+ */
 export async function requireRoleV2(context, needed) {
   const role = await roleOf(context, context.me);
   need(needed === "owner" ? role === "owner" : role !== null, 403, "forbidden");
+  if (needed === "admin-setup")
+    return;
+  if (context.elevated > Date.now())
+    return;
+  const totp = await context.db.prepare("SELECT confirmed FROM admin_totp WHERE uuid = ?1").bind(context.me).first();
+  need(totp?.confirmed, 403, "totp_setup_required", "Richte zuerst die Zwei-Faktor-Bestätigung ein.");
+  need(false, 403, "totp_required", "Bitte gib deinen Zwei-Faktor-Code ein.");
 }

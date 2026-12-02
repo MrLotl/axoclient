@@ -60,3 +60,6 @@ OWNER_UUID = "0ec0c29dbbf8410088bfac9b1fed9e69"
 LEGACY_UNTIL = "2027-06-30"
 # Optional: kleinste Launcher-Version für v2
 # MIN_LAUNCHER = "1.0.0"
+
+# Secret (nicht hier eintragen): TOTP_KEY verschlüsselt die Zwei-Faktor-Geheimnisse der Admins.
+# Einmalig setzen mit: npx wrangler secret put TOTP_KEY

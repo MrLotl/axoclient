@@ -2,6 +2,7 @@
 // auch wenn jemand seinen Launcher nie wieder öffnet.
 
 import { ADMIN_LOG_DAYS, DAY, MESSAGE_DAYS, NOTIFICATION_DAYS, PARTY_IDLE_MILLIS, SESSION_DAYS, SHARE_DAYS, TOKEN_DAYS } from "./constants.js";
+import { totpCleanUp } from "./v2/totp.js";
 
 export async function cleanUp(db, now = Date.now()) {
   const before = days => now - days * DAY;
@@ -21,6 +22,9 @@ export async function cleanUp(db, now = Date.now()) {
     db.prepare("DELETE FROM pack_members WHERE pack NOT IN (SELECT id FROM packs)"),
     db.prepare("DELETE FROM bans WHERE until IS NOT NULL AND until < ?1").bind(now),
     db.prepare("DELETE FROM admin_log WHERE created < ?1").bind(before(ADMIN_LOG_DAYS)),
-    db.prepare("DELETE FROM capes WHERE cape NOT IN (SELECT id FROM cape_images)")
+    db.prepare("DELETE FROM capes WHERE cape NOT IN (SELECT id FROM cape_images)"),
+    // Schlüssel abgemeldeter Geräte braucht man nur, solange es Nachrichten gibt, deren Unterschrift sie prüfen
+    db.prepare("DELETE FROM device_keys WHERE updated < ?1").bind(before(MESSAGE_DAYS)),
+    totpCleanUp(db, now)
   ]);
 }

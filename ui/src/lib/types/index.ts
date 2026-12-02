@@ -384,12 +384,28 @@ export interface SocialState {
   hidden?: boolean;
 }
 
+/** encrypted: Ende-zu-Ende, Absender geprüft · unverified: Absender nicht prüfbar · unreadable: nicht für dieses Gerät · plain: von vor der Verschlüsselung */
+export type ChatSecurity = 'encrypted' | 'unverified' | 'unreadable' | 'plain';
+
 export interface ChatMessage {
   id: number;
   sender: string;
   name: string;
   text: string;
   created: number;
+  security: ChatSecurity;
+}
+
+/** Zwei-Faktor für Admin-Aktionen */
+export interface TotpStatus {
+  configured: boolean;
+  elevatedUntil: number | null;
+  lockedUntil: number | null;
+}
+
+export interface TotpSetup {
+  secret: string;
+  uri: string;
 }
 
 /** Ungelesene Nachrichten je Freund und in der Gruppe. */

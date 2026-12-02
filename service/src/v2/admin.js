@@ -1,16 +1,50 @@
 // Meldungen, Sperren, Admins und das Protokoll der Admin-Aktionen
 
 import { ownerUuids, roleOf } from "../auth.js";
-import { DAY, MAX_REPORTS_PER_DAY, UUID } from "../constants.js";
+import { DAY, EVIDENCE_SKEW, MAX_MESSAGE_CHARS, MAX_REPORTS_PER_DAY, UUID } from "../constants.js";
 import { json, need } from "../http.js";
 import { disconnect } from "../push.js";
 import { adminLog, areMutualFriends } from "../shared.js";
 import { cleanText, isString, randomHex } from "../util.js";
+import { dmChannel } from "./chat.js";
+import { verifyMessage } from "./keys.js";
 
 const REPORT_KINDS = ["name", "chat", "cape", "harassment", "other"];
 const MAX_BAN_DAYS = 3650;
 
-/** Einen Spieler melden. Bei Nachrichten legt der Dienst die letzten aus dem eigenen Verlauf bei (nicht fälschbar). */
+const EVIDENCE_COUNT = 20;
+
+/**
+ * Belege für eine Chat-Meldung: die letzten Nachrichten zwischen beiden. Verschlüsselte kann der Dienst nicht lesen; der
+ * Melder schickt sie entschlüsselt mit, samt Unterschrift des Absenders ({ id, text, ts, kid, sig }). Aufgenommen wird nur,
+ * was zu einer Nachricht im Verlauf passt und vom Absender unterschrieben ist. Fälschen kann der Melder so nichts,
+ * höchstens weglassen.
+ */
+async function chatEvidence(db, me, target, provided) {
+  const channel = dmChannel(me, target);
+  const { results } = await db.prepare(
+    "SELECT id, sender, text, body, created FROM messages WHERE channel = ?1 ORDER BY id DESC LIMIT ?2"
+  ).bind(channel, EVIDENCE_COUNT).all();
+  const byId = new Map((Array.isArray(provided) ? provided : []).slice(0, EVIDENCE_COUNT * 2)
+    .filter(entry => entry && Number.isSafeInteger(entry.id)).map(entry => [entry.id, entry]));
+  const evidence = [];
+  for (const row of results.reverse()) {
+    let text = row.text;
+    if (row.body) {
+      const entry = byId.get(row.id);
+      const valid = entry && typeof entry.text === "string" && entry.text.length <= MAX_MESSAGE_CHARS && Number.isSafeInteger(entry.ts)
+        && Math.abs(entry.ts - row.created) <= EVIDENCE_SKEW
+        && await verifyMessage(db, row.sender, entry.kid, channel, entry.ts, entry.text, entry.sig);
+      if (!valid)
+        continue;
+      text = entry.text;
+    }
+    evidence.push({ fromTarget: row.sender === target, text, created: row.created });
+  }
+  return evidence;
+}
+
+/** Einen Spieler melden. Bei Nachrichten kommen die letzten aus dem gemeinsamen Verlauf dazu (geprüft, nicht fälschbar). */
 export async function v2Report(context) {
   const { db, me, body } = context;
   need(isString(body.uuid, UUID) && REPORT_KINDS.includes(body.kind));
@@ -21,11 +55,8 @@ export async function v2Report(context) {
   need(n < MAX_REPORTS_PER_DAY, 429, "rate_limited");
   const text = cleanText(body.text, 500) || null;
   let evidence = null;
-  if (body.kind === "chat" && await areMutualFriends(db, me, body.uuid)) {
-    const channel = me < body.uuid ? `dm:${me}:${body.uuid}` : `dm:${body.uuid}:${me}`;
-    const { results } = await db.prepare("SELECT sender, text, created FROM messages WHERE channel = ?1 ORDER BY id DESC LIMIT 20").bind(channel).all();
-    evidence = JSON.stringify(results.reverse().map(row => ({ fromTarget: row.sender === body.uuid, text: row.text, created: row.created })));
-  }
+  if (body.kind === "chat" && await areMutualFriends(db, me, body.uuid))
+    evidence = JSON.stringify(await chatEvidence(db, me, body.uuid, body.messages));
   // Höchstens eine offene Meldung je Paar; eine neue ersetzt die alte
   await db.batch([
     db.prepare("DELETE FROM reports WHERE reporter = ?1 AND target = ?2").bind(me, body.uuid),

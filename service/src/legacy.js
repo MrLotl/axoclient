@@ -1,17 +1,18 @@
 // Die alte Schnittstelle (ohne Präfix, POST mit Token im Body) für Launcher bis 1.x. Abschalten: LEGACY_UNTIL in wrangler.toml.
 
-import { authenticate, ownerUuids, requireNotBanned, requireRole, roleOf, verifyCertificate } from "./auth.js";
-import { CAPE_ID, CAPE_IMAGE_PATH, DAY, DEFAULT_TTL, HOUR, MAX_CAPE_BYTES, MAX_CAPE_WIDTH, MAX_CLOCK_SKEW, MAX_FRIENDS, MAX_INBOX,
+import { authenticate, requireNotBanned, roleOf, verifyCertificate } from "./auth.js";
+import { CAPE_ID, CAPE_IMAGE_PATH, DAY, DEFAULT_TTL, HOUR, MAX_CLOCK_SKEW, MAX_FRIENDS, MAX_INBOX,
   MAX_INVITES_PER_HOUR, MAX_LEGACY_BYTES, MAX_PENDING_PER_PAIR, MAX_SENDS_PER_HOUR, MAX_SHARE_CHARS, MAX_UUIDS, MINUTE, NOTIFICATION_DAYS,
   ONLINE_MILLIS, PLAYER_NAME, SERVER_ADDRESS, SHARE_DAYS, SHARE_KINDS, TOKEN_DAYS, UUID } from "./constants.js";
 import { expect, HttpError, json, readJson } from "./http.js";
 import { limitByAddress } from "./limits.js";
 import { pushSync } from "./push.js";
-import { activePlayers, allCapes, areMutualFriends, capeImage, capeImageInfo, freeId, friendsSince, isBlockedEitherWay, notify, pngSize,
-  sessionStatements, sharedPlaytime, slug, unfriendStatements, userByName, WEARABLE_BY } from "./shared.js";
-import { base64ToBytes, cleanText, isString, parseJson, randomHex, sha256 } from "./util.js";
+import { activePlayers, allCapes, areMutualFriends, capeImage, capeImageInfo, friendsSince, isBlockedEitherWay, notify, sessionStatements,
+  sharedPlaytime, unfriendStatements, userByName, WEARABLE_BY } from "./shared.js";
+import { cleanText, isString, parseJson, randomHex, sha256 } from "./util.js";
 
-// Zugriff: "public" ohne Anmeldung, "user" mit Token aus /register, "admin"/"owner" zusätzlich mit dieser Rolle.
+// Zugriff: "public" ohne Anmeldung, "user" mit Token aus /register. "owner"-Routen antworten mit 410: Verwaltung gibt es nur
+// noch in v2 mit Zwei-Faktor-Bestätigung.
 
 export const ROUTES = {
   "GET /": ["public", () => json({ ok: true, service: "mclauncher-badge" })],
@@ -29,9 +30,9 @@ export const ROUTES = {
   "POST /cape": ["user", cape],
   "POST /capes/upload": ["user", uploadCape],
   "POST /capes/delete": ["user", deleteCape],
-  "POST /admins": ["owner", listAdmins],
-  "POST /admins/add": ["owner", addAdmin],
-  "POST /admins/remove": ["owner", removeAdmin],
+  "POST /admins": ["owner", null],
+  "POST /admins/add": ["owner", null],
+  "POST /admins/remove": ["owner", null],
   "POST /share/send": ["user", sendShare],
   "POST /share/inbox": ["user", shareInbox],
   "POST /share/get": ["user", getShare],
@@ -49,15 +50,14 @@ export async function handleLegacy(request, env, execution) {
   expect(Number.isNaN(until) || Date.now() < until, "Diese Launcher-Version wird nicht mehr unterstützt. Bitte aktualisiere AxoClient.", 410);
 
   const [access, handler] = route;
+  // Verwaltung nur noch mit Zwei-Faktor-Bestätigung, also im neuen Launcher
+  expect(access === "public" || access === "user", "Die Verwaltung gibt es nur noch im neuen AxoClient.", 410);
   if (access === "public" && request.method === "POST")
     await limitByAddress(env, request, pathname === "/register" ? "REGISTER" : "PUBLIC");
   const body = request.method === "POST" ? await readJson(request, MAX_LEGACY_BYTES) : {};
   const context = { env, db: env.DB, request, url, execution, body, me: null };
-  if (access !== "public") {
+  if (access !== "public")
     context.me = await authenticate(context.db, context.body);
-    if (access !== "user")
-      await requireRole(context, access);
-  }
   return handler(context);
 }
 
@@ -258,27 +258,6 @@ export async function readNotifications({ db, me }) {
   return json({ ok: true });
 }
 
-export async function listAdmins({ db }) {
-  const { results } = await db.prepare("SELECT uuid, name FROM admins ORDER BY name COLLATE NOCASE").all();
-  return json({ admins: results.map(r => ({ uuid: r.uuid, name: r.name })) });
-}
-
-export async function addAdmin({ env, db, body, me }) {
-  expect(isString(body.uuid, UUID) && isString(body.name, PLAYER_NAME));
-  expect(!ownerUuids(env).includes(body.uuid), "Der Besitzer ist sowieso Admin.");
-  await db.prepare(
-    "INSERT INTO admins (uuid, name, added_by, created) VALUES (?1, ?2, ?3, ?4) " +
-    "ON CONFLICT(uuid) DO UPDATE SET name = excluded.name"
-  ).bind(body.uuid, body.name, me, Date.now()).run();
-  return json({ ok: true });
-}
-
-export async function removeAdmin({ db, body }) {
-  expect(isString(body.uuid, UUID));
-  await db.prepare("DELETE FROM admins WHERE uuid = ?1").bind(body.uuid).run();
-  return json({ ok: true });
-}
-
 /** Ohne "cape" im Body: eigenen Umhang und Rolle liefern. Mit "cape" (ID oder null): anlegen bzw. ablegen. */
 export async function cape(ctx) {
   const { db, body, me } = ctx;
@@ -306,43 +285,20 @@ export async function capeList({ db }) {
 }
 
 /** Nur noch offizielle Umhänge (Admins). Eigene entstehen über eine Einreichung, die ein Admin prüft (v2). */
-export async function uploadCape(ctx) {
-  const { db, body, me } = ctx;
+/** Hochladen für alle geht nur noch im neuen AxoClient (Admins mit Zwei-Faktor-Bestätigung). */
+export async function uploadCape({ body }) {
   expect(body.global !== false, "Eigene Umhänge reichst du im neuen AxoClient ein.", 410);
-  expect(await roleOf(ctx, me), "Umhänge für alle dürfen nur Admins hochladen.", 403);
-
-  const name = cleanText(body.name, 32);
-  expect(name, "Gib dem Umhang einen Namen.");
-  expect(typeof body.png === "string" && body.png.length > 0, "Es fehlt das Bild.");
-
-  let png;
-  try {
-    png = base64ToBytes(body.png);
-  } catch {
-    throw new HttpError(400, "Das Bild ist beschädigt.");
-  }
-  expect(png.length <= MAX_CAPE_BYTES, "Das Bild ist zu groß (höchstens 1,5 MB).", 413);
-  const size = pngSize(png);
-  expect(size, "Das ist kein PNG-Bild.");
-  expect(size.width >= 64 && size.width <= MAX_CAPE_WIDTH && size.width % 64 === 0 && size.height * 2 === size.width,
-    `Ein Umhang muss 64×32 Pixel groß sein oder ein Vielfaches davon (bis ${MAX_CAPE_WIDTH}×${MAX_CAPE_WIDTH / 2}).`);
-
-  const capes = await allCapes(db);
-
-  const id = freeId(slug(name), new Set(capes.map(c => c.id)));
-  await db.prepare("INSERT INTO cape_images (id, name, png, uploader, created, owner) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
-    .bind(id, name, png.buffer, me, Date.now(), null).run();
-  return json({ ok: true, id, name });
+  expect(false, "Umhänge für alle laden Admins im neuen AxoClient hoch.", 410);
 }
 
-/** Eigene Umhänge löscht ihr Besitzer, alle anderen nur Admins. Wer ihn trägt, hat danach keinen mehr. */
+/** Eigene Umhänge löscht ihr Besitzer (fremde nur Admins im neuen AxoClient). Wer ihn trägt, hat danach keinen mehr. */
 export async function deleteCape(ctx) {
   const { db, body, me } = ctx;
   expect(isString(body.id, CAPE_ID), "Ungültiger Umhang");
   const image = await capeImageInfo(db, body.id);
   expect(image, "Diesen Umhang gibt es nicht mehr.", 404);
-  if (image.owner !== me)
-    expect(await roleOf(ctx, me), "Diesen Umhang dürfen nur Admins löschen.", 403);
+  // Fremde Umhänge löschen Admins nur noch im neuen AxoClient (mit Zwei-Faktor-Bestätigung)
+  expect(image.owner === me, "Diesen Umhang kannst du nur im neuen AxoClient löschen.", 403);
   await db.batch([
     db.prepare("DELETE FROM cape_images WHERE id = ?1").bind(body.id),
     db.prepare("DELETE FROM capes WHERE cape = ?1").bind(body.id)

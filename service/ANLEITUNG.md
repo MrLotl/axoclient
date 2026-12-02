@@ -25,8 +25,11 @@ Stand steht in der Tabelle `meta`), bestehende Daten bleiben.
 
 1. In `wrangler.toml` den Namen des bisherigen Workers und die ID der bisherigen D1-Datenbank prüfen
    (Dashboard → Workers & Pages bzw. Storage & Databases → D1), ebenso `OWNER_UUID` und `LEGACY_UNTIL`.
-2. Im Ordner `service`: `npx wrangler deploy`
-3. Erst danach den neuen Launcher veröffentlichen: er braucht die neuen Routen.
+2. Einmalig das Secret für die Zwei-Faktor-Bestätigung der Admins setzen (eine lange Zufallszeichenkette, mindestens
+   16 Zeichen, z. B. aus einem Passwortmanager): `npx wrangler secret put TOTP_KEY`. Es verschlüsselt die TOTP-Geheimnisse
+   in der Datenbank. Nicht ändern, solange Admins Zwei-Faktor eingerichtet haben, sonst müssen alle neu einrichten.
+3. Im Ordner `service`: `npx wrangler deploy`
+4. Erst danach den neuen Launcher veröffentlichen: er braucht die neuen Routen.
 
 Der Deploy legt die Durable Objects `LiveRoom` und `PushHub` an (Abschnitte `[[migrations]]`), dazu den täglichen Cron und
 die Rate-Limits. Ohne `PUSH` läuft alles weiter, der Launcher fragt dann nur öfter nach. Ohne `LIVE` fehlen nur die Emotes.
@@ -44,6 +47,29 @@ mit „error code: 1042“.
 - Alle anderen AxoClient-Spieler im selben Raum bekommen `{"type":"emote","uuid":"…","emote":"wave","at":…}`.
 - Höchstens ein Emote je 0,8 s und Spieler; der Worker speichert dabei nichts.
 - Auf dem Minecraft-Server ist nichts nötig. Sehen können die Emotes nur Spieler mit AxoClient.
+
+## Ende-zu-Ende-Verschlüsselung (Chat)
+
+- Direkt- und Gruppennachrichten verschlüsselt der Launcher selbst (P-256 ECDH, HKDF-SHA256, AES-256-GCM). Der Dienst
+  speichert in `messages.body` nur den verschlüsselten Umschlag und kann den Inhalt nicht lesen. Ältere Nachrichten von
+  vor der Umstellung stehen noch in `messages.text` und verschwinden nach 30 Tagen.
+- Jedes Gerät hat eigene Schlüssel (`device_keys`). Sie sind mit dem Mojang-Spielerzertifikat unterschrieben; der Launcher
+  prüft diese Kette selbst. Auch der Dienst kann so keinen fremden Schlüssel unterschieben.
+- Jede Nachricht trägt eine Unterschrift des Absenders (ECDSA). Bei einer Chat-Meldung schickt der Melder die letzten
+  Nachrichten entschlüsselt mit, der Dienst übernimmt nur, was zur Unterschrift passt.
+- Sichtbar bleibt für den Dienst: wer wann wem schreibt und wie lang die Nachricht ungefähr ist.
+- Wer ein neues Gerät anmeldet oder die Schlüssel verliert (z. B. neues Windows), kann ältere Nachrichten dort nicht lesen.
+
+## Zwei-Faktor für Admins
+
+- Alle Routen unter `/v2/admin/…` (außer `/v2/admin/totp…`) brauchen neben der Rolle einen bestätigten TOTP-Code. Er gilt
+  15 Minuten für das Gerät, auf dem er eingegeben wurde. Einrichten im Launcher unter Verwaltung.
+- Fünf falsche Codes sperren die Eingabe für 15 Minuten. Jeder Code gilt nur einmal.
+- Ein Admin hat sein Handy verloren: der Besitzer setzt es in der Verwaltung unter „Admins“ zurück.
+- Der Besitzer selbst hat sein Handy verloren:
+  `npx wrangler d1 execute axoclient --remote --command "DELETE FROM admin_totp WHERE uuid = '<deine UUID ohne Bindestriche>'"`
+  und danach im Launcher neu einrichten.
+- Die alte Schnittstelle kann keine Verwaltung mehr (410), weil sie keinen zweiten Faktor kennt.
 
 ## Push
 
@@ -63,12 +89,14 @@ mit „error code: 1042“.
 | `GET|DELETE /v2/devices`, `DELETE /v2/devices/{id}` | angemeldete Geräte ansehen, alle anderen bzw. eines abmelden |
 | `GET|POST /v2/sync` | Freunde, Benachrichtigungen, Postfach, Gruppe, Ungelesenes, geteilte Instanzen; als POST mit `{ status }` |
 | `GET /v2/push` | WebSocket für Push |
+| `PUT /v2/keys` | öffentliche Chat-Schlüssel dieses Geräts hinterlegen (mit Mojang-Zertifikat unterschrieben) |
+| `GET /v2/keys/{uuid}`, `GET /v2/party/keys` | Chat-Schlüssel eines Freundes bzw. aller Gruppenmitglieder |
 | `PUT /v2/status` | Status `offline` / `launcher` / `ingame` mit Join-Adresse |
 | `POST /v2/friends/requests`, `POST|DELETE /v2/friends/{uuid}`, `DELETE /v2/friends/requests/{uuid}` | Freunde |
 | `GET /v2/blocks` | eigene Blockliste (`{ blocks: [{ uuid, name, created }] }`) |
 | `POST|DELETE /v2/blocks/{uuid}` | blockieren / entblockieren |
 | `GET /v2/friends/{uuid}/profile` | befreundet seit, gemeinsame Spielzeit und Server |
-| `GET|POST /v2/chat/{uuid}`, `POST /v2/chat/{uuid}/read` | Nachrichten unter Freunden (30 Tage) |
+| `GET|POST /v2/chat/{uuid}`, `POST /v2/chat/{uuid}/read` | Nachrichten unter Freunden (30 Tage, nur verschlüsselt als `{ envelope }`) |
 | `POST|DELETE /v2/party`, `/v2/party/invites`, `/v2/party/{id}/join`, `/v2/party/move`, `/v2/party/chat` | Gruppe |
 | `/v2/packs…` | geteilte Instanzen: anlegen, neue Fassung, einladen, abonnieren, installierte Fassung melden |
 | `POST /v2/reports` | Spieler melden |
@@ -76,7 +104,9 @@ mit „error code: 1042“.
 | `GET /v2/capes`, `GET /v2/capes/{id}.png`, `PUT /v2/capes/active` | Umhänge |
 | `POST|DELETE /v2/capes/submissions` | eigenes Cape einreichen / zurückziehen |
 | `DELETE /v2/capes/custom/{localId}` | eigenes freigegebenes Cape löschen |
-| `/v2/admin/…` | Einreichungen, offizielle Capes, Meldungen, Sperren; Admins und Protokoll nur für den Besitzer |
+| `GET|POST /v2/admin/totp`, `POST /v2/admin/totp/verify`, `DELETE /v2/admin/totp/session` | Zwei-Faktor einrichten, Code eingeben, Freigabe beenden |
+| `DELETE /v2/admin/totp/{uuid}` | Zwei-Faktor eines Admins zurücksetzen (nur Besitzer) |
+| `/v2/admin/…` | Einreichungen, offizielle Capes, Meldungen, Sperren; Admins und Protokoll nur für den Besitzer (alles mit Zwei-Faktor) |
 | `POST /v2/players` | für die Mod: wer nutzt AxoClient, welcher Umhang |
 | `GET /v2/live` | WebSocket für Emotes |
 

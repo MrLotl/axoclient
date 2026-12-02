@@ -18,5 +18,20 @@ namespace AxoClient.Social.Contract
         Task Unban(string uuid, CancellationToken cancellationToken);
 
         Task<IReadOnlyList<AdminLogEntry>> Log(CancellationToken cancellationToken);
+
+        /// <summary>Zwei-Faktor-Bestätigung für Admin-Aktionen: eingerichtet, freigeschaltet bis, gesperrt bis.</summary>
+        Task<TotpStatus> TotpStatus(CancellationToken cancellationToken);
+
+        /// <summary>Neues Geheimnis für die Authenticator-App; gilt erst nach dem ersten richtigen Code.</summary>
+        Task<TotpSetup> TotpSetup(CancellationToken cancellationToken);
+
+        /// <summary>Code prüfen: bestätigt die Einrichtung bzw. schaltet Admin-Aktionen auf diesem Gerät eine Weile frei.</summary>
+        Task<TotpStatus> TotpVerify(string code, CancellationToken cancellationToken);
+
+        /// <summary>Freigabe auf diesem Gerät sofort beenden.</summary>
+        Task TotpEnd(CancellationToken cancellationToken);
+
+        /// <summary>Nur Besitzer: Zwei-Faktor eines Admins zurücksetzen (z. B. Handy verloren).</summary>
+        Task TotpReset(string uuid, CancellationToken cancellationToken);
     }
 }

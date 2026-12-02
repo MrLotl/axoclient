@@ -19,4 +19,6 @@ namespace AxoClient.App.Bridge.Requests
     public sealed record ReportData(string Uuid, string Kind, string? Text);
 
     public sealed record BanData(string Uuid, string? Reason, int? Days);
+
+    public sealed record TotpCodeData(string Code);
 }

@@ -101,6 +101,8 @@ export async function v2DeleteMe(context) {
       "DELETE FROM packs WHERE owner = ?1",
       "DELETE FROM reports WHERE reporter = ?1",
       "DELETE FROM admins WHERE uuid = ?1",
+      "DELETE FROM admin_totp WHERE uuid = ?1",
+      "DELETE FROM device_keys WHERE uuid = ?1",
       "DELETE FROM users WHERE uuid = ?1"
     ].map(sql => db.prepare(sql).bind(me))
   ]);

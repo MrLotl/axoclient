@@ -183,7 +183,16 @@
             <span class="when">{time(message.created)}</span>
           </div>
         {/if}
-        <div class="bubble" class:own>{message.text}</div>
+        {#if message.security === 'unreadable'}
+          <div class="bubble muted" class:own title={t('chat.unreadableHint')}><Icon name="lock" size={11} />{t('chat.unreadable')}</div>
+        {:else}
+          <div class="bubble" class:own class:warn={message.security === 'unverified'}>{message.text}</div>
+          {#if message.security === 'unverified'}
+            <span class="flag" class:own><Icon name="warning" size={11} />{t('chat.unverified')}</span>
+          {:else if message.security === 'plain'}
+            <span class="flag" class:own title={t('chat.plainHint')}>{t('chat.plain')}</span>
+          {/if}
+        {/if}
       {/each}
     </div>
     <form class="compose" onsubmit={(e) => { e.preventDefault(); send(); }}>
@@ -194,7 +203,9 @@
         {#if sending}<span class="spinner small"></span>{:else}<Icon name="send" size={15} />{/if}
       </button>
     </form>
-    <p class="keep">{text.length > MAX - 100 ? t('chat.left', { count: MAX - text.length }) : t('chat.retention')}</p>
+    <p class="keep">
+      {#if text.length > MAX - 100}{t('chat.left', { count: MAX - text.length })}{:else}<Icon name="lock" size={10} />{t('chat.retention')}{/if}
+    </p>
   {/if}
 </aside>
 
@@ -361,6 +372,29 @@
     background: color-mix(in srgb, var(--accent-from) 34%, var(--panel-3));
     color: #fff;
   }
+  .bubble.muted {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-style: italic;
+    color: var(--muted);
+    background: var(--panel-3);
+  }
+  .bubble.warn {
+    box-shadow: inset 0 0 0 1px var(--yellow);
+  }
+  .flag {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: -2px;
+    font-size: 10.5px;
+    color: var(--faint);
+  }
+  .flag.own {
+    align-self: flex-end;
+  }
   .compose {
     padding: 10px 12px 4px;
     display: flex;
@@ -393,6 +427,9 @@
   }
   .keep {
     padding: 0 14px 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
     font-size: 11px;
     color: var(--faint);
   }

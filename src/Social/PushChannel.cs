@@ -31,7 +31,7 @@ namespace AxoClient.Social
 
         public event Action<PresenceUpdate>? PresenceChanged;
 
-        public event Action<ChatEvent>? ChatReceived;
+        public event Action<EncryptedChatEvent>? ChatReceived;
 
         protected override string ChannelName => "Push-Kanal";
 
@@ -95,7 +95,7 @@ namespace AxoClient.Social
                     case "presence" when root.GetProperty("friend").Deserialize<PresenceUpdate>(_jsonHelper.Options) is { } update:
                         PresenceChanged?.Invoke(update);
                         break;
-                    case "chat" when root.Deserialize<ChatEvent>(_jsonHelper.Options) is { Message: not null } chatEvent:
+                    case "chat" when root.Deserialize<EncryptedChatEvent>(_jsonHelper.Options) is { Message: not null } chatEvent:
                         ChatReceived?.Invoke(chatEvent);
                         break;
                 }

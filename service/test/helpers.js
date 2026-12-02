@@ -117,7 +117,9 @@ export async function createService(vars = {}) {
         const text = await response.text();
         return { status: response.status, data: text ? JSON.parse(text) : null, code: text ? JSON.parse(text).error?.code : null };
       };
-      return { uuid, name, token, send, sync: async () => (await send("GET", "/sync")).data };
+      /** Admin-Aktionen freischalten, als wäre der Zwei-Faktor-Code eingegeben */
+      const elevate = () => env.DB.prepare("UPDATE tokens SET elevated = ?2 WHERE uuid = ?1").bind(uuid, Date.now() + 3_600_000).run();
+      return { uuid, name, token, send, elevate, sync: async () => (await send("GET", "/sync")).data };
     },
     async befriend(a, b) {
       await a.send("POST", "/friends/requests", { uuid: b.uuid });

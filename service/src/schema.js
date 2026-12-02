@@ -86,6 +86,17 @@ const STEP_1 = [
   "target TEXT, detail TEXT, created INTEGER NOT NULL)"
 ];
 
+// Ende-zu-Ende-Verschlüsselung und Zwei-Faktor für Admins
+const STEP_2 = [
+  // Öffentliche Schlüssel je Gerät; "device" ist das Gerät (Token), das ihn zuletzt hochgeladen hat
+  "CREATE TABLE IF NOT EXISTS device_keys (uuid TEXT NOT NULL, kid TEXT NOT NULL, device TEXT NOT NULL, agreement TEXT NOT NULL, " +
+  "signing TEXT NOT NULL, cert_key TEXT NOT NULL, cert_signature TEXT NOT NULL, cert_expires INTEGER NOT NULL, signature TEXT NOT NULL, " +
+  "created INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (uuid, kid))",
+  "CREATE INDEX IF NOT EXISTS device_keys_device ON device_keys (device)",
+  "CREATE TABLE IF NOT EXISTS admin_totp (uuid TEXT PRIMARY KEY, secret TEXT NOT NULL, confirmed INTEGER, last_step INTEGER NOT NULL, " +
+  "failures INTEGER NOT NULL, locked_until INTEGER, created INTEGER NOT NULL)"
+];
+
 const MIGRATIONS = [
   async db => {
     await db.batch(BASE.map(sql => db.prepare(sql)));
@@ -96,6 +107,13 @@ const MIGRATIONS = [
         await addColumn(db, table, column);
     }
     await db.batch(STEP_1.map(sql => db.prepare(sql)));
+  },
+  async db => {
+    // Neue Nachrichten stehen verschlüsselt in "body"; "text" bleibt nur für ältere, die nach 30 Tagen verschwinden
+    await addColumn(db, "messages", "body TEXT");
+    // Bis wann dieses Gerät Admin-Aktionen ausführen darf (nach Eingabe des Zwei-Faktor-Codes)
+    await addColumn(db, "tokens", "elevated INTEGER");
+    await db.batch(STEP_2.map(sql => db.prepare(sql)));
   }
 ];
 

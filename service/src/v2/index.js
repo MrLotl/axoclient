@@ -13,16 +13,19 @@ import { v2Capes, v2DeleteCustom, v2DeleteOfficial, v2Review, v2SetActiveCape, v
 import { v2Chat, v2ChatRead, v2ChatSend, v2PartyChat, v2PartyChatRead, v2PartyChatSend } from "./chat.js";
 import { v2Accept, v2Block, v2Blocks, v2Decline, v2FriendProfile, v2ReadNotifications, v2Request, v2Unblock, v2Unfriend } from "./friends.js";
 import { v2InboxDelete, v2InboxGet, v2InboxSend, v2InviteWithdraw } from "./inbox.js";
+import { v2GetKeys, v2PartyKeys, v2PutKeys } from "./keys.js";
 import { v2CreatePack, v2DeletePack, v2GetPack, v2InvitePack, v2Packs, v2PackInstalled, v2RemovePackMember, v2SubscribePack,
   v2UpdatePack } from "./packs.js";
 import { v2CreateParty, v2DeclineParty, v2InviteParty, v2JoinParty, v2KickParty, v2LeaveParty, v2MoveParty } from "./party.js";
 import { v2Live, v2Players, v2Push } from "./players.js";
 import { v2Status, v2Sync } from "./sync.js";
+import { v2TotpEnd, v2TotpReset, v2TotpSetup, v2TotpStatus, v2TotpVerify } from "./totp.js";
 
 const ID = "([0-9a-f]{32})";
 const path = pattern => new RegExp("^/v2" + pattern.replaceAll(":id", ID) + "$");
 
 // [Methode, Pfad (Gruppen = Parameter), Zugriff, Handler, Limit]
+// Zugriff: "public", "user", "admin-setup" (Rolle Admin, ohne Zwei-Faktor), "admin" und "owner" (mit Zwei-Faktor)
 const ROUTES = [
   ["GET", path("/?"), "public", () => json({ ok: true, service: "axoclient", api: 2 })],
   ["GET", path("/health"), "public", health],
@@ -39,6 +42,10 @@ const ROUTES = [
   ["POST", path("/sync"), "user", v2Sync],
   ["PUT", path("/status"), "user", v2Status],
   ["GET", path("/push"), "user", v2Push],
+
+  ["PUT", path("/keys"), "user", v2PutKeys],
+  ["GET", path("/keys/:id"), "user", v2GetKeys],
+  ["GET", path("/party/keys"), "user", v2PartyKeys],
 
   ["POST", path("/friends/requests"), "user", v2Request, "SEND"],
   ["DELETE", path("/friends/requests/:id"), "user", v2Decline],
@@ -89,6 +96,12 @@ const ROUTES = [
   ["DELETE", path("/capes/custom/([a-z0-9_-]{1,64})"), "user", v2DeleteCustom],
   ["GET", path("/submissions/:id\\.png"), "public", v2SubmissionImage],
 
+  ["GET", path("/admin/totp"), "admin-setup", v2TotpStatus],
+  ["POST", path("/admin/totp"), "admin-setup", v2TotpSetup],
+  ["POST", path("/admin/totp/verify"), "admin-setup", v2TotpVerify],
+  ["DELETE", path("/admin/totp/session"), "admin-setup", v2TotpEnd],
+  ["DELETE", path("/admin/totp/:id"), "owner", v2TotpReset],
+
   ["GET", path("/admin/submissions"), "admin", v2Submissions],
   ["POST", path("/admin/submissions/:id"), "admin", v2Review],
   ["POST", path("/admin/capes"), "admin", v2UploadOfficial],
@@ -132,16 +145,17 @@ export async function handleV2(request, env, execution) {
   checkLauncherVersion(request, env);
 
   const [, , access, handler, limit] = route;
-  const context = { env, execution, db: env.DB, request, url, body: {}, form: null, me: null, device: null };
+  const context = { env, execution, db: env.DB, request, url, body: {}, form: null, me: null, device: null, elevated: 0 };
 
   // Erst prüfen, wer fragt und wie oft, dann den Body lesen
   if (access === "public") {
     if (limit)
       await limitByAddress(env, request, limit);
   } else {
-    const { uuid, device } = await authenticateV2(context.db, request);
+    const { uuid, device, elevated } = await authenticateV2(context.db, request);
     context.me = uuid;
     context.device = device;
+    context.elevated = elevated;
     await limitByUser(env, uuid, "USER");
     if (limit)
       await limitByUser(env, uuid, limit);

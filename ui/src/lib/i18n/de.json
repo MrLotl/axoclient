@@ -268,8 +268,19 @@
     "not_leader": "Das darf nur der Anführer der Gruppe.",
     "too_many_packs": "Du kannst höchstens 10 Instanzen teilen.",
     "too_many_members": "Eine geteilte Instanz kann höchstens 50 Mitglieder haben.",
-    "clock_skew": "Die Uhr deines PCs geht falsch.",
-    "method_not_allowed": "Der Online-Service ist noch nicht auf dem neuesten Stand."
+    "clock_skew": "Die Uhr deines PCs geht falsch. Stelle die Uhrzeit automatisch ein (Windows-Einstellungen → Zeit und Sprache).",
+    "method_not_allowed": "Der Online-Service ist noch nicht auf dem neuesten Stand.",
+    "encryption_required": "Nachrichten gehen nur noch verschlüsselt. Bitte aktualisiere AxoClient.",
+    "invalid_key": "Der Chat-Schlüssel dieses Geräts ist ungültig.",
+    "invalid_certificate": "Das Spieler-Zertifikat konnte nicht bestätigt werden.",
+    "invalid_signature": "Die Unterschrift des Chat-Schlüssels stimmt nicht.",
+    "certificate_expired": "Das Spieler-Zertifikat ist abgelaufen. Bitte versuche es erneut.",
+    "totp_required": "Bitte gib deinen Zwei-Faktor-Code ein.",
+    "totp_setup_required": "Richte zuerst die Zwei-Faktor-Bestätigung ein.",
+    "totp_invalid": "Der Code stimmt nicht. Prüfe, ob die Uhr deines Handys stimmt.",
+    "totp_locked": "Zu viele falsche Codes. Versuche es in 15 Minuten erneut.",
+    "totp_exists": "Die Zwei-Faktor-Bestätigung ist schon eingerichtet.",
+    "totp_unavailable": "Zwei-Faktor ist auf dem Dienst noch nicht eingerichtet (Secret TOTP_KEY fehlt)."
   },
   "game": {
     "loaderUnsupported": "{loader} unterstützt Minecraft {version} nicht."
@@ -1620,7 +1631,7 @@
     "streamerModeHint": "Blendet Server-Adressen im Discord-Status und im Overlay aus",
     "privacy": {
       "service": "Online-Service",
-      "serviceText": "Der Online-Service kennt deinen Namen, deine Freunde, deinen Online-Status, gemeinsame Spielzeiten mit Freunden (90 Tage), Nachrichten (30 Tage), geteilte Instanzen und Pakete, die Freunde dir schicken. Deine Einstellungen, Welten und Skins bleiben auf deinem PC.",
+      "serviceText": "Der Online-Service kennt deinen Namen, deine Freunde, deinen Online-Status, gemeinsame Spielzeiten mit Freunden (90 Tage), Nachrichten (30 Tage, Ende-zu-Ende verschlüsselt: lesen können sie nur du und die Empfänger), geteilte Instanzen und Pakete, die Freunde dir schicken. Deine Einstellungen, Welten und Skins bleiben auf deinem PC.",
       "deleteTitle": "Online-Konto löschen",
       "deleteHint": "Freunde, Pakete und Capes werden beim Service gelöscht",
       "deleteText": "Alle deine Daten beim Online-Service werden endgültig gelöscht. Lokale Instanzen bleiben erhalten.",
@@ -1803,12 +1814,18 @@
     "empty": "Noch keine Nachrichten.",
     "older": "Ältere anzeigen",
     "placeholder": "Nachricht schreiben",
-    "retention": "Nachrichten werden nach 30 Tagen gelöscht.",
+    "retention": "Ende-zu-Ende verschlüsselt · nach 30 Tagen gelöscht",
     "left": "Noch {count} Zeichen",
     "open": "Chat öffnen",
     "write": "Schreiben",
     "with": "Nachricht an {name}",
-    "unread": "{count} ungelesene Nachrichten"
+    "unread": "{count} ungelesene Nachrichten",
+    "noKeys": "{name} muss AxoClient einmal in der neuen Version öffnen, bevor ihr verschlüsselt schreiben könnt.",
+    "unreadable": "Auf diesem Gerät nicht lesbar",
+    "unreadableHint": "Diese Nachricht wurde verschlüsselt, bevor dieses Gerät angemeldet war, oder für ein anderes Gerät.",
+    "unverified": "Absender nicht bestätigt",
+    "plain": "Unverschlüsselt (ältere Nachricht)",
+    "plainHint": "Geschrieben vor der Ende-zu-Ende-Verschlüsselung. Wird nach 30 Tagen gelöscht."
   },
   "party": {
     "title": "Gruppe",
@@ -1875,7 +1892,7 @@
       "other": "Etwas anderes"
     },
     "text": "Was ist passiert? (optional)",
-    "chatHint": "Die letzten 20 Nachrichten zwischen euch werden mitgeschickt.",
+    "chatHint": "Die letzten 20 Nachrichten zwischen euch werden mitgeschickt, entschlüsselt von deinem Gerät. Der Dienst prüft die Unterschriften, fälschen lassen sie sich nicht.",
     "send": "Melden",
     "sent": "Danke, die Meldung ist angekommen"
   },
@@ -1920,7 +1937,28 @@
       "cape_approve": "gibt Cape frei von",
       "cape_reject": "lehnt Cape ab von",
       "cape_upload": "lädt offizielles Cape hoch",
-      "cape_delete": "löscht Cape"
+      "cape_delete": "löscht Cape",
+      "totp_setup": "richtet Zwei-Faktor ein:",
+      "totp_reset": "setzt Zwei-Faktor zurück von"
+    },
+    "totp": {
+      "title": "Zwei-Faktor-Bestätigung",
+      "text": "Gib den sechsstelligen Code aus deiner Authenticator-App ein. Danach sind Admin-Aktionen auf diesem Gerät 15 Minuten lang frei.",
+      "setupTitle": "Zwei-Faktor einrichten",
+      "setupText": "Admin-Aktionen brauchen einen zweiten Faktor. So reicht ein gestohlenes Anmelde-Token allein nicht für Admin-Rechte. Du brauchst eine Authenticator-App, z. B. Aegis, Google Authenticator oder 1Password.",
+      "setupStart": "Einrichten",
+      "setupStep": "Lege in deiner Authenticator-App ein neues Konto an und gib diesen Schlüssel ein (Typ: zeitbasiert). Bestätige danach mit dem ersten Code.",
+      "setupDetails": "Der Schlüssel wird nur jetzt angezeigt. Bewahre ihn nicht als Bildschirmfoto oder Datei auf.",
+      "copy": "Schlüssel kopieren",
+      "copied": "Schlüssel kopiert",
+      "code": "Zwei-Faktor-Code",
+      "confirm": "Bestätigen",
+      "locked": "Zu viele falsche Codes. Wieder möglich ab {when} Uhr.",
+      "unlocked": "Admin-Aktionen freigeschaltet, noch {minutes} Min.",
+      "lock": "Sperren",
+      "reset": "2FA zurücksetzen",
+      "resetHint": "Der Admin muss die Zwei-Faktor-Bestätigung neu einrichten, z. B. nach Verlust des Handys.",
+      "resetDone": "Zwei-Faktor von {name} zurückgesetzt"
     }
   }
 }

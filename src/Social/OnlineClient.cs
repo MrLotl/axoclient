@@ -7,6 +7,7 @@ using System.Text.Json;
 using AxoClient.Accounts.Contract;
 using AxoClient.Common;
 using AxoClient.DataModel.Accounts;
+using AxoClient.DataModel.Social;
 using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
@@ -192,19 +193,11 @@ namespace AxoClient.Social
                     return existing;
                 }
 
+                var certificate = await Certificate(cancellationToken);
                 var session = await _accounts.GetSession(cancellationToken);
-                using var certResponse = await _api.Send(() => new HttpRequestMessage(HttpMethod.Post, CertificatesUrl)
-                {
-                    Content = new ByteArrayContent([]) { Headers = { ContentType = new MediaTypeHeaderValue("application/json") } }
-                }, cancellationToken, request => request.Headers.Authorization = _api.Bearer(session.AccessToken));
-                await _api.EnsureSuccess(certResponse, cancellationToken);
-                using var cert = JsonDocument.Parse(await certResponse.Content.ReadAsStringAsync(cancellationToken));
-                var root = cert.RootElement;
-                var keyPair = root.GetProperty("keyPair");
-
                 using var rsa = RSA.Create();
-                importPrivateKey(rsa, keyPair.GetProperty("privateKey").GetString()!);
-                var uuid = session.CompactUuid;
+                rsa.ImportPkcs8PrivateKey(certificate.PrivateKey, out _);
+                var uuid = certificate.Uuid;
                 var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 var signature = rsa.SignData(Encoding.UTF8.GetBytes($"axoclient:register:{uuid}:{timestamp}"),
                     HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -215,10 +208,9 @@ namespace AxoClient.Social
                     {
                         uuid,
                         name = session.Name,
-                        publicKey = pemBody(keyPair.GetProperty("publicKey").GetString()!),
-                        publicKeySignature = root.GetProperty("publicKeySignatureV2").GetString(),
-                        expiresAt = DateTimeOffset.Parse(root.GetProperty("expiresAt").GetString()!, CultureInfo.InvariantCulture)
-                            .ToUnixTimeMilliseconds(),
+                        publicKey = certificate.PublicKey,
+                        publicKeySignature = certificate.PublicKeySignature,
+                        expiresAt = certificate.ExpiresAt,
                         timestamp,
                         signature = Convert.ToBase64String(signature),
                         device = _textHelper.Clean(Environment.MachineName, 40)
@@ -243,6 +235,31 @@ namespace AxoClient.Social
             {
                 _registerLock.Release();
             }
+        }
+
+        /// <summary>
+        /// Frisches Spieler-Zertifikat von Mojang (gilt etwa zwei Tage). Mit seinem privaten Schlüssel weist sich der Launcher
+        /// beim Dienst aus und unterschreibt die Chat-Schlüssel dieses Geräts.
+        /// </summary>
+        public async Task<PlayerCertificate> Certificate(CancellationToken cancellationToken)
+        {
+            var session = await _accounts.GetSession(cancellationToken);
+            using var certResponse = await _api.Send(() => new HttpRequestMessage(HttpMethod.Post, CertificatesUrl)
+            {
+                Content = new ByteArrayContent([]) { Headers = { ContentType = new MediaTypeHeaderValue("application/json") } }
+            }, cancellationToken, request => request.Headers.Authorization = _api.Bearer(session.AccessToken));
+            await _api.EnsureSuccess(certResponse, cancellationToken);
+            using var cert = JsonDocument.Parse(await certResponse.Content.ReadAsStringAsync(cancellationToken));
+            var root = cert.RootElement;
+            var keyPair = root.GetProperty("keyPair");
+            using var rsa = RSA.Create();
+            importPrivateKey(rsa, keyPair.GetProperty("privateKey").GetString()!);
+            return new PlayerCertificate(
+                session.CompactUuid,
+                pemBody(keyPair.GetProperty("publicKey").GetString()!),
+                root.GetProperty("publicKeySignatureV2").GetString()!,
+                DateTimeOffset.Parse(root.GetProperty("expiresAt").GetString()!, CultureInfo.InvariantCulture).ToUnixTimeMilliseconds(),
+                rsa.ExportPkcs8PrivateKey());
         }
 
         /// <summary>Geräte-Token des aktiven Kontos (meldet bei Bedarf neu an), z. B. für den Echtzeit-Kanal.</summary>

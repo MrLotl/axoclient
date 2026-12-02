@@ -6,7 +6,7 @@ export const MINUTE = 60 * 1000;
 
 export const ACTIVE_DAYS = 30;               // wer so lange nicht spielt, verliert das Symbol
 export const TOKEN_DAYS = 60;                // so lange gilt ein Anmelde-Token
-export const MAX_CLOCK_SKEW = 5 * MINUTE;    // so weit darf die Uhr des Spielers abweichen
+export const MAX_CLOCK_SKEW = MINUTE;        // so weit darf die Uhr des Spielers abweichen (je Richtung)
 export const ONLINE_MILLIS = 150 * 1000;     // der Launcher meldet sich mindestens jede Minute
 export const SEEN_WRITE_MILLIS = MINUTE;     // "zuletzt gesehen" höchstens so oft schreiben
 export const MAX_UUIDS = 90;                 // D1 erlaubt höchstens 100 Parameter pro Abfrage
@@ -65,7 +65,7 @@ export const MAX_LEGACY_BYTES = 2_400_000;    // alter Umhang-Upload (Base64)
 export const MAX_FORM_BYTES = 1_800_000;
 export const MAX_PLAYERS_BYTES = 16_000;
 
-export const MAX_MESSAGE_CHARS = 500;
+export const MAX_MESSAGE_CHARS = 500;          // prüft der Launcher; der Dienst sieht nur die verschlüsselte Länge
 export const MESSAGE_DAYS = 30;
 export const MESSAGE_PAGE = 50;
 export const MAX_MESSAGES_PER_MINUTE = 30;
@@ -80,3 +80,21 @@ export const MAX_PACK_CHARS = 250_000;
 export const MAX_REPORTS_PER_DAY = 10;
 export const ADMIN_LOG_DAYS = 365;
 export const MAX_PUSH_FANOUT = 40;            // Free-Plan: höchstens 50 Unteranfragen je Aufruf
+
+// ---------- Ende-zu-Ende-Verschlüsselung (Chat) ----------
+
+export const KEY_ID = /^[0-9a-f]{32}$/;          // Kennung eines Geräteschlüssels: SHA-256 des öffentlichen Schlüssels, gekürzt
+export const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+export const MAX_KEY_CHARS = 2048;              // öffentliche Schlüssel und Signaturen (Base64)
+export const MAX_KEY_DEVICES = 8;               // so viele Geräte je Spieler bekommen eine Nachricht
+export const MAX_ENVELOPE_CHARS = 32_000;       // verschlüsselte Nachricht samt Schlüssel für alle Geräte der Gruppe
+export const MAX_ENVELOPE_KEYS = MAX_PARTY * MAX_KEY_DEVICES;
+export const EVIDENCE_SKEW = 10 * MINUTE;       // Zeitstempel in der Signatur gegenüber dem Eingang beim Dienst
+
+// ---------- Zwei-Faktor für Admins (TOTP, RFC 6238) ----------
+
+export const TOTP_PERIOD = 30;                  // Sekunden je Code
+export const TOTP_WINDOW = 1;                   // ein Code davor und danach gilt noch (Uhrabweichung)
+export const TOTP_ELEVATED = 15 * MINUTE;       // so lange gilt die Bestätigung für dieses Gerät
+export const TOTP_MAX_FAILURES = 5;             // danach ist die Eingabe gesperrt
+export const TOTP_LOCK = 15 * MINUTE;

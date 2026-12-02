@@ -16,7 +16,7 @@ namespace AxoClient.Social.Contract
 
         event Action<PresenceUpdate>? PresenceChanged;
 
-        event Action<ChatEvent>? ChatReceived;
+        event Action<EncryptedChatEvent>? ChatReceived;
 
         void Start();
 
