@@ -45,6 +45,10 @@
   }
   let menu = $state<'new' | 'folder' | null>(null);
 
+  // Geteilte Instanzen: welche Instanz gehört zu welcher (als Host oder Abonnent)
+  const sharedOf = $derived(new Map(app.packs.filter((p) => p.instanceId).map((p) => [p.instanceId!, p])));
+  const packInvites = $derived(app.packs.filter((p) => p.pack.role === 'invited').length);
+
   // ---- Ordner ----
   const folders = $derived(app.ui?.folders ?? []);
   const folderOf = $derived(new Map(folders.flatMap((f) => f.instances.map((id) => [id, f.id] as const))));
@@ -255,6 +259,15 @@
 
 {#snippet tileBody(i: InstanceSummary)}
   <span class="badge" class:live={app.running.includes(i.id)}>{badge(i)}</span>
+  {#if sharedOf.get(i.id)}
+    {@const shared = sharedOf.get(i.id)!}
+    <button
+      class="shared-badge"
+      title={shared.pack.role === 'owner' ? t('instances.sharedByYou', { count: shared.pack.members.length }) : t('instances.sharedFrom', { name: shared.pack.owner.name })}
+      onclick={(e) => { e.stopPropagation(); app.dialog = { kind: 'packs' }; }}>
+      <Icon name="send" size={11} />{shared.pack.role === 'owner' ? t('instances.sharedShort', { count: shared.pack.members.length }) : shared.pack.owner.name}
+    </button>
+  {/if}
   <span class="info">
     {#if i.hasIcon}<img class="ico" src={i.iconUrl} alt="" draggable="false" />{/if}
     <span class="txt">
@@ -353,6 +366,7 @@
       <div class="pw">
         <button class="btn btn-grad" aria-haspopup="menu" aria-expanded={menu === 'new'} onclick={() => (menu = menu === 'new' ? null : 'new')}>
           <Icon name="plus" stroke={2} />{t('instances.new')}<Icon name="chevronDown" size={14} />
+          {#if packInvites > 0}<span class="dot-mark" aria-label={t('instances.packInvites', { count: packInvites })}></span>{/if}
         </button>
         {#if menu === 'new'}
           <div class="menu popup items" role="menu" in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
@@ -360,6 +374,9 @@
             <button role="menuitem" onclick={() => { menu = null; importFile(); }}><Icon name="import" size={15} />{t('instances.import')}</button>
             <button role="menuitem" onclick={() => { menu = null; app.navigate({ page: 'modpacks' }); }}><Icon name="download" size={15} />{t('instances.browseModpacks')}</button>
             <button role="menuitem" onclick={() => (menu = 'folder')}><Icon name="folder" size={15} />{t('instances.folders.new')}</button>
+            <button role="menuitem" onclick={() => { menu = null; app.dialog = { kind: 'packs' }; }}>
+              <Icon name="send" size={15} />{t('packs.title')}{#if packInvites > 0}<span class="invites">{packInvites}</span>{/if}
+            </button>
           </div>
         {:else if menu === 'folder'}
           <form class="menu popup folder-form" onsubmit={(e) => { e.preventDefault(); createFolder(); }} in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
@@ -461,7 +478,10 @@
               <span class="thumb" style="background-image: {art(i)}">
                 {#if i.hasIcon}<img src={i.iconUrl} alt="" draggable="false" />{/if}
               </span>
-              <span class="nm"><b class="truncate">{i.name}</b><small class="truncate">{badge(i)}</small></span>
+              <span class="nm">
+                <b class="truncate">{i.name}{#if sharedOf.get(i.id)}<span class="shared-mark" title={sharedOf.get(i.id)!.pack.role === 'owner' ? t('instances.sharedByYou', { count: sharedOf.get(i.id)!.pack.members.length }) : t('instances.sharedFrom', { name: sharedOf.get(i.id)!.pack.owner.name })}><Icon name="send" size={11} /></span>{/if}</b>
+                <small class="truncate">{badge(i)}</small>
+              </span>
               <span class="c m">{i.minecraftVersion}</span>
               <span class="c">{loaderName(i.loader)}</span>
               <span class="c m">{i.modCount || '–'}</span>
@@ -526,6 +546,57 @@
   .pw {
     position: relative;
     flex-shrink: 0;
+  }
+  .shared-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    height: 22px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: color-mix(in srgb, var(--accent-from) 70%, rgba(10, 11, 13, 0.6));
+    backdrop-filter: blur(6px);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .shared-mark {
+    margin-left: 6px;
+    color: var(--accent-text);
+    vertical-align: -1px;
+  }
+  .invites {
+    margin-left: auto;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--accent-from);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dot-mark {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--accent-from);
+    box-shadow: 0 0 0 2px var(--panel);
+  }
+  .pw > .btn {
+    position: relative;
   }
   .folder-form {
     position: absolute;

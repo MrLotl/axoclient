@@ -741,7 +741,11 @@
       "newWith": "Neuer Ordner … (Enter)",
       "empty": "Dieser Ordner ist leer. Ziehe Instanzen hinein oder nutze den Rechtsklick."
     },
-    "showRecent": "Zuletzt gespielte oben zeigen"
+    "showRecent": "Zuletzt gespielte oben zeigen",
+    "sharedShort": "Geteilt · {count}",
+    "sharedByYou": "Du teilst diese Instanz mit {count} Freunden",
+    "sharedFrom": "Geteilt von {name}; neue Fassungen kommen automatisch",
+    "packInvites": "Einladungen zu geteilten Instanzen: {count}"
   },
   "import": {
     "unknownFormat": "Unbekanntes Format. Unterstützt werden .mrpack, AxoClient-Backups und ZIP-Exporte anderer Launcher.",
@@ -1916,7 +1920,10 @@
     "moveLabel": "Gemeinsam auf einen Server",
     "move": "Alle holen",
     "moveHint": "Alle bekommen eine Benachrichtigung mit „Beitreten“. Du wirst gleich selbst verbunden.",
-    "moved": "Die Gruppe ist benachrichtigt"
+    "moved": "Die Gruppe ist benachrichtigt",
+    "noInstance": "Spiele zuerst eine Instanz; dann kannst du die Gruppe auf einen ihrer Server holen.",
+    "noServers": "„{name}“ hat noch keine Server in der Serverliste.",
+    "moveFrom": "Server aus der Serverliste von „{name}“. Alle bekommen eine Einladung."
   },
   "packs": {
     "title": "Geteilte Instanzen",

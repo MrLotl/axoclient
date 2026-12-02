@@ -33,10 +33,6 @@
         <button class="icon-btn" aria-label={t('party.title')} title={app.party ? t('party.title') : t('party.create')} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'party' })}>
           <Icon name="party" />
         </button>
-        <button class="icon-btn packs" aria-label={t('packs.title')} title={t('packs.title')} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'packs' })}>
-          <Icon name="instances" />
-          {#if app.packs.some((p) => p.pack.role === 'invited')}<span class="mark"></span>{/if}
-        </button>
       {/if}
       <button class="icon-btn" aria-label={t('friends.add')} title={t('friends.add')} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'addFriend' })}>
         <Icon name="addUser" />
@@ -165,18 +161,8 @@
     display: flex;
     gap: 6px;
   }
-  .packs,
   .chat {
     position: relative;
-  }
-  .mark {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 7px;
-    height: 7px;
-    border-radius: 4px;
-    background: var(--badge);
   }
   .unread {
     position: absolute;

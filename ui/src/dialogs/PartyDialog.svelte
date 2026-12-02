@@ -3,17 +3,33 @@
   import Icon from '../lib/components/Icon.svelte';
   import Head from '../lib/components/Head.svelte';
   import FriendPicker from '../lib/components/FriendPicker.svelte';
+  import Select from '../lib/components/Select.svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
-  import type { Party } from '../lib/types';
+  import type { Party, ServerEntry } from '../lib/types';
 
   let { onclose }: { onclose: () => void } = $props();
 
   let selected = $state<string[]>([]);
   // Ohne Gruppe geht es gleich ums Einladen
   let inviting = $state(app.party === null);
-  let address = $state(app.party?.address ?? '');
+  // Aktuelle Instanz: die laufende, sonst die zuletzt gespielte; ihre Serverliste bietet die Ziele an
+  const instanceId = $derived(app.running[0] ?? app.ui?.lastInstance ?? null);
+  const instance = $derived(app.instances.find((i) => i.id === instanceId) ?? null);
+  let servers = $state<ServerEntry[]>([]);
+  let address = $state<string | null>(null);
+
+  $effect(() => {
+    const id = instanceId;
+    if (!id) return;
+    call<ServerEntry[]>('serverlist.list', { id })
+      .then((list) => {
+        servers = list;
+        address = list.find((s) => s.address === app.party?.address)?.address ?? list[0]?.address ?? null;
+      })
+      .catch(() => (servers = []));
+  });
   let busy = $state(false);
 
   const party = $derived(app.party);
@@ -44,11 +60,11 @@
 
   function move() {
     run(
-      () => call('party.move', { address: address.trim(), minecraft: null }),
+      () => call('party.move', { address, minecraft: instance?.minecraftVersion ?? null }),
       () => {
         app.toast(t('party.moved'), 'success');
         onclose();
-        app.joinAddress(address.trim());
+        if (address) app.joinAddress(address);
       }
     );
   }
@@ -82,14 +98,24 @@
       {/each}
     </div>
     {#if leading}
-      <label class="label">
+      <div class="label">
         <span>{t('party.moveLabel')}</span>
-        <span class="row">
-          <span class="field grow"><input bind:value={address} placeholder={t('servers.addressPlaceholder')} spellcheck="false" /></span>
-          <button class="btn btn-second" disabled={busy || !address.trim()} onclick={move}><Icon name="play" size={13} />{t('party.move')}</button>
-        </span>
-      </label>
-      <p class="hint">{t('party.moveHint')}</p>
+        {#if servers.length > 0}
+          <span class="row">
+            <span class="grow">
+              <Select
+                value={address}
+                label={t('party.moveLabel')}
+                options={servers.map((s) => ({ value: s.address, label: s.name, hint: s.address }))}
+                onchange={(v) => (address = v)} />
+            </span>
+            <button class="btn btn-second" disabled={busy || !address} onclick={move}><Icon name="play" size={13} />{t('party.move')}</button>
+          </span>
+        {/if}
+      </div>
+      <p class="hint">
+        {#if !instance}{t('party.noInstance')}{:else if servers.length === 0}{t('party.noServers', { name: instance.name })}{:else}{t('party.moveFrom', { name: instance.name })}{/if}
+      </p>
     {/if}
   {/if}
   {#if inviting}
