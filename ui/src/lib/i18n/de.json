@@ -1701,7 +1701,7 @@
     "discordShowAlways": "Ab Launcher",
     "discordShowPlaying": "Nur im Spiel",
     "relay": "Freunde in Einzelspieler-Welten nachjoinen lassen",
-    "relayHint": "Installiert e4mc in Fabric-Instanzen. Öffnest du eine Welt „für LAN“, bekommt sie eine öffentliche Adresse und Freunde können über „Nachjoinen“ beitreten.",
+    "relayHint": "Installiert e4mc in Instanzen mit Fabric, Quilt, NeoForge oder Forge. Öffnest du eine Welt „für LAN“, bekommt sie eine öffentliche Adresse und Freunde können über „Nachjoinen“ beitreten.",
     "tablist": "AxoClient-Symbol in der Tabliste",
     "tablistHint": "Andere AxoClient-Spieler sehen das Symbol neben deinem Namen",
     "updates": {
