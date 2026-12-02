@@ -421,7 +421,8 @@
         "fractureiser": "Enthält Adressen der Schadsoftware Fractureiser (in {where}).",
         "executable": "Bringt ein Windows-Programm mit ({where}). Bei Mods ist das selten nötig."
       }
-    }
+    },
+    "keyConflicts": "In dieser Instanz liegen {count} Tasten doppelt. Lösen kannst du das in der Übersicht der Instanz."
   },
   "crash": {
     "title": "Minecraft ist abgestürzt",
@@ -2048,5 +2049,62 @@
     "unknown": "Nicht auf Modrinth bzw. CurseForge zu finden und wird übersprungen: {count}",
     "unknownHint": "Nicht auf Modrinth bzw. CurseForge gefunden",
     "trust": "Alles wird von Modrinth bzw. CurseForge geladen, nie Dateien von {name}. Nimm trotzdem nur an, wenn du {name} vertraust: Mods laufen mit vollen Rechten auf deinem PC."
+  },
+  "keys": {
+    "title": "Tastenkonflikte",
+    "subtitle": "{name}: Je Taste entscheiden, welche Aktion sie behält",
+    "loading": "Lade Tastenbelegung …",
+    "none": "Keine Konflikte. Jede Taste hat nur eine Aufgabe.",
+    "usedBy": "{count} Aktionen auf dieser Taste",
+    "keeps": "behält {key}",
+    "press": "Taste drücken …",
+    "unbound": "Ohne Taste",
+    "clear": "Keine Taste",
+    "apply": "Übernehmen",
+    "solved": "Alle Tastenkonflikte gelöst",
+    "newConflicts": "Eine neue Taste war schon belegt: noch {count} Konflikte",
+    "hint": "Klicke auf „Ohne Taste“ und drücke eine Taste oder Maustaste, um neu zu belegen. Änderungen gelten ab dem nächsten Start; das Spiel muss dafür geschlossen sein.",
+    "banner": "Tastenkonflikte: {count}",
+    "resolve": "Lösen",
+    "actions": {
+      "key.attack": "Angreifen/Abbauen",
+      "key.use": "Benutzen/Platzieren",
+      "key.forward": "Vorwärts",
+      "key.back": "Rückwärts",
+      "key.left": "Links",
+      "key.right": "Rechts",
+      "key.jump": "Springen",
+      "key.sneak": "Schleichen",
+      "key.sprint": "Sprinten",
+      "key.inventory": "Inventar",
+      "key.drop": "Gegenstand fallen lassen",
+      "key.chat": "Chat öffnen",
+      "key.command": "Befehl eingeben",
+      "key.playerlist": "Spielerliste",
+      "key.pickItem": "Block auswählen",
+      "key.swapOffhand": "In Zweithand wechseln",
+      "key.screenshot": "Screenshot",
+      "key.togglePerspective": "Perspektive wechseln",
+      "key.smoothCamera": "Filmische Kamera",
+      "key.fullscreen": "Vollbild",
+      "key.spectatorOutlines": "Spieler hervorheben",
+      "key.advancements": "Fortschritte",
+      "key.socialInteractions": "Soziale Interaktionen",
+      "key.saveToolbarActivator": "Schnellzugriff speichern",
+      "key.loadToolbarActivator": "Schnellzugriff laden",
+      "key.quickActions": "Schnellaktionen",
+      "key.hotbar.1": "Schnellzugriff 1",
+      "key.hotbar.2": "Schnellzugriff 2",
+      "key.hotbar.3": "Schnellzugriff 3",
+      "key.hotbar.4": "Schnellzugriff 4",
+      "key.hotbar.5": "Schnellzugriff 5",
+      "key.hotbar.6": "Schnellzugriff 6",
+      "key.hotbar.7": "Schnellzugriff 7",
+      "key.hotbar.8": "Schnellzugriff 8",
+      "key.hotbar.9": "Schnellzugriff 9",
+      "key.axoclient.menu": "AxoClient-Menü",
+      "key.axoclient.emotes": "Emote-Rad",
+      "key.axoclient.overlay": "Einblendungen bearbeiten"
+    }
   }
 }

@@ -147,6 +147,7 @@ namespace AxoClient.App
             services.AddSingleton<IWorldManager, WorldManager>();
             services.AddSingleton<IScreenshotManager, ScreenshotManager>();
             services.AddSingleton<ISyncMerge, SyncMerge>();
+            services.AddSingleton<IKeybindConflicts, KeybindConflicts>();
             services.AddSingleton<ISettingsSync, SettingsSync>();
             services.AddSingleton<IServerListManager, ServerListManager>();
             services.AddSingleton<IInstanceBackup, InstanceBackup>();
@@ -185,6 +186,7 @@ namespace AxoClient.App
             services.AddSingleton<ILaunchCheck, UnknownFilesCheck>();
             services.AddSingleton<ILaunchCheck, DuplicateModCheck>();
             services.AddSingleton<ILaunchCheck, MalwareCheck>();
+            services.AddSingleton<ILaunchCheck, KeyConflictsCheck>();
             services.AddSingleton<ILaunchCheck, AxoModCheck>();
             services.AddSingleton<ILaunchCheck, JoinRelayCheck>();
             services.AddSingleton<ILaunchCheck, CompatibilityCheck>();

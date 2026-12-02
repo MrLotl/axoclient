@@ -36,6 +36,7 @@ namespace AxoClient.App.Bridge
         private readonly IInstanceBackup _backups;
         private readonly IDatapackManager _datapacks;
         private readonly IScreenshotManager _screenshots;
+        private readonly IKeybindConflicts _keybinds;
         private readonly FileRefs _files;
         private readonly IDirectoryHelper _directoryHelper;
         private readonly IServerPing _serverPing;
@@ -61,6 +62,7 @@ namespace AxoClient.App.Bridge
             IInstanceBackup backups,
             IDatapackManager datapacks,
             IScreenshotManager screenshots,
+            IKeybindConflicts keybinds,
             FileRefs files,
             IDirectoryHelper directoryHelper,
             IServerPing serverPing,
@@ -88,6 +90,7 @@ namespace AxoClient.App.Bridge
             _backups = backups;
             _datapacks = datapacks;
             _screenshots = screenshots;
+            _keybinds = keybinds;
             _files = files;
             _directoryHelper = directoryHelper;
             _serverPing = serverPing;
@@ -384,6 +387,19 @@ namespace AxoClient.App.Bridge
             });
             router.On<AddressData>("server.ping", async (request, cancellationToken) =>
                 _serverPing.IsValidAddress(request.Address) ? await _serverPing.Ping(request.Address, cancellationToken: cancellationToken) : throw new AxoException("servers.addressInvalid"));
+
+            // ---- Tastenkonflikte ----
+            router.On<IdData>("keys.conflicts", (request, _) => Task.FromResult<object?>(_keybinds.Find(request.Id)));
+            router.On<KeyResolveData>("keys.resolve", async (request, cancellationToken) =>
+            {
+                if (_games.IsRunning(request.Id))
+                {
+                    throw new AxoException("instances.running");
+                }
+
+                await _keybinds.Resolve(request.Id, request.Changes, cancellationToken);
+                return _keybinds.Find(request.Id);
+            });
 
             // ---- Screenshots ----
             router.On<IdData>("screenshots.list", (request, _) => Task.FromResult<object?>(_screenshots.List(request.Id)));

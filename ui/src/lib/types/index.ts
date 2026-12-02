@@ -49,6 +49,12 @@ export interface LauncherSettings {
   setupDone: boolean;
 }
 
+/** Mehrere Aktionen auf derselben Taste (Schlüssel wie in options.txt) */
+export interface KeyConflict {
+  key: string;
+  bindings: { option: string; action: string; owner: string }[];
+}
+
 /** Ordner der Instanzliste */
 export interface InstanceFolder {
   id: string;

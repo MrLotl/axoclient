@@ -5,9 +5,11 @@
   import Icon from '../../lib/components/Icon.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
   import { ago, bytes, duration } from '../../lib/util/format';
+  import { keyLabel } from '../../lib/util/keys';
+  import { app } from '../../lib/stores/app.svelte';
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
-  import type { ActivityLog, InstanceDetails } from '../../lib/types';
+  import type { ActivityLog, InstanceDetails, KeyConflict } from '../../lib/types';
 
   let { details }: { details: InstanceDetails } = $props();
 
@@ -16,6 +18,15 @@
   let mode = $state<'month' | 'year'>('year');
   let monthOffset = $state(0);
   let hover = $state<string | null>(null);
+  let keyConflicts = $state<KeyConflict[]>([]);
+
+  async function loadKeyConflicts() {
+    try {
+      keyConflicts = await call<KeyConflict[]>('keys.conflicts', { id: details.instance.id });
+    } catch {
+      keyConflicts = [];
+    }
+  }
 
   onMount(async () => {
     const id = details.instance.id;
@@ -29,6 +40,7 @@
     } catch {
       size = null;
     }
+    loadKeyConflicts();
     try {
       places = await call<Place[]>('instances.places', { id });
     } catch {
@@ -173,6 +185,16 @@
 </script>
 
 <div class="overview">
+  {#if keyConflicts.length > 0}
+    <div class="key-banner">
+      <Icon name="warning" size={15} />
+      <span class="grow">
+        {t('keys.banner', { count: keyConflicts.length })}
+        <span class="examples">{keyConflicts.slice(0, 3).map((c) => keyLabel(c.key)).join(' · ')}</span>
+      </span>
+      <button class="btn btn-second sm" onclick={() => (app.dialog = { kind: 'keyConflicts', data: { instanceId: details.instance.id, name: details.instance.name, onresolved: loadKeyConflicts } })}>{t('keys.resolve')}</button>
+    </div>
+  {/if}
   <div class="stats">
     <article class="stat">
       <div class="stat-head"><span class="stat-icon"><Icon name="clock" /></span>{t('instance.overview.total')}</div>
@@ -325,6 +347,26 @@
 </div>
 
 <style>
+  .key-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px 10px 14px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--yellow) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--yellow) 30%, transparent);
+    color: var(--yellow);
+    font-size: 13px;
+  }
+  .key-banner .grow {
+    color: var(--text);
+  }
+  .key-banner .examples {
+    margin-left: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
   .overview {
     flex-grow: 1;
     min-height: 0;

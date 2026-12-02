@@ -1,3 +1,4 @@
+using AxoClient.DataModel.Instances;
 using AxoClient.DataModel.Game;
 
 namespace AxoClient.App.Bridge.Requests
@@ -46,4 +47,6 @@ namespace AxoClient.App.Bridge.Requests
     public sealed record AddressData(string Address);
 
     public sealed record RenameData(string Id, string File, string Name);
+
+    public sealed record KeyResolveData(string Id, List<KeyChange> Changes);
 }

@@ -16,6 +16,7 @@
   import PartyDialog from './PartyDialog.svelte';
   import PacksDialog from './PacksDialog.svelte';
   import ReportDialog from './ReportDialog.svelte';
+  import KeyConflictsDialog from './KeyConflictsDialog.svelte';
 
   const close = () => (app.dialog = null);
 </script>
@@ -32,6 +33,8 @@
   <PartyDialog onclose={close} />
 {:else if app.dialog?.kind === 'packs'}
   <PacksDialog onclose={close} />
+{:else if app.dialog?.kind === 'keyConflicts'}
+  <KeyConflictsDialog instanceId={app.dialog.data.instanceId} name={app.dialog.data.name} onclose={() => { app.dialog?.data?.onresolved?.(); close(); }} />
 {:else if app.dialog?.kind === 'report'}
   <ReportDialog {...app.dialog.data} onclose={close} />
 {:else if app.dialog?.kind === 'update'}
