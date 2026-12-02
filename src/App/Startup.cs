@@ -223,6 +223,7 @@ namespace AxoClient.App
             services.AddSingleton<ChatKeys>();
             services.AddSingleton<IChatKeys>(provider => provider.GetRequiredService<ChatKeys>());
             services.AddSingleton<ISealedContent, SealedContent>();
+            services.AddSingleton<IRecipePreviews, RecipePreviews>();
             services.AddSingleton<IChatManager, ChatManager>();
             services.AddSingleton<IPartyManager, PartyManager>();
             services.AddSingleton<ISharedInstanceManager, SharedInstanceManager>();

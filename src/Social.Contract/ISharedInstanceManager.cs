@@ -25,6 +25,9 @@ namespace AxoClient.Social.Contract
         /// <summary>Als Host nicht mehr teilen.</summary>
         Task Unshare(string packId, CancellationToken cancellationToken);
 
+        /// <summary>Aktuelle Fassung entschlüsselt (nur was der Host nachweislich unterschrieben hat), z. B. für die Vorschau.</summary>
+        Task<SharedPackContent> Content(string packId, CancellationToken cancellationToken);
+
         /// <summary>Abonnieren: legt die Instanz an. Gibt ihre ID zurück.</summary>
         Task<string> Subscribe(string packId, CancellationToken cancellationToken);
 

@@ -371,6 +371,22 @@ export interface Friend {
   join: string | null;
 }
 
+/** Vorschau auf ein Paket bzw. eine geteilte Instanz */
+export interface RecipePreview {
+  kind: 'instance' | 'mod' | 'server' | 'pack';
+  title: string;
+  sender: { uuid: string; name: string };
+  security: ChatSecurity;
+  minecraft: string | null;
+  loader: string | null;
+  loaderVersion: string | null;
+  content: { type: string; source: string; projectId: string; versionId: string; name: string; iconUrl: string | null; webUrl: string | null; pack: boolean; known: boolean }[];
+  servers: { name: string; address: string }[];
+  includesOptions: boolean;
+  modLock: string | null;
+  note: string | null;
+}
+
 export interface InboxItem {
   id: string;
   sender: { uuid: string; name: string };

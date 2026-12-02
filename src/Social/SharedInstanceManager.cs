@@ -321,6 +321,8 @@ namespace AxoClient.Social
             }
         }
 
+        public Task<SharedPackContent> Content(string packId, CancellationToken cancellationToken) => fetch(packId, cancellationToken);
+
         /// <summary>Bindet das Rezept an den Host: der Dienst kann keine fremde Fassung unterschieben.</summary>
         private string channelOf(string owner) => "pack:" + owner;
 

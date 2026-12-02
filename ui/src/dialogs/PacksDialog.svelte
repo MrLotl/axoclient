@@ -3,6 +3,7 @@
   import Icon from '../lib/components/Icon.svelte';
   import ImageBox from '../lib/components/ImageBox.svelte';
   import PackCard from '../lib/components/PackCard.svelte';
+  import RecipePreview from '../lib/components/RecipePreview.svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
@@ -17,7 +18,16 @@
   const subscribed = $derived(app.packs.filter((p) => p.pack.role === 'subscribed'));
   const own = $derived(app.packs.filter((p) => p.pack.role === 'owner'));
 
+  // Erst die Vorschau zeigen, der zweite Klick abonniert
+  let previewing = $state<string | null>(null);
+  let previewReady = $state(false);
+
   async function subscribe(view: SharedPackView) {
+    if (previewing !== view.pack.id) {
+      previewing = view.pack.id;
+      previewReady = false;
+      return;
+    }
     busy = view.pack.id;
     try {
       const instanceId = await call<string>('packs.subscribe', { id: view.pack.id });
@@ -53,10 +63,14 @@
           <span class="meta">{t('packs.invitedBy', { name: view.pack.owner.name })}</span>
         </span>
         <button class="btn btn-flat sm" disabled={busy !== null} onclick={() => decline(view)}>{t('inbox.decline')}</button>
-        <button class="btn btn-second sm" disabled={busy !== null} onclick={() => subscribe(view)}>
-          {#if busy === view.pack.id}<span class="spinner"></span>{:else}<Icon name="download" size={13} />{/if}{t('packs.subscribe')}
+        <button class="btn btn-second sm" disabled={busy !== null || (previewing === view.pack.id && !previewReady)} onclick={() => subscribe(view)}>
+          {#if busy === view.pack.id}<span class="spinner"></span>{:else}<Icon name={previewing === view.pack.id ? 'download' : 'eye'} size={13} />{/if}
+          {previewing === view.pack.id ? t('packs.subscribe') : t('inbox.preview')}
         </button>
       </div>
+      {#if previewing === view.pack.id}
+        {#key view.pack.revision}<RecipePreview source="pack" id={view.pack.id} onloaded={(p) => (previewReady = p !== null)} />{/key}
+      {/if}
     {/each}
 
     {#if subscribed.length > 0}

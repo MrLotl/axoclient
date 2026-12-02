@@ -10,11 +10,13 @@ namespace AxoClient.App.Bridge
     {
         private readonly ISocialService _social;
         private readonly IInboxManager _inbox;
+        private readonly IRecipePreviews _previews;
         private readonly INotificationManager _notifications;
 
         public SocialHandler(
             ISocialService social,
             IInboxManager inbox,
+            IRecipePreviews previews,
             INotificationManager notifications,
             IAppLog appLog,
             ITextHelper textHelper)
@@ -22,6 +24,7 @@ namespace AxoClient.App.Bridge
         {
             _social = social;
             _inbox = inbox;
+            _previews = previews;
             _notifications = notifications;
         }
 
@@ -88,7 +91,8 @@ namespace AxoClient.App.Bridge
                 await _inbox.SendInvite(request.Address, request.InstanceName, request.Minecraft, request.Recipients, cancellationToken);
                 return null;
             });
-            router.On<IdData>("inbox.preview", async (request, cancellationToken) => await _inbox.Fetch(request.Id, cancellationToken));
+            router.On<IdData>("inbox.preview", async (request, cancellationToken) => await _previews.Inbox(request.Id, cancellationToken));
+            router.On<IdData>("packs.preview", async (request, cancellationToken) => await _previews.Pack(request.Id, cancellationToken));
             router.On<AcceptData>("inbox.accept", async (request, cancellationToken) => await _inbox.Accept(request.Id, request.InstanceId, cancellationToken));
             router.On<IdData>("inbox.discard", async (request, cancellationToken) =>
             {

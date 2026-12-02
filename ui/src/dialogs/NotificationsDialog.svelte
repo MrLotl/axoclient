@@ -7,6 +7,7 @@
   import Toggle from '../lib/components/Toggle.svelte';
   import Select from '../lib/components/Select.svelte';
   import NotificationTypeTable from '../lib/components/NotificationTypeTable.svelte';
+  import RecipePreview from '../lib/components/RecipePreview.svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
@@ -57,7 +58,15 @@
     return typeof u === 'string' ? u : null;
   }
 
+  // Erst die Vorschau zeigen, der zweite Klick nimmt an
+  let previewing = $state<Record<string, boolean>>({});
+  let previewReady = $state<Record<string, boolean>>({});
+
   async function accept(item: InboxItem) {
+    if (!previewing[item.id]) {
+      previewing[item.id] = true;
+      return;
+    }
     if ((item.kind === 'mod' || item.kind === 'server') && !target[item.id]) {
       app.toast(t('inbox.chooseInstance'), 'error');
       return;
@@ -171,6 +180,9 @@
                 {/if}
               </div>
             {:else}
+              {#if previewing[item.id]}
+                <RecipePreview source="inbox" id={item.id} onloaded={(p) => (previewReady[item.id] = p !== null)} />
+              {/if}
               {#if item.kind === 'mod' || item.kind === 'server'}
                 <Select
                   value={target[item.id] ?? null}
@@ -185,9 +197,9 @@
                     <Icon name="play" size={13} />{t('common.join')}
                   </button>
                 {:else}
-                  <button class="btn btn-second sm" disabled={busy[item.id]} onclick={() => accept(item)}>
-                    {#if busy[item.id]}<span class="spinner"></span>{:else}<Icon name="download" size={13} stroke={1.8} />{/if}
-                    {t(item.kind === 'instance' ? 'inbox.install' : 'inbox.accept')}
+                  <button class="btn btn-second sm" disabled={busy[item.id] || (previewing[item.id] && !previewReady[item.id])} onclick={() => accept(item)}>
+                    {#if busy[item.id]}<span class="spinner"></span>{:else}<Icon name={previewing[item.id] ? 'check' : 'eye'} size={13} stroke={1.8} />{/if}
+                    {previewing[item.id] ? t(item.kind === 'instance' ? 'inbox.installConfirm' : 'inbox.acceptConfirm') : t('inbox.preview')}
                   </button>
                 {/if}
                 <button class="btn btn-flat sm" onclick={() => discard(item)}>{t('inbox.decline')}</button>
