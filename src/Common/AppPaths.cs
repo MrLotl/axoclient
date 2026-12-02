@@ -50,6 +50,9 @@ namespace AxoClient.Common
         public string Logs => combine("logs");
         public string Tmp => combine("tmp");
 
+        /// <summary>Gemeinsames Einstellungsprofil aller Instanzen (options.txt, Serverliste, Ressourcenpakete)</summary>
+        public string Sync => combine("sync");
+
         public string Instance(string id) => combine("instances", id);
         public string InstanceJson(string id) => combine("instances", id, "instance.json");
         public string ContentJson(string id) => combine("instances", id, "content.json");

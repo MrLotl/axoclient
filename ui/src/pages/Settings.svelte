@@ -5,6 +5,7 @@
   import { t, tr } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
+  import Checkbox from '../lib/components/Checkbox.svelte';
   import Select from '../lib/components/Select.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
   import MemorySlider from '../lib/components/MemorySlider.svelte';
@@ -43,6 +44,28 @@
     { id: 'diagnostics', icon: 'wrench', label: 'settings.sections.diagnostics' },
     ...(app.social.me && app.social.me.role !== 'user' ? [{ id: 'admin', icon: 'lock', label: 'settings.sections.admin' }] : [])
   ];
+
+  // ---- Geteilte Einstellungen ----
+  const syncAreas = ['keybinds', 'video', 'sound', 'controls', 'interface', 'servers', 'resourcePacks'] as const;
+  let syncProfile = $state(true);
+  let seedFrom = $state<string | null>(null);
+  let seeding = $state(false);
+  $effect(() => {
+    if (section === 'game') call<{ hasProfile: boolean }>('sync.state').then((r) => (syncProfile = r.hasProfile)).catch(() => {});
+  });
+
+  async function seed() {
+    if (!seedFrom) return;
+    seeding = true;
+    try {
+      syncProfile = (await call<{ hasProfile: boolean }>('sync.seed', { id: seedFrom })).hasProfile;
+      app.toast(t('settings.sync.seeded', { name: app.instances.find((i) => i.id === seedFrom)?.name ?? '' }), 'success');
+    } catch (e) {
+      app.error(e);
+    } finally {
+      seeding = false;
+    }
+  }
 
   function set(change: (x: LauncherSettings) => void) {
     app.saveSettings(change);
@@ -363,6 +386,39 @@
             <Toggle checked={s.game.checkModsOnLaunch} label={t('settings.checkMods')} onchange={(v) => set((x) => (x.game.checkModsOnLaunch = v))} />
           </div>
         </div>
+        <h3>{t('settings.sync.title')}</h3>
+        <div class="card">
+          <div class="item">
+            <div class="text"><span class="name">{t('settings.sync.enabled')}</span><span class="desc">{t('settings.sync.hint')}</span></div>
+            <Toggle checked={s.sync.enabled} label={t('settings.sync.enabled')} onchange={(v) => set((x) => (x.sync.enabled = v))} />
+          </div>
+          {#if s.sync.enabled}
+            <div class="item column" transition:expand>
+              <div class="text"><span class="name">{t('settings.sync.what')}</span></div>
+              <div class="sync-grid">
+                {#each syncAreas as area (area)}
+                  <Checkbox checked={s.sync[area]} label={t(`settings.sync.areas.${area}`)} onchange={(v) => set((x) => (x.sync[area] = v))} />
+                {/each}
+              </div>
+            </div>
+            <div class="item" transition:expand>
+              <div class="text">
+                <span class="name">{t('settings.sync.seed')}</span>
+                <span class="desc">{syncProfile ? t('settings.sync.seedHint') : t('settings.sync.noProfile')}</span>
+              </div>
+              <div class="row">
+                <Select
+                  value={seedFrom}
+                  label={t('settings.sync.seedFrom')}
+                  placeholder={t('settings.sync.seedFrom')}
+                  width="200px"
+                  options={app.instances.map((i) => ({ value: i.id, label: i.name }))}
+                  onchange={(v) => (seedFrom = v)} />
+                <button class="btn btn-second sm" disabled={!seedFrom || seeding} onclick={seed}>{t('settings.sync.seedButton')}</button>
+              </div>
+            </div>
+          {/if}
+        </div>
         <h3>{t('settings.defaults')}</h3>
         <div class="card">
           <div class="item column">
@@ -660,6 +716,12 @@
 {/if}
 
 <style>
+  .sync-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px 16px;
+    margin-top: 6px;
+  }
   .page {
     height: 100%;
     display: flex;

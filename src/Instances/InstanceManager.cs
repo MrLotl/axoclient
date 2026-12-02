@@ -218,6 +218,7 @@ namespace AxoClient.Instances
             copy.JavaArgs = source.JavaArgs;
             copy.Minecraft = source.Minecraft;
             copy.AxoMod = source.AxoMod;
+            copy.SyncSettings = source.SyncSettings;
             copy.ModLock = new ModLock { Level = source.ModLock.Level, PackMods = [.. source.ModLock.PackMods] };
             copy.Origin.CopiedFrom = sourceId;
 
@@ -319,6 +320,11 @@ namespace AxoClient.Instances
             if (update.AxoMod is { } axoMod)
             {
                 instance.AxoMod = axoMod;
+            }
+
+            if (update.SyncSettings is { } syncSettings)
+            {
+                instance.SyncSettings = syncSettings;
             }
 
             await Save(instance, cancellationToken);

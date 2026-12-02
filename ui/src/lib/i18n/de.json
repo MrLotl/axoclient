@@ -1295,7 +1295,9 @@
       "deleteText": "Die Instanz samt Welten landet im Papierkorb.",
       "saved": "Gespeichert",
       "unsaved": "Ungespeicherte Änderungen",
-      "exportStarted": "{file} wird erstellt – den Fortschritt siehst du unten rechts."
+      "exportStarted": "{file} wird erstellt – den Fortschritt siehst du unten rechts.",
+      "sync": "Gemeinsame Einstellungen übernehmen",
+      "syncHint": "Tasten, Grafik, Serverliste und mehr wie in deinen anderen Instanzen (Einstellungen → Spiel)."
     },
     "shortcut": "Verknüpfung auf dem Desktop anlegen",
     "shortcutCreated": "Verknüpfung liegt auf dem Desktop",
@@ -1733,6 +1735,27 @@
       "used": "Zuletzt benutzt {when}",
       "remove": "Abmelden",
       "removeOthers": "Alle anderen abmelden"
+    },
+    "sync": {
+      "title": "Einstellungen teilen",
+      "enabled": "Zwischen Instanzen teilen",
+      "hint": "Vor jedem Start übernimmt die Instanz dein gemeinsames Profil, nach dem Spielen wandert zurück, was du im Spiel geändert hast.",
+      "what": "Was geteilt wird",
+      "areas": {
+        "keybinds": "Tastenbelegung",
+        "video": "Grafik",
+        "sound": "Ton",
+        "controls": "Maus und Steuerung",
+        "interface": "Sprache, Chat, Barrierefreiheit",
+        "servers": "Serverliste",
+        "resourcePacks": "Ressourcenpakete"
+      },
+      "seed": "Profil aus einer Instanz übernehmen",
+      "seedHint": "Überschreibt das gemeinsame Profil mit den Einstellungen dieser Instanz.",
+      "noProfile": "Noch kein Profil: Wähle die Instanz mit deinen liebsten Einstellungen, oder spiele einfach, dann entsteht es von selbst.",
+      "seedFrom": "Instanz wählen",
+      "seedButton": "Übernehmen",
+      "seeded": "Profil aus {name} übernommen"
     }
   },
   "welcome": {

@@ -3,6 +3,7 @@ using AxoClient.Common;
 using AxoClient.DataModel.Settings;
 using AxoClient.Diagnostics.Contract;
 using AxoClient.Game.Contract;
+using AxoClient.Instances.Contract;
 using AxoClient.Settings.Contract;
 using AxoClient.Updates.Contract;
 using Microsoft.Win32;
@@ -21,6 +22,7 @@ namespace AxoClient.App.Bridge
         private readonly IProcessRunner _processes;
         private readonly FileRefs _files;
         private readonly IAppearance _appearance;
+        private readonly ISettingsSync _sync;
 
         public SettingsHandler(
             ISettingsService settings,
@@ -32,11 +34,13 @@ namespace AxoClient.App.Bridge
             IProcessRunner processes,
             FileRefs files,
             IAppearance appearance,
+            ISettingsSync sync,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
         {
             _settings = settings;
+            _sync = sync;
             _java = java;
             _launcherUpdates = launcherUpdates;
             _jobs = jobs;
@@ -91,6 +95,14 @@ namespace AxoClient.App.Bridge
                     }
                 });
                 return _settings.State;
+            });
+
+            // Geteilte Einstellungen: gibt es schon ein Profil, und es aus einer Instanz neu anlegen
+            router.On("sync.state", () => new { hasProfile = _sync.HasProfile });
+            router.On<IdData>("sync.seed", async (request, cancellationToken) =>
+            {
+                await _sync.Seed(TextHelper.RequireId(request.Id), _settings.Current.Sync, cancellationToken);
+                return new { hasProfile = _sync.HasProfile };
             });
 
             // Ordner der Instanzliste: höchstens 50, Namen gekürzt, jede Instanz in höchstens einem Ordner

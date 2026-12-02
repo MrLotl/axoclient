@@ -19,5 +19,10 @@ namespace AxoClient.Instances.Contract
         Task Remove(string instanceId, int index);
 
         Task Move(string instanceId, int from, int to);
+
+        /// <summary>
+        /// Ganze Liste setzen (Name, Adresse). Einträge mit gleicher Adresse behalten Icon und Einstellungen; ungültige fallen weg.
+        /// </summary>
+        Task Replace(string instanceId, IReadOnlyList<(string Name, string Address)> servers);
     }
 }

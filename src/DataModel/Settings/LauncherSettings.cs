@@ -18,6 +18,7 @@ namespace AxoClient.DataModel.Settings
         public AppearanceSettings Appearance { get; set; } = new();
         public NotificationSettings Notifications { get; set; } = new();
         public UpdateSettings Updates { get; set; } = new();
+        public SyncSettings Sync { get; set; } = new();
 
         /// <summary>Wurde der Erst-Start-Assistent abgeschlossen?</summary>
         public bool SetupDone { get; set; }

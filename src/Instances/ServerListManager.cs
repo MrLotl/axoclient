@@ -113,6 +113,32 @@ namespace AxoClient.Instances
             list.Insert(Math.Clamp(to, 0, list.Count), entry);
         });
 
+        public Task Replace(string instanceId, IReadOnlyList<(string Name, string Address)> servers) => change(instanceId, list =>
+        {
+            var existing = new Dictionary<string, NbtCompound>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in list.OfType<NbtCompound>())
+            {
+                if (entry.Get<string>("ip") is { } ip)
+                {
+                    existing.TryAdd(ip.Trim(), entry);
+                }
+            }
+
+            list.Clear();
+            foreach (var (name, address) in servers.Take(500))
+            {
+                var cleanName = _textHelper.Clean(name, 80);
+                if (cleanName.Length == 0 || !_serverPing.IsValidAddress(address))
+                {
+                    continue;
+                }
+
+                var entry = existing.Remove(address.Trim(), out var known) ? known : new NbtCompound { ["ip"] = address.Trim() };
+                entry["name"] = cleanName;
+                list.Add(entry);
+            }
+        });
+
         private NbtCompound get(NbtList list, int index) =>
             index >= 0 && index < list.Count ? (NbtCompound)list[index] : throw new AxoException("errors.notFound");
 

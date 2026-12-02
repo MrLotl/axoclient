@@ -27,6 +27,9 @@ namespace AxoClient.DataModel.Instances
         /// <summary>Mod-Schutz (frei, Pack geschützt, komplett gesperrt).</summary>
         public ModLock ModLock { get; set; } = new();
 
+        /// <summary>Gemeinsame Einstellungen (Tasten, Grafik, Serverliste …) übernehmen, wenn das Teilen eingeschaltet ist.</summary>
+        public bool SyncSettings { get; set; } = true;
+
         /// <summary>Geteilte Instanz, zu der diese gehört, oder <c>null</c>.</summary>
         public SharedInstanceLink? Shared { get; set; }
     }

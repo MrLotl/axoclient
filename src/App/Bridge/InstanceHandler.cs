@@ -214,7 +214,7 @@ namespace AxoClient.App.Bridge
                 }
 
                 return await _instances.Update(request.Id, new InstanceUpdate(request.Name, request.Minecraft, request.Loader, loaderVersion, request.MemoryMb,
-                    request.ResetMemory, request.JavaArgs, request.BannerAuto, request.AxoMod), cancellationToken);
+                    request.ResetMemory, request.JavaArgs, request.BannerAuto, request.AxoMod, request.SyncSettings), cancellationToken);
             });
 
             // Nach einem Wechsel von Version oder Loader: Mods passend umstellen bzw. deaktivieren

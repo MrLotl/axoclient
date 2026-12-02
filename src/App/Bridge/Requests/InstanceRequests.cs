@@ -13,7 +13,7 @@ namespace AxoClient.App.Bridge.Requests
     public sealed record CreateData(string Name, string Minecraft, LoaderType Loader, string? LoaderVersion, int? MemoryMb, string? IconRef, string? ArtSeed = null);
 
     public sealed record UpdateData(string Id, string? Name, string? Minecraft, LoaderType? Loader, string? LoaderVersion, int? MemoryMb,
-            bool ResetMemory, string? JavaArgs, bool? BannerAuto, bool? AxoMod);
+            bool ResetMemory, string? JavaArgs, bool? BannerAuto, bool? AxoMod, bool? SyncSettings = null);
 
     public sealed record ImageData(string Id, bool Banner, string? FileRef, string? Base64);
 

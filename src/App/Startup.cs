@@ -145,6 +145,8 @@ namespace AxoClient.App
             services.AddSingleton<IInstanceManager, InstanceManager>();
             services.AddSingleton<IWorldManager, WorldManager>();
             services.AddSingleton<IScreenshotManager, ScreenshotManager>();
+            services.AddSingleton<ISyncMerge, SyncMerge>();
+            services.AddSingleton<ISettingsSync, SettingsSync>();
             services.AddSingleton<IServerListManager, ServerListManager>();
             services.AddSingleton<IInstanceBackup, InstanceBackup>();
             services.AddSingleton<IPlaceTracker, PlaceTracker>();
@@ -197,6 +199,7 @@ namespace AxoClient.App
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IGameActivity>());
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IAxoModBridge>());
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IPlaceTracker>());
+            services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<ISettingsSync>());
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<SocialHookProxy>());
             services.AddSingleton<IGameLauncher, GameLauncher>();
         }

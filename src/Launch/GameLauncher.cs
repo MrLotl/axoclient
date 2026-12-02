@@ -94,6 +94,18 @@ namespace AxoClient.Launch
             {
                 var context = await _pipeline.Prepare(instanceId, quickPlay, job);
                 job.Status("launch.starting");
+                foreach (var hook in _hooks)
+                {
+                    try
+                    {
+                        await hook.BeforeStart(context, job.Token);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        _appLog.Warn($"Vorbereitung vor dem Start ({hook.GetType().Name}) fehlgeschlagen", exception);
+                    }
+                }
+
                 var process = await buildProcess(context, job.Token);
                 lock (_contexts)
                 {

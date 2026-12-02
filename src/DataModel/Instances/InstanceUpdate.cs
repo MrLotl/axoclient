@@ -11,5 +11,6 @@ namespace AxoClient.DataModel.Instances
         bool ResetMemory = false,
         string? JavaArgs = null,
         bool? BannerAuto = null,
-        bool? AxoMod = null);
+        bool? AxoMod = null,
+        bool? SyncSettings = null);
 }

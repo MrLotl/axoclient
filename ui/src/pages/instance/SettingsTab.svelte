@@ -23,6 +23,7 @@
   let javaArgs = $state(original.javaArgs);
   // Ohne Unterstützung für die Version ist der Schalter aus und gesperrt – egal, was gespeichert ist
   let axoMod = $state(original.axoMod && details.axoModSupported);
+  let syncSettings = $state(original.syncSettings ?? true);
   // Unterstützung hängt an Version und Loader: nach einem Wechsel neu bewerten
   const axoSupported = $derived(
     minecraft === original.minecraft.version && loader === original.loader.type
@@ -64,7 +65,8 @@
       ownMemory !== (original.memoryMb !== null) ||
       (ownMemory && memory !== original.memoryMb) ||
       javaArgs !== original.javaArgs ||
-      axoMod !== (original.axoMod && details.axoModSupported)
+      axoMod !== (original.axoMod && details.axoModSupported) ||
+      syncSettings !== (original.syncSettings ?? true)
   );
 
   async function save() {
@@ -86,7 +88,8 @@
         resetMemory: !ownMemory,
         javaArgs,
         bannerAuto: null,
-        axoMod: axoSupported ? axoMod : original.axoMod
+        axoMod: axoSupported ? axoMod : original.axoMod,
+        syncSettings
       });
       app.toast(t('instance.settings.saved'), 'success');
       onsaved();
@@ -184,6 +187,12 @@
           <Checkbox bind:checked={axoMod} label={t('instance.settings.axoMod')} disabled={!axoSupported} />
           <span class="hint">{axoSupported ? t('instance.settings.axoHint') : t('versions.axoUnsupported')}</span>
         </div>
+        {#if app.settings?.sync.enabled}
+          <div class="axo-check">
+            <Checkbox bind:checked={syncSettings} label={t('instance.settings.sync')} />
+            <span class="hint">{t('instance.settings.syncHint')}</span>
+          </div>
+        {/if}
         {#if setupChanged}
           <div class="adapt" transition:expand>
             {#if details.worlds > 0}
