@@ -313,6 +313,17 @@
     l.y = Math.round(cy - l.h / 2);
   }
 
+  /** Ebene nach oben (+1, liegt dann über der nächsten) oder unten (-1); gezeichnet wird in Listenreihenfolge. */
+  function moveLayer(id: number, direction: 1 | -1) {
+    const index = layers.findIndex((x) => x.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= layers.length) return;
+    const next = [...layers];
+    [next[index], next[target]] = [next[target], next[index]];
+    layers = next;
+    renderPreview();
+  }
+
   function removeLayer(id: number) {
     const l = layers.find((x) => x.id === id);
     if (l) URL.revokeObjectURL(l.url);
@@ -398,13 +409,19 @@
         onchange={(v) => rescale(v)} />
       <span class="hint">{t('capes.resolutionHint')}</span>
       <span class="section-label">{t('capes.images')}</span>
-      {#each layers as l (l.id)}
+      {#if layers.length > 1}<span class="hint">{t('capes.layersHint')}</span>{/if}
+      <!-- Oberste Ebene zuerst, wie in Bildprogrammen -->
+      {#each [...layers].reverse() as l, position (l.id)}
         <div class="layer" class:on={selected === l.id}>
           <button class="layer-pick" onclick={() => { selected = l.id; tool = 'move'; }} aria-pressed={selected === l.id}>
             <img src={l.url} alt="" />
-            <span class="truncate">{t('capes.imageNamed', { n: layers.indexOf(l) + 1 })}</span>
+            <span class="truncate">{t('capes.imageNamed', { n: l.id })}</span>
           </button>
-          <button class="layer-x" aria-label={t('capes.imageRemove')} title={t('capes.imageRemove')} onclick={() => removeLayer(l.id)}><Icon name="x" size={11} /></button>
+          {#if layers.length > 1}
+            <button class="layer-x" aria-label={t('capes.layerUp')} title={t('capes.layerUp')} disabled={position === 0} onclick={() => moveLayer(l.id, 1)}><Icon name="chevronUp" size={11} /></button>
+            <button class="layer-x" aria-label={t('capes.layerDown')} title={t('capes.layerDown')} disabled={position === layers.length - 1} onclick={() => moveLayer(l.id, -1)}><Icon name="chevronDown" size={11} /></button>
+          {/if}
+          <button class="layer-x remove" aria-label={t('capes.imageRemove')} title={t('capes.imageRemove')} onclick={() => removeLayer(l.id)}><Icon name="x" size={11} /></button>
         </div>
       {/each}
       {#if selectedLayer}
@@ -593,7 +610,7 @@
   .layer-x {
     width: 24px;
     height: 24px;
-    margin-right: 4px;
+    margin-right: 2px;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -603,9 +620,17 @@
     justify-content: center;
     cursor: pointer;
   }
-  .layer-x:hover {
+  .layer-x:not(:disabled):hover {
+    background: var(--panel-4);
+    color: var(--text-strong);
+  }
+  .layer-x.remove:hover {
     background: var(--red);
     color: #fff;
+  }
+  .layer-x:disabled {
+    opacity: 0.3;
+    cursor: default;
   }
   .range {
     width: 100%;

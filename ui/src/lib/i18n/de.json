@@ -1064,7 +1064,10 @@
     "otherFile": "Andere Datei wählen",
     "fileFormat": "PNG · 64 × 32 bis 2048 × 1024 · höchstens 1,5 MB",
     "submitShort": "Einreichen",
-    "submitHint": "Zur Prüfung einreichen – danach sehen es andere AxoClient-Spieler"
+    "submitHint": "Zur Prüfung einreichen – danach sehen es andere AxoClient-Spieler",
+    "layerUp": "Eine Ebene nach oben",
+    "layerDown": "Eine Ebene nach unten",
+    "layersHint": "Oben in der Liste liegt vorne auf dem Cape."
   },
   "inbox": {
     "invalid": "Das Paket ist ungültig.",
