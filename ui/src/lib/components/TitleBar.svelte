@@ -392,13 +392,13 @@
   .more-menu .menu-item {
     justify-content: space-between;
   }
-  /* Navigation als Pillen: die aktive Seite leuchtet im Akzentverlauf */
+  /* Navigation: schlichte Reiter, die aktive Seite bekommt eine ruhige, flache Fläche */
   .nav-btn {
     position: relative;
-    height: 36px;
+    height: 34px;
     padding: 0 12px;
     border: 0;
-    border-radius: 11px;
+    border-radius: 8px;
     background: transparent;
     font-family: var(--display);
     font-weight: 600;
@@ -413,23 +413,14 @@
     cursor: pointer;
     transition:
       color var(--dur-fast) ease,
-      background var(--dur-fast) ease,
-      box-shadow var(--dur-fast) ease;
+      background var(--dur-fast) ease;
   }
   .nav-btn:hover {
     color: var(--text-strong);
-    background: rgba(255, 255, 255, 0.05);
   }
   .nav-btn.on {
-    color: #fff;
-    background: linear-gradient(
-      var(--accent-angle),
-      color-mix(in srgb, var(--accent-from) 30%, transparent),
-      color-mix(in srgb, var(--accent-to) 24%, transparent)
-    );
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--accent-from) 35%, transparent),
-      0 4px 18px color-mix(in srgb, var(--accent-from) 22%, transparent);
+    color: var(--text-strong);
+    background: rgba(255, 255, 255, 0.07);
   }
   .live {
     width: 6px;
