@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AxoClient.Content.Contract;
 using AxoClient.DataModel.Content;
 
@@ -84,24 +85,26 @@ namespace AxoClient.Content
                 result.Meta.Loaders = result.Meta.Loaders.Concat(variants.Select(variant => variant.Loader)).Concat(serviceLoaders(zip)).Distinct().ToList();
             }
 
+            var (nestedIds, libraries) = readNested(zip, 0);
             if (result == null)
             {
                 // Reine Container-Jar (z. B. Kotlin for Forge): keine eigenen Metadaten, die Mods stecken in META-INF/jarjar.
                 // Ohne diese IDs gälte z. B. "kotlinforforge" als fehlend, obwohl es installiert ist.
-                var nestedOnly = nestedIds(zip).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var nestedOnly = nestedIds.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 if (nestedOnly.Count == 0)
                 {
                     return null;
                 }
 
-                var container = new ModMetadata { Format = ModMetadata.CurrentFormat, Provides = nestedOnly };
+                var container = new ModMetadata { Format = ModMetadata.CurrentFormat, Provides = nestedOnly, Libraries = libraries };
                 container.Packages = packages(zip);
                 return new ModMetadataResult(container, null, null, null);
             }
             result.Meta.Format = ModMetadata.CurrentFormat;
             result.Meta.ModVersion = result.Version;
             result.Meta.Packages = packages(zip);
-            result.Meta.Provides.AddRange(nestedIds(zip));
+            result.Meta.Provides.AddRange(nestedIds);
+            result.Meta.Libraries = libraries;
             if (result.Meta.Mixins.Count == 0)
             {
                 result.Meta.Mixins = zip.Entries.Where(zipEntry => !zipEntry.FullName.Contains('/') && zipEntry.Name.EndsWith(".mixins.json"))
@@ -291,10 +294,15 @@ namespace AxoClient.Content
             }, readString(first, "name"), readString(first, "version"), null);
         }
 
-        /// <summary>Mod-IDs aus mitgelieferten Jars (Fabric: META-INF/jars, Forge/NeoForge: META-INF/jarjar).</summary>
-        private IEnumerable<string> nestedIds(ZipArchive zip)
+        /// <summary>
+        /// Mitgelieferte Jars (Fabric: META-INF/jars, Forge/NeoForge: META-INF/jarjar): ihre Mod-IDs und, auch aus tiefer
+        /// verschachtelten Jars, ihre Java-Pakete je Bibliothek.
+        /// </summary>
+        private (List<string> Ids, Dictionary<string, List<string>> Libraries) readNested(ZipArchive zip, int depth)
         {
             var ids = new List<string>();
+            var libraries = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            var moduleJars = forgeNestedPaths(zip);
             foreach (var entry in zip.Entries.Where(zipEntry => (zipEntry.FullName.StartsWith("META-INF/jars/") || zipEntry.FullName.StartsWith("META-INF/jarjar/"))
                                                          && zipEntry.Name.EndsWith(".jar") && zipEntry.Length < 32 * 1024 * 1024).Take(200))
             {
@@ -308,18 +316,85 @@ namespace AxoClient.Content
 
                     buffer.Position = 0;
                     using var nested = new ZipArchive(buffer, ZipArchiveMode.Read);
-                    if (Read(nested) is { Meta.ModId: { } id } inner)
+                    // Nur Jars, die Forge/NeoForge selbst laden (als Module). Fabric-Jars einer Mehr-Loader-Mod lädt NeoForge nicht.
+                    var loadedByForge = moduleJars.Contains(entry.FullName);
+                    var ownPackages = loadedByForge ? fullPackages(nested) : [];
+                    if (ownPackages.Count > 0)
+                    {
+                        libraries.TryAdd(libraryName(entry.Name), ownPackages);
+                    }
+
+                    var inner = Read(nested);
+                    if (inner is { Meta.ModId: { } id })
                     {
                         ids.Add(id);
                         ids.AddRange(inner.Meta.Provides);
+                    }
+
+                    // Reine Bibliotheken liest Read nicht; deren verschachtelte Jars hier weiter durchgehen
+                    var deeper = !loadedByForge ? []
+                        : inner?.Meta.Libraries ?? (depth < 3 ? readNested(nested, depth + 1).Libraries : []);
+                    foreach (var (name, packages) in deeper)
+                    {
+                        libraries.TryAdd(name, packages);
                     }
                 }
                 catch (Exception exception) when (exception is InvalidDataException or IOException or JsonException)
                 {
                 }
             }
-            return ids;
+            return (ids, libraries);
         }
+
+        /// <summary>
+        /// Jars, die Forge/NeoForge aus dieser Jar laden: alle in META-INF/jarjar und die, auf die META-INF/jarjar/metadata.json
+        /// zeigt (die dürfen auch woanders liegen, z. B. in META-INF/jars).
+        /// </summary>
+        private HashSet<string> forgeNestedPaths(ZipArchive zip)
+        {
+            var paths = zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith("META-INF/jarjar/") && zipEntry.Name.EndsWith(".jar"))
+                .Select(zipEntry => zipEntry.FullName).ToHashSet(StringComparer.Ordinal);
+            if (entry(zip, "META-INF/jarjar/metadata.json") is not { } metadata)
+            {
+                return paths;
+            }
+
+            try
+            {
+                using var document = JsonDocument.Parse(metadata);
+                if (document.RootElement.TryGetProperty("jars", out var jars) && jars.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var jar in jars.EnumerateArray())
+                    {
+                        if (readString(jar, "path") is { } path)
+                        {
+                            paths.Add(path);
+                        }
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+            }
+            return paths;
+        }
+
+        /// <summary>Name einer mitgelieferten Jar ohne Version, z. B. "mixinsquared-fabric" für "mixinsquared-fabric-0.3.3.jar".</summary>
+        private string libraryName(string fileName)
+        {
+            var name = Path.GetFileNameWithoutExtension(fileName);
+            var versionStart = Regex.Match(name, @"-\d");
+            return (versionStart.Success ? name[..versionStart.Index] : name).ToLowerInvariant();
+        }
+
+        /// <summary>Vollständige Java-Pakete der Jar (nur Pakete mit Klassen); module-info und META-INF zählen nicht.</summary>
+        private List<string> fullPackages(ZipArchive zip) =>
+            zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/")
+                                          && zipEntry.FullName.Contains('/'))
+                .Select(zipEntry => zipEntry.FullName[..zipEntry.FullName.LastIndexOf('/')].Replace('/', '.'))
+                .Distinct()
+                .Take(80)
+                .ToList();
 
         /// <summary>Java-Pakete der Jar, auf drei Ebenen gekürzt (z. B. "me.jellysquid.mods").</summary>
         private List<string> packages(ZipArchive zip) =>

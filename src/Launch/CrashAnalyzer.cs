@@ -75,8 +75,10 @@ namespace AxoClient.Launch
                     }
 
                     var allText = string.Join('\n', sources.Values);
+                    var package = match.Groups["package"] is { Success: true } packageGroup ? packageGroup.Value : null;
                     var suspects = rule.FindMod switch
                     {
+                        "library" => FindByLibrary(package, mods),
                         "mixin" => FindByMixin(allText, mods),
                         "fabricResolution" => FindByResolution(allText, mods),
                         "stacktrace" => FindByStacktrace(allText, mods),
@@ -95,9 +97,12 @@ namespace AxoClient.Launch
                         suspects = FindForgeSuspects(sources["crash"], mods);
                     }
                     // Zwei Mods beißen sich: beide nennen, statt nur "verträgt sich nicht"
-                    var cause = rule.FindMod == "mixin" && suspects.Count >= 2
-                        ? new TextRef("crash.cause.mixinConflict", ("mod", suspects[0].Name), ("other", suspects[1].Name))
-                        : new TextRef(rule.Cause, ("file", file), ("mod", suspects.FirstOrDefault()?.Name));
+                    var cause = rule.FindMod switch
+                    {
+                        "mixin" when suspects.Count >= 2 => new TextRef("crash.cause.mixinConflict", ("mod", suspects[0].Name), ("other", suspects[1].Name)),
+                        "library" when suspects.Count >= 2 => new TextRef("crash.cause.libraryClash", ("mod", suspects[0].Name), ("other", suspects[1].Name)),
+                        _ => new TextRef(rule.Cause, ("file", file), ("mod", suspects.FirstOrDefault()?.Name), ("package", package))
+                    };
                     suspects = markRollback(suspects, mods);
                     return new CrashAnalysis(true, cause,
                         rule.Id, withRollback(rule.Actions, suspects), suspects, [], file, input.CrashReportFile, input.ExitCode);
@@ -236,6 +241,24 @@ namespace AxoClient.Launch
             var names = Regex.Matches(text, @"Mod (.+?) requires ").Select(match => match.Groups[1].Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
             return mods.Where(mod => (mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)) || names.Contains(mod.Name))
                 .Select(mod => new CrashSuspect(mod.File, mod.Name)).Take(3).ToList();
+        }
+
+        /// <summary>
+        /// NeoForge: "Modules A and B export package p to module c" – zwei Mods bringen verschiedene Jars mit demselben
+        /// Paket mit. Zuerst die zuletzt hinzugefügte Mod, vorher lief die Instanz ja ohne sie.
+        /// </summary>
+        internal List<CrashSuspect> FindByLibrary(string? package, List<ContentEntry> mods)
+        {
+            if (package == null)
+            {
+                return [];
+            }
+
+            return mods.Where(mod => mod.Meta?.Libraries.Values.Any(packages => packages.Contains(package, StringComparer.Ordinal)) == true)
+                .OrderByDescending(mod => mod.AddedAt)
+                .Select(mod => new CrashSuspect(mod.File, mod.Name))
+                .Take(3)
+                .ToList();
         }
 
         /// <summary>Forge/NeoForge: "Suspected Mods: X (x), Y (y)".</summary>

@@ -28,8 +28,8 @@ namespace AxoClient.DataModel.Content
         /// <summary>Stand des Lesers; ältere Einträge werden beim nächsten Abgleich neu gelesen.</summary>
         public int Format { get; set; }
 
-        /// <summary>3: alle Mod-IDs einer Forge-Jar, reine Server-Abhängigkeiten ausgelassen. 4: Container-Jars (Kotlin for Forge). 5: alle Loader einer Jar. 6: auch Loader, bei denen sich die Jar nur über META-INF/services anmeldet.</summary>
-        public const int CurrentFormat = 6;
+        /// <summary>3: alle Mod-IDs einer Forge-Jar, reine Server-Abhängigkeiten ausgelassen. 4: Container-Jars (Kotlin for Forge). 5: alle Loader einer Jar. 6: auch Loader, bei denen sich die Jar nur über META-INF/services anmeldet. 7: mitgelieferte Bibliotheken (<see cref="Libraries"/>).</summary>
+        public const int CurrentFormat = 7;
 
         /// <summary>IDs, die diese Jar zusätzlich bereitstellt (<c>provides</c> und mitgelieferte Jars).</summary>
         public List<string> Provides { get; set; } = [];
@@ -39,5 +39,11 @@ namespace AxoClient.DataModel.Content
 
         /// <summary>Mixin-Konfigurationen (z. B. "sodium.mixins.json").</summary>
         public List<string> Mixins { get; set; } = [];
+
+        /// <summary>
+        /// Mitgelieferte Jars (auch verschachtelt): Name ohne Version → ihre Java-Pakete. Bringen zwei Mods verschiedene Jars
+        /// mit denselben Paketen mit (z. B. MixinSquared für NeoForge und für Fabric), bricht Forge/NeoForge den Start ab.
+        /// </summary>
+        public Dictionary<string, List<string>> Libraries { get; set; } = [];
     }
 }

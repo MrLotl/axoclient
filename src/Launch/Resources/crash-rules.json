@@ -73,6 +73,13 @@
       "findMod": "mixin"
     },
     {
+      "id": "libraryClash",
+      "match": ["Modules? \\S+ and \\S+ export package (?<package>[\\w.$]+) to module", "Module \\S+ reads more than one module named"],
+      "cause": "crash.cause.libraryClashUnknown",
+      "actions": ["disableMod"],
+      "findMod": "library"
+    },
+    {
       "id": "duplicateMod",
       "match": ["Duplicate mods? found", "Found duplicate mods", "DuplicateModsFoundException", "duplicate mod ids"],
       "cause": "crash.cause.duplicate",

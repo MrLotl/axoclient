@@ -184,6 +184,12 @@ namespace AxoClient.Launch.Checks
                 }
             }
 
+            // Forge/NeoForge laden mitgelieferte Jars als Java-Module: zwei verschiedene Jars mit denselben Paketen brechen den Start ab
+            if (loader is LoaderType.Forge or LoaderType.NeoForge)
+            {
+                results.AddRange(libraryClashes(mods));
+            }
+
             if (missing.Count > 0)
             {
                 var found = await lookupDependencies(context, missing.Select(missingDependency => missingDependency.Dependency).Distinct(StringComparer.OrdinalIgnoreCase), cancellationToken);
@@ -358,15 +364,70 @@ namespace AxoClient.Launch.Checks
         private IReadOnlyList<CheckAction> pairActions(List<ContentEntry> mods, ContentEntry mod, string otherId)
         {
             var other = mods.FirstOrDefault(candidate => candidate != mod && idsOf(candidate).Contains(otherId, StringComparer.OrdinalIgnoreCase));
-            if (other == null)
-            {
-                return [DisableAction(_content, ContentType.Mod, mod.File)];
-            }
+            return other == null ? [DisableAction(_content, ContentType.Mod, mod.File)] : pairActions(mods, mod, other);
+        }
 
-            var otherFirst = dependentsOf(mods, other) <= dependentsOf(mods, mod);
+        /// <summary>Bei Gleichstand die zuletzt hinzugefügte Mod – vorher lief die Instanz ja ohne sie.</summary>
+        private IReadOnlyList<CheckAction> pairActions(List<ContentEntry> mods, ContentEntry mod, ContentEntry other)
+        {
+            var otherDependents = dependentsOf(mods, other);
+            var modDependents = dependentsOf(mods, mod);
+            var otherFirst = otherDependents != modDependents ? otherDependents < modDependents : other.AddedAt >= mod.AddedAt;
             var disableOther = DisableNamedAction(_content, "disableOther", other, otherFirst);
             var disableThis = DisableNamedAction(_content, "disable", mod, !otherFirst);
             return otherFirst ? [disableOther, disableThis] : [disableThis, disableOther];
+        }
+
+        /// <summary>
+        /// Zwei Mods bringen verschiedene Jars mit, die dieselben Java-Pakete enthalten (z. B. MixinSquared für NeoForge und
+        /// für Fabric). Gleiche Jars wählt NeoForge selbst aus; verschiedene enden in "Modules … export package …".
+        /// </summary>
+        private IEnumerable<CheckResult> libraryClashes(List<ContentEntry> mods)
+        {
+            var owners = new Dictionary<string, List<(ContentEntry Mod, string Library)>>(StringComparer.Ordinal);
+            foreach (var mod in mods.Where(mod => mod.Meta != null))
+            {
+                foreach (var (library, packages) in mod.Meta!.Libraries)
+                {
+                    foreach (var package in packages)
+                    {
+                        if (!owners.TryGetValue(package, out var owner))
+                        {
+                            owner = [];
+                            owners[package] = owner;
+                        }
+
+                        owner.Add((mod, library));
+                    }
+                }
+            }
+
+            var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var owner in owners.Values.Where(owner => owner.Count > 1))
+            {
+                foreach (var first in owner)
+                {
+                    foreach (var second in owner)
+                    {
+                        if (first.Mod == second.Mod || string.Equals(first.Library, second.Library, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        var pairKey = string.CompareOrdinal(first.Mod.File, second.Mod.File) < 0
+                            ? $"{first.Mod.File}:{second.Mod.File}"
+                            : $"{second.Mod.File}:{first.Mod.File}";
+                        if (!reported.Add(pairKey))
+                        {
+                            continue;
+                        }
+
+                        yield return new CheckResult(Id, Severity.Blocker,
+                            new TextRef("pipeline.compat.libraryClash", ("name", first.Mod.Name), ("other", second.Mod.Name), ("library", first.Library)),
+                            pairActions(mods, first.Mod, second.Mod), Key: $"library-clash:{pairKey}");
+                    }
+                }
+            }
         }
 
         private IEnumerable<string> idsOf(ContentEntry mod) =>
