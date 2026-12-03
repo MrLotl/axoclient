@@ -21,6 +21,7 @@ namespace AxoClient.App.Bridge
         private readonly IUpdateScanner _updates;
         private readonly ICrashActions _crashActions;
         private readonly IModpackManager _modpacks;
+        private readonly IPerformanceMods _performanceMods;
         private readonly FileRefs _files;
 
         public ContentHandler(
@@ -33,6 +34,7 @@ namespace AxoClient.App.Bridge
             IUpdateScanner updates,
             ICrashActions crashActions,
             IModpackManager modpacks,
+            IPerformanceMods performanceMods,
             FileRefs files,
             IAppLog appLog,
             ITextHelper textHelper)
@@ -47,6 +49,7 @@ namespace AxoClient.App.Bridge
             _updates = updates;
             _crashActions = crashActions;
             _modpacks = modpacks;
+            _performanceMods = performanceMods;
             _files = files;
         }
 
@@ -92,6 +95,13 @@ namespace AxoClient.App.Bridge
             router.On<InstallData>("content.install", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("content.install",
                 new TextRef("content.installing"),
                 job => _content.Install(request.InstanceId, request.Type, new InstallRequest(request.Source, request.ProjectId, request.VersionId), job), request.InstanceId))));
+
+            // Leistungspaket: bewährte Performance-Mods mit einem Klick
+            router.On<IdData>("performanceMods.preview", async (request, cancellationToken) => await _performanceMods.Preview(request.Id, cancellationToken));
+
+            router.On<PerformanceModsData>("performanceMods.install", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("performanceMods.install",
+                new TextRef("performanceMods.job"),
+                job => _performanceMods.Install(request.Id, request.Keys, job), request.Id))));
 
             router.On<EnableData>("content.setEnabled", async (request, cancellationToken) =>
             {

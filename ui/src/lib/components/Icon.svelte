@@ -67,6 +67,7 @@
     pencil: { d: '<path d="M2.5 13.5l1-3.5 7.5-7.5 2.5 2.5-7.5 7.5z"/>' },
     eye: { d: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>' },
     sparkle: { d: '<path d="M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4z"/>' },
+    bolt: { d: '<path d="M9.2 1.5L3.5 9h4l-.7 5.5L12.5 7h-4z"/>' },
     lock: { d: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>' },
     arrowRight: { d: '<path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5"/>' },
     microsoft: { d: '<path d="M2 2h5.5v5.5H2zM8.5 2H14v5.5H8.5zM2 8.5h5.5V14H2zM8.5 8.5H14V14H8.5z"/>', fill: true },

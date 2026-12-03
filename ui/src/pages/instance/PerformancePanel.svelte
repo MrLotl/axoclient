@@ -4,6 +4,7 @@
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
+  import PerformanceModsDialog from './PerformanceModsDialog.svelte';
   import { megabytes } from '../../lib/util/format';
   import type { PerformanceData, PerformanceProfileId, PerformanceSession } from '../../lib/types';
 
@@ -13,8 +14,10 @@
   let data = $state<PerformanceData | null>(null);
   let applying = $state<PerformanceProfileId | null>(null);
   let hover = $state<number | null>(null);
+  let modsOpen = $state(false);
 
-  const running = $derived(app.instances.find((i) => i.id === instanceId)?.running ?? false);
+  const instance = $derived(app.instances.find((i) => i.id === instanceId));
+  const running = $derived(instance?.running ?? false);
   const icons: Record<PerformanceProfileId, string> = { quiet: 'memory', balanced: 'swap', max: 'sparkle' };
 
   onMount(load);
@@ -108,6 +111,13 @@
   {:else if data.advice.sharedVideo}
     <p class="note"><Icon name="info" size={14} />{t('performance.sharedVideo')}</p>
   {/if}
+  {#if instance && instance.loader !== 'vanilla'}
+    <div class="mods-tip">
+      <Icon name="bolt" size={14} />
+      <span class="grow">{t('performance.modsTip')}</span>
+      <button class="btn btn-flat sm" onclick={() => (modsOpen = true)}>{t('performanceMods.button')}</button>
+    </div>
+  {/if}
 
   <div class="fps">
     <div class="fps-head">
@@ -146,6 +156,10 @@
       </div>
     {/if}
   </div>
+{/if}
+
+{#if modsOpen && instance}
+  <PerformanceModsDialog {instance} onclose={() => (modsOpen = false)} />
 {/if}
 
 <style>
@@ -232,6 +246,19 @@
     gap: 8px;
     font-size: 12.5px;
     color: var(--muted);
+  }
+  .mods-tip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 12px;
+    border-radius: var(--radius-m);
+    background: var(--panel-2);
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .mods-tip > :global(svg) {
+    color: var(--accent-text);
   }
   .fps {
     display: flex;

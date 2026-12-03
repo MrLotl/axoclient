@@ -681,6 +681,29 @@ export interface PlaytimeOverview {
   };
 }
 
+export type PerformanceModState = 'available' | 'installed' | 'disabled' | 'unavailable' | 'conflict';
+
+/** Eine Mod aus dem Leistungspaket, wie sie für eine Instanz aussieht */
+export interface PerformanceModOption {
+  key: string;
+  name: string;
+  group: 'core' | 'extra' | 'shaders';
+  state: PerformanceModState;
+  projectId: string | null;
+  versionId: string | null;
+  iconUrl: string | null;
+  conflict: string | null;
+  file: string | null;
+}
+
+export interface PerformanceModsPreview {
+  supported: boolean;
+  locked: boolean;
+  minecraftVersion: string;
+  loader: string;
+  mods: PerformanceModOption[];
+}
+
 export type PerformanceProfileId = 'quiet' | 'balanced' | 'max';
 
 export interface PerformanceProfile {

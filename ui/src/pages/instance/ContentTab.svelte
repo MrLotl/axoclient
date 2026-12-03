@@ -12,6 +12,7 @@
   import AddContentDialog from './AddContentDialog.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
+  import PerformanceModsDialog from './PerformanceModsDialog.svelte';
   import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
@@ -89,7 +90,7 @@
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
-  let dialog = $state<null | 'add' | 'updates' | { version: ContentItem } | { profile: ContentItem }>(null);
+  let dialog = $state<null | 'add' | 'updates' | 'performance' | { version: ContentItem } | { profile: ContentItem }>(null);
   // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
@@ -274,6 +275,11 @@
         <span class="corner" in:bounce>{updates.length}</span>
       {/if}
     </button>
+    {#if type === 'mod' && instance.loader.type !== 'vanilla'}
+      <button class="btn btn-tool" disabled={addBlocked} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
+        <Icon name="bolt" size={14} />{t('performanceMods.button')}
+      </button>
+    {/if}
     <button
       class="btn btn-tool square"
       disabled={addBlocked}
@@ -293,7 +299,14 @@
       <span class="empty-icon"><Icon name={type === 'mod' ? 'puzzle' : type === 'resourcePack' ? 'image' : 'sun'} size={22} /></span>
       <h2>{t(`content.${key}.emptyTitle`)}</h2>
       <p>{t(`content.${key}.emptyText`)}</p>
-      <button class="btn btn-second" disabled={addBlocked} onclick={() => (dialog = 'add')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
+      <div class="empty-actions">
+        <button class="btn btn-second" disabled={addBlocked} onclick={() => (dialog = 'add')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
+        {#if type === 'mod' && instance.loader.type !== 'vanilla'}
+          <button class="btn btn-flat" disabled={addBlocked} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
+            <Icon name="bolt" size={14} />{t('performanceMods.button')}
+          </button>
+        {/if}
+      </div>
     </div>
   {:else if view === 'grid'}
     <div class="grid" style="--k: {size}">
@@ -391,6 +404,8 @@
 
 {#if dialog === 'add'}
   <AddContentDialog {instance} {type} installed={items} onclose={() => (dialog = null)} />
+{:else if dialog === 'performance'}
+  <PerformanceModsDialog {instance} onclose={() => (dialog = null)} />
 {:else if dialog === 'updates'}
   <UpdatesDialog
     instanceId={instance.id}
@@ -411,6 +426,10 @@
 {/if}
 
 <style>
+  .empty-actions {
+    display: flex;
+    gap: 8px;
+  }
   /* Name öffnet das Profil (Modrinth/CurseForge) */
   .name-link {
     max-width: 100%;
