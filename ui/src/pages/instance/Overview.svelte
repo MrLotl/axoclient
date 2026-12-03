@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { HEAT_LEVELS } from '../../lib/util/heat';
   import { onMount } from 'svelte';
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
@@ -58,7 +59,7 @@
   const days = $derived(activity?.days ?? {});
   const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const minutesOf = (d: Date) => Math.round((days[key(d)] ?? 0) / 60);
-  const LEVELS = ['#333333', '#4a2647', '#7a2f73', '#b03d9e', '#e865c4'];
+  const LEVELS = HEAT_LEVELS;
   const level = (m: number) => (m <= 0 ? 0 : m < 30 ? 1 : m < 90 ? 2 : m < 180 ? 3 : 4);
   const fmt = (m: number) => (m === 0 ? '–' : duration(m * 60));
   const dateLabel = (d: Date) => d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' });

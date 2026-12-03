@@ -147,9 +147,9 @@
   }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="titlebar" class:minimal {onmousedown}>
+<header class="titlebar" class:minimal class:plain={app.settings?.appearance.headerAccent === false} {onmousedown}>
   <div class="brand">
-    <img class="logo" src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
+    <img class="logo" class:white={app.settings?.appearance.whiteLogo} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
     <span class="word">AXOCLIENT</span>
     {#if minimal}<span class="ver">v{app.shortVersion}</span>{/if}
   </div>
@@ -341,6 +341,19 @@
     width: 30px;
     height: 30px;
     display: block;
+    transition: filter var(--dur-med) ease;
+  }
+  /* Rein weiß: aus jeder Farbe des Logos wird Weiß, die Form bleibt */
+  .logo.white {
+    filter: brightness(0) invert(1);
+  }
+  /* Ohne Akzent: schlichte dunkle Leiste ohne Schimmer und Linie */
+  .titlebar.plain {
+    background: #0e0f13;
+  }
+  .titlebar.plain::after {
+    background: rgba(255, 255, 255, 0.06);
+    opacity: 1;
   }
   .word {
     font-family: var(--display);

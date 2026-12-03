@@ -4,6 +4,7 @@
   import { call } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
+  import ColorPicker from '../lib/components/ColorPicker.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
   import Checkbox from '../lib/components/Checkbox.svelte';
   import Select from '../lib/components/Select.svelte';
@@ -591,9 +592,9 @@
                 <div class="item">
                   <div class="text"><span class="name">{t('settings.colors')}</span></div>
                   <div class="row">
-                    <label class="color"><input type="color" value={selectedCustom.from} onchange={(e) => setCustom('from', (e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.colorFrom')} /></label>
+                    <ColorPicker value={selectedCustom.from} label={t('settings.colorFrom')} onchange={(hex) => setCustom('from', hex)} />
                     <Icon name="arrowRight" />
-                    <label class="color"><input type="color" value={selectedCustom.to} onchange={(e) => setCustom('to', (e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.colorTo')} /></label>
+                    <ColorPicker value={selectedCustom.to} label={t('settings.colorTo')} onchange={(hex) => setCustom('to', hex)} />
                   </div>
                 </div>
                 <div class="item">
@@ -622,6 +623,29 @@
             <div class="item">
               <div class="text"><span class="name">{t('settings.waveOnStart')}</span><span class="desc">{t('settings.waveOnStartHint')}</span></div>
               <Toggle checked={s.appearance.waveOnStart} label={t('settings.waveOnStart')} onchange={(v) => set((x) => (x.appearance.waveOnStart = v))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.groups.titlebar'), t('settings.groups.titlebarHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.logo')}</span><span class="desc">{t('settings.logoHint')}</span></div>
+              <div class="logo-choice" role="radiogroup" aria-label={t('settings.logo')}>
+                {#each [false, true] as white (white)}
+                  <button
+                    class="logo-option"
+                    class:on={s.appearance.whiteLogo === white}
+                    role="radio"
+                    aria-checked={s.appearance.whiteLogo === white}
+                    onclick={() => set((x) => (x.appearance.whiteLogo = white))}>
+                    <img src="/img/logo.svg" alt="" class:white draggable="false" />
+                    {white ? t('settings.logoWhite') : t('settings.logoColor')}
+                  </button>
+                {/each}
+              </div>
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.headerAccent')}</span><span class="desc">{t('settings.headerAccentHint')}</span></div>
+              <Toggle checked={s.appearance.headerAccent} label={t('settings.headerAccent')} onchange={(v) => set((x) => (x.appearance.headerAccent = v))} />
             </div>
           </section>
           <section class="group">
@@ -1144,14 +1168,42 @@
     display: flex;
     flex-direction: column;
   }
-  .color input {
-    width: 52px;
-    height: 36px;
-    padding: 0;
+  .logo-choice {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .logo-option {
+    height: 38px;
+    padding: 0 12px 0 8px;
     border: 0;
     border-radius: var(--radius-m);
-    background: transparent;
+    background: var(--panel-2);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     cursor: pointer;
+    transition:
+      background var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease;
+  }
+  .logo-option:hover {
+    background: var(--panel-3);
+  }
+  .logo-option.on {
+    color: var(--text-strong);
+    box-shadow: inset 0 0 0 1.5px var(--accent-ring);
+    background: var(--accent-soft);
+  }
+  .logo-option img {
+    width: 22px;
+    height: 22px;
+  }
+  .logo-option img.white {
+    filter: brightness(0) invert(1);
   }
   .warn {
     display: flex;

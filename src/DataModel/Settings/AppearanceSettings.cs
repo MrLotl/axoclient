@@ -17,5 +17,11 @@ namespace AxoClient.DataModel.Settings
 
         /// <summary>Hintergrund bewegt sich langsam (Zoom).</summary>
         public bool StageMotion { get; set; } = true;
+
+        /// <summary>Logo in der Titelleiste rein weiß statt farbig.</summary>
+        public bool WhiteLogo { get; set; }
+
+        /// <summary>Akzentschimmer und Farblinie an der Titelleiste.</summary>
+        public bool HeaderAccent { get; set; } = true;
     }
 }
