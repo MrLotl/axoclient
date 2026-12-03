@@ -250,7 +250,7 @@ namespace AxoClient.Launch
                         throw new AxoException("pipeline.blocked");
                     }
 
-                    var views = issues.Select((issue, index) => toView(issue, index)).ToList();
+                    var views = issues.Select((issue, index) => toView(issue, index, phase)).ToList();
                     var decision = await _prompt.Ask(context.LaunchId, context.Instance.Id, phase, views, job.Token);
                     if (decision.Choice == PromptChoice.Cancel)
                     {
@@ -262,8 +262,9 @@ namespace AxoClient.Launch
                         answered.Add(warningKey(warning));
                     }
 
-                    var hasBlocker = issues.Any(issue => issue.Severity == Severity.Blocker);
-                    if (decision.Choice == PromptChoice.StartAnyway && !hasBlocker)
+                    // Probleme mit Mods darf man immer überspringen (auch Blocker), fehlende Spieldateien, Java oder Konto nicht
+                    var mustFix = issues.Any(issue => issue.Severity == Severity.Blocker && !canStartAnyway(phase));
+                    if (decision.Choice == PromptChoice.StartAnyway && !mustFix)
                     {
                         await silence(context, issues, views, decision.Silence);
                         break;
@@ -274,7 +275,7 @@ namespace AxoClient.Launch
                     {
                         var issue = issues[index];
                         var actionId = decision.Actions?.GetValueOrDefault(views[index].Id);
-                        if (decision.Choice == PromptChoice.StartAnyway && issue.Severity == Severity.Warning)
+                        if (decision.Choice == PromptChoice.StartAnyway && (issue.Severity == Severity.Warning || canStartAnyway(phase)))
                         {
                             continue;
                         }
@@ -369,10 +370,17 @@ namespace AxoClient.Launch
             });
         }
 
-        private IssueView toView(CheckResult result, int index) => new(
+        private IssueView toView(CheckResult result, int index, LaunchPhase phase) => new(
             $"{result.CheckId}-{index}", result.Severity, result.Message, result.Detail,
             result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(),
-            result.Severity == Severity.Warning && result.CanSilence && result.Key != null);
+            result.Severity == Severity.Warning && result.CanSilence && result.Key != null,
+            result.Severity != Severity.Blocker || canStartAnyway(phase));
+
+        /// <summary>
+        /// Bei Mods entscheidet am Ende der Spieler: ein Hinweis wie „X läuft laut Hersteller nicht mit Y“ stimmt oft nicht,
+        /// große Modpacks starten trotzdem. Ohne Spieldateien, Java, Konto oder Speicherplatz geht es dagegen wirklich nicht.
+        /// </summary>
+        private bool canStartAnyway(LaunchPhase phase) => phase is LaunchPhase.Content or LaunchPhase.Compatibility;
 
         /// <summary>Gibt einem Auto-Fix einen Teil des Fortschrittsbalkens.</summary>
         private sealed class JobContextScope

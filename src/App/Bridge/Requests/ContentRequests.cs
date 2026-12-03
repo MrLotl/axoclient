@@ -14,7 +14,9 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record InstallData(string InstanceId, ContentType Type, string Source, string ProjectId, string? VersionId);
 
-    public sealed record PerformanceModsData(string Id, List<string> Keys);
+    public sealed record ModBundleData(string Id, string Bundle);
+
+    public sealed record ModBundleInstallData(string Id, string Bundle, List<string> Keys);
 
     public sealed record EnableData(string Id, ContentType Type, string File, bool Enabled);
 

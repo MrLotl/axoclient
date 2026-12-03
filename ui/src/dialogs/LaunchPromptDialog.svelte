@@ -11,6 +11,8 @@
   let { prompt }: { prompt: LaunchPrompt } = $props();
 
   const hasBlocker = $derived(prompt.issues.some((i) => i.severity === 'blocker'));
+  // Bei Problemen mit Mods entscheidet der Spieler selbst, auch bei Blockern
+  const canStartAnyway = $derived(prompt.issues.every((i) => i.canStartAnyway !== false));
   const instanceName = $derived(app.instances.find((i) => i.id === prompt.instanceId)?.name ?? '');
   let chosen = $state<Record<string, string>>({});
   // Für jede Meldung von Anfang an ein Wert: bind:checked auf einen fehlenden Eintrag (undefined) lässt Svelte die
@@ -81,7 +83,7 @@
   </div>
   {#snippet footer()}
     <button class="btn btn-ghost" onclick={() => resolve('cancel')}>{t('common.cancel')}</button>
-    {#if !hasBlocker}
+    {#if canStartAnyway}
       <button class="btn btn-second" onclick={() => resolve('startAnyway')}>{t('pipeline.dialog.startAnyway')}</button>
     {/if}
     <button class="btn btn-grad" onclick={() => resolve('fix')}>

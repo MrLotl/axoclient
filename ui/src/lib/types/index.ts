@@ -309,6 +309,8 @@ export interface IssueView {
   detail: TextRef | null;
   actions: { id: string; label: TextRef; primary: boolean }[];
   canSilence: boolean;
+  /** Nein nur, wenn das Spiel ohne Lösung gar nicht starten kann (Spieldateien, Java, Konto) */
+  canStartAnyway: boolean;
 }
 
 export interface LaunchPrompt {
@@ -681,27 +683,33 @@ export interface PlaytimeOverview {
   };
 }
 
-export type PerformanceModState = 'available' | 'installed' | 'disabled' | 'unavailable' | 'conflict';
+export type BundleModState = 'available' | 'installed' | 'disabled' | 'unavailable' | 'conflict';
 
-/** Eine Mod aus dem Leistungspaket, wie sie für eine Instanz aussieht */
-export interface PerformanceModOption {
+export type ModBundleId = 'performance' | 'recommended';
+
+/** Eine Mod aus einem Mod-Bündel (Leistung, Empfohlen), wie sie für eine Instanz aussieht */
+export interface BundleModOption {
   key: string;
   name: string;
-  group: 'core' | 'extra' | 'shaders';
-  state: PerformanceModState;
+  group: string;
+  preselected: boolean;
+  state: BundleModState;
   projectId: string | null;
   versionId: string | null;
   iconUrl: string | null;
   conflict: string | null;
   file: string | null;
+  /** Mods im selben Bündel, die sich mit dieser nicht vertragen: nur eine davon wählbar */
+  excludes: string[];
 }
 
-export interface PerformanceModsPreview {
+export interface ModBundlePreview {
+  bundle: ModBundleId;
   supported: boolean;
   locked: boolean;
   minecraftVersion: string;
   loader: string;
-  mods: PerformanceModOption[];
+  mods: BundleModOption[];
 }
 
 export type PerformanceProfileId = 'quiet' | 'balanced' | 'max';

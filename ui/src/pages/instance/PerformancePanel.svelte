@@ -4,7 +4,7 @@
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
-  import PerformanceModsDialog from './PerformanceModsDialog.svelte';
+  import ModBundleDialog from './ModBundleDialog.svelte';
   import { megabytes } from '../../lib/util/format';
   import type { PerformanceData, PerformanceProfileId, PerformanceSession } from '../../lib/types';
 
@@ -115,7 +115,7 @@
     <div class="mods-tip">
       <Icon name="bolt" size={14} />
       <span class="grow">{t('performance.modsTip')}</span>
-      <button class="btn btn-flat sm" onclick={() => (modsOpen = true)}>{t('performanceMods.button')}</button>
+      <button class="btn btn-flat sm" onclick={() => (modsOpen = true)}>{t('modBundles.performance.title')}</button>
     </div>
   {/if}
 
@@ -159,7 +159,7 @@
 {/if}
 
 {#if modsOpen && instance}
-  <PerformanceModsDialog {instance} onclose={() => (modsOpen = false)} />
+  <ModBundleDialog {instance} bundle="performance" onclose={() => (modsOpen = false)} />
 {/if}
 
 <style>

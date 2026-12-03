@@ -12,7 +12,7 @@
   import AddContentDialog from './AddContentDialog.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
-  import PerformanceModsDialog from './PerformanceModsDialog.svelte';
+  import ModBundleDialog from './ModBundleDialog.svelte';
   import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
@@ -90,7 +90,7 @@
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
-  let dialog = $state<null | 'add' | 'updates' | 'performance' | { version: ContentItem } | { profile: ContentItem }>(null);
+  let dialog = $state<null | 'add' | 'updates' | 'performance' | 'recommended' | { version: ContentItem } | { profile: ContentItem }>(null);
   // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
@@ -114,6 +114,14 @@
   // Mod-Schutz gilt nur für Mods
   const modLock = $derived(type === 'mod' ? (instance.modLock?.level ?? 'off') : 'off');
   const addBlocked = $derived(modLock === 'full');
+  // Bei Mods klappt das Plus ein Menü auf: suchen, Leistungs-Mods oder empfohlene Mods
+  const bundles = $derived(type === 'mod' && instance.loader.type !== 'vanilla');
+  let addMenu = $state(false);
+
+  function openFromMenu(next: 'add' | 'performance' | 'recommended') {
+    addMenu = false;
+    dialog = next;
+  }
   // Nur ein Symbol: Updates und (bei Mods) Reparieren liegen im selben Fenster
   const updateLabel = $derived(
     issues.length
@@ -275,19 +283,36 @@
         <span class="corner" in:bounce>{updates.length}</span>
       {/if}
     </button>
-    {#if type === 'mod' && instance.loader.type !== 'vanilla'}
-      <button class="btn btn-tool square" disabled={addBlocked} aria-label={t('performanceMods.buttonHint')} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
-        <Icon name="bolt" />
+    {#if bundles}
+      <div class="add-menu">
+        <button
+          class="btn btn-tool add-split"
+          disabled={addBlocked}
+          aria-haspopup="menu"
+          aria-expanded={addMenu}
+          aria-label={t(`content.${key}.add`)}
+          title={addBlocked ? t('content.modLock.full') : t(`content.${key}.add`)}
+          onclick={() => (addMenu = !addMenu)}>
+          <Icon name="plus" stroke={1.8} /><Icon name="chevronDown" size={12} />
+        </button>
+        {#if addMenu}
+          <div class="menu popup items" role="menu" in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
+            <button role="menuitem" onclick={() => openFromMenu('add')}><Icon name="search" size={15} />{t('modBundles.menu.add')}</button>
+            <button role="menuitem" onclick={() => openFromMenu('performance')}><Icon name="bolt" size={15} />{t('modBundles.menu.performance')}</button>
+            <button role="menuitem" onclick={() => openFromMenu('recommended')}><Icon name="star" size={15} />{t('modBundles.menu.recommended')}</button>
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <button
+        class="btn btn-tool square"
+        disabled={addBlocked}
+        aria-label={t(`content.${key}.add`)}
+        title={addBlocked ? t('content.modLock.full') : t(`content.${key}.add`)}
+        onclick={() => (dialog = 'add')}>
+        <Icon name="plus" stroke={1.8} />
       </button>
     {/if}
-    <button
-      class="btn btn-tool square"
-      disabled={addBlocked}
-      aria-label={t(`content.${key}.add`)}
-      title={addBlocked ? t('content.modLock.full') : t(`content.${key}.add`)}
-      onclick={() => (dialog = 'add')}>
-      <Icon name="plus" stroke={1.8} />
-    </button>
   </div>
 
   {#if !loaded}
@@ -301,10 +326,9 @@
       <p>{t(`content.${key}.emptyText`)}</p>
       <div class="empty-actions">
         <button class="btn btn-second" disabled={addBlocked} onclick={() => (dialog = 'add')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
-        {#if type === 'mod' && instance.loader.type !== 'vanilla'}
-          <button class="btn btn-tool square" disabled={addBlocked} aria-label={t('performanceMods.buttonHint')} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
-            <Icon name="bolt" />
-          </button>
+        {#if bundles}
+          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (dialog = 'performance')}><Icon name="bolt" size={14} />{t('modBundles.performance.title')}</button>
+          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (dialog = 'recommended')}><Icon name="star" size={14} />{t('modBundles.recommended.title')}</button>
         {/if}
       </div>
     </div>
@@ -402,10 +426,14 @@
   <DropOverlay hint={t(`content.${key}.dropHint`)} inset={0} accept={(f) => (type === 'mod' ? /\.jar$/i : /\.zip$/i).test(f.name)} {ondrop} />
 </div>
 
+<svelte:window
+  onmousedown={(e) => addMenu && !(e.target as HTMLElement).closest('.add-menu') && (addMenu = false)}
+  onkeydown={(e) => e.key === 'Escape' && (addMenu = false)} />
+
 {#if dialog === 'add'}
   <AddContentDialog {instance} {type} installed={items} onclose={() => (dialog = null)} />
-{:else if dialog === 'performance'}
-  <PerformanceModsDialog {instance} onclose={() => (dialog = null)} />
+{:else if dialog === 'performance' || dialog === 'recommended'}
+  <ModBundleDialog {instance} bundle={dialog} onclose={() => (dialog = null)} />
 {:else if dialog === 'updates'}
   <UpdatesDialog
     instanceId={instance.id}
@@ -426,6 +454,42 @@
 {/if}
 
 <style>
+  .add-menu {
+    position: relative;
+  }
+  .add-split {
+    gap: 2px;
+    padding: 0 8px 0 10px;
+  }
+  .add-menu .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    min-width: 250px;
+    padding: 6px;
+    display: grid;
+    gap: 2px;
+  }
+  .add-menu .menu button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: transparent;
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .add-menu .menu button:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
   .empty-actions {
     display: flex;
     gap: 8px;

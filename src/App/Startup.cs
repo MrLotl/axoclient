@@ -167,7 +167,7 @@ namespace AxoClient.App
             services.AddSingleton<IDatapackManager, DatapackManager>();
             services.AddSingleton<IUpdateScanner, UpdateScanner>();
             services.AddSingleton<IWorkingStates, WorkingStates>();
-            services.AddSingleton<IPerformanceMods, PerformanceMods>();
+            services.AddSingleton<IModBundles, ModBundles>();
             services.AddSingleton<IModpackManager, ModpackManager>();
             services.AddSingleton<IForeignScanner, ForeignScanner>();
             services.AddSingleton<IForeignImporter, ForeignImporter>();

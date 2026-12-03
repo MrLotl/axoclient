@@ -2288,66 +2288,118 @@
     "saving": "Jetzigen Stand sichern …",
     "restoring": "Funktionierenden Stand wiederherstellen …"
   },
-  "performanceMods": {
-    "button": "Leistungs-Mods",
-    "buttonHint": "Bewährte Performance-Mods mit einem Klick installieren",
-    "title": "Leistungspaket",
-    "subtitle": "Zusammengestellt nach Fabulously Optimized, Additive, Adrenaline und Co.",
+  "modBundles": {
+    "menu": {
+      "add": "Mods suchen und hinzufügen",
+      "performance": "Leistungs-Mods installieren",
+      "recommended": "Empfohlene Mods installieren"
+    },
+    "clientOnly": "Nur Client-Mods: sie müssen nicht auf dem Server installiert sein.",
     "forVersion": "Passend für Minecraft {version} mit {loader} geprüft. Abhängigkeiten wie die Fabric API kommen automatisch dazu.",
     "all": "Alle",
     "none": "Keine",
-    "groups": {
-      "core": {
-        "name": "Basis",
-        "text": "In fast allen Leistungs-Modpacks. Sicher, und das Spiel sieht aus wie vorher."
-      },
-      "extra": {
-        "name": "Mehr Leistung",
-        "text": "Greift tiefer ein. Kann sich selten mit großen Inhalts-Mods beißen."
-      },
-      "shaders": {
-        "name": "Shader",
-        "text": "Nur nötig, wenn du Shader nutzen willst."
-      }
-    },
-    "mods": {
-      "sodium": "Neuer Grafik-Motor, oft doppelte bis dreifache FPS",
-      "lithium": "Schnellere Spiellogik: Mobs, Redstone, Physik",
-      "ferritecore": "Braucht deutlich weniger Arbeitsspeicher",
-      "immediatelyfast": "Zeichnet Text, Karten und Oberfläche schneller",
-      "entityculling": "Lässt verdeckte Mobs und Truhen weg",
-      "modernfix": "Schnellerer Start, weniger Speicher",
-      "dynamicfps": "Drosselt das Spiel im Hintergrund und spart Strom",
-      "moreculling": "Lässt verdeckte Blöcke und Blätter weg",
-      "badoptimizations": "Viele kleine Abkürzungen beim Rechnen",
-      "sodiumextra": "Mehr Grafik-Schalter: Animationen, Partikel, Nebel",
-      "sodiumoptions": "Übersichtliches Menü für die Videoeinstellungen",
-      "c2me": "Lädt und erzeugt Chunks auf mehreren Kernen",
-      "scalablelux": "Schnelleres Licht beim Laden neuer Chunks",
-      "krypton": "Schlankerer Netzwerk-Code",
-      "vmp": "Schneller in Einzelspieler-Welten und mit vielen Spielern",
-      "particlecore": "Weniger Last durch Partikel",
-      "betterblockentities": "Truhen, Schilder und Betten deutlich schneller",
-      "clumps": "Fasst Erfahrungskugeln zusammen",
-      "iris": "Shader-Unterstützung, läuft zusammen mit Sodium"
-    },
     "states": {
       "installed": "Installiert",
       "disabled": "Ausgeschaltet, wird eingeschaltet",
       "unavailable": "Nicht für {version}",
       "conflict": "Verträgt sich nicht mit {name}"
     },
+    "excludedBy": "Nur mit {name} oder ohne",
     "install": "{count} Mods installieren",
     "installOne": "1 Mod installieren",
     "nothingSelected": "Nichts ausgewählt",
     "installing": "{name} wird installiert …",
-    "job": "Leistungspaket installieren",
-    "unsupported": "Vanilla-Instanzen können keine Mods laden. Lege eine Instanz mit Fabric an, um das Leistungspaket zu nutzen.",
+    "unsupported": "Vanilla-Instanzen können keine Mods laden. Lege eine Instanz mit Fabric an, um Mods zu nutzen.",
     "locked": "Der Mod-Schutz dieser Instanz steht auf „Komplett“, es können keine Mods dazukommen.",
     "done": "{count} Mods installiert",
     "doneOne": "1 Mod installiert",
     "failed": "Nicht geklappt: {names}",
-    "allSet": "Alles aus der Basis ist schon drin.",
-    "tip": "Tipp: Ein Leistungsprofil in den Einstellungen der Instanz stellt RAM und Grafik passend ein."
+    "allSet": "Alles Vorgeschlagene ist schon drin.",
+    "performance": {
+      "title": "Leistungs-Mods",
+      "subtitle": "Zusammengestellt nach Fabulously Optimized, Additive, Adrenaline und Co.",
+      "job": "Leistungs-Mods installieren",
+      "tip": "Tipp: Ein Leistungsprofil in den Einstellungen der Instanz stellt RAM und Grafik passend ein.",
+      "groups": {
+        "core": {
+          "name": "Basis",
+          "text": "In fast allen Leistungs-Modpacks. Sicher, und das Spiel sieht aus wie vorher."
+        },
+        "extra": {
+          "name": "Mehr Leistung",
+          "text": "Greift tiefer ein: Licht, Netzwerk, Partikel. Kann sich selten mit großen Inhalts-Mods beißen."
+        }
+      },
+      "mods": {
+        "sodium": "Neuer Grafik-Motor, oft doppelte bis dreifache FPS",
+        "lithium": "Schnellere Spiellogik: Mobs, Redstone, Physik",
+        "ferritecore": "Braucht deutlich weniger Arbeitsspeicher",
+        "immediatelyfast": "Zeichnet Text, Karten und Oberfläche schneller",
+        "entityculling": "Lässt verdeckte Mobs und Truhen weg",
+        "modernfix": "Schnellerer Start, weniger Speicher",
+        "dynamicfps": "Drosselt das Spiel im Hintergrund und spart Strom",
+        "moreculling": "Lässt verdeckte Blöcke und Blätter weg",
+        "badoptimizations": "Viele kleine Abkürzungen beim Rechnen",
+        "sodiumextra": "Mehr Grafik-Schalter: Animationen, Partikel, Nebel",
+        "sodiumoptions": "Übersichtliches Menü für die Videoeinstellungen",
+        "scalablelux": "Schnelleres Licht beim Laden neuer Chunks",
+        "krypton": "Schlankerer Netzwerk-Code",
+        "particlecore": "Weniger Last durch Partikel",
+        "betterblockentities": "Truhen, Schilder und Betten deutlich schneller",
+        "clumps": "Fasst Erfahrungskugeln zusammen"
+      }
+    },
+    "recommended": {
+      "title": "Empfohlene Mods",
+      "subtitle": "Die beliebtesten Client-Mods auf Modrinth und aus Fabulously Optimized und Co.",
+      "job": "Empfohlene Mods installieren",
+      "tip": "Tipp: Mod-Einstellungen findest du im Spiel unter Mods (Mod Menu).",
+      "groups": {
+        "comfort": {
+          "name": "Komfort",
+          "text": "Kleine Helfer für Steuerung, Inventar und Übersicht."
+        },
+        "looks": {
+          "name": "Optik",
+          "text": "Schönere Spieler, Mobs und Capes. Funktioniert mit vielen Ressourcenpaketen."
+        },
+        "distance": {
+          "name": "Weitsicht",
+          "text": "Zeigt Landschaft weit über die normale Sichtweite hinaus. Nur eine von beiden."
+        },
+        "tools": {
+          "name": "Werkzeuge",
+          "text": "Karten und freie Kamera."
+        }
+      },
+      "mods": {
+        "modmenu": "Liste aller Mods mit ihren Einstellungen",
+        "controlling": "Tastenbelegung durchsuchen, Doppelbelegungen sehen",
+        "searchables": "Suche in Einstellungs-Menüs",
+        "jei": "Alle Items und Rezepte nachschlagen",
+        "jade": "Zeigt, worauf du schaust: Block, Mob, Füllstand",
+        "appleskin": "Sättigung und Hunger genauer sehen",
+        "mousetweaks": "Items mit der Maus schneller verschieben",
+        "inventoryprofiles": "Inventar sortieren, Werkzeuge automatisch ersetzen",
+        "zoomify": "Zoomen wie mit einem Fernrohr",
+        "fullbright": "Taste für volle Helligkeit",
+        "shulkertooltip": "Inhalt von Shulkerkisten im Tooltip",
+        "chatheads": "Spielerköpfe neben Chatnachrichten",
+        "betterf3": "Übersichtlicherer Debug-Bildschirm (F3)",
+        "skinlayers": "Zweite Skin-Ebene in 3D",
+        "emf": "Eigene Mob-Modelle aus Ressourcenpaketen",
+        "etf": "Zufällige und leuchtende Mob-Texturen",
+        "waveycapes": "Capes wehen im Wind",
+        "continuity": "Verbundene Texturen, z. B. bei Glas",
+        "animations": "Mehr Animationen in der Ego-Sicht",
+        "dynamiclights": "Fackel in der Hand leuchtet",
+        "iris": "Shader-Unterstützung, läuft zusammen mit Sodium",
+        "distanthorizons": "Weitsicht mit Detailstufen, auch mit Shadern",
+        "voxy": "Sehr schnelle Weitsicht, braucht Sodium",
+        "freecam": "Kamera frei bewegen, ohne die Figur",
+        "minimap": "Minikarte mit Wegpunkten",
+        "worldmap": "Große Weltkarte"
+      }
+    }
   }
 }

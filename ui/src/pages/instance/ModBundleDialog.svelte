@@ -6,28 +6,34 @@
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
   import { t, tr } from '../../lib/i18n';
-  import type { PerformanceModOption, PerformanceModsPreview } from '../../lib/types';
+  import type { BundleModOption, ModBundleId, ModBundlePreview } from '../../lib/types';
 
-  // Leistungspaket: bewährte Performance-Mods aus den großen Leistungs-Modpacks, passend zur Instanz geprüft
-  let { instance, onclose }: { instance: { id: string }; onclose: () => void } = $props();
+  // Mod-Bündel (Leistung oder Empfohlen): nur Client-Mods, passend zur Instanz geprüft, mit einem Klick installiert
+  let { instance, bundle, onclose }: { instance: { id: string }; bundle: ModBundleId; onclose: () => void } = $props();
 
-  const groups = ['core', 'extra', 'shaders'] as const;
+  const groupsOf: Record<ModBundleId, string[]> = {
+    performance: ['core', 'extra'],
+    recommended: ['comfort', 'looks', 'distance', 'tools']
+  };
+  const groups = $derived(groupsOf[bundle]);
+  const base = $derived(`modBundles.${bundle}`);
 
-  let preview = $state<PerformanceModsPreview | null>(null);
+  let preview = $state<ModBundlePreview | null>(null);
   let selected = $state<string[]>([]);
   let started = $state<string[] | null>(null);
   let result = $state<{ installed: string[]; failed: string[] } | null>(null);
 
   // Auch abgeschlossene Jobs bleiben kurz in der Liste: daran erkennen, wann es fertig ist
-  const job = $derived(Object.values(app.jobs).find((j) => j.kind === 'performanceMods.install' && j.subject === instance.id));
+  const job = $derived(Object.values(app.jobs).find((j) => j.kind === 'modBundles.install' && j.subject === instance.id));
   const running = $derived(job?.state === 'running');
 
   onMount(load);
 
   async function load() {
     try {
-      preview = await call<PerformanceModsPreview>('performanceMods.preview', { id: instance.id });
-      selected = preview.mods.filter((m) => m.group === 'core' && selectable(m)).map((m) => m.key);
+      preview = await call<ModBundlePreview>('modBundles.preview', { id: instance.id, bundle });
+      selected = [];
+      for (const m of preview.mods) if (m.preselected && selectable(m)) select(m.key, true);
     } catch (e) {
       app.error(e);
       onclose();
@@ -44,9 +50,8 @@
   });
 
   async function finish(chosen: string[], succeeded: boolean) {
-    const before = preview;
     await load();
-    if (!succeeded || !before || !preview) return;
+    if (!succeeded || !preview) return;
     const now = new Map(preview.mods.map((m) => [m.key, m]));
     const names = (keys: string[]) => keys.map((k) => now.get(k)?.name ?? k);
     result = {
@@ -55,62 +60,73 @@
     };
   }
 
-  function selectable(m: PerformanceModOption) {
+  function selectable(m: BundleModOption) {
     return m.state === 'available' || m.state === 'disabled';
   }
 
-  function toggle(key: string, on: boolean) {
-    selected = on ? [...selected, key] : selected.filter((k) => k !== key);
+  /** Beim Anhaken fliegt heraus, was sich mit dieser Mod nicht verträgt (z. B. Voxy bei Distant Horizons) */
+  function select(key: string, on: boolean) {
+    const option = preview?.mods.find((m) => m.key === key);
+    selected = on ? [...selected.filter((k) => !option?.excludes.includes(k)), key] : selected.filter((k) => k !== key);
   }
 
   function setGroup(group: string, on: boolean) {
-    const keys = (preview?.mods ?? []).filter((m) => m.group === group && selectable(m)).map((m) => m.key);
-    selected = on ? [...new Set([...selected, ...keys])] : selected.filter((k) => !keys.includes(k));
+    for (const m of (preview?.mods ?? []).filter((m) => m.group === group && selectable(m))) {
+      // Von zwei Mods, die sich ausschließen, nur die erste
+      if (on && m.excludes.some((k) => selected.includes(k))) continue;
+      select(m.key, on);
+    }
   }
 
   async function install() {
     result = null;
     const keys = [...selected];
     try {
-      await call('performanceMods.install', { id: instance.id, keys });
+      await call('modBundles.install', { id: instance.id, bundle, keys });
       started = keys;
     } catch (e) {
       app.error(e);
     }
   }
 
-  function stateText(m: PerformanceModOption) {
-    if (m.state === 'unavailable') return t('performanceMods.states.unavailable', { version: preview?.minecraftVersion ?? '' });
-    if (m.state === 'conflict') return t('performanceMods.states.conflict', { name: m.conflict ?? '?' });
-    return t(`performanceMods.states.${m.state}`);
+  function stateText(m: BundleModOption) {
+    if (m.state === 'unavailable') return t('modBundles.states.unavailable', { version: preview?.minecraftVersion ?? '' });
+    if (m.state === 'conflict') return t('modBundles.states.conflict', { name: m.conflict ?? '?' });
+    return t(`modBundles.states.${m.state}`);
+  }
+
+  /** Andere Mod im Bündel, die gerade gewählt ist und diese ausschließt */
+  function excludedBy(m: BundleModOption) {
+    const other = m.excludes.find((k) => selected.includes(k));
+    return other ? preview?.mods.find((x) => x.key === other) : undefined;
   }
 
   const loaderName = $derived(preview ? t(`loader.${preview.loader}`) : '');
-  const coreDone = $derived(!!preview && preview.mods.filter((m) => m.group === 'core').every((m) => !selectable(m)));
+  const nothingLeft = $derived(!!preview && preview.mods.filter((m) => m.preselected).every((m) => !selectable(m)));
   const blocked = $derived(!preview || !preview.supported || preview.locked || running);
 </script>
 
-<Dialog title={t('performanceMods.title')} subtitle={t('performanceMods.subtitle')} icon="bolt" width={620} {onclose}>
+<Dialog title={t(`${base}.title`)} subtitle={t(`${base}.subtitle`)} icon={bundle === 'performance' ? 'bolt' : 'star'} width={620} {onclose}>
   {#if !preview}
     <div class="row" style="justify-content: center; padding: 30px 0"><span class="spinner dark"></span></div>
   {:else if !preview.supported}
-    <p class="note"><Icon name="info" size={14} />{t('performanceMods.unsupported')}</p>
+    <p class="note"><Icon name="info" size={14} />{t('modBundles.unsupported')}</p>
   {:else}
-    <p class="hint intro">{t('performanceMods.forVersion', { version: preview.minecraftVersion, loader: loaderName })}</p>
+    <p class="hint intro">{t('modBundles.clientOnly')} {t('modBundles.forVersion', { version: preview.minecraftVersion, loader: loaderName })}</p>
     {#if preview.locked}
-      <p class="note"><Icon name="lock" size={14} />{t('performanceMods.locked')}</p>
+      <p class="note"><Icon name="lock" size={14} />{t('modBundles.locked')}</p>
     {/if}
     {#if result}
       <div class="result">
         <span class="ok-icon"><Icon name="check" size={16} stroke={2.2} /></span>
         <span class="col" style="gap: 2px">
-          <strong>{result.installed.length === 1 ? t('performanceMods.doneOne') : t('performanceMods.done', { count: result.installed.length })}</strong>
-          {#if result.failed.length}<span class="hint">{t('performanceMods.failed', { names: result.failed.join(', ') })}</span>{/if}
-          <span class="hint">{t('performanceMods.tip')}</span>
+          <strong>{result.installed.length === 1 ? t('modBundles.doneOne') : t('modBundles.done', { count: result.installed.length })}</strong>
+          {#if result.failed.length}<span class="hint">{t('modBundles.failed', { names: result.failed.join(', ') })}</span>{/if}
+          <span class="hint">{t(`${base}.tip`)}</span>
         </span>
       </div>
-    {:else if coreDone}
-      <p class="note"><Icon name="check" size={14} />{t('performanceMods.allSet')}</p>
+    {:else if nothingLeft}
+      <p class="note"><Icon name="check" size={14} />{t('modBundles.allSet')}</p>
     {/if}
 
     {#each groups as group (group)}
@@ -120,29 +136,32 @@
         <section class="group">
           <div class="group-head">
             <span class="col" style="gap: 2px">
-              <h3>{t(`performanceMods.groups.${group}.name`)}</h3>
-              <span class="hint">{t(`performanceMods.groups.${group}.text`)}</span>
+              <h3>{t(`${base}.groups.${group}.name`)}</h3>
+              <span class="hint">{t(`${base}.groups.${group}.text`)}</span>
             </span>
-            {#if open.length > 1}
+            {#if open.length > 1 && open.every((m) => m.excludes.length === 0)}
               {@const all = open.every((m) => selected.includes(m.key))}
-              <button class="btn btn-flat sm" disabled={blocked} onclick={() => setGroup(group, !all)}>{all ? t('performanceMods.none') : t('performanceMods.all')}</button>
+              <button class="btn btn-flat sm" disabled={blocked} onclick={() => setGroup(group, !all)}>{all ? t('modBundles.none') : t('modBundles.all')}</button>
             {/if}
           </div>
           <div class="list">
             {#each mods as m (m.key)}
+              {@const other = selectable(m) && !selected.includes(m.key) ? excludedBy(m) : undefined}
               <div class="item" class:off={!selectable(m)}>
                 <Checkbox
                   checked={selectable(m) ? selected.includes(m.key) : m.state === 'installed'}
                   disabled={!selectable(m) || blocked}
                   label=""
-                  onchange={(v) => toggle(m.key, v)} />
+                  onchange={(v) => select(m.key, v)} />
                 {#if m.iconUrl}<img src={m.iconUrl} alt="" />{:else}<span class="blank"><Icon name="puzzle" size={14} /></span>{/if}
                 <span class="col grow" style="min-width: 0; gap: 1px">
                   <span class="name truncate">{m.name}</span>
-                  <span class="hint truncate">{t(`performanceMods.mods.${m.key}`)}</span>
+                  <span class="hint truncate">{t(`${base}.mods.${m.key}`)}</span>
                 </span>
                 {#if m.state !== 'available'}
                   <span class="state {m.state}">{stateText(m)}</span>
+                {:else if other}
+                  <span class="state">{t('modBundles.excludedBy', { name: other.name })}</span>
                 {/if}
               </div>
             {/each}
@@ -160,8 +179,8 @@
     <button class="btn btn-ghost" onclick={onclose}>{t('common.close')}</button>
     {#if preview?.supported}
       <button class="btn btn-grad" disabled={blocked || selected.length === 0} onclick={install}>
-        {#if running}<span class="spinner"></span>{:else}<Icon name="bolt" size={14} />{/if}
-        {selected.length === 0 ? t('performanceMods.nothingSelected') : selected.length === 1 ? t('performanceMods.installOne') : t('performanceMods.install', { count: selected.length })}
+        {#if running}<span class="spinner"></span>{:else}<Icon name={bundle === 'performance' ? 'bolt' : 'download'} size={14} />{/if}
+        {selected.length === 0 ? t('modBundles.nothingSelected') : selected.length === 1 ? t('modBundles.installOne') : t('modBundles.install', { count: selected.length })}
       </button>
     {/if}
   {/snippet}

@@ -21,7 +21,7 @@ namespace AxoClient.App.Bridge
         private readonly IUpdateScanner _updates;
         private readonly ICrashActions _crashActions;
         private readonly IModpackManager _modpacks;
-        private readonly IPerformanceMods _performanceMods;
+        private readonly IModBundles _modBundles;
         private readonly FileRefs _files;
 
         public ContentHandler(
@@ -34,7 +34,7 @@ namespace AxoClient.App.Bridge
             IUpdateScanner updates,
             ICrashActions crashActions,
             IModpackManager modpacks,
-            IPerformanceMods performanceMods,
+            IModBundles modBundles,
             FileRefs files,
             IAppLog appLog,
             ITextHelper textHelper)
@@ -49,7 +49,7 @@ namespace AxoClient.App.Bridge
             _updates = updates;
             _crashActions = crashActions;
             _modpacks = modpacks;
-            _performanceMods = performanceMods;
+            _modBundles = modBundles;
             _files = files;
         }
 
@@ -96,12 +96,17 @@ namespace AxoClient.App.Bridge
                 new TextRef("content.installing"),
                 job => _content.Install(request.InstanceId, request.Type, new InstallRequest(request.Source, request.ProjectId, request.VersionId), job), request.InstanceId))));
 
-            // Leistungspaket: bewährte Performance-Mods mit einem Klick
-            router.On<IdData>("performanceMods.preview", async (request, cancellationToken) => await _performanceMods.Preview(request.Id, cancellationToken));
+            // Mod-Bündel (Leistung, Empfohlen): reine Client-Mods mit einem Klick
+            router.On<ModBundleData>("modBundles.preview", async (request, cancellationToken) =>
+                await _modBundles.Preview(request.Id, request.Bundle, cancellationToken));
 
-            router.On<PerformanceModsData>("performanceMods.install", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("performanceMods.install",
-                new TextRef("performanceMods.job"),
-                job => _performanceMods.Install(request.Id, request.Keys, job), request.Id))));
+            router.On<ModBundleInstallData>("modBundles.install", (request, _) =>
+            {
+                // Unbekanntes Bündel gleich ablehnen, nicht erst im Job
+                _modBundles.Catalog(request.Bundle);
+                return Task.FromResult<object?>(StartJob(_jobs.Run("modBundles.install", new TextRef($"modBundles.{request.Bundle}.job"),
+                    job => _modBundles.Install(request.Id, request.Bundle, request.Keys, job), request.Id)));
+            });
 
             router.On<EnableData>("content.setEnabled", async (request, cancellationToken) =>
             {
