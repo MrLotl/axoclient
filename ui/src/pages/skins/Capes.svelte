@@ -389,6 +389,8 @@
     gap: 8px;
   }
   .cape-img {
+    display: block;
+    flex-shrink: 0;
     width: 55px;
     height: 88px;
     border-radius: 4px;

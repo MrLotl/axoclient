@@ -255,7 +255,8 @@
   {#if tab === 'capes'}
     {#each submissions ?? [] as item (item.id)}
       <div class="item">
-        <img class="cape" src={item.url} alt={item.name} />
+        <span class="cape-back" role="img" aria-label={item.name} style="background-image: url('{item.url}')"></span>
+        <img class="cape" src={item.url} alt="" title={t('admin.capeTexture')} />
         <div class="text"><span class="name truncate">{item.name}</span><span class="desc">{item.ownerName} · {ago(item.created)}</span></div>
         <span class="field reason"><input bind:value={reasons[item.id]} placeholder={t('admin.rejectReason')} aria-label={t('admin.rejectReason')} maxlength="200" /></span>
         <button class="btn btn-danger sm" disabled={busy} onclick={() => review(item.id, false)}>{t('admin.reject')}</button>
@@ -611,12 +612,24 @@
     align-items: center;
     gap: 12px;
   }
+  /* Rückseite des Capes wie in der Cape-Auswahl: Ausschnitt 10×16 bei (1,1) der 64×32-Textur */
+  .cape-back {
+    display: block;
+    flex-shrink: 0;
+    width: 35px;
+    height: 56px;
+    border-radius: 4px;
+    background-color: var(--field);
+    background-size: 640% 200%;
+    background-position: 1.85% 6.25%;
+    image-rendering: pixelated;
+  }
+  /* Ganze Textur, damit auch Innenseite und Elytra geprüft werden können */
   .cape {
-    width: 72px;
-    height: 36px;
-    border-radius: 5px;
-    object-fit: cover;
-    object-position: left top;
+    flex-shrink: 0;
+    width: 112px;
+    height: 56px;
+    border-radius: 4px;
     image-rendering: pixelated;
     background: var(--field);
   }

@@ -2017,6 +2017,7 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "rejectReason": "Grund (bei Ablehnung)",
+    "capeTexture": "Ganze Textur mit Innenseite und Elytra",
     "reportedBy": "Gemeldet von {name} · {when}",
     "closeReport": "Erledigt",
     "ban": "Sperren",
