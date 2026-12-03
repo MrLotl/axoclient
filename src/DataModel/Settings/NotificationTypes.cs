@@ -23,6 +23,7 @@ namespace AxoClient.DataModel.Settings
         public bool LowDiskSpace { get; set; } = true;
         public bool ServerCrashed { get; set; } = true;
         public bool ServerPlayerJoined { get; set; }
+        public bool PerformanceDrop { get; set; } = true;
 
         public bool IsEnabled(string type) => type switch
         {
@@ -47,6 +48,7 @@ namespace AxoClient.DataModel.Settings
             "lowDiskSpace" => LowDiskSpace,
             "serverCrashed" => ServerCrashed,
             "serverPlayerJoined" => ServerPlayerJoined,
+            "performanceDrop" => PerformanceDrop,
             _ => true
         };
     }

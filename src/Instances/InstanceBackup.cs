@@ -54,7 +54,7 @@ namespace AxoClient.Instances
             var root = _paths.Instance(instanceId);
             var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
                 .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
-                .Where(relativePath => !relativePath.StartsWith("backups/") && !_instances.IsTransient(relativePath.StartsWith("minecraft/") ? relativePath["minecraft/".Length..] : relativePath))
+                .Where(relativePath => !relativePath.StartsWith("backups/") && !relativePath.StartsWith("working/") && !_instances.IsTransient(relativePath.StartsWith("minecraft/") ? relativePath["minecraft/".Length..] : relativePath))
                 .ToList();
             var temporary = targetPath + ".tmp";
             await using (var stream = File.Create(temporary))

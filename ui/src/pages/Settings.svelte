@@ -282,7 +282,9 @@
   const storageParts = $derived(
     storage
       ? [
-          { id: null, label: t('settings.storage.instances'), size: storage.instances.reduce((a, i) => a + i.worlds + i.mods + i.rest, 0) },
+          // Alte Spiel-Logs stecken in den Instanzen: dort abziehen, damit nichts doppelt zählt
+          { id: null, label: t('settings.storage.instances'), size: storage.instances.reduce((a, i) => a + i.worlds + i.mods + i.rest, 0) - (storage.gameLogs ?? 0) },
+          { id: 'gameLogs', label: t('settings.storage.gameLogs'), size: storage.gameLogs ?? 0, action: 'settings.storage.cleanGameLogs' },
           { id: 'backups', label: t('settings.storage.backups'), size: storage.backups, action: 'settings.storage.cleanBackups' },
           { id: 'game', label: t('settings.storage.game'), size: storage.game, action: 'settings.storage.cleanGame' },
           { id: 'java', label: t('settings.storage.java'), size: storage.java, action: 'settings.storage.cleanJava' },
@@ -294,7 +296,33 @@
   );
 
   const diagnosticAreas = ['system', 'paths', 'java', 'network', 'launcher', 'account', 'instances'];
-  const storageColors = ['var(--accent-from)', 'var(--accent-to)', '#4c8dff', '#3fb950', '#e3b341', '#6b6b6b', '#a3a3a3'];
+  const storageColors = ['var(--accent-from)', '#c084fc', 'var(--accent-to)', '#4c8dff', '#3fb950', '#e3b341', '#6b6b6b', '#a3a3a3'];
+
+  // Lange nicht gespielte Instanzen: löschen landet im Papierkorb
+  function removeInactive(id: string, name: string) {
+    app.dialog = {
+      kind: 'confirm',
+      data: {
+        title: t('instance.settings.deleteTitle', { name }),
+        text: t('instance.settings.deleteText'),
+        confirm: t('instance.settings.delete'),
+        danger: true,
+        icon: 'trash',
+        onconfirm: async () => {
+          try {
+            await call('instances.delete', { id });
+            await app.refreshInstances();
+            await loadStorage();
+          } catch (e) {
+            app.error(e);
+          }
+        }
+      }
+    };
+  }
+
+  const inactiveSince = (i: { lastPlayed: string | null; createdAt: string }) =>
+    i.lastPlayed ? t('settings.storage.lastPlayed', { when: ago(i.lastPlayed) }) : t('settings.storage.neverPlayed', { when: ago(i.createdAt) });
 
   // Gleitender Unterstrich unter dem aktiven Tab, wie bei den Instanzen
   let tabsNav: HTMLElement | undefined = $state();
@@ -737,6 +765,20 @@
               </div>
             {/if}
           </section>
+          {#if storage?.inactive?.length}
+            <section class="group wide" in:fadeSlide={{ y: -4 }}>
+              {@render groupHead(t('settings.storage.inactive'), t('settings.storage.inactiveHint'))}
+              {#each storage.inactive as i (i.id)}
+                <div class="item compact">
+                  <span class="name small grow truncate">{i.name}</span>
+                  <span class="hint">{inactiveSince(i)}</span>
+                  <span class="size">{bytes(i.size)}</span>
+                  <button class="btn btn-flat sm" onclick={() => app.navigate({ page: 'instance', id: i.id })}>{t('common.open')}</button>
+                  <button class="btn btn-danger sm" onclick={() => removeInactive(i.id, i.name)}><Icon name="trash" size={13} />{t('common.delete')}</button>
+                </div>
+              {/each}
+            </section>
+          {/if}
           {#if storage && storage.instances.length}
             <section class="group">
               {@render groupHead(t('settings.storage.perInstance'))}

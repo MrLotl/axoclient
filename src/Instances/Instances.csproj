@@ -7,6 +7,7 @@
     <ProjectReference Include="..\Instances.Contract\Instances.Contract.csproj" />
     <ProjectReference Include="..\Content.Contract\Content.Contract.csproj" />
     <ProjectReference Include="..\Launch.Contract\Launch.Contract.csproj" />
+    <ProjectReference Include="..\Settings.Contract\Settings.Contract.csproj" />
   </ItemGroup>
 
 </Project>

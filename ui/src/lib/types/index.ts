@@ -328,6 +328,18 @@ export interface CrashAnalysis {
   configFile: string | null;
   crashReportFile: string | null;
   exitCode: number;
+  /** Letzter funktionierender Stand, wenn die Mods seitdem anders sind */
+  workingState?: WorkingStateInfo | null;
+}
+
+/** Abstand zum letzten funktionierenden Stand einer Instanz (Mods und Config) */
+export interface WorkingStateInfo {
+  savedAt: string;
+  differs: boolean;
+  added: string[];
+  removed: string[];
+  changed: string[];
+  undoSavedAt: string | null;
 }
 
 export interface CrashEvent {
@@ -627,6 +639,87 @@ export interface StorageOverview {
   logs: number;
   servers: number;
   total: number;
+  /** Alte Spiel-Logs und Crash-Reports (steckt schon in den Instanzen) */
+  gameLogs: number;
+  /** Lange nicht gespielte Instanzen */
+  inactive: InactiveInstance[] | null;
+}
+
+export interface InactiveInstance {
+  id: string;
+  name: string;
+  size: number;
+  lastPlayed: string | null;
+  createdAt: string;
+}
+
+/** Spielzeit über alle Instanzen (Seite Statistik) */
+export interface PlaytimeOverview {
+  totalSeconds: number;
+  last7DaysSeconds: number;
+  last30DaysSeconds: number;
+  activeDays: number;
+  currentStreak: number;
+  longestStreak: number;
+  firstPlayed: string | null;
+  days: Record<string, number>;
+  /** Montag zuerst */
+  weekdays: number[];
+  instances: { id: string; name: string; totalSeconds: number; last30DaysSeconds: number; yearSeconds: number; lastPlayed: string | null }[];
+  places: { kind: 'world' | 'server'; id: string; name: string; instanceId: string; instanceName: string; seconds: number; lastPlayed: string | null }[];
+  year: {
+    year: number;
+    seconds: number;
+    activeDays: number;
+    topInstanceId: string | null;
+    topInstanceName: string | null;
+    topInstanceSeconds: number;
+    topMonth: number;
+    topMonthSeconds: number;
+    bestDay: string | null;
+    bestDaySeconds: number;
+  };
+}
+
+export type PerformanceProfileId = 'quiet' | 'balanced' | 'max';
+
+export interface PerformanceProfile {
+  id: PerformanceProfileId;
+  memoryMb: number;
+  renderDistance: number;
+  simulationDistance: number;
+  maxFps: number;
+  graphicsMode: number;
+  particles: number;
+  entityShadows: boolean;
+  tunedJava: boolean;
+}
+
+export interface PerformanceAdvice {
+  recommended: PerformanceProfileId;
+  current: PerformanceProfileId | null;
+  totalMemoryMb: number;
+  dedicatedGraphics: boolean;
+  graphicsName: string | null;
+  sharedVideo: boolean;
+  profiles: PerformanceProfile[];
+}
+
+export interface PerformanceSession {
+  startedAt: string;
+  minutes: number;
+  averageFps: number;
+  lowFps: number;
+  modSet: string;
+  modCount: number;
+  memoryMb: number;
+  profile: PerformanceProfileId | null;
+}
+
+export interface PerformanceData {
+  advice: PerformanceAdvice;
+  sessions: PerformanceSession[];
+  modSets: Record<string, string[]>;
 }
 
 export interface FileRef {

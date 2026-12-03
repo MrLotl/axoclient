@@ -50,7 +50,8 @@
     authExpired: 'lock',
     lowDiskSpace: 'warning',
     serverCrashed: 'warning',
-    serverPlayerJoined: 'servers'
+    serverPlayerJoined: 'servers',
+    performanceDrop: 'stats'
   };
 
   function uuidOf(n: NotificationItem): string | null {

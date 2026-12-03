@@ -8,6 +8,7 @@
   import MemorySlider from '../../lib/components/MemorySlider.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
+  import PerformancePanel from './PerformancePanel.svelte';
   import type { FileRef, InstanceDetails, LoaderType, ModLockLevel } from '../../lib/types';
   import { expand } from '../../lib/util/motion';
 
@@ -229,6 +230,12 @@
         </div>
       </FormSection>
 
+      <div class="wide">
+        <FormSection title={t('performance.title')} subtitle={t('performance.subtitle')}>
+          <PerformancePanel instanceId={original.id} blocked={dirty} onapplied={onsaved} />
+        </FormSection>
+      </div>
+
       <FormSection title={t('modLock.title')} subtitle={t('modLock.subtitle')}>
         <div class="locks" role="radiogroup" aria-label={t('modLock.title')}>
           {#each lockLevels as level (level)}
@@ -302,6 +309,14 @@
     gap: 16px;
     /* Bereiche einer Zeile werden auf die gleiche Höhe gezogen */
     align-items: stretch;
+  }
+  .wide {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+  }
+  .wide > :global(.section) {
+    flex-grow: 1;
   }
   .axo-check {
     display: flex;

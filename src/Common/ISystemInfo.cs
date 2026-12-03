@@ -16,5 +16,8 @@ namespace AxoClient.Common
         int MinimumMemoryMb(int modCount);
 
         string WindowsVersion { get; }
+
+        /// <summary>Grafikkarten und Treiberversion aus der Registry (ohne WMI).</summary>
+        IReadOnlyList<(string Name, string Driver)> GraphicsCards();
     }
 }

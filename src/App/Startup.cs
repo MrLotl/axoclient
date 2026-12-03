@@ -152,6 +152,8 @@ namespace AxoClient.App
             services.AddSingleton<IServerListManager, ServerListManager>();
             services.AddSingleton<IInstanceBackup, InstanceBackup>();
             services.AddSingleton<IPlaceTracker, PlaceTracker>();
+            services.AddSingleton<IPlaytimeStats, PlaytimeStats>();
+            services.AddSingleton<IPerformanceProfiles, PerformanceProfiles>();
         }
 
         private void addContent(IServiceCollection services)
@@ -164,6 +166,7 @@ namespace AxoClient.App
             services.AddSingleton<IContentManager, ContentManager>();
             services.AddSingleton<IDatapackManager, DatapackManager>();
             services.AddSingleton<IUpdateScanner, UpdateScanner>();
+            services.AddSingleton<IWorkingStates, WorkingStates>();
             services.AddSingleton<IModpackManager, ModpackManager>();
             services.AddSingleton<IForeignScanner, ForeignScanner>();
             services.AddSingleton<IForeignImporter, ForeignImporter>();
@@ -205,6 +208,7 @@ namespace AxoClient.App
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IPlaceTracker>());
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<ISettingsSync>());
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<SocialHookProxy>());
+            services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IPerformanceTracker>());
             services.AddSingleton<IGameLauncher, GameLauncher>();
         }
 
@@ -212,6 +216,7 @@ namespace AxoClient.App
         {
             services.AddSingleton<IGameActivity, GameActivity>();
             services.AddSingleton<IAxoModBridge, AxoModBridge>();
+            services.AddSingleton<IPerformanceTracker, PerformanceTracker>();
             services.AddSingleton<IDiscordIntegration, DiscordIntegration>();
             services.AddSingleton<ILiveChannel, LiveChannel>();
             services.AddSingleton<IEmoteLibrary, EmoteLibrary>();
@@ -319,6 +324,7 @@ namespace AxoClient.App
             services.AddSingleton<BridgeHandler, CommunityHandler>();
             services.AddSingleton<BridgeHandler, SettingsHandler>();
             services.AddSingleton<BridgeHandler, ImportHandler>();
+            services.AddSingleton<BridgeHandler, StatsHandler>();
         }
     }
 }

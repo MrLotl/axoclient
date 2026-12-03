@@ -11,7 +11,8 @@
       "console": "Konsole",
       "settings": "Einstellungen",
       "main": "Hauptnavigation",
-      "more": "Mehr"
+      "more": "Mehr",
+      "stats": "Statistik"
     },
     "window": {
       "minimize": "Minimieren",
@@ -103,7 +104,9 @@
       "friends": "Freunde",
       "servers": "Lokale Server",
       "pages": "Seiten",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "instancePages": "In Instanzen",
+      "savedServers": "Server"
     },
     "acts": {
       "play": "Spielen",
@@ -114,7 +117,8 @@
       "filter": "Filtern",
       "show": "Zeigen",
       "install": "Installieren",
-      "installing": "Wird installiert …"
+      "installing": "Wird installiert …",
+      "stop": "Stoppen"
     },
     "items": {
       "newInstance": "Neue Instanz erstellen",
@@ -130,7 +134,16 @@
       "settings": "Einstellungen",
       "diagnostics": "Diagnose starten",
       "storage": "Speicher aufräumen",
-      "console": "Live-Konsole"
+      "console": "Live-Konsole",
+      "instanceMods": "Mods von {name}",
+      "instanceWorlds": "Welten von {name}",
+      "instanceServers": "Serverliste von {name}",
+      "instanceSettings": "Einstellungen von {name}",
+      "instancePerformance": "Leistung von {name}",
+      "instanceFolder": "Ordner von {name}",
+      "serverIn": "{address} · in {instance}",
+      "localServerRunning": "Läuft · stoppen",
+      "localServerStopped": "Gestoppt · starten"
     }
   },
   "accounts": {
@@ -487,7 +500,16 @@
       "changePort": "Anderen Port wählen",
       "disablePlugin": "Plugin deaktivieren",
       "cleanCache": "Cache und alte Logs löschen",
-      "openWorlds": "Backup wiederherstellen"
+      "openWorlds": "Backup wiederherstellen",
+      "restoreWorking": "Zurück zum Stand vom {date}",
+      "undoWorking": "Wiederherstellen rückgängig machen"
+    },
+    "working": {
+      "since": "Seit dem letzten Spielen ohne Absturz ({date}):",
+      "added": "neu {mods}",
+      "removed": "entfernt {mods}",
+      "changed": "geändert {mods}",
+      "restoredText": "Mods und Einstellungen sind wieder wie am {date}."
     }
   },
   "notifications": {
@@ -530,7 +552,9 @@
     "partyInvite": "{name} lädt dich in eine Gruppe ein",
     "partyMove": "{name} holt die Gruppe auf {address}",
     "packInvite": "{name} teilt die Instanz „{title}“ mit dir",
-    "packUpdate": "{name} hat „{title}“ aktualisiert (Fassung {revision})"
+    "packUpdate": "{name} hat „{title}“ aktualisiert (Fassung {revision})",
+    "performanceDrop": "„{name}“ läuft seit der letzten Mod-Änderung {percent} % langsamer ({before} → {after} FPS)",
+    "performanceDropAdded": "„{name}“ läuft {percent} % langsamer, seit {mods} dazukam ({before} → {after} FPS)"
   },
   "content": {
     "updatesTab": "Updates",
@@ -1700,7 +1724,8 @@
       "partyInvite": "Einladung in eine Gruppe",
       "partyMove": "Gruppe wechselt den Server",
       "packInvite": "Instanz wird mit dir geteilt",
-      "packUpdate": "Geteilte Instanz aktualisiert"
+      "packUpdate": "Geteilte Instanz aktualisiert",
+      "performanceDrop": "Spiel läuft nach Mod-Änderung langsamer"
     },
     "showOnline": "Online-Status zeigen",
     "showOnlineHint": "Aus: Du erscheinst für alle als offline",
@@ -1768,7 +1793,13 @@
       "cleanLogs": "Alte Logs löschen",
       "freed": "{size} freigegeben",
       "perInstance": "Pro Instanz",
-      "hint": "Was AxoClient auf der Festplatte belegt. Aufräumen löscht nur, was der Launcher neu laden kann."
+      "hint": "Was AxoClient auf der Festplatte belegt. Aufräumen löscht nur, was der Launcher neu laden kann.",
+      "gameLogs": "Alte Spiel-Logs",
+      "cleanGameLogs": "Alte löschen",
+      "inactive": "Lange nicht gespielt",
+      "inactiveHint": "Seit über 90 Tagen nicht gestartet. Gelöschte Instanzen landen im Papierkorb.",
+      "lastPlayed": "zuletzt {when}",
+      "neverPlayed": "nie gespielt, erstellt {when}"
     },
     "diagnostics": {
       "hint": "Der Launcher prüft sich selbst: System, Pfade, Java, Netzwerk, eigene Dateien, Anmeldung und alle Instanzen.",
@@ -2183,5 +2214,77 @@
       "key.axoclient.emotes": "Emote-Rad",
       "key.axoclient.overlay": "Einblendungen bearbeiten"
     }
+  },
+  "stats": {
+    "title": "Statistik",
+    "since": "Du spielst seit {date}",
+    "failed": "Die Statistik konnte nicht geladen werden.",
+    "empty": "Noch keine Spielzeit. Starte eine Instanz, dann füllt sich diese Seite.",
+    "total": "Gesamt",
+    "activeDays": "an {count} Tagen gespielt",
+    "last7": "Letzte 7 Tage",
+    "last30": "Letzte 30 Tage",
+    "perDay": "Ø {value} pro Tag",
+    "streak": "Serie",
+    "days": "{count} Tage",
+    "longestStreak": "Längste Serie: {count} Tage",
+    "activity": "Aktivität im letzten Jahr",
+    "yearTitle": "Dein Jahr {year}",
+    "yearDays": "an {count} Tagen gespielt",
+    "yearTopInstance": "Meiste Zeit in",
+    "yearTopMonth": "Stärkster Monat",
+    "yearBestDay": "Längster Spieltag",
+    "yearTopPlace": "Lieblingsort",
+    "yearEmpty": "Dieses Jahr hast du noch nicht gespielt.",
+    "weekdays": "Wann du spielst",
+    "instances": "Instanzen",
+    "recent": "{value} in 30 Tagen",
+    "places": "Server und Welten",
+    "placesEmpty": "Noch keine Orte erfasst."
+  },
+  "performance": {
+    "title": "Leistungsprofil",
+    "subtitle": "Stellt RAM, Java und Grafik passend zu deinem PC ein",
+    "machine": "Dein PC: {ram} RAM",
+    "recommended": "Empfohlen",
+    "view": "Sichtweite {chunks}",
+    "fpsCap": "max. {fps} FPS",
+    "fpsUnlimited": "FPS unbegrenzt",
+    "tunedJava": "Java optimiert",
+    "applied": "Profil „{name}“ eingestellt",
+    "running": "Beende das Spiel, um das Profil zu wechseln.",
+    "saveFirst": "Speichere zuerst deine Änderungen, dann kannst du ein Profil wählen.",
+    "sharedVideo": "Grafik kommt bei dieser Instanz aus den geteilten Einstellungen. Ein Profil stellt hier nur RAM und Java ein.",
+    "fpsTitle": "Bildrate der letzten Sitzungen",
+    "fpsHint": "Fahre über einen Balken für Details",
+    "noSessions": "Noch keine Messung. Nach dem nächsten Spielen mit der AxoClient-Mod siehst du hier die Bildrate jeder Sitzung.",
+    "sessionLine": "{date}: Ø {fps} FPS, Ruckler bei {low} FPS, {minutes} Min. gemessen",
+    "added": "Neu: {mods}",
+    "removed": "Entfernt: {mods}",
+    "updated": "Mods aktualisiert",
+    "modsChanged": "Mods geändert",
+    "legendAvg": "Durchschnitt",
+    "legendLow": "Ruckler (untere 5 %)",
+    "profiles": {
+      "quiet": {
+        "name": "Leise",
+        "text": "Für Laptops und schwache PCs: kühl, leise, spart Akku"
+      },
+      "balanced": {
+        "name": "Ausgewogen",
+        "text": "Gute Sichtweite bei flüssigem Spiel"
+      },
+      "max": {
+        "name": "Maximal",
+        "text": "Holt alles aus deinem PC heraus"
+      }
+    }
+  },
+  "working": {
+    "none": "Es gibt noch keinen funktionierenden Stand für diese Instanz.",
+    "missingFile": "Die gesicherte Datei von „{name}“ fehlt.",
+    "fileInUse": "Eine Datei ist gerade in Benutzung. Schließe Minecraft und versuche es erneut.",
+    "saving": "Jetzigen Stand sichern …",
+    "restoring": "Funktionierenden Stand wiederherstellen …"
   }
 }

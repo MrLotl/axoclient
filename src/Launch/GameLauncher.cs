@@ -1,4 +1,5 @@
 using AxoClient.Common;
+using AxoClient.Content.Contract;
 using AxoClient.DataModel.Accounts;
 using AxoClient.DataModel.Launch;
 using AxoClient.DataModel.Settings;
@@ -27,8 +28,12 @@ namespace AxoClient.Launch
         private readonly IAppInfo _appInfo;
         private readonly IServerPing _serverPing;
         private readonly IJavaArgumentsHelper _javaArgumentsHelper;
+        private readonly IWorkingStates _workingStates;
         private readonly IReadOnlyList<IGameLaunchHook> _hooks;
         private readonly Dictionary<string, LaunchContext> _contexts = new();
+
+        /// <summary>So lange muss eine Sitzung ohne Absturz laufen, damit ihr Stand als funktionierend gilt.</summary>
+        private readonly TimeSpan _workingSessionLength = TimeSpan.FromMinutes(2);
 
         public event Action<RunningGame>? GameStarted;
         public event Action<string>? GameExited;
@@ -48,7 +53,8 @@ namespace AxoClient.Launch
             IAppLog appLog,
             IAppInfo appInfo,
             IServerPing serverPing,
-            IJavaArgumentsHelper javaArgumentsHelper)
+            IJavaArgumentsHelper javaArgumentsHelper,
+            IWorkingStates workingStates)
         {
             _pipeline = pipeline;
             _installer = installer;
@@ -64,6 +70,7 @@ namespace AxoClient.Launch
             _appInfo = appInfo;
             _serverPing = serverPing;
             _javaArgumentsHelper = javaArgumentsHelper;
+            _workingStates = workingStates;
             _hooks = hooks.ToList();
         }
 
@@ -224,13 +231,50 @@ namespace AxoClient.Launch
 
             if (!crashed)
             {
+                // Lief es eine Weile ohne Absturz, ist das der neue funktionierende Stand
+                if (end - running.StartedAt >= _workingSessionLength)
+                {
+                    await saveWorkingState(context.Instance.Id);
+                }
+
                 return;
             }
 
             var content = await _instances.ContentOf(context.Instance.Id).Load();
             var analysis = _crashAnalyzer.Analyze(new CrashInput(exitCode, crashText, hsErr, running.Tail(), crashFile), content);
+            analysis = await withWorkingState(context.Instance.Id, analysis);
             _appLog.Info($"Absturz erkannt ({context.Instance.Id}, Exit {exitCode}): {analysis.RuleId ?? "unbekannt"}");
             _events.Publish("game.crashed", new CrashEvent(context.Instance.Id, context.Instance.Name, analysis));
+        }
+
+        private async Task saveWorkingState(string instanceId)
+        {
+            try
+            {
+                await _workingStates.Save(instanceId);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or AxoException or InvalidDataException)
+            {
+                _appLog.Warn("Funktionierender Stand konnte nicht gemerkt werden", exception);
+            }
+        }
+
+        /// <summary>Weichen die Mods vom letzten funktionierenden Stand ab, bietet der Absturz-Dialog die Rückkehr dorthin an.</summary>
+        private async Task<CrashAnalysis> withWorkingState(string instanceId, CrashAnalysis analysis)
+        {
+            try
+            {
+                if (await _workingStates.Info(instanceId) is { Differs: true } info)
+                {
+                    return analysis with { Actions = [.. analysis.Actions, "restoreWorking"], WorkingState = info };
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or AxoException)
+            {
+                _appLog.Warn("Funktionierender Stand nicht lesbar", exception);
+            }
+
+            return analysis;
         }
 
         /// <summary>Letzte Log-Zeilen einer Instanz (laufend oder gerade beendet), für Konsole und Absturz-Dialog.</summary>

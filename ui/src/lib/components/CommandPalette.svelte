@@ -6,6 +6,8 @@
   import Head from './Head.svelte';
   import ImageBox from './ImageBox.svelte';
   import { versionLabel } from '../util/format';
+  import { call } from '../bridge/bridge';
+  import type { ServerEntry, ServerView } from '../types';
   import { fadeSlide, pop, DUR } from '../util/motion';
 
   // Schnellsuche (Strg + K): Instanzen starten, Freunden nachjoinen, Seiten und Aktionen öffnen.
@@ -25,6 +27,8 @@
     box?: string;
     /** Gehört zur Ansicht: deren Filter bleibt beim Ausführen stehen */
     here?: boolean;
+    /** Erscheint erst beim Tippen (z. B. Unterseiten jeder Instanz), damit die leere Liste kurz bleibt */
+    searchOnly?: boolean;
     run: () => void;
   };
 
@@ -92,6 +96,45 @@
 
   const go = (route: Route) => () => app.navigate(route);
 
+  // Beim Öffnen nachladen: lokale Server und gespeicherte Server der zuletzt gespielten Instanzen
+  let localServers = $state<ServerView[]>([]);
+  let savedServers = $state<{ instanceId: string; instanceName: string; name: string; address: string; iconUrl: string | null }[]>([]);
+
+  async function loadServers() {
+    try {
+      localServers = await call<ServerView[]>('localServers.list');
+    } catch {
+      localServers = [];
+    }
+    const recent = app.instances.filter((i) => i.lastPlayed).slice(0, 6);
+    const lists = await Promise.all(
+      recent.map(async (i) => {
+        try {
+          const list = await call<ServerEntry[]>('serverlist.list', { id: i.id });
+          return list.map((s) => ({ instanceId: i.id, instanceName: i.name, name: s.name, address: s.address, iconUrl: s.iconUrl }));
+        } catch {
+          return [];
+        }
+      })
+    );
+    // Dieselbe Adresse nur einmal, in der zuletzt gespielten Instanz
+    const seen = new Set<string>();
+    savedServers = lists.flat().filter((s) => {
+      const address = s.address.trim().toLowerCase();
+      if (seen.has(address)) return false;
+      seen.add(address);
+      return true;
+    });
+  }
+
+  async function toggleLocalServer(server: ServerView) {
+    try {
+      await call(server.running ? 'localServers.stop' : 'localServers.start', { id: server.id });
+    } catch (e) {
+      app.error(e);
+    }
+  }
+
   const items = $derived.by<Item[]>(() => {
     const list: Item[] = [];
     for (const i of app.instances) {
@@ -109,6 +152,58 @@
         }
       });
     }
+    // Unterseiten jeder Instanz: "Survival Mods", "Survival Leistung" …
+    const subPages: [string, string, string][] = [
+      ['mods', 'palette.items.instanceMods', 'puzzle'],
+      ['worlds', 'palette.items.instanceWorlds', 'map'],
+      ['servers', 'palette.items.instanceServers', 'servers'],
+      ['settings', 'palette.items.instanceSettings', 'settings'],
+      ['settings', 'palette.items.instancePerformance', 'stats']
+    ];
+    for (const i of app.instances) {
+      for (const [tab, label, icon] of subPages) {
+        if (tab === 'mods' && i.loader === 'vanilla') continue;
+        list.push({
+          group: 'palette.groups.instancePages',
+          label: t(label, { name: i.name }),
+          act: 'palette.acts.open',
+          icon,
+          searchOnly: true,
+          run: go({ page: 'instance', id: i.id, tab })
+        });
+      }
+      list.push({
+        group: 'palette.groups.instancePages',
+        label: t('palette.items.instanceFolder', { name: i.name }),
+        act: 'palette.acts.open',
+        icon: 'folder',
+        searchOnly: true,
+        run: () => call('shell.openFolder', { kind: 'instance', id: i.id }).catch((e) => app.error(e))
+      });
+    }
+    for (const s of savedServers) {
+      list.push({
+        group: 'palette.groups.savedServers',
+        label: s.name || s.address,
+        sub: t('palette.items.serverIn', { address: s.address, instance: s.instanceName }),
+        act: 'palette.acts.join',
+        img: s.iconUrl ?? undefined,
+        icon: 'servers',
+        searchOnly: true,
+        run: () => app.launch(s.instanceId, { server: s.address })
+      });
+    }
+    for (const s of localServers) {
+      list.push({
+        group: 'palette.groups.servers',
+        label: s.name,
+        sub: s.running ? t('palette.items.localServerRunning') : t('palette.items.localServerStopped'),
+        act: s.running ? 'palette.acts.stop' : 'palette.acts.start',
+        icon: 'servers',
+        searchOnly: true,
+        run: () => toggleLocalServer(s)
+      });
+    }
     for (const f of app.social.friends) {
       if (f.relation !== 'friends' || !f.join) continue;
       const address = f.join;
@@ -119,6 +214,7 @@
       ['localServers.title', 'servers', { page: 'localServers' }],
       ['palette.items.skins', 'skins', { page: 'skins' }],
       ['screenshots.title', 'camera', { page: 'screenshots' }],
+      ['stats.title', 'stats', { page: 'stats' }],
       ['palette.items.console', 'console', { page: 'console' }],
       ['palette.items.settings', 'settings', { page: 'settings' }]
     ];
@@ -138,8 +234,13 @@
 
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    const global = items.filter((i) => (i.label + ' ' + (i.sub ?? '') + ' ' + t(i.group)).toLowerCase().includes(q));
+    if (!q) return items.filter((i) => !i.searchOnly);
+    // Alle Wörter müssen vorkommen, egal in welcher Reihenfolge ("survival mods" findet "Mods von Survival")
+    const words = q.split(/\s+/);
+    const global = items.filter((i) => {
+      const text = (i.label + ' ' + (i.sub ?? '') + ' ' + t(i.group)).toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
     return [...hereItems, ...remoteItems, ...global];
   });
 
@@ -160,6 +261,7 @@
       // Läuft schon ein Filter der Ansicht, steht er wieder im Feld
       query = app.pageSearch?.query ?? '';
       selected = 0;
+      void loadServers();
       tick().then(() => input?.focus());
     }
   });

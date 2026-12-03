@@ -29,6 +29,7 @@ export type Page =
   | 'localServers'
   | 'skins'
   | 'screenshots'
+  | 'stats'
   | 'console'
   | 'settings'
   | 'welcome'
@@ -267,7 +268,7 @@ class AppState {
         return;
       }
       this.dialog = null;
-      this.navigate({ page: 'instance', id: instanceId, tab: n.type === 'modUpdates' ? 'mods' : 'overview' });
+      this.navigate({ page: 'instance', id: instanceId, tab: n.type === 'modUpdates' ? 'mods' : n.type === 'performanceDrop' ? 'settings' : 'overview' });
     } else if (n.type === 'chatMessage') {
       this.openTarget('chat', (n.data?.['chat'] as string) ?? null);
     } else if (n.type === 'packInvite' || n.type === 'packUpdate') {

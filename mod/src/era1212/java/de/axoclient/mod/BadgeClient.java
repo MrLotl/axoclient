@@ -24,6 +24,10 @@ public class BadgeClient implements ClientModInitializer {
 		AxoLink.start(FabricLoader.getInstance().getModContainer("minecraft")
 			.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(""));
 		ServerStatus.start();
+		PerfSampler.start(() -> net.minecraft.client.MinecraftClient.getInstance().getCurrentFps(), () -> {
+			var client = net.minecraft.client.MinecraftClient.getInstance();
+			return client.world != null && client.player != null && client.currentScreen == null;
+		});
 		CapeTextures.start();
 	}
 

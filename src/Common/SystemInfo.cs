@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 namespace AxoClient.Common
 {
@@ -76,5 +77,34 @@ namespace AxoClient.Common
         };
 
         public string WindowsVersion => Environment.OSVersion.VersionString;
+
+        /// <summary>Grafikkarten und Treiberversion aus der Registry (ohne WMI).</summary>
+        public IReadOnlyList<(string Name, string Driver)> GraphicsCards()
+        {
+            var cards = new List<(string Name, string Driver)>();
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEMCurrentControlSetControlClass{4d36e968-e325-11ce-bfc1-08002be10318}");
+                if (key == null)
+                {
+                    return cards;
+                }
+
+                foreach (var sub in key.GetSubKeyNames().Where(subKeyName => subKeyName.All(char.IsDigit)))
+                {
+                    using var card = key.OpenSubKey(sub);
+                    if (card?.GetValue("DriverDesc") is string name && card.GetValue("DriverVersion") is string version)
+                    {
+                        cards.Add((name, version));
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+            {
+                // Ohne Leserechte: keine Angabe
+            }
+
+            return cards;
+        }
     }
 }

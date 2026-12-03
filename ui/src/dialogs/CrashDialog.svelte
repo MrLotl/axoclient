@@ -11,6 +11,21 @@
 
   const a = $derived(crash.analysis);
   let phase = $state<'idle' | 'fixing' | 'done'>('idle');
+  // Nach dem Zurückkehren zum funktionierenden Stand: Rückgängig anbieten
+  let restored = $state(false);
+  const working = $derived(a.workingState ?? null);
+  const savedAt = $derived(
+    working ? new Date(working.savedAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+  );
+  const workingChanges = $derived.by(() => {
+    if (!working) return '';
+    const parts: string[] = [];
+    const list = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ' …' : '');
+    if (working.added.length) parts.push(t('crash.working.added', { mods: list(working.added) }));
+    if (working.removed.length) parts.push(t('crash.working.removed', { mods: list(working.removed) }));
+    if (working.changed.length) parts.push(t('crash.working.changed', { mods: list(working.changed) }));
+    return parts.join(' · ');
+  });
   let showLog = $state(false);
   let log = $state<string>('');
   let copied = $state(false);
@@ -48,6 +63,7 @@
     phase = 'fixing';
     try {
       await call('crash.action', { id: crash.instanceId, action, file: file ?? a.configFile ?? a.suspects[0]?.file ?? null });
+      restored = action === 'restoreWorking';
       phase = 'done';
     } catch (e) {
       phase = 'idle';
@@ -67,7 +83,10 @@
   {#if phase === 'done'}
     <div class="done">
       <span class="ok"><Icon name="check" size={16} stroke={2.2} /></span>
-      <span class="col"><span class="strong">{t('crash.fixed')}</span><span class="muted">{t('crash.fixedText')}</span></span>
+      <span class="col"><span class="strong">{t('crash.fixed')}</span><span class="muted">{restored ? t('crash.working.restoredText', { date: savedAt }) : t('crash.fixedText')}</span></span>
+      {#if restored}
+        <button class="btn btn-flat sm" onclick={() => run('undoWorking')}><Icon name="refresh" size={13} />{t('common.undo')}</button>
+      {/if}
     </div>
   {:else}
     <div class="cause">
@@ -82,6 +101,9 @@
         {/if}
       </div>
     </div>
+    {#if working && workingChanges}
+      <p class="muted working">{t('crash.working.since', { date: savedAt })} {workingChanges}</p>
+    {/if}
     {#if a.actions.length > 0}
       <div class="actions">
         {#each a.actions as action (action)}
@@ -91,6 +113,10 @@
                 {t(`crash.actions.${action}`)}: {s.name}
               </button>
             {/each}
+          {:else if action === 'restoreWorking'}
+            <button class="btn btn-second sm" disabled={phase === 'fixing'} title={workingChanges} onclick={() => run(action)}>
+              <Icon name="refresh" size={13} />{t('crash.actions.restoreWorking', { date: savedAt })}
+            </button>
           {:else}
             <button class="btn btn-second sm" disabled={phase === 'fixing'} onclick={() => run(action)}>{t(`crash.actions.${action}`)}</button>
           {/if}

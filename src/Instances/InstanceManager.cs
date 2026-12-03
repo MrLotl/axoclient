@@ -327,6 +327,16 @@ namespace AxoClient.Instances
                 instance.SyncSettings = syncSettings;
             }
 
+            // Wer RAM oder Java-Argumente selbst ändert, hat kein Leistungsprofil mehr
+            if (update.PerformanceProfile != null)
+            {
+                instance.PerformanceProfile = update.PerformanceProfile;
+            }
+            else if (update.ResetMemory || update.MemoryMb != null || update.JavaArgs != null)
+            {
+                instance.PerformanceProfile = null;
+            }
+
             await Save(instance, cancellationToken);
             return instance;
         }

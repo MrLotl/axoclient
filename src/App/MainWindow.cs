@@ -488,6 +488,7 @@ namespace AxoClient.App
                 "serverCrashed" => $"Der Server {parameter("server")} wurde unerwartet beendet.",
                 "serverPlayerJoined" => $"{parameter("player")} ist auf {parameter("server")}.",
                 "capeReview" => "Dein Cape wurde geprüft.",
+                "performanceDrop" => $"{parameter("name")} läuft seit der letzten Mod-Änderung etwa {parameter("percent")} % langsamer.",
                 _ => "Neue Benachrichtigung"
             };
         }

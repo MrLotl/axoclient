@@ -24,6 +24,10 @@ public class BadgeClient implements ClientModInitializer {
 		AxoLink.start(FabricLoader.getInstance().getModContainer("minecraft")
 			.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(""));
 		ServerStatus.start();
+		PerfSampler.start(() -> net.minecraft.client.Minecraft.getInstance().getFps(), () -> {
+			var client = net.minecraft.client.Minecraft.getInstance();
+			return client.level != null && client.player != null && HudPlatform.noScreenOpen(client);
+		});
 		CapeTextures.start();
 		AxoPlatformImpl.install();
 		EmoteHooks.init();

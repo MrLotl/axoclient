@@ -8,24 +8,36 @@ namespace AxoClient.Diagnostics
     /// <summary>Speicher-Übersicht in den Einstellungen: wie viel jeder Bereich belegt, mit Aufräum-Knöpfen.</summary>
     public sealed class StorageService : IStorageService
     {
+        /// <summary>Ab so vielen Tagen ohne Spielen schlägt die Übersicht vor, eine Instanz zu löschen.</summary>
+        private const int InactiveDays = 90;
+
+        /// <summary>Spiel-Logs bzw. Crash-Reports älter als so viele Tage gelten als alt.</summary>
+        private const int OldLogDays = 14;
+        private const int OldCrashDays = 30;
+
         private readonly AppPaths _paths;
         private readonly IInstanceManager _instances;
         private readonly IAppLog _appLog;
         private readonly IDirectoryHelper _directoryHelper;
+        private readonly IProcessRunner _processes;
 
-        public StorageService(AppPaths paths, IInstanceManager instances, IAppLog appLog, IDirectoryHelper directoryHelper)
+        public StorageService(AppPaths paths, IInstanceManager instances, IAppLog appLog, IDirectoryHelper directoryHelper, IProcessRunner processes)
         {
             _paths = paths;
             _instances = instances;
             _appLog = appLog;
             _directoryHelper = directoryHelper;
+            _processes = processes;
         }
 
         public async Task<StorageOverview> Scan(CancellationToken cancellationToken)
         {
             var list = new List<InstanceStorage>();
+            var inactive = new List<InactiveInstance>();
             long backups = 0;
-            foreach (var instance in await _instances.LoadAll(cancellationToken))
+            long gameLogs = 0;
+            var cutoff = DateTimeOffset.Now.AddDays(-InactiveDays);
+            foreach (var instance in await _instances.List(cancellationToken))
             {
                 var game = _paths.GameDirectory(instance.Id);
                 var worlds = _directoryHelper.Size(Path.Combine(game, "saves"));
@@ -34,6 +46,11 @@ namespace AxoClient.Diagnostics
                 var instanceBackups = _directoryHelper.Size(_paths.InstanceBackups(instance.Id));
                 backups += instanceBackups;
                 list.Add(new InstanceStorage(instance.Id, instance.Name, worlds, mods, Math.Max(0, all - worlds - mods - instanceBackups)));
+                gameLogs += oldGameLogs(instance.Id).Sum(file => file.Length);
+                if (!instance.Running && (instance.LastPlayed ?? instance.CreatedAt) < cutoff)
+                {
+                    inactive.Add(new InactiveInstance(instance.Id, instance.Name, all, instance.LastPlayed, instance.CreatedAt));
+                }
             }
             var gameSize = _directoryHelper.Size(_paths.Game);
             var java = _directoryHelper.Size(_paths.Java);
@@ -42,7 +59,66 @@ namespace AxoClient.Diagnostics
             var servers = _directoryHelper.Size(_paths.Servers);
             var total = list.Sum(instanceStorage => instanceStorage.Worlds + instanceStorage.Mods + instanceStorage.Rest) + backups + gameSize + java + cache + logs + servers;
             return new StorageOverview(list.OrderByDescending(instanceStorage => instanceStorage.Worlds + instanceStorage.Mods + instanceStorage.Rest).ToList(), backups, gameSize, java, cache, logs,
-                servers, total);
+                servers, total, gameLogs, inactive.OrderByDescending(inactiveInstance => inactiveInstance.Size).ToList());
+        }
+
+        /// <summary>Alte Spiel-Logs und Crash-Reports aller Instanzen löschen, die gerade nicht laufen.</summary>
+        public long CleanGameLogs()
+        {
+            long freed = 0;
+            foreach (var id in _instances.Ids())
+            {
+                foreach (var file in oldGameLogs(id))
+                {
+                    try
+                    {
+                        var size = file.Length;
+                        file.Delete();
+                        freed += size;
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        // gerade offen
+                    }
+                }
+            }
+            return freed;
+        }
+
+        /// <summary>
+        /// Gepackte Logs (<c>logs/*.log.gz</c>) älter als zwei Wochen, Crash-Reports und JVM-Absturzberichte älter als 30 Tage.
+        /// Läuft die Instanz, bleibt alles liegen.
+        /// </summary>
+        private IReadOnlyList<FileInfo> oldGameLogs(string instanceId)
+        {
+            if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
+            {
+                return [];
+            }
+
+            var game = _paths.GameDirectory(instanceId);
+            var files = new List<FileInfo>();
+            var logs = Path.Combine(game, "logs");
+            if (Directory.Exists(logs))
+            {
+                files.AddRange(new DirectoryInfo(logs).EnumerateFiles("*.log.gz")
+                    .Where(file => file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-OldLogDays)));
+            }
+
+            var crashReports = Path.Combine(game, "crash-reports");
+            if (Directory.Exists(crashReports))
+            {
+                files.AddRange(new DirectoryInfo(crashReports).EnumerateFiles()
+                    .Where(file => file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-OldCrashDays)));
+            }
+
+            if (Directory.Exists(game))
+            {
+                files.AddRange(new DirectoryInfo(game).EnumerateFiles("hs_err_pid*.log")
+                    .Where(file => file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-OldCrashDays)));
+            }
+
+            return files;
         }
 
         /// <summary>Welt-Backups älter als <paramref name="keepDays"/> Tage löschen; das jeweils neueste pro Welt bleibt.</summary>

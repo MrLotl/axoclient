@@ -1,4 +1,5 @@
 using AxoClient.Common;
+using AxoClient.DataModel.Content;
 
 namespace AxoClient.DataModel.Launch
 {
@@ -11,5 +12,6 @@ namespace AxoClient.DataModel.Launch
         IReadOnlyList<CrashSuspect> RecentlyAdded,
         string? ConfigFile,
         string? CrashReportFile,
-        int ExitCode);
+        int ExitCode,
+        WorkingStateInfo? WorkingState = null);
 }

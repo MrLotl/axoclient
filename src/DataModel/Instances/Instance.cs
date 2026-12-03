@@ -32,5 +32,8 @@ namespace AxoClient.DataModel.Instances
 
         /// <summary>Geteilte Instanz, zu der diese gehört, oder <c>null</c>.</summary>
         public SharedInstanceLink? Shared { get; set; }
+
+        /// <summary>Zuletzt angewendetes Leistungsprofil (<c>quiet</c>, <c>balanced</c>, <c>max</c>) oder <c>null</c>.</summary>
+        public string? PerformanceProfile { get; set; }
     }
 }

@@ -19,6 +19,7 @@
     { page: 'localServers', label: 'app.nav.localServers' },
     { page: 'skins', label: 'app.nav.skins' },
     { page: 'screenshots', label: 'app.nav.screenshots' },
+    { page: 'stats', label: 'app.nav.stats' },
     { page: 'console', label: 'app.nav.console' },
     { page: 'settings', label: 'app.nav.settings' }
   ];
@@ -268,6 +269,9 @@
               </button>
               <button class="menu-item" role="menuitem" onclick={() => { accountOpen = false; app.navigate({ page: 'skins' }); }}>
                 <Icon name="skins" stroke={1.6} />{t('app.nav.skins')}
+              </button>
+              <button class="menu-item" role="menuitem" onclick={() => { accountOpen = false; app.navigate({ page: 'stats' }); }}>
+                <Icon name="stats" stroke={1.6} />{t('app.nav.stats')}
               </button>
               <button class="menu-item" role="menuitem" onclick={() => { accountOpen = false; app.navigate({ page: 'settings' }); }}>
                 <Icon name="settings" stroke={1.6} />{t('app.nav.settings')}

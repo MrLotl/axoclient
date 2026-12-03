@@ -18,6 +18,7 @@
   import Skins from './pages/Skins.svelte';
   import Console from './pages/Console.svelte';
   import Screenshots from './pages/Screenshots.svelte';
+  import Stats from './pages/Stats.svelte';
   import Settings from './pages/Settings.svelte';
   import Welcome from './pages/Welcome.svelte';
   import WelcomeBack from './pages/WelcomeBack.svelte';
@@ -99,6 +100,8 @@
             <Skins />
           {:else if app.route.page === 'screenshots'}
             <Screenshots />
+          {:else if app.route.page === 'stats'}
+            <Stats />
           {:else if app.route.page === 'console'}
             <Console />
           {:else if app.route.page === 'settings'}

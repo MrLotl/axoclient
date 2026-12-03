@@ -12,5 +12,6 @@ namespace AxoClient.DataModel.Instances
         string? JavaArgs = null,
         bool? BannerAuto = null,
         bool? AxoMod = null,
-        bool? SyncSettings = null);
+        bool? SyncSettings = null,
+        string? PerformanceProfile = null);
 }

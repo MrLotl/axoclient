@@ -18,5 +18,8 @@ namespace AxoClient.Diagnostics.Contract
         long CleanCache();
 
         long CleanLogs();
+
+        /// <summary>Alte Spiel-Logs und Crash-Reports aller Instanzen löschen, die gerade nicht laufen.</summary>
+        long CleanGameLogs();
     }
 }

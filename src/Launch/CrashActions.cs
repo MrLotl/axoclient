@@ -23,6 +23,7 @@ namespace AxoClient.Launch
         private readonly IStorageService _storage;
         private readonly IPathGuard _pathGuard;
         private readonly ISystemInfo _systemInfo;
+        private readonly IWorkingStates _workingStates;
 
         public CrashActions(
             IInstanceManager instances,
@@ -32,7 +33,8 @@ namespace AxoClient.Launch
             ISettingsService settings,
             IStorageService storage,
             IPathGuard pathGuard,
-            ISystemInfo systemInfo)
+            ISystemInfo systemInfo,
+            IWorkingStates workingStates)
         {
             _instances = instances;
             _content = content;
@@ -42,6 +44,7 @@ namespace AxoClient.Launch
             _storage = storage;
             _pathGuard = pathGuard;
             _systemInfo = systemInfo;
+            _workingStates = workingStates;
         }
 
         public async Task Run(string instanceId, string action, string? file, JobContext job)
@@ -122,6 +125,12 @@ namespace AxoClient.Launch
 
                         break;
                     }
+                case "restoreWorking":
+                    await _workingStates.Restore(instanceId, job);
+                    break;
+                case "undoWorking":
+                    await _workingStates.Undo(instanceId, job);
+                    break;
                 case "rollbackMod":
                     await _content.Rollback(instanceId, ContentType.Mod, requireFile(file), job.Token);
                     break;
