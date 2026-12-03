@@ -647,6 +647,10 @@
               <div class="text"><span class="name">{t('settings.headerAccent')}</span><span class="desc">{t('settings.headerAccentHint')}</span></div>
               <Toggle checked={s.appearance.headerAccent} label={t('settings.headerAccent')} onchange={(v) => set((x) => (x.appearance.headerAccent = v))} />
             </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.headerGlow')}</span><span class="desc">{t('settings.headerGlowHint')}</span></div>
+              <Toggle checked={s.appearance.headerGlow} label={t('settings.headerGlow')} onchange={(v) => set((x) => (x.appearance.headerGlow = v))} />
+            </div>
           </section>
           <section class="group">
             {@render groupHead(t('settings.samplePreview'))}

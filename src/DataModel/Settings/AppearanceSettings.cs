@@ -21,7 +21,10 @@ namespace AxoClient.DataModel.Settings
         /// <summary>Logo in der Titelleiste rein weiß statt farbig.</summary>
         public bool WhiteLogo { get; set; }
 
-        /// <summary>Akzentschimmer und Farblinie an der Titelleiste.</summary>
+        /// <summary>Farblinie im Akzentverlauf unter der Titelleiste.</summary>
         public bool HeaderAccent { get; set; } = true;
+
+        /// <summary>Akzentschimmer im Hintergrund der Titelleiste (hinter dem Logo).</summary>
+        public bool HeaderGlow { get; set; } = true;
     }
 }

@@ -26,5 +26,12 @@ namespace AxoClient.Launch.Checks
             return new CheckAction("disable", new TextRef("pipeline.action.disableMod"),
                 (context, job) => content.SetEnabled(context.Instance.Id, type, file, false, job.Token));
         }
+
+        /// <summary>„X deaktivieren“ mit Namen, wenn zwei Mods zur Wahl stehen.</summary>
+        protected CheckAction DisableNamedAction(IContentManager content, string id, ContentEntry mod, bool primary)
+        {
+            return new CheckAction(id, new TextRef("pipeline.action.disableNamed", ("name", mod.Name)),
+                (context, job) => content.SetEnabled(context.Instance.Id, ContentType.Mod, mod.File, false, job.Token), primary);
+        }
     }
 }

@@ -202,8 +202,13 @@ namespace AxoClient.Content
                 var excludes = catalog.Where(other => other.Key != definition.Key && other.ModIds.Intersect(definition.Conflicts, StringComparer.OrdinalIgnoreCase).Any())
                     .Select(other => other.Key).ToList();
                 // Auch eine ausschließende Mod, die nur über ihre Projekt-Id erkannt wird (ohne Metadaten), blockiert
+                // Ebenso jede installierte Mod, die laut Hersteller nicht mit dieser läuft (z. B. Sable und ScalableLux),
+                // und umgekehrt eine, die die neue Version bei Modrinth als unverträglich angibt
                 var blocker = mods.FirstOrDefault(mod => mod.Enabled && (conflicts(definition, mod)
-                    || catalog.Any(other => excludes.Contains(other.Key) && provides(other, mod))));
+                    || catalog.Any(other => excludes.Contains(other.Key) && provides(other, mod))
+                    || rejects(mod, definition)
+                    || version?.Dependencies.Any(dependency => dependency.Kind == DependencyKind.Incompatible
+                                                               && dependency.ProjectId != null && dependency.ProjectId == mod.ProjectId) == true));
                 var option = new BundleModOption(definition.Key, name, definition.Group, definition.Preselected, Available, version?.ProjectId, version?.Id,
                     project?.IconUrl, null, null, excludes);
 
@@ -267,6 +272,10 @@ namespace AxoClient.Content
 
             return null;
         }
+
+        /// <summary>Installierte Mod schließt die Bündel-Mod über ihre Metadaten aus (breaks oder conflicts).</summary>
+        private bool rejects(ContentEntry mod, BundleModDefinition definition) =>
+            mod.Meta is { } meta && meta.Breaks.Concat(meta.Conflicts).Any(id => definition.ModIds.Contains(id, StringComparer.OrdinalIgnoreCase));
 
         private bool provides(BundleModDefinition definition, ContentEntry mod) =>
             (mod.ProjectId != null && definition.ProjectIds.Contains(mod.ProjectId)) || modIds(mod).Overlaps(definition.ModIds);

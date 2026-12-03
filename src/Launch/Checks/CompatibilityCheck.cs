@@ -141,13 +141,13 @@ namespace AxoClient.Launch.Checks
                 foreach (var other in meta?.Breaks.Where(id => hits(mods, provided, id, meta.BreakRanges, meta.Format)) ?? [])
                 {
                     results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.breaks", ("name", mod.Name), ("other", nameOf(mods, other))),
-                        [DisableAction(_content, ContentType.Mod, mod.File)], Key: $"breaks:{key}:{other}"));
+                        pairActions(mods, mod, other), Key: $"breaks:{key}:{other}"));
                 }
 
                 foreach (var other in meta?.Conflicts.Where(id => hits(mods, provided, id, meta.ConflictRanges, meta.Format)) ?? [])
                 {
                     results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.conflicts", ("name", mod.Name), ("other", nameOf(mods, other))),
-                        [DisableAction(_content, ContentType.Mod, mod.File)], Key: $"conflict:{key}:{other}"));
+                        pairActions(mods, mod, other), Key: $"conflict:{key}:{other}"));
                 }
 
                 // Fehlende Abhängigkeiten aus den Metadaten
@@ -349,6 +349,34 @@ namespace AxoClient.Launch.Checks
             var versions = mods.Where(mod => string.Equals(mod.Meta?.ModId, modId, StringComparison.OrdinalIgnoreCase))
                 .Select(mod => mod.Meta!.ModVersion).OfType<string>().ToList();
             return versions.Any(version => _versionRange.Satisfies(version, range, unknown: false));
+        }
+
+        /// <summary>
+        /// Zwei Mods vertragen sich nicht: beide lassen sich deaktivieren. Vorgeschlagen wird die, an der weniger andere
+        /// Mods hängen – meist die andere (z. B. ScalableLux statt Sable, an dem Create-Addons hängen).
+        /// </summary>
+        private IReadOnlyList<CheckAction> pairActions(List<ContentEntry> mods, ContentEntry mod, string otherId)
+        {
+            var other = mods.FirstOrDefault(candidate => candidate != mod && idsOf(candidate).Contains(otherId, StringComparer.OrdinalIgnoreCase));
+            if (other == null)
+            {
+                return [DisableAction(_content, ContentType.Mod, mod.File)];
+            }
+
+            var otherFirst = dependentsOf(mods, other) <= dependentsOf(mods, mod);
+            var disableOther = DisableNamedAction(_content, "disableOther", other, otherFirst);
+            var disableThis = DisableNamedAction(_content, "disable", mod, !otherFirst);
+            return otherFirst ? [disableOther, disableThis] : [disableThis, disableOther];
+        }
+
+        private IEnumerable<string> idsOf(ContentEntry mod) =>
+            mod.Meta is { } meta ? (meta.ModId is { } own ? meta.Provides.Prepend(own) : meta.Provides) : [];
+
+        /// <summary>Wie viele aktive Mods diese Mod brauchen.</summary>
+        private int dependentsOf(List<ContentEntry> mods, ContentEntry target)
+        {
+            var ids = idsOf(target).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return ids.Count == 0 ? 0 : mods.Count(mod => mod != target && mod.Meta?.Depends.Any(ids.Contains) == true);
         }
 
         private string nameOf(List<ContentEntry> mods, string modId) =>

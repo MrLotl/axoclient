@@ -91,6 +91,17 @@ namespace AxoClient.Tests
         }
 
         [Fact]
+        public void ModsThatAnInstalledModRejectsAreNotOffered()
+        {
+            var sable = new ContentEntry { File = "sable.jar", Name = "Sable", Meta = new ModMetadata { ModId = "sable", Breaks = ["scalablelux"] } };
+            var options = evaluate(ModBundles.Performance, [sable]);
+
+            Assert.Equal(ModBundles.Conflicting, find(options, "scalablelux").State);
+            Assert.Equal("Sable", find(options, "scalablelux").Conflict);
+            Assert.Equal(ModBundles.Available, find(options, "lithium").State);
+        }
+
+        [Fact]
         public void CatalogsAreConsistentAndServerModsStayOut()
         {
             foreach (var bundle in new[] { ModBundles.Performance, ModBundles.Recommended })

@@ -147,7 +147,7 @@
   }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="titlebar" class:minimal class:plain={app.settings?.appearance.headerAccent === false} {onmousedown}>
+<header class="titlebar" class:minimal class:no-line={app.settings?.appearance.headerAccent === false} class:no-glow={app.settings?.appearance.headerGlow === false} {onmousedown}>
   <div class="brand">
     <img class="logo" class:white={app.settings?.appearance.whiteLogo} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
     <span class="word">AXOCLIENT</span>
@@ -347,11 +347,11 @@
   .logo.white {
     filter: brightness(0) invert(1);
   }
-  /* Ohne Akzent: schlichte dunkle Leiste ohne Schimmer und Linie */
-  .titlebar.plain {
+  /* Beides einzeln abschaltbar: ohne Schimmer schlicht dunkel, ohne Akzentlinie nur eine feine graue Trennung */
+  .titlebar.no-glow {
     background: #0e0f13;
   }
-  .titlebar.plain::after {
+  .titlebar.no-line::after {
     background: rgba(255, 255, 255, 0.06);
     opacity: 1;
   }
