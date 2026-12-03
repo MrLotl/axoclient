@@ -146,8 +146,8 @@
   <div class="toolbar">
     <span class="summary">{t('servers.count', { count: servers.length })}</span>
     <div class="grow"></div>
-    <button class="btn btn-tool square" aria-label={t('servers.refresh')} title={t('servers.refresh')} onclick={() => load()}><Icon name="refresh" /></button>
-    <button class="btn btn-tool square" aria-label={t('servers.add')} title={t('servers.add')} onclick={() => edit(null)}><Icon name="plus" stroke={1.8} /></button>
+    <button class="btn btn-tool" onclick={() => load()}><Icon name="refresh" />{t('servers.refresh')}</button>
+    <button class="btn btn-tool" onclick={() => edit(null)}><Icon name="plus" stroke={1.8} />{t('servers.add')}</button>
   </div>
   <div class="list" bind:this={listEl} class:dragging={drag?.active} class:settling>
     {#each shown as s, i (s.index)}
@@ -192,11 +192,6 @@
 </div>
 
 <style>
-  .btn-tool.square {
-    width: 36px;
-    padding: 0;
-    justify-content: center;
-  }
   .tab {
     flex-grow: 1;
     min-height: 0;

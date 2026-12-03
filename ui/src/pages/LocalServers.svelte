@@ -137,8 +137,8 @@
     <span class="run-state" class:on={running > 0}><span class="dot"></span>{running === 0 ? t('localServers.noneRunning') : t('localServers.running', { count: running })}</span>
     <div class="grow"></div>
     <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('localServers.openRoot')} title={t('localServers.openRoot')} onclick={() => call('shell.openFolder', { kind: 'servers' })}><Icon name="folder" /></button>
-    <button class="btn btn-tool" onclick={importServer}><Icon name="import" />{t('localServers.import.button')}</button>
-    <button class="btn btn-tool" onclick={create}><Icon name="plus" stroke={1.8} />{t('localServers.create')}</button>
+    <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('localServers.import.button')} title={t('localServers.import.button')} onclick={importServer}><Icon name="import" /></button>
+    <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('localServers.create')} title={t('localServers.create')} onclick={create}><Icon name="plus" stroke={1.8} /></button>
   </div>
 
   <div class="grid scroll">
