@@ -147,32 +147,35 @@
 
   <div class={view === 'grid' ? 'grid' : 'list'} class:loading>
     {#if result}
-      {#each result.items as p, i (p.id)}
-        <article class={view === 'grid' ? 'card' : 'row-card'} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
-          <div class="thumb">
-            {#if p.imageUrl}<img class="banner" src={p.imageUrl} alt="" loading="lazy" use:fadeLoad={p.imageUrl} />{:else if p.iconUrl}<img class="banner blur" src={p.iconUrl} alt="" loading="lazy" use:fadeLoad={p.iconUrl} />{/if}
-            {#if p.iconUrl}<img class="icon" src={p.iconUrl} alt="" loading="lazy" use:fadeLoad={p.iconUrl} />{/if}
-          </div>
-          <div class="info">
-            <h2 class="truncate">{p.title}</h2>
-            <span class="by">{t('content.by', { author: p.author })}</span>
-            <p class="desc">{p.description}</p>
-            <div class="meta">
-              <span><Icon name="download" size={12} />{compactNumber(p.downloads)}</span>
-              {#if p.updated}<span><Icon name="clock" size={12} />{ago(p.updated)}</span>{/if}
-              {#each p.loaders.slice(0, 2) as l (l)}<span class="chip">{t(`loader.${l}`)}</span>{/each}
-              {#if p.gameVersions.length}<span class="chip">{p.gameVersions[p.gameVersions.length - 1]}</span>{/if}
+      <!-- Jede neue Trefferliste komplett neu: so gleiten alle Karten gleichmäßig herein, nicht nur die neuen -->
+      {#key result}
+        {#each result.items as p, i (p.id)}
+          <article class={view === 'grid' ? 'card' : 'row-card'} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
+            <div class="thumb">
+              {#if p.imageUrl}<img class="banner" src={p.imageUrl} alt="" loading="lazy" use:fadeLoad={p.imageUrl} />{:else if p.iconUrl}<img class="banner blur" src={p.iconUrl} alt="" loading="lazy" use:fadeLoad={p.iconUrl} />{/if}
+              {#if p.iconUrl}<img class="icon" src={p.iconUrl} alt="" loading="lazy" use:fadeLoad={p.iconUrl} />{/if}
             </div>
-          </div>
-          <div class="actions">
-            <button class="btn btn-second sm" disabled={!!installingJob} onclick={() => install(p, null)}><Icon name="download" size={13} stroke={1.8} />{t('modpacks.install')}</button>
-            <button class="icon-btn" aria-label={t('modpacks.chooseVersion')} title={t('modpacks.chooseVersion')} onclick={() => openVersions(p)}><Icon name="list" size={14} /></button>
-            <button class="icon-btn" aria-label={t('modpacks.onSource')} title={t('modpacks.onSource')} onclick={() => call('shell.openUrl', { url: p.webUrl })}><Icon name="external" size={14} /></button>
-          </div>
-        </article>
-      {:else}
-        <p class="none">{t('modpacks.none')}</p>
-      {/each}
+            <div class="info">
+              <h2 class="truncate">{p.title}</h2>
+              <span class="by">{t('content.by', { author: p.author })}</span>
+              <p class="desc">{p.description}</p>
+              <div class="meta">
+                <span><Icon name="download" size={12} />{compactNumber(p.downloads)}</span>
+                {#if p.updated}<span><Icon name="clock" size={12} />{ago(p.updated)}</span>{/if}
+                {#each p.loaders.slice(0, 2) as l (l)}<span class="chip">{t(`loader.${l}`)}</span>{/each}
+                {#if p.gameVersions.length}<span class="chip">{p.gameVersions[p.gameVersions.length - 1]}</span>{/if}
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-second sm" disabled={!!installingJob} onclick={() => install(p, null)}><Icon name="download" size={13} stroke={1.8} />{t('modpacks.install')}</button>
+              <button class="icon-btn" aria-label={t('modpacks.chooseVersion')} title={t('modpacks.chooseVersion')} onclick={() => openVersions(p)}><Icon name="list" size={14} /></button>
+              <button class="icon-btn" aria-label={t('modpacks.onSource')} title={t('modpacks.onSource')} onclick={() => call('shell.openUrl', { url: p.webUrl })}><Icon name="external" size={14} /></button>
+            </div>
+          </article>
+        {:else}
+          <p class="none">{t('modpacks.none')}</p>
+        {/each}
+      {/key}
     {/if}
   </div>
   {#if result && result.total > 0}

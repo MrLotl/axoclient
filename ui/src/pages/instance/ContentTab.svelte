@@ -276,8 +276,8 @@
       {/if}
     </button>
     {#if type === 'mod' && instance.loader.type !== 'vanilla'}
-      <button class="btn btn-tool" disabled={addBlocked} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
-        <Icon name="bolt" size={14} />{t('performanceMods.button')}
+      <button class="btn btn-tool square" disabled={addBlocked} aria-label={t('performanceMods.buttonHint')} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
+        <Icon name="bolt" />
       </button>
     {/if}
     <button
@@ -302,8 +302,8 @@
       <div class="empty-actions">
         <button class="btn btn-second" disabled={addBlocked} onclick={() => (dialog = 'add')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
         {#if type === 'mod' && instance.loader.type !== 'vanilla'}
-          <button class="btn btn-flat" disabled={addBlocked} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
-            <Icon name="bolt" size={14} />{t('performanceMods.button')}
+          <button class="btn btn-tool square" disabled={addBlocked} aria-label={t('performanceMods.buttonHint')} title={t('performanceMods.buttonHint')} onclick={() => (dialog = 'performance')}>
+            <Icon name="bolt" />
           </button>
         {/if}
       </div>

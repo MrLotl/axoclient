@@ -296,10 +296,19 @@
 </header>
 
 <style>
+  /* Glas: hebt sich vom Launcher ab, der Hintergrund scheint verschwommen durch. Liegt über allen Overlays
+     (die beginnen darunter), damit Menüs der Leiste auch bei offenem Dialog nach unten aufklappen können. */
   .titlebar {
     position: relative;
-    z-index: 30;
-    height: 64px;
+    z-index: 95;
+    height: var(--titlebar-h);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02)),
+      rgba(14, 15, 18, 0.55);
+    backdrop-filter: blur(20px) saturate(160%);
+    box-shadow:
+      inset 0 -1px 0 rgba(255, 255, 255, 0.07),
+      0 8px 24px rgba(0, 0, 0, 0.25);
     flex-shrink: 0;
     display: flex;
     align-items: center;

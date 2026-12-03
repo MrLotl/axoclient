@@ -298,7 +298,8 @@
   }
   .lightbox {
     position: fixed;
-    inset: 0;
+    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
+    inset: var(--titlebar-h) 0 0 0;
     z-index: 55;
     background: rgba(8, 8, 8, 0.9);
     display: flex;

@@ -17,6 +17,8 @@
   --focus: color-mix(in srgb, var(--accent-from) 45%, #ffffff);
 
   --bg: #0a0b0d;
+  /* Höhe der Titelleiste: Overlays beginnen darunter */
+  --titlebar-h: 64px;
   --surface: #0f1012;
   --glass: rgba(16, 17, 20, 0.88);
   --glass-strong: rgba(20, 21, 25, 0.94);

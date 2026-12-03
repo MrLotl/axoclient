@@ -154,7 +154,8 @@
   }
   .backdrop {
     position: fixed;
-    inset: 0;
+    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
+    inset: var(--titlebar-h) 0 0 0;
     z-index: 50;
     background: rgba(10, 10, 10, 0.62);
     backdrop-filter: blur(3px);
@@ -231,10 +232,10 @@
     flex-direction: column;
     gap: 16px;
   }
-  /* Vollbild: unter der Titelleiste (52 px) bis an die Ränder, Inhalt füllt die Höhe */
+  /* Vollbild: unter der Titelleiste bis an die Ränder, Inhalt füllt die Höhe */
   .dialog.full {
     position: fixed;
-    top: 60px;
+    top: calc(var(--titlebar-h) + 12px);
     left: 12px;
     right: 12px;
     bottom: 12px;

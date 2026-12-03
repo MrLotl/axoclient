@@ -40,7 +40,8 @@
 <style>
   .backdrop {
     position: fixed;
-    inset: 0;
+    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
+    inset: var(--titlebar-h) 0 0 0;
     z-index: 1000;
     display: grid;
     place-items: center;

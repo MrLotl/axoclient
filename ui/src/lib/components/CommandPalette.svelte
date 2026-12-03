@@ -400,12 +400,13 @@
 <style>
   .back {
     position: fixed;
-    inset: 0;
+    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
+    inset: var(--titlebar-h) 0 0 0;
     z-index: 200;
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding-top: 110px;
+    padding-top: 46px;
     background: rgba(6, 7, 9, 0.6);
     backdrop-filter: blur(6px);
   }
