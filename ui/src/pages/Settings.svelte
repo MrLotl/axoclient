@@ -369,142 +369,134 @@
       <div class="body" in:fadeSlide={{ y: -6, duration: DUR.med + 20 }}>
       {#if section === 'general'}
         <div class="layout">
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.groups.launcher'), t('settings.groups.launcherHint'))}
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.autostart')}</span><span class="desc">{t('settings.autostartHint')}</span></div>
-                <Toggle checked={s.autostart} label={t('settings.autostart')} onchange={(v) => set((x) => (x.autostart = v))} />
-              </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.runInBackground')}</span><span class="desc">{t('settings.runInBackgroundHint')}</span></div>
-                <Toggle checked={s.runInBackground} label={t('settings.runInBackground')} onchange={(v) => set((x) => (x.runInBackground = v))} />
-              </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.afterLaunch')}</span><span class="desc">{t('settings.afterLaunchHint')}</span></div>
-                <Select
-                  value={s.afterLaunch}
-                  label={t('settings.afterLaunch')}
-                  width="180px"
-                  options={[
-                    { value: 'open', label: t('settings.afterLaunchOptions.open') },
-                    { value: 'minimize', label: t('settings.afterLaunchOptions.minimize') },
-                    { value: 'hide', label: t('settings.afterLaunchOptions.hide') },
-                    { value: 'close', label: t('settings.afterLaunchOptions.close') }
-                  ]}
-                  onchange={(v) => set((x) => (x.afterLaunch = v as LauncherSettings['afterLaunch']))} />
-              </div>
-            </section>
-            <section class="group">
-              {@render groupHead('Discord', t('settings.discordHint'))}
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.discord')}</span></div>
-                <Toggle checked={s.integrations.discordRpc} label={t('settings.discord')} onchange={(v) => set((x) => (x.integrations.discordRpc = v))} />
-              </div>
-              {#if s.integrations.discordRpc}
-                <div class="item" transition:expand>
-                  <div class="text"><span class="name">{t('settings.discordShow')}</span><span class="desc">{t('settings.discordShowHint')}</span></div>
-                  <Segmented
-                    value={s.integrations.discordShow}
-                    label={t('settings.discordShow')}
-                    options={[{ value: 'always', label: t('settings.discordShowAlways') }, { value: 'playing', label: t('settings.discordShowPlaying') }]}
-                    onchange={(v) => set((x) => (x.integrations.discordShow = v as 'always' | 'playing'))} />
-                </div>
+          <section class="group">
+            {@render groupHead(t('settings.groups.launcher'), t('settings.groups.launcherHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.autostart')}</span><span class="desc">{t('settings.autostartHint')}</span></div>
+              <Toggle checked={s.autostart} label={t('settings.autostart')} onchange={(v) => set((x) => (x.autostart = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.runInBackground')}</span><span class="desc">{t('settings.runInBackgroundHint')}</span></div>
+              <Toggle checked={s.runInBackground} label={t('settings.runInBackground')} onchange={(v) => set((x) => (x.runInBackground = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.afterLaunch')}</span><span class="desc">{t('settings.afterLaunchHint')}</span></div>
+              <Select
+                value={s.afterLaunch}
+                label={t('settings.afterLaunch')}
+                width="180px"
+                options={[
+                  { value: 'open', label: t('settings.afterLaunchOptions.open') },
+                  { value: 'minimize', label: t('settings.afterLaunchOptions.minimize') },
+                  { value: 'hide', label: t('settings.afterLaunchOptions.hide') },
+                  { value: 'close', label: t('settings.afterLaunchOptions.close') }
+                ]}
+                onchange={(v) => set((x) => (x.afterLaunch = v as LauncherSettings['afterLaunch']))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.sections.updates'), t('settings.updates.hint'))}
+            <div class="version">
+              <span class="version-number">{app.version}</span>
+              {#if app.update}
+                <span class="chip accent">{t('settings.updates.available', { version: app.update.version })}</span>
               {/if}
-            </section>
-          </div>
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.sections.updates'), t('settings.updates.hint'))}
-              <div class="version">
-                <span class="version-number">{app.version}</span>
-                {#if app.update}
-                  <span class="chip accent">{t('settings.updates.available', { version: app.update.version })}</span>
-                {/if}
-                <span class="grow"></span>
-                <button class="btn btn-second sm" onclick={checkUpdate}><Icon name="refresh" size={13} />{t('settings.updates.check')}</button>
-              </div>
+              <span class="grow"></span>
+              <button class="btn btn-second sm" onclick={checkUpdate}><Icon name="refresh" size={13} />{t('settings.updates.check')}</button>
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('updates.auto')}</span><span class="desc">{t('settings.updates.autoHint')}</span></div>
+              <Toggle checked={s.updates.auto} label={t('updates.auto')} onchange={(v) => set((x) => (x.updates.auto = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.updates.channel')}</span><span class="desc">{t('settings.updates.channelHint')}</span></div>
+              <Segmented value={s.updates.channel} label={t('settings.updates.channel')} options={[{ value: 'stable', label: t('settings.updates.stable') }, { value: 'beta', label: 'Beta' }]} onchange={(v) => set((x) => (x.updates.channel = v as 'stable' | 'beta'))} />
+            </div>
+            {#if previousVersion}
               <div class="item">
-                <div class="text"><span class="name">{t('updates.auto')}</span><span class="desc">{t('settings.updates.autoHint')}</span></div>
-                <Toggle checked={s.updates.auto} label={t('updates.auto')} onchange={(v) => set((x) => (x.updates.auto = v))} />
+                <div class="text"><span class="name">{t('settings.updates.previous', { version: previousVersion })}</span><span class="desc">{t('settings.updates.previousHint')}</span></div>
+                <button class="btn btn-second sm" onclick={rollBack}>{t('settings.updates.rollBack')}</button>
               </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.updates.channel')}</span><span class="desc">{t('settings.updates.channelHint')}</span></div>
-                <Segmented value={s.updates.channel} label={t('settings.updates.channel')} options={[{ value: 'stable', label: t('settings.updates.stable') }, { value: 'beta', label: 'Beta' }]} onchange={(v) => set((x) => (x.updates.channel = v as 'stable' | 'beta'))} />
+            {/if}
+          </section>
+          <section class="group">
+            {@render groupHead('Discord', t('settings.discordHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.discord')}</span></div>
+              <Toggle checked={s.integrations.discordRpc} label={t('settings.discord')} onchange={(v) => set((x) => (x.integrations.discordRpc = v))} />
+            </div>
+            {#if s.integrations.discordRpc}
+              <div class="item" transition:expand>
+                <div class="text"><span class="name">{t('settings.discordShow')}</span><span class="desc">{t('settings.discordShowHint')}</span></div>
+                <Segmented
+                  value={s.integrations.discordShow}
+                  label={t('settings.discordShow')}
+                  options={[{ value: 'always', label: t('settings.discordShowAlways') }, { value: 'playing', label: t('settings.discordShowPlaying') }]}
+                  onchange={(v) => set((x) => (x.integrations.discordShow = v as 'always' | 'playing'))} />
               </div>
-              {#if previousVersion}
-                <div class="item">
-                  <div class="text"><span class="name">{t('settings.updates.previous', { version: previousVersion })}</span><span class="desc">{t('settings.updates.previousHint')}</span></div>
-                  <button class="btn btn-second sm" onclick={rollBack}>{t('settings.updates.rollBack')}</button>
-                </div>
-              {/if}
-            </section>
-            <section class="group">
-              {@render groupHead(t('settings.groups.ingame'), t('settings.groups.ingameHint'))}
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.relay')}</span><span class="desc">{t('settings.relayHint')}</span></div>
-                <Toggle checked={s.integrations.friendJoinRelay} label={t('settings.relay')} onchange={(v) => set((x) => (x.integrations.friendJoinRelay = v))} />
-              </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.tablist')}</span><span class="desc">{t('settings.tablistHint')}</span></div>
-                <Toggle checked={s.integrations.tablistIcon} label={t('settings.tablist')} onchange={(v) => set((x) => (x.integrations.tablistIcon = v))} />
-              </div>
-            </section>
-          </div>
+            {/if}
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.groups.ingame'), t('settings.groups.ingameHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.relay')}</span><span class="desc">{t('settings.relayHint')}</span></div>
+              <Toggle checked={s.integrations.friendJoinRelay} label={t('settings.relay')} onchange={(v) => set((x) => (x.integrations.friendJoinRelay = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.tablist')}</span><span class="desc">{t('settings.tablistHint')}</span></div>
+              <Toggle checked={s.integrations.tablistIcon} label={t('settings.tablist')} onchange={(v) => set((x) => (x.integrations.tablistIcon = v))} />
+            </div>
+          </section>
         </div>
       {:else if section === 'game'}
         <div class="layout">
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.groups.window'), t('settings.windowModeHint'))}
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.windowMode')}</span></div>
-                <Segmented
-                  value={s.game.windowMode}
-                  label={t('settings.windowMode')}
-                  options={[
-                    { value: 'window', label: t('settings.windowModes.window') },
-                    { value: 'maximized', label: t('settings.windowModes.maximized') },
-                    { value: 'fullscreen', label: t('settings.windowModes.fullscreen') }
-                  ]}
-                  onchange={(v) => set((x) => (x.game.windowMode = v as LauncherSettings['game']['windowMode']))} />
-              </div>
-              {#if s.game.windowMode === 'window'}
-                <div class="item" transition:expand>
-                  <div class="text"><span class="name">{t('settings.windowSize')}</span></div>
-                  <div class="row">
-                    <span class="field small"><input type="number" min="320" max="7680" value={s.game.windowSize.w} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, w: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.width')} /></span>
-                    <span class="hint">×</span>
-                    <span class="field small"><input type="number" min="240" max="4320" value={s.game.windowSize.h} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, h: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.height')} /></span>
-                    <span class="hint">px</span>
-                  </div>
-                </div>
-              {/if}
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.checkMods')}</span><span class="desc">{t('settings.checkModsHint')}</span></div>
-                <Toggle checked={s.game.checkModsOnLaunch} label={t('settings.checkMods')} onchange={(v) => set((x) => (x.game.checkModsOnLaunch = v))} />
-              </div>
-            </section>
-          </div>
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.defaults'), t('settings.defaultMemoryHint'))}
-              <div class="item column">
-                <div class="text"><span class="name">{t('settings.defaultMemory')}</span></div>
-                <MemorySlider bind:value={memory} />
-              </div>
-              <div class="item">
-                <div class="text">
-                  <span class="name">Java</span>
-                  <span class="desc truncate">{s.defaults.java === 'auto' ? t('settings.javaAuto') : `${s.defaults.java}${javaInfo ? ` · ${javaInfo}` : ''}`}</span>
-                </div>
+          <section class="group">
+            {@render groupHead(t('settings.groups.window'), t('settings.windowModeHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.windowMode')}</span></div>
+              <Segmented
+                value={s.game.windowMode}
+                label={t('settings.windowMode')}
+                options={[
+                  { value: 'window', label: t('settings.windowModes.window') },
+                  { value: 'maximized', label: t('settings.windowModes.maximized') },
+                  { value: 'fullscreen', label: t('settings.windowModes.fullscreen') }
+                ]}
+                onchange={(v) => set((x) => (x.game.windowMode = v as LauncherSettings['game']['windowMode']))} />
+            </div>
+            {#if s.game.windowMode === 'window'}
+              <div class="item" transition:expand>
+                <div class="text"><span class="name">{t('settings.windowSize')}</span></div>
                 <div class="row">
-                  {#if s.defaults.java !== 'auto'}<button transition:fadeSlide={{ y: 0, x: 6 }} class="btn btn-flat sm" onclick={() => set((x) => (x.defaults.java = 'auto'))}>{t('settings.javaReset')}</button>{/if}
-                  <button class="btn btn-second sm" onclick={chooseJava}>{t('settings.javaChoose')}</button>
+                  <span class="field small"><input type="number" min="320" max="7680" value={s.game.windowSize.w} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, w: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.width')} /></span>
+                  <span class="hint">×</span>
+                  <span class="field small"><input type="number" min="240" max="4320" value={s.game.windowSize.h} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, h: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.height')} /></span>
+                  <span class="hint">px</span>
                 </div>
               </div>
-            </section>
-          </div>
+            {/if}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.checkMods')}</span><span class="desc">{t('settings.checkModsHint')}</span></div>
+              <Toggle checked={s.game.checkModsOnLaunch} label={t('settings.checkMods')} onchange={(v) => set((x) => (x.game.checkModsOnLaunch = v))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.defaults'), t('settings.defaultMemoryHint'))}
+            <div class="item column">
+              <div class="text"><span class="name">{t('settings.defaultMemory')}</span></div>
+              <MemorySlider bind:value={memory} />
+            </div>
+            <div class="item">
+              <div class="text">
+                <span class="name">Java</span>
+                <span class="desc truncate">{s.defaults.java === 'auto' ? t('settings.javaAuto') : `${s.defaults.java}${javaInfo ? ` · ${javaInfo}` : ''}`}</span>
+              </div>
+              <div class="row">
+                {#if s.defaults.java !== 'auto'}<button transition:fadeSlide={{ y: 0, x: 6 }} class="btn btn-flat sm" onclick={() => set((x) => (x.defaults.java = 'auto'))}>{t('settings.javaReset')}</button>{/if}
+                <button class="btn btn-second sm" onclick={chooseJava}>{t('settings.javaChoose')}</button>
+              </div>
+            </div>
+          </section>
           <section class="group wide">
             {@render groupHead(t('settings.sync.title'), t('settings.sync.hint'))}
             <div class="item">
@@ -589,51 +581,47 @@
               </div>
             {/if}
           </section>
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.groups.stage'), t('settings.groups.stageHint'))}
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.versionPanorama')}</span><span class="desc">{t('settings.versionPanoramaHint')}</span></div>
-                <Toggle checked={s.appearance.versionPanorama} label={t('settings.versionPanorama')} onchange={(v) => set((x) => (x.appearance.versionPanorama = v))} />
+          <section class="group">
+            {@render groupHead(t('settings.groups.stage'), t('settings.groups.stageHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.versionPanorama')}</span><span class="desc">{t('settings.versionPanoramaHint')}</span></div>
+              <Toggle checked={s.appearance.versionPanorama} label={t('settings.versionPanorama')} onchange={(v) => set((x) => (x.appearance.versionPanorama = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.stageMotion')}</span><span class="desc">{t('settings.stageMotionHint')}</span></div>
+              <Toggle checked={s.appearance.stageMotion} label={t('settings.stageMotion')} onchange={(v) => set((x) => (x.appearance.stageMotion = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.waveOnStart')}</span><span class="desc">{t('settings.waveOnStartHint')}</span></div>
+              <Toggle checked={s.appearance.waveOnStart} label={t('settings.waveOnStart')} onchange={(v) => set((x) => (x.appearance.waveOnStart = v))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.samplePreview'))}
+            <!-- Vorschau: verkleinerter Launcher in der gewählten Akzentfarbe -->
+            <div class="sample" aria-hidden="true">
+              <div class="mock-bar">
+                <span class="mock-logo"></span>
+                <span class="mock-nav">
+                  <span>{t('app.nav.home')}</span>
+                  <span class="on">{t('app.nav.instances')}</span>
+                  <span>{t('app.nav.localServers')}</span>
+                </span>
+                <span class="grow"></span>
+                <span class="mock-dot"></span>
               </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.stageMotion')}</span><span class="desc">{t('settings.stageMotionHint')}</span></div>
-                <Toggle checked={s.appearance.stageMotion} label={t('settings.stageMotion')} onchange={(v) => set((x) => (x.appearance.stageMotion = v))} />
-              </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.waveOnStart')}</span><span class="desc">{t('settings.waveOnStartHint')}</span></div>
-                <Toggle checked={s.appearance.waveOnStart} label={t('settings.waveOnStart')} onchange={(v) => set((x) => (x.appearance.waveOnStart = v))} />
-              </div>
-            </section>
-          </div>
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.samplePreview'))}
-              <!-- Vorschau: verkleinerter Launcher in der gewählten Akzentfarbe -->
-              <div class="sample" aria-hidden="true">
-                <div class="mock-bar">
-                  <span class="mock-logo"></span>
-                  <span class="mock-nav">
-                    <span>{t('app.nav.home')}</span>
-                    <span class="on">{t('app.nav.instances')}</span>
-                    <span>{t('app.nav.localServers')}</span>
-                  </span>
-                  <span class="grow"></span>
-                  <span class="mock-dot"></span>
+              <div class="mock-stage">
+                <span class="eyebrow">{t('settings.sampleChip')}</span>
+                <span class="mock-title">Survival</span>
+                <div class="mock-row">
+                  <span class="btn btn-grad sm"><Icon name="play" size={12} />{t('common.play')}</span>
+                  <span class="chip accent">{t('settings.sampleChip')}</span>
+                  <Toggle checked={true} label={t('settings.sampleButton')} />
                 </div>
-                <div class="mock-stage">
-                  <span class="eyebrow">{t('settings.sampleChip')}</span>
-                  <span class="mock-title">Survival</span>
-                  <div class="mock-row">
-                    <span class="btn btn-grad sm"><Icon name="play" size={12} />{t('common.play')}</span>
-                    <span class="chip accent">{t('settings.sampleChip')}</span>
-                    <Toggle checked={true} label={t('settings.sampleButton')} />
-                  </div>
-                  <div class="mock-progress"><span></span></div>
-                </div>
+                <div class="mock-progress"><span></span></div>
               </div>
-            </section>
-          </div>
+            </div>
+          </section>
         </div>
       {:else if section === 'notifications'}
         <div class="layout">
@@ -669,130 +657,124 @@
         </div>
       {:else if section === 'privacy'}
         <div class="layout">
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.groups.visibility'), t('settings.groups.visibilityHint'))}
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.showOnline')}</span><span class="desc">{t('settings.showOnlineHint')}</span></div>
-                <Toggle checked={s.social.showOnline} label={t('settings.showOnline')} onchange={(v) => set((x) => (x.social.showOnline = v))} />
-              </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.allowJoin')}</span><span class="desc">{t('settings.allowJoinHint')}</span></div>
-                <Toggle checked={s.social.allowJoin} label={t('settings.allowJoin')} onchange={(v) => set((x) => (x.social.allowJoin = v))} />
-              </div>
-              <div class="item">
-                <div class="text"><span class="name">{t('settings.streamerMode')}</span><span class="desc">{t('settings.streamerModeHint')}</span></div>
-                <Toggle checked={s.integrations.streamerMode} label={t('settings.streamerMode')} onchange={(v) => set((x) => (x.integrations.streamerMode = v))} />
-              </div>
-            </section>
-            <section class="group">
-              {@render groupHead(t('settings.privacy.service'))}
-              <p class="desc service-text">{t('settings.privacy.serviceText')}</p>
-              <div class="item danger-zone">
-                <div class="text"><span class="name">{t('settings.privacy.deleteTitle')}</span><span class="desc">{t('settings.privacy.deleteHint')}</span></div>
-                <button class="btn btn-danger sm" onclick={deleteOnline}><Icon name="trash" size={13} />{t('settings.privacy.deleteConfirm')}</button>
-              </div>
-            </section>
-          </div>
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.privacy.blockedTitle'), t('settings.privacy.blockedHint'))}
-              {#if !app.social.available}
-                <p class="empty">{app.activeAccount?.type === 'microsoft' ? t('friends.unavailable') : t('service.notSignedIn')}</p>
-              {:else if app.blocked === null}
-                <p class="empty">{t('settings.privacy.blockedLoading')}</p>
-              {:else if app.blocked.length === 0}
-                <p class="empty">{t('settings.privacy.blockedEmpty')}</p>
-              {:else}
-                {#each app.blocked as player (player.uuid)}
-                  <div class="item" in:fadeSlide={{ y: -4 }}>
-                    <Head uuid={player.uuid} size={34} radius={6} dim />
-                    <div class="text">
-                      <span class="name truncate">{player.name}</span>
-                      <span class="desc">{t('settings.privacy.blockedSince', { when: ago(player.created) })}</span>
-                    </div>
-                    <button class="btn btn-second sm" disabled={unblocking.includes(player.uuid)} aria-label={t('settings.privacy.unblockLabel', { name: player.name })} onclick={() => setBlocked(player, false)}>
-                      {t('settings.privacy.unblock')}
-                    </button>
+          <section class="group">
+            {@render groupHead(t('settings.groups.visibility'), t('settings.groups.visibilityHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.showOnline')}</span><span class="desc">{t('settings.showOnlineHint')}</span></div>
+              <Toggle checked={s.social.showOnline} label={t('settings.showOnline')} onchange={(v) => set((x) => (x.social.showOnline = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.allowJoin')}</span><span class="desc">{t('settings.allowJoinHint')}</span></div>
+              <Toggle checked={s.social.allowJoin} label={t('settings.allowJoin')} onchange={(v) => set((x) => (x.social.allowJoin = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.streamerMode')}</span><span class="desc">{t('settings.streamerModeHint')}</span></div>
+              <Toggle checked={s.integrations.streamerMode} label={t('settings.streamerMode')} onchange={(v) => set((x) => (x.integrations.streamerMode = v))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.privacy.service'))}
+            <p class="desc service-text">{t('settings.privacy.serviceText')}</p>
+            <div class="item danger-zone">
+              <div class="text"><span class="name">{t('settings.privacy.deleteTitle')}</span><span class="desc">{t('settings.privacy.deleteHint')}</span></div>
+              <button class="btn btn-danger sm" onclick={deleteOnline}><Icon name="trash" size={13} />{t('settings.privacy.deleteConfirm')}</button>
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.privacy.blockedTitle'), t('settings.privacy.blockedHint'))}
+            {#if !app.social.available}
+              <p class="empty">{app.activeAccount?.type === 'microsoft' ? t('friends.unavailable') : t('service.notSignedIn')}</p>
+            {:else if app.blocked === null}
+              <p class="empty">{t('settings.privacy.blockedLoading')}</p>
+            {:else if app.blocked.length === 0}
+              <p class="empty">{t('settings.privacy.blockedEmpty')}</p>
+            {:else}
+              {#each app.blocked as player (player.uuid)}
+                <div class="item" in:fadeSlide={{ y: -4 }}>
+                  <Head uuid={player.uuid} size={34} radius={6} dim />
+                  <div class="text">
+                    <span class="name truncate">{player.name}</span>
+                    <span class="desc">{t('settings.privacy.blockedSince', { when: ago(player.created) })}</span>
                   </div>
-                {/each}
-              {/if}
-            </section>
-            <section class="group flush">
-              {@render groupHead(t('settings.devices.title'), t('settings.devices.hint'))}
-              <DevicesCard />
-            </section>
-          </div>
+                  <button class="btn btn-second sm" disabled={unblocking.includes(player.uuid)} aria-label={t('settings.privacy.unblockLabel', { name: player.name })} onclick={() => setBlocked(player, false)}>
+                    {t('settings.privacy.unblock')}
+                  </button>
+                </div>
+              {/each}
+            {/if}
+          </section>
+          <section class="group flush">
+            {@render groupHead(t('settings.devices.title'), t('settings.devices.hint'))}
+            <DevicesCard />
+          </section>
         </div>
       {:else if section === 'system'}
         <div class="layout">
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.groups.storage'), t('settings.storage.hint'))}
-              {#if !storage}
-                <div class="row loading"><span class="spinner dark"></span><span class="hint">{t('settings.storage.scanning')}</span></div>
-              {:else}
-                <div class="total"><span class="big">{bytes(storage.total)}</span><span class="hint">{t('settings.storage.total')}</span></div>
-                <div class="bar" aria-hidden="true">
-                  {#each storageParts as p, i (p.label)}
-                    <span style="width: {storage.total ? (p.size / storage.total) * 100 : 0}%; background: {storageColors[i]}"></span>
-                  {/each}
-                </div>
+          <section class="group wide">
+            {@render groupHead(t('settings.groups.storage'), t('settings.storage.hint'))}
+            {#if !storage}
+              <div class="row loading"><span class="spinner dark"></span><span class="hint">{t('settings.storage.scanning')}</span></div>
+            {:else}
+              <div class="total"><span class="big">{bytes(storage.total)}</span><span class="hint">{t('settings.storage.total')}</span></div>
+              <div class="bar" aria-hidden="true">
                 {#each storageParts as p, i (p.label)}
-                  <div class="item compact part">
-                    <span class="dot" style="background: {storageColors[i]}"></span>
-                    <span class="name small truncate">{p.label}</span>
-                    <span class="size">{bytes(p.size)}</span>
-                    {#if p.id && p.action}
-                      <button class="btn btn-flat sm" disabled={p.size === 0} onclick={() => clean(p.id!)}>{t(p.action)}</button>
-                    {:else}
-                      <span></span>
-                    {/if}
-                  </div>
+                  <span style="width: {storage.total ? (p.size / storage.total) * 100 : 0}%; background: {storageColors[i]}"></span>
                 {/each}
-              {/if}
-            </section>
-            {#if storage && storage.instances.length}
-              <section class="group">
-                {@render groupHead(t('settings.storage.perInstance'))}
-                {#each storage.instances as i (i.id)}
-                  <div class="item compact">
-                    <span class="name small grow truncate">{i.name}</span>
-                    <span class="hint">{t('instance.overview.sizeParts', { worlds: bytes(i.worlds), mods: bytes(i.mods), rest: bytes(i.rest) })}</span>
-                  </div>
-                {/each}
-              </section>
-            {/if}
-          </div>
-          <div class="col">
-            <section class="group">
-              {@render groupHead(t('settings.groups.selfTest'), t('settings.diagnostics.hint'))}
-              <div class="actions">
-                <button class="btn btn-second" disabled={diagnosing} onclick={runDiagnostics}>
-                  {#if diagnosing}<span class="spinner"></span>{:else}<Icon name="wrench" size={14} />{/if}{t('settings.diagnostics.run')}
-                </button>
-                {#if diagnostics}<button class="btn btn-flat" onclick={copyReport}><Icon name="copy" size={14} />{t('settings.diagnostics.copy')}</button>{/if}
               </div>
-              {#if diagnostics}
-                {#each diagnosticAreas as area (area)}
-                  {@const items = diagnostics.filter((d) => d.area === area)}
-                  {#if items.length}
-                    <h3 class="area" in:fadeSlide={{ y: -4 }}>{t(`diagnostics.areas.${area}`)}</h3>
-                    {#each items as d, i (i)}
-                      <div class="diag {d.status}" in:fadeSlide={{ y: -4 }}>
-                        <span class="d-icon"><Icon name={d.status === 'ok' ? 'check' : 'warning'} size={13} /></span>
-                        <span class="col-text">
-                          <span class="name small">{tr(d.title)}</span>
-                          {#if d.detail}<span class="desc">{tr(d.detail)}</span>{/if}
-                          {#if d.solution}<span class="solution">{tr(d.solution)}</span>{/if}
-                        </span>
-                      </div>
-                    {/each}
+              <div class="parts">
+              {#each storageParts as p, i (p.label)}
+                <div class="item compact part">
+                  <span class="dot" style="background: {storageColors[i]}"></span>
+                  <span class="name small truncate">{p.label}</span>
+                  <span class="size">{bytes(p.size)}</span>
+                  {#if p.id && p.action}
+                    <button class="btn btn-flat sm" disabled={p.size === 0} onclick={() => clean(p.id!)}>{t(p.action)}</button>
+                  {:else}
+                    <span></span>
                   {/if}
-                {/each}
-              {/if}
+                </div>
+              {/each}
+              </div>
+            {/if}
+          </section>
+          {#if storage && storage.instances.length}
+            <section class="group">
+              {@render groupHead(t('settings.storage.perInstance'))}
+              {#each storage.instances as i (i.id)}
+                <div class="item compact">
+                  <span class="name small grow truncate">{i.name}</span>
+                  <span class="hint">{t('instance.overview.sizeParts', { worlds: bytes(i.worlds), mods: bytes(i.mods), rest: bytes(i.rest) })}</span>
+                </div>
+              {/each}
             </section>
-          </div>
+          {/if}
+          <section class="group" class:wide={!storage?.instances.length}>
+            {@render groupHead(t('settings.groups.selfTest'), t('settings.diagnostics.hint'))}
+            <div class="actions">
+              <button class="btn btn-second" disabled={diagnosing} onclick={runDiagnostics}>
+                {#if diagnosing}<span class="spinner"></span>{:else}<Icon name="wrench" size={14} />{/if}{t('settings.diagnostics.run')}
+              </button>
+              {#if diagnostics}<button class="btn btn-flat" onclick={copyReport}><Icon name="copy" size={14} />{t('settings.diagnostics.copy')}</button>{/if}
+            </div>
+            {#if diagnostics}
+              {#each diagnosticAreas as area (area)}
+                {@const items = diagnostics.filter((d) => d.area === area)}
+                {#if items.length}
+                  <h3 class="area" in:fadeSlide={{ y: -4 }}>{t(`diagnostics.areas.${area}`)}</h3>
+                  {#each items as d, i (i)}
+                    <div class="diag {d.status}" in:fadeSlide={{ y: -4 }}>
+                      <span class="d-icon"><Icon name={d.status === 'ok' ? 'check' : 'warning'} size={13} /></span>
+                      <span class="col-text">
+                        <span class="name small">{tr(d.title)}</span>
+                        {#if d.detail}<span class="desc">{tr(d.detail)}</span>{/if}
+                        {#if d.solution}<span class="solution">{tr(d.solution)}</span>{/if}
+                      </span>
+                    </div>
+                  {/each}
+                {/if}
+              {/each}
+            {/if}
+          </section>
         </div>
       {:else if section === 'admin'}
         <AdminPanel />
@@ -890,19 +872,12 @@
     flex-direction: column;
     gap: 16px;
   }
-  /* Zwei unabhängige Spalten: jeder Bereich so hoch wie sein Inhalt, nichts wird leer gestreckt.
-     Breite Bereiche gehen über beide Spalten. */
+  /* Feste Zeilen mit je zwei Bereichen: beide gleich hoch und auf einer Linie. Breite Bereiche gehen über beide Spalten. */
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px;
-    align-items: start;
-  }
-  .col {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+    align-items: stretch;
   }
   .wide {
     grid-column: 1 / -1;
@@ -1290,6 +1265,17 @@
   }
   .part .size {
     text-align: right;
+  }
+  /* Speicherbereiche in zwei Spalten, damit der breite Bereich nicht nur eine lange Liste ist */
+  .parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 40px;
+  }
+  @media (max-width: 1100px) {
+    .parts {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .part .btn {
     justify-self: end;
