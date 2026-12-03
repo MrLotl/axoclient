@@ -178,6 +178,12 @@
       if (reviewing?.id === id) reviewing = null;
     });
 
+  // Der Dialog bindet den Ablehnungsgrund: Svelte verbietet bind auf einen undefinierten Wert, wenn die Prop einen Standard hat
+  function openReview(item: CapeSubmission) {
+    reasons[item.id] ??= '';
+    reviewing = item;
+  }
+
   const closeReport = (id: string) => run(async () => (reports = await call('moderation.closeReport', { id })));
 
   function ban(report: PlayerReport) {
@@ -260,14 +266,14 @@
   {#if tab === 'capes'}
     {#each submissions ?? [] as item (item.id)}
       <div class="item">
-        <button class="thumbs" title={t('admin.capeReview.open')} aria-label={t('admin.capeReview.openNamed', { name: item.name })} onclick={() => (reviewing = item)}>
+        <button class="thumbs" title={t('admin.capeReview.open')} aria-label={t('admin.capeReview.openNamed', { name: item.name })} onclick={() => openReview(item)}>
           <span class="cape-back" style="background-image: url('{item.url}')"></span>
           <img class="cape" src={item.url} alt="" />
           <span class="zoom"><Icon name="search" size={16} /></span>
         </button>
         <div class="text"><span class="name truncate">{item.name}</span><span class="desc">{item.ownerName} · {ago(item.created)}</span></div>
         <span class="field reason"><input bind:value={reasons[item.id]} placeholder={t('admin.rejectReason')} aria-label={t('admin.rejectReason')} maxlength="200" /></span>
-        <button class="btn btn-ghost sm" onclick={() => (reviewing = item)}>{t('admin.capeReview.preview')}</button>
+        <button class="btn btn-ghost sm" onclick={() => openReview(item)}>{t('admin.capeReview.preview')}</button>
         <button class="btn btn-danger sm" disabled={busy} onclick={() => review(item.id, false)}>{t('admin.reject')}</button>
         <button class="btn btn-second sm" disabled={busy} onclick={() => review(item.id, true)}><Icon name="check" size={13} />{t('admin.approve')}</button>
       </div>
