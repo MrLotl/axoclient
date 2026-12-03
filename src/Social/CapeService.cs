@@ -42,14 +42,8 @@ namespace AxoClient.Social
                 }
             }
 
-            using var response = await _client.SendRaw(HttpMethod.Get, $"/capes/{id}.png", null, cancellationToken, allowAnonymous: true);
-            if (!response.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            var png = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            if (png.Length is 0 or > 4_194_304)
+            var png = await fetchImage($"/capes/{id}.png", cancellationToken);
+            if (png == null)
             {
                 return null;
             }
@@ -59,6 +53,29 @@ namespace AxoClient.Social
                 _officialImages[id] = png;
             }
             return png;
+        }
+
+        /// <summary>Bild einer Einreichung für die Admin-Vorschau, aus demselben Grund über den Launcher wie <see cref="OfficialImage"/>.</summary>
+        public async Task<byte[]?> SubmissionImage(string id, CancellationToken cancellationToken)
+        {
+            if (id.Length is 0 or > 64 || !id.All(character => character is (>= 'a' and <= 'f') or (>= '0' and <= '9')))
+            {
+                return null;
+            }
+
+            return await fetchImage($"/submissions/{id}.png", cancellationToken);
+        }
+
+        private async Task<byte[]?> fetchImage(string path, CancellationToken cancellationToken)
+        {
+            using var response = await _client.SendRaw(HttpMethod.Get, path, null, cancellationToken, allowAnonymous: true);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var png = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            return png.Length is 0 or > 4_194_304 ? null : png;
         }
 
         /// <summary>Axo-Cape setzen (offiziell oder eigenes freigegebenes) oder mit <c>null</c> ablegen.</summary>

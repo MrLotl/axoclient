@@ -112,6 +112,7 @@ namespace AxoClient.App
                     "cape-file" when parts.Length == 1 => readFile(_capes.FilePath(parts[0])),
                     // Offizielle Axo-Capes vom Dienst, über denselben Ursprung (die 3D-Vorschau braucht das)
                     "official-cape" when parts.Length == 1 => runSync(() => _capeService.OfficialImage(parts[0], CancellationToken.None)),
+                    "cape-submission" when parts.Length == 1 => runSync(() => _capeService.SubmissionImage(parts[0], CancellationToken.None)),
                     // Titelbild-Panorama einer Minecraft-Version, direkt aus deren Spieldatei
                     // (noch nie gestartete Versionen: nur das Panorama-Bild bei Mojang nachladen)
                     "panorama" when parts.Length == 1 => _panoramas.Get(parts[0]) ?? runSync(() => _panoramas.Fetch(parts[0])),

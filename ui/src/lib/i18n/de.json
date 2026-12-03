@@ -2017,7 +2017,15 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "rejectReason": "Grund (bei Ablehnung)",
-    "capeTexture": "Ganze Textur mit Innenseite und Elytra",
+    "capeReview": {
+      "preview": "Vorschau",
+      "open": "Vorschau öffnen",
+      "openNamed": "Vorschau von {name} öffnen",
+      "model": "Cape am Skin des Einreichers",
+      "dragHint": "Zum Drehen ziehen, zum Zoomen scrollen",
+      "file": "Datei",
+      "fileHint": "Links oben die Außenseite, daneben die Innenseite, rechts die Elytra. Karomuster bedeutet transparent."
+    },
     "reportedBy": "Gemeldet von {name} · {when}",
     "closeReport": "Erledigt",
     "ban": "Sperren",

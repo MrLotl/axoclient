@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import Head from './Head.svelte';
   import Segmented from './Segmented.svelte';
+  import CapeReviewDialog from './CapeReviewDialog.svelte';
   import { app } from '../stores/app.svelte';
   import { BridgeError, call } from '../bridge/bridge';
   import { t } from '../i18n';
@@ -14,6 +15,7 @@
   const isOwner = $derived(app.social.me?.role === 'owner');
   let tab = $state('capes');
   let submissions = $state<CapeSubmission[] | null>(null);
+  let reviewing = $state<CapeSubmission | null>(null);
   let reports = $state<PlayerReport[] | null>(null);
   let bans = $state<BanEntry[] | null>(null);
   let log = $state<AdminLogEntry[] | null>(null);
@@ -171,7 +173,10 @@
   }
 
   const review = (id: string, approve: boolean) =>
-    run(async () => (submissions = await call('admin.review', { id, approve, reason: approve ? null : reasons[id]?.trim() || null })));
+    run(async () => {
+      submissions = await call('admin.review', { id, approve, reason: approve ? null : reasons[id]?.trim() || null });
+      if (reviewing?.id === id) reviewing = null;
+    });
 
   const closeReport = (id: string) => run(async () => (reports = await call('moderation.closeReport', { id })));
 
@@ -255,10 +260,14 @@
   {#if tab === 'capes'}
     {#each submissions ?? [] as item (item.id)}
       <div class="item">
-        <span class="cape-back" role="img" aria-label={item.name} style="background-image: url('{item.url}')"></span>
-        <img class="cape" src={item.url} alt="" title={t('admin.capeTexture')} />
+        <button class="thumbs" title={t('admin.capeReview.open')} aria-label={t('admin.capeReview.openNamed', { name: item.name })} onclick={() => (reviewing = item)}>
+          <span class="cape-back" style="background-image: url('{item.url}')"></span>
+          <img class="cape" src={item.url} alt="" />
+          <span class="zoom"><Icon name="search" size={16} /></span>
+        </button>
         <div class="text"><span class="name truncate">{item.name}</span><span class="desc">{item.ownerName} · {ago(item.created)}</span></div>
         <span class="field reason"><input bind:value={reasons[item.id]} placeholder={t('admin.rejectReason')} aria-label={t('admin.rejectReason')} maxlength="200" /></span>
+        <button class="btn btn-ghost sm" onclick={() => (reviewing = item)}>{t('admin.capeReview.preview')}</button>
         <button class="btn btn-danger sm" disabled={busy} onclick={() => review(item.id, false)}>{t('admin.reject')}</button>
         <button class="btn btn-second sm" disabled={busy} onclick={() => review(item.id, true)}><Icon name="check" size={13} />{t('admin.approve')}</button>
       </div>
@@ -390,6 +399,11 @@
     {:else}<p class="desc">{log === null ? t('admin.loading') : t('admin.noLog')}</p>{/each}
   {/if}
 </div>
+{/if}
+
+{#if reviewing}
+  {@const item = reviewing}
+  <CapeReviewDialog submission={item} {busy} bind:reason={reasons[item.id]} onreview={(approve) => review(item.id, approve)} onclose={() => (reviewing = null)} />
 {/if}
 
 <style>
@@ -611,6 +625,32 @@
     display: flex;
     align-items: center;
     gap: 12px;
+  }
+  .thumbs {
+    position: relative;
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+  }
+  .thumbs .zoom {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    color: #fff;
+    background: rgb(0 0 0 / 45%);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .thumbs:hover .zoom,
+  .thumbs:focus-visible .zoom {
+    opacity: 1;
   }
   /* Rückseite des Capes wie in der Cape-Auswahl: Ausschnitt 10×16 bei (1,1) der 64×32-Textur */
   .cape-back {
