@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
@@ -15,7 +15,7 @@
   import NotificationTypeTable from '../lib/components/NotificationTypeTable.svelte';
   import { ago, bytes } from '../lib/util/format';
   import { copyText } from '../lib/util/clipboard';
-  import { fadeSlide, expand, DUR } from '../lib/util/motion';
+  import { fadeSlide, expand, bounce, DUR } from '../lib/util/motion';
   import type { BlockedPlayer, DiagnosticItem, CustomGradient, FileRef, LauncherSettings, StorageOverview } from '../lib/types';
 
   const s = $derived(app.settings!);
@@ -32,18 +32,18 @@
   let memory = $state(app.settings?.defaults.memoryMb ?? 6144);
   let javaInfo = $state<string>('');
 
-  const sections = [
-    { id: 'general', icon: 'settings', label: 'settings.sections.general' },
-    { id: 'game', icon: 'play', label: 'settings.sections.game' },
-    { id: 'appearance', icon: 'palette', label: 'settings.sections.appearance' },
-    { id: 'notifications', icon: 'bell', label: 'settings.sections.notifications' },
-    { id: 'privacy', icon: 'shield', label: 'settings.sections.privacy' },
-    { id: 'integrations', icon: 'puzzle', label: 'settings.sections.integrations' },
-    { id: 'updates', icon: 'download', label: 'settings.sections.updates' },
-    { id: 'storage', icon: 'folder', label: 'settings.sections.storage' },
-    { id: 'diagnostics', icon: 'wrench', label: 'settings.sections.diagnostics' },
-    ...(app.social.me && app.social.me.role !== 'user' ? [{ id: 'admin', icon: 'lock', label: 'settings.sections.admin' }] : [])
-  ];
+  const sections = $derived([
+    { id: 'general', label: 'settings.sections.general' },
+    { id: 'game', label: 'settings.sections.game' },
+    { id: 'appearance', label: 'settings.sections.appearance' },
+    { id: 'notifications', label: 'settings.sections.notifications' },
+    { id: 'privacy', label: 'settings.sections.privacy' },
+    { id: 'integrations', label: 'settings.sections.integrations' },
+    { id: 'updates', label: 'settings.sections.updates' },
+    { id: 'storage', label: 'settings.sections.storage' },
+    { id: 'diagnostics', label: 'settings.sections.diagnostics' },
+    ...(app.social.me && app.social.me.role !== 'user' ? [{ id: 'admin', label: 'settings.sections.admin' }] : [])
+  ]);
 
   // ---- Geteilte Einstellungen ----
   const syncAreas = ['keybinds', 'video', 'sound', 'controls', 'interface', 'servers', 'resourcePacks'] as const;
@@ -296,418 +296,511 @@
       : []
   );
 
-  // Markierung in der Navigation gleitet zum gewählten Bereich
-  let side: HTMLElement | undefined = $state();
-  let marker = $state<{ top: number; height: number } | null>(null);
-  let markerReady = $state(false);
+  const storageColors = ['var(--accent-from)', 'var(--accent-to)', '#4c8dff', '#3fb950', '#e3b341', '#6b6b6b', '#a3a3a3'];
+
+  // Gleitender Unterstrich unter dem aktiven Tab, wie bei den Instanzen
+  let tabsNav: HTMLElement | undefined = $state();
+  let indicator = $state<{ left: number; width: number } | null>(null);
+  let indicatorReady = $state(false);
+
+  function measureIndicator() {
+    const active = tabsNav?.querySelector<HTMLElement>('[aria-current="page"]');
+    indicator = active ? { left: active.offsetLeft, width: active.offsetWidth } : null;
+  }
+
+  // Bei schmalen Fenstern den gewählten Tab in den sichtbaren Bereich schieben
+  function revealActiveTab(nav: HTMLElement, smooth: boolean) {
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) return;
+    const margin = 24;
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    const behavior = smooth ? 'smooth' : 'auto';
+    if (left < nav.scrollLeft) nav.scrollTo({ left: left - margin, behavior });
+    else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollTo({ left: right - nav.clientWidth + margin, behavior });
+  }
+
   $effect(() => {
     void section;
-    const el = side?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!el) return;
-    marker = { top: el.offsetTop, height: el.offsetHeight };
-    if (!markerReady) requestAnimationFrame(() => (markerReady = true));
+    void sections;
+    const nav = tabsNav;
+    if (!nav) return;
+    const smooth = untrack(() => indicatorReady);
+    // Erst messen, wenn der neue aktive Tab im DOM markiert ist
+    const frame = requestAnimationFrame(() => {
+      measureIndicator();
+      revealActiveTab(nav, smooth);
+      // Beim ersten Anzeigen nicht von links hereinfahren
+      requestAnimationFrame(() => (indicatorReady = true));
+    });
+    const observer = new ResizeObserver(measureIndicator);
+    observer.observe(nav);
+    for (const element of nav.children) observer.observe(element);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   });
 </script>
 
+{#snippet groupHead(title: string, hint: string = '')}
+  <header class="group-head">
+    <h2>{title}</h2>
+    {#if hint}<p>{hint}</p>{/if}
+  </header>
+{/snippet}
+
 {#if s}
   <div class="page">
-    <nav class="side" aria-label={t('settings.title')} bind:this={side}>
-      {#if marker}<span class="marker" class:ready={markerReady} style="transform: translateY({marker.top}px); height: {marker.height}px" aria-hidden="true"></span>{/if}
+    <header class="head">
       <h1>{t('settings.title')}</h1>
+      <span class="count-pill">AxoClient {app.version}</span>
+    </header>
+
+    <nav class="tabs" aria-label={t('settings.title')} bind:this={tabsNav}>
+      {#if indicator}
+        <span class="indicator" class:ready={indicatorReady} style="transform: translateX({indicator.left}px); width: {indicator.width}px" aria-hidden="true"></span>
+      {/if}
       {#each sections as sec (sec.id)}
-        <button class="nav" aria-current={section === sec.id ? 'page' : undefined} onclick={() => (section = sec.id)}>
-          <Icon name={sec.icon} />{t(sec.label)}
-        </button>
+        <button class="tab" aria-current={section === sec.id ? 'page' : undefined} onclick={() => (section = sec.id)}>{t(sec.label)}</button>
       {/each}
-      <div class="grow"></div>
-      <span class="about">AxoClient {app.version}</span>
-      <button class="link" onclick={() => call('shell.openFolder', { kind: 'data' })}>{t('settings.openDataFolder')}</button>
-      <button class="link" onclick={() => call('shell.openFolder', { kind: 'logs' })}>{t('settings.openLogs')}</button>
     </nav>
 
-    <div class="content">
-      <!-- Mittig mit fester Breite statt oben links zu kleben -->
+    <div class="scroll">
       {#key section}
-      <div class="inner" in:fadeSlide={{ y: -6, duration: DUR.med + 20 }}>
+      <div class="body" in:fadeSlide={{ y: -6, duration: DUR.med + 20 }}>
       {#if section === 'general'}
-        <h2>{t('settings.sections.general')}</h2>
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.autostart')}</span><span class="desc">{t('settings.autostartHint')}</span></div>
-            <Toggle checked={s.autostart} label={t('settings.autostart')} onchange={(v) => set((x) => (x.autostart = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.runInBackground')}</span><span class="desc">{t('settings.runInBackgroundHint')}</span></div>
-            <Toggle checked={s.runInBackground} label={t('settings.runInBackground')} onchange={(v) => set((x) => (x.runInBackground = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.afterLaunch')}</span><span class="desc">{t('settings.afterLaunchHint')}</span></div>
-            <Select
-              value={s.afterLaunch}
-              label={t('settings.afterLaunch')}
-              width="220px"
-              options={[
-                { value: 'open', label: t('settings.afterLaunchOptions.open') },
-                { value: 'minimize', label: t('settings.afterLaunchOptions.minimize') },
-                { value: 'hide', label: t('settings.afterLaunchOptions.hide') },
-                { value: 'close', label: t('settings.afterLaunchOptions.close') }
-              ]}
-              onchange={(v) => set((x) => (x.afterLaunch = v as LauncherSettings['afterLaunch']))} />
-          </div>
+        <div class="grid">
+          <section class="group">
+            {@render groupHead(t('settings.groups.launcher'), t('settings.groups.launcherHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.autostart')}</span><span class="desc">{t('settings.autostartHint')}</span></div>
+              <Toggle checked={s.autostart} label={t('settings.autostart')} onchange={(v) => set((x) => (x.autostart = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.runInBackground')}</span><span class="desc">{t('settings.runInBackgroundHint')}</span></div>
+              <Toggle checked={s.runInBackground} label={t('settings.runInBackground')} onchange={(v) => set((x) => (x.runInBackground = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.afterLaunch')}</span><span class="desc">{t('settings.afterLaunchHint')}</span></div>
+              <Select
+                value={s.afterLaunch}
+                label={t('settings.afterLaunch')}
+                width="200px"
+                options={[
+                  { value: 'open', label: t('settings.afterLaunchOptions.open') },
+                  { value: 'minimize', label: t('settings.afterLaunchOptions.minimize') },
+                  { value: 'hide', label: t('settings.afterLaunchOptions.hide') },
+                  { value: 'close', label: t('settings.afterLaunchOptions.close') }
+                ]}
+                onchange={(v) => set((x) => (x.afterLaunch = v as LauncherSettings['afterLaunch']))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.groups.files'), t('settings.groups.filesHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.dataFolder')}</span><span class="desc">{t('settings.dataFolderHint')}</span></div>
+              <button class="btn btn-second sm" onclick={() => call('shell.openFolder', { kind: 'data' })}><Icon name="folder" size={13} />{t('common.open')}</button>
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.logs')}</span><span class="desc">{t('settings.logsHint')}</span></div>
+              <button class="btn btn-second sm" onclick={() => call('shell.openFolder', { kind: 'logs' })}><Icon name="folder" size={13} />{t('common.open')}</button>
+            </div>
+          </section>
         </div>
       {:else if section === 'game'}
-        <h2>{t('settings.sections.game')}</h2>
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.windowMode')}</span><span class="desc">{t('settings.windowModeHint')}</span></div>
-            <Segmented
-              value={s.game.windowMode}
-              label={t('settings.windowMode')}
-              options={[
-                { value: 'window', label: t('settings.windowModes.window') },
-                { value: 'maximized', label: t('settings.windowModes.maximized') },
-                { value: 'fullscreen', label: t('settings.windowModes.fullscreen') }
-              ]}
-              onchange={(v) => set((x) => (x.game.windowMode = v as LauncherSettings['game']['windowMode']))} />
-          </div>
-          {#if s.game.windowMode === 'window'}
-            <div class="item" transition:expand>
-              <div class="text"><span class="name">{t('settings.windowSize')}</span></div>
-              <div class="row">
-                <span class="field small"><input type="number" min="320" max="7680" value={s.game.windowSize.w} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, w: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.width')} /></span>
-                <span class="hint">×</span>
-                <span class="field small"><input type="number" min="240" max="4320" value={s.game.windowSize.h} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, h: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.height')} /></span>
-                <span class="hint">px</span>
-              </div>
+        <div class="grid">
+          <section class="group">
+            {@render groupHead(t('settings.groups.window'), t('settings.windowModeHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.windowMode')}</span></div>
+              <Segmented
+                value={s.game.windowMode}
+                label={t('settings.windowMode')}
+                options={[
+                  { value: 'window', label: t('settings.windowModes.window') },
+                  { value: 'maximized', label: t('settings.windowModes.maximized') },
+                  { value: 'fullscreen', label: t('settings.windowModes.fullscreen') }
+                ]}
+                onchange={(v) => set((x) => (x.game.windowMode = v as LauncherSettings['game']['windowMode']))} />
             </div>
-          {/if}
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.checkMods')}</span><span class="desc">{t('settings.checkModsHint')}</span></div>
-            <Toggle checked={s.game.checkModsOnLaunch} label={t('settings.checkMods')} onchange={(v) => set((x) => (x.game.checkModsOnLaunch = v))} />
-          </div>
-        </div>
-        <h3>{t('settings.sync.title')}</h3>
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.sync.enabled')}</span><span class="desc">{t('settings.sync.hint')}</span></div>
-            <Toggle checked={s.sync.enabled} label={t('settings.sync.enabled')} onchange={(v) => set((x) => (x.sync.enabled = v))} />
-          </div>
-          {#if s.sync.enabled}
-            <div class="item column" transition:expand>
-              <div class="text"><span class="name">{t('settings.sync.what')}</span></div>
-              <div class="sync-grid">
-                {#each syncAreas as area (area)}
-                  <Checkbox checked={s.sync[area]} label={t(`settings.sync.areas.${area}`)} onchange={(v) => set((x) => (x.sync[area] = v))} />
-                {/each}
+            {#if s.game.windowMode === 'window'}
+              <div class="item" transition:expand>
+                <div class="text"><span class="name">{t('settings.windowSize')}</span></div>
+                <div class="row">
+                  <span class="field small"><input type="number" min="320" max="7680" value={s.game.windowSize.w} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, w: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.width')} /></span>
+                  <span class="hint">×</span>
+                  <span class="field small"><input type="number" min="240" max="4320" value={s.game.windowSize.h} onchange={(e) => set((x) => (x.game.windowSize = { ...x.game.windowSize, h: +(e.currentTarget as HTMLInputElement).value }))} aria-label={t('settings.height')} /></span>
+                  <span class="hint">px</span>
+                </div>
               </div>
+            {/if}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.checkMods')}</span><span class="desc">{t('settings.checkModsHint')}</span></div>
+              <Toggle checked={s.game.checkModsOnLaunch} label={t('settings.checkMods')} onchange={(v) => set((x) => (x.game.checkModsOnLaunch = v))} />
             </div>
-            <div class="item" transition:expand>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.defaults'), t('settings.defaultMemoryHint'))}
+            <div class="item column">
+              <div class="text"><span class="name">{t('settings.defaultMemory')}</span></div>
+              <MemorySlider bind:value={memory} />
+            </div>
+            <div class="item">
               <div class="text">
-                <span class="name">{t('settings.sync.seed')}</span>
-                <span class="desc">{syncProfile ? t('settings.sync.seedHint') : t('settings.sync.noProfile')}</span>
+                <span class="name">Java</span>
+                <span class="desc">{s.defaults.java === 'auto' ? t('settings.javaAuto') : `${s.defaults.java}${javaInfo ? ` · ${javaInfo}` : ''}`}</span>
               </div>
               <div class="row">
-                <Select
-                  value={seedFrom}
-                  label={t('settings.sync.seedFrom')}
-                  placeholder={t('settings.sync.seedFrom')}
-                  width="200px"
-                  options={app.instances.map((i) => ({ value: i.id, label: i.name }))}
-                  onchange={(v) => (seedFrom = v)} />
-                <button class="btn btn-second sm" disabled={!seedFrom || seeding} onclick={seed}>{t('settings.sync.seedButton')}</button>
+                {#if s.defaults.java !== 'auto'}<button transition:fadeSlide={{ y: 0, x: 6 }} class="btn btn-flat sm" onclick={() => set((x) => (x.defaults.java = 'auto'))}>{t('settings.javaReset')}</button>{/if}
+                <button class="btn btn-second sm" onclick={chooseJava}>{t('settings.javaChoose')}</button>
               </div>
             </div>
-          {/if}
-        </div>
-        <h3>{t('settings.defaults')}</h3>
-        <div class="card">
-          <div class="item column">
-            <div class="text"><span class="name">{t('settings.defaultMemory')}</span><span class="desc">{t('settings.defaultMemoryHint')}</span></div>
-            <MemorySlider bind:value={memory} />
-          </div>
-          <div class="item">
-            <div class="text">
-              <span class="name">Java</span>
-              <span class="desc">{s.defaults.java === 'auto' ? t('settings.javaAuto') : `${s.defaults.java}${javaInfo ? ` · ${javaInfo}` : ''}`}</span>
+          </section>
+          <section class="group wide">
+            {@render groupHead(t('settings.sync.title'), t('settings.sync.hint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.sync.enabled')}</span></div>
+              <Toggle checked={s.sync.enabled} label={t('settings.sync.enabled')} onchange={(v) => set((x) => (x.sync.enabled = v))} />
             </div>
-            <div class="row">
-              {#if s.defaults.java !== 'auto'}<button transition:fadeSlide={{ y: 0, x: 6 }} class="btn btn-flat sm" onclick={() => set((x) => (x.defaults.java = 'auto'))}>{t('settings.javaReset')}</button>{/if}
-              <button class="btn btn-second sm" onclick={chooseJava}>{t('settings.javaChoose')}</button>
-            </div>
-          </div>
+            {#if s.sync.enabled}
+              <div class="item column" transition:expand>
+                <div class="text"><span class="name">{t('settings.sync.what')}</span></div>
+                <div class="sync-grid">
+                  {#each syncAreas as area (area)}
+                    <Checkbox checked={s.sync[area]} label={t(`settings.sync.areas.${area}`)} onchange={(v) => set((x) => (x.sync[area] = v))} />
+                  {/each}
+                </div>
+              </div>
+              <div class="item" transition:expand>
+                <div class="text">
+                  <span class="name">{t('settings.sync.seed')}</span>
+                  <span class="desc">{syncProfile ? t('settings.sync.seedHint') : t('settings.sync.noProfile')}</span>
+                </div>
+                <div class="row">
+                  <Select
+                    value={seedFrom}
+                    label={t('settings.sync.seedFrom')}
+                    placeholder={t('settings.sync.seedFrom')}
+                    width="200px"
+                    options={app.instances.map((i) => ({ value: i.id, label: i.name }))}
+                    onchange={(v) => (seedFrom = v)} />
+                  <button class="btn btn-second sm" disabled={!seedFrom || seeding} onclick={seed}>{t('settings.sync.seedButton')}</button>
+                </div>
+              </div>
+            {/if}
+          </section>
         </div>
       {:else if section === 'appearance'}
-        <h2>{t('settings.sections.appearance')}</h2>
-        <p class="intro">{t('settings.appearanceHint')}</p>
-        <div class="presets">
-          {#each Object.entries(app.presets) as [id, p] (id)}
-            <button class="preset" class:on={s.appearance.preset === id} aria-pressed={s.appearance.preset === id} onclick={() => setPreset(id)}>
-              <span class="swatch" style="background: linear-gradient({p.angle}deg, {p.from}, {p.to})"></span>
-              <span>{t(`settings.presets.${id}`)}</span>
-            </button>
-          {/each}
-          {#each customs as c, i (c.id)}
-            <div class="preset-wrap">
-              <button class="preset" class:on={selectedCustom?.id === c.id} aria-pressed={selectedCustom?.id === c.id} onclick={() => selectCustom(c)}>
-                <span class="swatch" style="background: linear-gradient({c.angle}deg, {c.from}, {c.to})"></span>
-                <span>{t('settings.customNamed', { n: i + 1 })}</span>
-              </button>
-              <button class="preset-remove" aria-label={t('settings.customRemove', { n: i + 1 })} title={t('common.remove')} onclick={() => removeCustom(c)}><Icon name="x" size={11} /></button>
+        <div class="grid">
+          <section class="group wide">
+            {@render groupHead(t('settings.groups.accent'), t('settings.appearanceHint'))}
+            <div class="presets">
+              {#each Object.entries(app.presets) as [id, p] (id)}
+                <button class="preset" class:on={s.appearance.preset === id} aria-pressed={s.appearance.preset === id} onclick={() => setPreset(id)}>
+                  <span class="swatch" style="background: linear-gradient({p.angle}deg, {p.from}, {p.to})">{#if s.appearance.preset === id}<span class="tick" in:bounce><Icon name="check" size={12} /></span>{/if}</span>
+                  <span class="preset-name">{t(`settings.presets.${id}`)}</span>
+                </button>
+              {/each}
+              {#each customs as c, i (c.id)}
+                <div class="preset-wrap">
+                  <button class="preset" class:on={selectedCustom?.id === c.id} aria-pressed={selectedCustom?.id === c.id} onclick={() => selectCustom(c)}>
+                    <span class="swatch" style="background: linear-gradient({c.angle}deg, {c.from}, {c.to})">{#if selectedCustom?.id === c.id}<span class="tick" in:bounce><Icon name="check" size={12} /></span>{/if}</span>
+                    <span class="preset-name">{t('settings.customNamed', { n: i + 1 })}</span>
+                  </button>
+                  <button class="preset-remove" aria-label={t('settings.customRemove', { n: i + 1 })} title={t('common.remove')} onclick={() => removeCustom(c)}><Icon name="x" size={11} /></button>
+                </div>
+              {/each}
+              {#if customs.length < MAX_CUSTOM}
+                <button class="preset add" onclick={addCustom}>
+                  <span class="swatch add-swatch"><Icon name="plus" size={18} /></span>
+                  <span class="preset-name">{t('settings.customAdd')}</span>
+                </button>
+              {/if}
             </div>
-          {/each}
-          {#if customs.length < MAX_CUSTOM}
-            <button class="preset add" onclick={addCustom}>
-              <span class="swatch add-swatch"><Icon name="plus" size={18} /></span>
-              <span>{t('settings.customAdd')}</span>
-            </button>
-          {/if}
-        </div>
-        {#if selectedCustom}
-          <div class="card" transition:expand>
-            <div class="item">
-              <div class="text"><span class="name">{t('settings.colors')}</span></div>
-              <div class="row">
-                <label class="color"><input type="color" value={selectedCustom.from} onchange={(e) => setCustom('from', (e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.colorFrom')} /></label>
-                <Icon name="arrowRight" />
-                <label class="color"><input type="color" value={selectedCustom.to} onchange={(e) => setCustom('to', (e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.colorTo')} /></label>
+            {#if selectedCustom}
+              <div class="custom" transition:expand>
+                <div class="item">
+                  <div class="text"><span class="name">{t('settings.colors')}</span></div>
+                  <div class="row">
+                    <label class="color"><input type="color" value={selectedCustom.from} onchange={(e) => setCustom('from', (e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.colorFrom')} /></label>
+                    <Icon name="arrowRight" />
+                    <label class="color"><input type="color" value={selectedCustom.to} onchange={(e) => setCustom('to', (e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.colorTo')} /></label>
+                  </div>
+                </div>
+                <div class="item">
+                  <div class="text"><span class="name">{t('settings.angle')}</span></div>
+                  <div class="row" style="width: 260px">
+                    <input type="range" min="0" max="360" step="5" value={selectedCustom.angle} onchange={(e) => setCustom('angle', +(e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.angle')} style="flex-grow: 1" />
+                    <span class="hint" style="width: 40px">{selectedCustom.angle}°</span>
+                  </div>
+                </div>
+                {#if contrast && !contrast.ok}
+                  <p class="warn" transition:expand><Icon name="warning" size={14} />{t('settings.lowContrast', { ratio: contrast.ratio.toLocaleString('de-DE') })}</p>
+                {/if}
               </div>
-            </div>
-            <div class="item">
-              <div class="text"><span class="name">{t('settings.angle')}</span></div>
-              <div class="row" style="width: 260px">
-                <input type="range" min="0" max="360" step="5" value={selectedCustom.angle} onchange={(e) => setCustom('angle', +(e.currentTarget as HTMLInputElement).value)} aria-label={t('settings.angle')} style="flex-grow: 1" />
-                <span class="hint" style="width: 40px">{selectedCustom.angle}°</span>
-              </div>
-            </div>
-            {#if contrast && !contrast.ok}
-              <p class="warn" transition:expand><Icon name="warning" size={14} />{t('settings.lowContrast', { ratio: contrast.ratio.toLocaleString('de-DE') })}</p>
             {/if}
-          </div>
-        {/if}
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.waveOnStart')}</span><span class="desc">{t('settings.waveOnStartHint')}</span></div>
-            <Toggle checked={s.appearance.waveOnStart} label={t('settings.waveOnStart')} onchange={(v) => set((x) => (x.appearance.waveOnStart = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.versionPanorama')}</span><span class="desc">{t('settings.versionPanoramaHint')}</span></div>
-            <Toggle checked={s.appearance.versionPanorama} label={t('settings.versionPanorama')} onchange={(v) => set((x) => (x.appearance.versionPanorama = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.stageMotion')}</span><span class="desc">{t('settings.stageMotionHint')}</span></div>
-            <Toggle checked={s.appearance.stageMotion} label={t('settings.stageMotion')} onchange={(v) => set((x) => (x.appearance.stageMotion = v))} />
-          </div>
-        </div>
-        <h3>{t('settings.samplePreview')}</h3>
-        <div class="sample" aria-hidden="true">
-          <div class="mock-side">
-            <span><Icon name="home" /></span>
-            <span class="on"><Icon name="instances" /></span>
-            <span><Icon name="servers" /></span>
-            <span><Icon name="skins" /></span>
-          </div>
-          <div class="mock-main">
-            <div class="mock-tabs"><span class="on">{t('instance.tabs.overview')}</span><span>{t('instance.tabs.mods')}</span><span>{t('instance.tabs.worlds')}</span></div>
-            <div class="mock-row">
-              <button class="btn btn-grad" tabindex="-1"><Icon name="play" size={12} />{t('common.play')}</button>
-              <button class="btn btn-second" tabindex="-1">{t('settings.sampleButton')}</button>
-              <span class="chip accent">{t('settings.sampleChip')}</span>
-              <Toggle checked={true} label={t('settings.sampleButton')} />
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.groups.stage'), t('settings.groups.stageHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.versionPanorama')}</span><span class="desc">{t('settings.versionPanoramaHint')}</span></div>
+              <Toggle checked={s.appearance.versionPanorama} label={t('settings.versionPanorama')} onchange={(v) => set((x) => (x.appearance.versionPanorama = v))} />
             </div>
-            <div class="mock-bar"><span></span></div>
-          </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.stageMotion')}</span><span class="desc">{t('settings.stageMotionHint')}</span></div>
+              <Toggle checked={s.appearance.stageMotion} label={t('settings.stageMotion')} onchange={(v) => set((x) => (x.appearance.stageMotion = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.waveOnStart')}</span><span class="desc">{t('settings.waveOnStartHint')}</span></div>
+              <Toggle checked={s.appearance.waveOnStart} label={t('settings.waveOnStart')} onchange={(v) => set((x) => (x.appearance.waveOnStart = v))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.samplePreview'))}
+            <!-- Vorschau: verkleinerter Launcher in der gewählten Akzentfarbe -->
+            <div class="sample" aria-hidden="true">
+              <div class="mock-bar">
+                <span class="mock-logo"></span>
+                <span class="mock-nav">
+                  <span>{t('app.nav.home')}</span>
+                  <span class="on">{t('app.nav.instances')}</span>
+                  <span>{t('app.nav.localServers')}</span>
+                </span>
+                <span class="grow"></span>
+                <span class="mock-dot"></span>
+              </div>
+              <div class="mock-stage">
+                <span class="eyebrow">{t('settings.sampleChip')}</span>
+                <span class="mock-title">Survival</span>
+                <div class="mock-row">
+                  <span class="btn btn-grad sm"><Icon name="play" size={12} />{t('common.play')}</span>
+                  <span class="chip accent">{t('settings.sampleChip')}</span>
+                  <Toggle checked={true} label={t('settings.sampleButton')} />
+                </div>
+                <div class="mock-progress"><span></span></div>
+              </div>
+            </div>
+          </section>
         </div>
       {:else if section === 'notifications'}
-        <h2>{t('settings.sections.notifications')}</h2>
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.toasts')}</span><span class="desc">{t('settings.toastsHint')}</span></div>
-            <Toggle checked={s.notifications.windowsToasts} label={t('settings.toasts')} onchange={(v) => set((x) => (x.notifications.windowsToasts = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.quietWhilePlaying')}</span><span class="desc">{t('settings.quietWhilePlayingHint')}</span></div>
-            <Toggle checked={s.notifications.quietWhilePlaying} label={t('settings.quietWhilePlaying')} onchange={(v) => set((x) => (x.notifications.quietWhilePlaying = v))} />
-          </div>
-          {#if s.notifications.quietWhilePlaying}
-            <div class="item" transition:expand>
-              <div class="text"><span class="name">{t('settings.invitesWhilePlaying')}</span></div>
-              <Toggle checked={s.notifications.invitesWhilePlaying} label={t('settings.invitesWhilePlaying')} onchange={(v) => set((x) => (x.notifications.invitesWhilePlaying = v))} />
+        <div class="grid">
+          <section class="group wide">
+            {@render groupHead(t('settings.groups.delivery'), t('settings.groups.deliveryHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.toasts')}</span><span class="desc">{t('settings.toastsHint')}</span></div>
+              <Toggle checked={s.notifications.windowsToasts} label={t('settings.toasts')} onchange={(v) => set((x) => (x.notifications.windowsToasts = v))} />
             </div>
-          {/if}
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.friendOnServerScope')}</span><span class="desc">{t('settings.friendOnServerScopeHint')}</span></div>
-            <Segmented
-              value={s.notifications.friendOnServerScope}
-              label={t('settings.friendOnServerScope')}
-              options={[{ value: 'active', label: t('settings.scopeActive') }, { value: 'all', label: t('settings.scopeAll') }]}
-              onchange={(v) => set((x) => (x.notifications.friendOnServerScope = v as 'active' | 'all'))} />
-          </div>
-        </div>
-        <h3>{t('settings.notificationTypes')}</h3>
-        <div class="card">
-          <NotificationTypeTable />
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.quietWhilePlaying')}</span><span class="desc">{t('settings.quietWhilePlayingHint')}</span></div>
+              <Toggle checked={s.notifications.quietWhilePlaying} label={t('settings.quietWhilePlaying')} onchange={(v) => set((x) => (x.notifications.quietWhilePlaying = v))} />
+            </div>
+            {#if s.notifications.quietWhilePlaying}
+              <div class="item sub" transition:expand>
+                <div class="text"><span class="name">{t('settings.invitesWhilePlaying')}</span></div>
+                <Toggle checked={s.notifications.invitesWhilePlaying} label={t('settings.invitesWhilePlaying')} onchange={(v) => set((x) => (x.notifications.invitesWhilePlaying = v))} />
+              </div>
+            {/if}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.friendOnServerScope')}</span><span class="desc">{t('settings.friendOnServerScopeHint')}</span></div>
+              <Segmented
+                value={s.notifications.friendOnServerScope}
+                label={t('settings.friendOnServerScope')}
+                options={[{ value: 'active', label: t('settings.scopeActive') }, { value: 'all', label: t('settings.scopeAll') }]}
+                onchange={(v) => set((x) => (x.notifications.friendOnServerScope = v as 'active' | 'all'))} />
+            </div>
+          </section>
+          <section class="group wide">
+            {@render groupHead(t('settings.notificationTypes'))}
+            <div class="table-wrap"><NotificationTypeTable /></div>
+          </section>
         </div>
       {:else if section === 'privacy'}
-        <h2>{t('settings.sections.privacy')}</h2>
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.showOnline')}</span><span class="desc">{t('settings.showOnlineHint')}</span></div>
-            <Toggle checked={s.social.showOnline} label={t('settings.showOnline')} onchange={(v) => set((x) => (x.social.showOnline = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.allowJoin')}</span><span class="desc">{t('settings.allowJoinHint')}</span></div>
-            <Toggle checked={s.social.allowJoin} label={t('settings.allowJoin')} onchange={(v) => set((x) => (x.social.allowJoin = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.streamerMode')}</span><span class="desc">{t('settings.streamerModeHint')}</span></div>
-            <Toggle checked={s.integrations.streamerMode} label={t('settings.streamerMode')} onchange={(v) => set((x) => (x.integrations.streamerMode = v))} />
-          </div>
-        </div>
-        <h3>{t('settings.privacy.blockedTitle')}</h3>
-        <div class="card">
-          {#if !app.social.available}
-            <p class="desc blocked-empty">{app.activeAccount?.type === 'microsoft' ? t('friends.unavailable') : t('service.notSignedIn')}</p>
-          {:else if app.blocked === null}
-            <p class="desc blocked-empty">{t('settings.privacy.blockedLoading')}</p>
-          {:else if app.blocked.length === 0}
-            <p class="desc blocked-empty">{t('settings.privacy.blockedEmpty')}</p>
-          {:else}
-            {#each app.blocked as player (player.uuid)}
-              <div class="item" in:fadeSlide={{ y: -4 }}>
-                <Head uuid={player.uuid} size={36} radius={6} dim />
-                <div class="text">
-                  <span class="name truncate">{player.name}</span>
-                  <span class="desc">{t('settings.privacy.blockedSince', { when: ago(player.created) })}</span>
+        <div class="grid">
+          <section class="group">
+            {@render groupHead(t('settings.groups.visibility'), t('settings.groups.visibilityHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.showOnline')}</span><span class="desc">{t('settings.showOnlineHint')}</span></div>
+              <Toggle checked={s.social.showOnline} label={t('settings.showOnline')} onchange={(v) => set((x) => (x.social.showOnline = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.allowJoin')}</span><span class="desc">{t('settings.allowJoinHint')}</span></div>
+              <Toggle checked={s.social.allowJoin} label={t('settings.allowJoin')} onchange={(v) => set((x) => (x.social.allowJoin = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.streamerMode')}</span><span class="desc">{t('settings.streamerModeHint')}</span></div>
+              <Toggle checked={s.integrations.streamerMode} label={t('settings.streamerMode')} onchange={(v) => set((x) => (x.integrations.streamerMode = v))} />
+            </div>
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.privacy.blockedTitle'), t('settings.privacy.blockedHint'))}
+            {#if !app.social.available}
+              <p class="empty">{app.activeAccount?.type === 'microsoft' ? t('friends.unavailable') : t('service.notSignedIn')}</p>
+            {:else if app.blocked === null}
+              <p class="empty">{t('settings.privacy.blockedLoading')}</p>
+            {:else if app.blocked.length === 0}
+              <p class="empty">{t('settings.privacy.blockedEmpty')}</p>
+            {:else}
+              {#each app.blocked as player (player.uuid)}
+                <div class="item" in:fadeSlide={{ y: -4 }}>
+                  <Head uuid={player.uuid} size={34} radius={6} dim />
+                  <div class="text">
+                    <span class="name truncate">{player.name}</span>
+                    <span class="desc">{t('settings.privacy.blockedSince', { when: ago(player.created) })}</span>
+                  </div>
+                  <button class="btn btn-second sm" disabled={unblocking.includes(player.uuid)} aria-label={t('settings.privacy.unblockLabel', { name: player.name })} onclick={() => setBlocked(player, false)}>
+                    {t('settings.privacy.unblock')}
+                  </button>
                 </div>
-                <button class="btn btn-second sm" disabled={unblocking.includes(player.uuid)} aria-label={t('settings.privacy.unblockLabel', { name: player.name })} onclick={() => setBlocked(player, false)}>
-                  {t('settings.privacy.unblock')}
-                </button>
-              </div>
-            {/each}
-          {/if}
-        </div>
-        <p class="desc blocked-hint">{t('settings.privacy.blockedHint')}</p>
-        <h3>{t('settings.devices.title')}</h3>
-        <DevicesCard />
-        <p class="desc blocked-hint">{t('settings.devices.hint')}</p>
-        <h3>{t('settings.privacy.service')}</h3>
-        <div class="card">
-          <p class="desc" style="line-height: 1.55">{t('settings.privacy.serviceText')}</p>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.privacy.deleteTitle')}</span><span class="desc">{t('settings.privacy.deleteHint')}</span></div>
-            <button class="btn btn-danger sm" style="background: var(--red-soft)" onclick={deleteOnline}>{t('settings.privacy.deleteConfirm')}</button>
-          </div>
+              {/each}
+            {/if}
+          </section>
+          <section class="group flush">
+            {@render groupHead(t('settings.devices.title'), t('settings.devices.hint'))}
+            <DevicesCard />
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.privacy.service'))}
+            <p class="desc service-text">{t('settings.privacy.serviceText')}</p>
+            <div class="item danger-zone">
+              <div class="text"><span class="name">{t('settings.privacy.deleteTitle')}</span><span class="desc">{t('settings.privacy.deleteHint')}</span></div>
+              <button class="btn btn-danger sm" onclick={deleteOnline}><Icon name="trash" size={13} />{t('settings.privacy.deleteConfirm')}</button>
+            </div>
+          </section>
         </div>
       {:else if section === 'admin'}
-        <h2>{t('settings.sections.admin')}</h2>
         <AdminPanel />
       {:else if section === 'integrations'}
-        <h2>{t('settings.sections.integrations')}</h2>
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.discord')}</span><span class="desc">{t('settings.discordHint')}</span></div>
-            <Toggle checked={s.integrations.discordRpc} label={t('settings.discord')} onchange={(v) => set((x) => (x.integrations.discordRpc = v))} />
-          </div>
-          {#if s.integrations.discordRpc}
-            <div class="item" transition:expand>
-              <div class="text"><span class="name">{t('settings.discordShow')}</span><span class="desc">{t('settings.discordShowHint')}</span></div>
-              <Segmented
-                value={s.integrations.discordShow}
-                label={t('settings.discordShow')}
-                options={[{ value: 'always', label: t('settings.discordShowAlways') }, { value: 'playing', label: t('settings.discordShowPlaying') }]}
-                onchange={(v) => set((x) => (x.integrations.discordShow = v as 'always' | 'playing'))} />
+        <div class="grid">
+          <section class="group">
+            {@render groupHead('Discord', t('settings.discordHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.discord')}</span></div>
+              <Toggle checked={s.integrations.discordRpc} label={t('settings.discord')} onchange={(v) => set((x) => (x.integrations.discordRpc = v))} />
             </div>
-          {/if}
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.relay')}</span><span class="desc">{t('settings.relayHint')}</span></div>
-            <Toggle checked={s.integrations.friendJoinRelay} label={t('settings.relay')} onchange={(v) => set((x) => (x.integrations.friendJoinRelay = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.tablist')}</span><span class="desc">{t('settings.tablistHint')}</span></div>
-            <Toggle checked={s.integrations.tablistIcon} label={t('settings.tablist')} onchange={(v) => set((x) => (x.integrations.tablistIcon = v))} />
-          </div>
+            {#if s.integrations.discordRpc}
+              <div class="item" transition:expand>
+                <div class="text"><span class="name">{t('settings.discordShow')}</span><span class="desc">{t('settings.discordShowHint')}</span></div>
+                <Segmented
+                  value={s.integrations.discordShow}
+                  label={t('settings.discordShow')}
+                  options={[{ value: 'always', label: t('settings.discordShowAlways') }, { value: 'playing', label: t('settings.discordShowPlaying') }]}
+                  onchange={(v) => set((x) => (x.integrations.discordShow = v as 'always' | 'playing'))} />
+              </div>
+            {/if}
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.groups.ingame'), t('settings.groups.ingameHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.relay')}</span><span class="desc">{t('settings.relayHint')}</span></div>
+              <Toggle checked={s.integrations.friendJoinRelay} label={t('settings.relay')} onchange={(v) => set((x) => (x.integrations.friendJoinRelay = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.tablist')}</span><span class="desc">{t('settings.tablistHint')}</span></div>
+              <Toggle checked={s.integrations.tablistIcon} label={t('settings.tablist')} onchange={(v) => set((x) => (x.integrations.tablistIcon = v))} />
+            </div>
+          </section>
         </div>
       {:else if section === 'updates'}
-        <h2>{t('settings.sections.updates')}</h2>
-        <div class="card">
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.updates.version', { version: app.version })}</span><span class="desc">{app.update ? t('settings.updates.available', { version: app.update.version }) : t('settings.updates.hint')}</span></div>
-            <button class="btn btn-second sm" onclick={checkUpdate}><Icon name="refresh" size={13} />{t('settings.updates.check')}</button>
-          </div>
-          {#if previousVersion}
-            <div class="item">
-              <div class="text"><span class="name">{t('settings.updates.previous', { version: previousVersion })}</span><span class="desc">{t('settings.updates.previousHint')}</span></div>
-              <button class="btn btn-second sm" onclick={rollBack}>{t('settings.updates.rollBack')}</button>
+        <div class="grid">
+          <section class="group">
+            {@render groupHead(t('settings.groups.version'), t('settings.updates.hint'))}
+            <div class="version">
+              <span class="version-number">{app.version}</span>
+              {#if app.update}
+                <span class="chip accent">{t('settings.updates.available', { version: app.update.version })}</span>
+              {/if}
+              <span class="grow"></span>
+              <button class="btn btn-second sm" onclick={checkUpdate}><Icon name="refresh" size={13} />{t('settings.updates.check')}</button>
             </div>
-          {/if}
-          <div class="item">
-            <div class="text"><span class="name">{t('updates.auto')}</span><span class="desc">{t('settings.updates.autoHint')}</span></div>
-            <Toggle checked={s.updates.auto} label={t('updates.auto')} onchange={(v) => set((x) => (x.updates.auto = v))} />
-          </div>
-          <div class="item">
-            <div class="text"><span class="name">{t('settings.updates.channel')}</span><span class="desc">{t('settings.updates.channelHint')}</span></div>
-            <Segmented value={s.updates.channel} label={t('settings.updates.channel')} options={[{ value: 'stable', label: t('settings.updates.stable') }, { value: 'beta', label: 'Beta' }]} onchange={(v) => set((x) => (x.updates.channel = v as 'stable' | 'beta'))} />
-          </div>
+            {#if previousVersion}
+              <div class="item">
+                <div class="text"><span class="name">{t('settings.updates.previous', { version: previousVersion })}</span><span class="desc">{t('settings.updates.previousHint')}</span></div>
+                <button class="btn btn-second sm" onclick={rollBack}>{t('settings.updates.rollBack')}</button>
+              </div>
+            {/if}
+          </section>
+          <section class="group">
+            {@render groupHead(t('settings.groups.autoUpdate'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('updates.auto')}</span><span class="desc">{t('settings.updates.autoHint')}</span></div>
+              <Toggle checked={s.updates.auto} label={t('updates.auto')} onchange={(v) => set((x) => (x.updates.auto = v))} />
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.updates.channel')}</span><span class="desc">{t('settings.updates.channelHint')}</span></div>
+              <Segmented value={s.updates.channel} label={t('settings.updates.channel')} options={[{ value: 'stable', label: t('settings.updates.stable') }, { value: 'beta', label: 'Beta' }]} onchange={(v) => set((x) => (x.updates.channel = v as 'stable' | 'beta'))} />
+            </div>
+          </section>
         </div>
       {:else if section === 'storage'}
-        <h2>{t('settings.sections.storage')}</h2>
         {#if !storage}
-          <div class="row"><span class="spinner dark"></span><span class="hint">{t('settings.storage.scanning')}</span></div>
+          <div class="row loading"><span class="spinner dark"></span><span class="hint">{t('settings.storage.scanning')}</span></div>
         {:else}
-          <div class="card">
-            <div class="total"><span class="big">{bytes(storage.total)}</span><span class="hint">{t('settings.storage.total')}</span></div>
-            <div class="bar" aria-hidden="true">
+          <div class="grid">
+            <section class="group">
+              {@render groupHead(t('settings.groups.storage'))}
+              <div class="total"><span class="big">{bytes(storage.total)}</span><span class="hint">{t('settings.storage.total')}</span></div>
+              <div class="bar" aria-hidden="true">
+                {#each storageParts as p, i (p.label)}
+                  <span style="width: {storage.total ? (p.size / storage.total) * 100 : 0}%; background: {storageColors[i]}"></span>
+                {/each}
+              </div>
               {#each storageParts as p, i (p.label)}
-                <span style="width: {storage.total ? (p.size / storage.total) * 100 : 0}%; background: {['var(--accent-from)', 'var(--accent-to)', '#4c8dff', '#3fb950', '#e3b341', '#6b6b6b', '#a3a3a3'][i]}"></span>
+                <div class="item compact part">
+                  <span class="dot" style="background: {storageColors[i]}"></span>
+                  <span class="name small truncate">{p.label}</span>
+                  <span class="size">{bytes(p.size)}</span>
+                  {#if p.id && p.action}
+                    <button class="btn btn-flat sm" disabled={p.size === 0} onclick={() => clean(p.id!)}>{t(p.action)}</button>
+                  {:else}
+                    <span></span>
+                  {/if}
+                </div>
               {/each}
-            </div>
-            {#each storageParts as p (p.label)}
-              <div class="item compact">
-                <span class="name small grow">{p.label}</span>
-                <span class="hint">{bytes(p.size)}</span>
-                {#if p.id && p.action}<button class="btn btn-flat sm" disabled={p.size === 0} onclick={() => clean(p.id!)}>{t(p.action)}</button>{/if}
-              </div>
-            {/each}
-          </div>
-          <h3>{t('settings.storage.perInstance')}</h3>
-          <div class="card">
-            {#each storage.instances as i (i.id)}
-              <div class="item compact">
-                <span class="name small grow truncate">{i.name}</span>
-                <span class="hint">{t('instance.overview.sizeParts', { worlds: bytes(i.worlds), mods: bytes(i.mods), rest: bytes(i.rest) })}</span>
-              </div>
-            {/each}
+            </section>
+            <section class="group">
+              {@render groupHead(t('settings.storage.perInstance'))}
+              {#each storage.instances as i (i.id)}
+                <div class="item compact">
+                  <span class="name small grow truncate">{i.name}</span>
+                  <span class="hint">{t('instance.overview.sizeParts', { worlds: bytes(i.worlds), mods: bytes(i.mods), rest: bytes(i.rest) })}</span>
+                </div>
+              {/each}
+            </section>
           </div>
         {/if}
       {:else if section === 'diagnostics'}
-        <h2>{t('settings.sections.diagnostics')}</h2>
-        <p class="intro">{t('settings.diagnostics.hint')}</p>
-        <div class="row">
-          <button class="btn btn-second" disabled={diagnosing} onclick={runDiagnostics}>
-            {#if diagnosing}<span class="spinner"></span>{:else}<Icon name="wrench" size={14} />{/if}{t('settings.diagnostics.run')}
-          </button>
-          {#if diagnostics}<button class="btn btn-second" onclick={copyReport}><Icon name="copy" size={14} />{t('settings.diagnostics.copy')}</button>{/if}
+        <div class="grid">
+          <section class="group wide">
+            {@render groupHead(t('settings.groups.selfTest'), t('settings.diagnostics.hint'))}
+            <div class="actions">
+              <button class="btn btn-second" disabled={diagnosing} onclick={runDiagnostics}>
+                {#if diagnosing}<span class="spinner"></span>{:else}<Icon name="wrench" size={14} />{/if}{t('settings.diagnostics.run')}
+              </button>
+              {#if diagnostics}<button class="btn btn-flat" onclick={copyReport}><Icon name="copy" size={14} />{t('settings.diagnostics.copy')}</button>{/if}
+            </div>
+          </section>
+          {#if diagnostics}
+            {#each ['system', 'paths', 'java', 'network', 'launcher', 'account', 'instances'] as area (area)}
+              {@const items = diagnostics.filter((d) => d.area === area)}
+              {#if items.length}
+                <section class="group">
+                  {@render groupHead(t(`diagnostics.areas.${area}`))}
+                  {#each items as d, i (i)}
+                    <div class="diag {d.status}">
+                      <span class="d-icon"><Icon name={d.status === 'ok' ? 'check' : 'warning'} size={13} /></span>
+                      <span class="col grow" style="gap: 2px">
+                        <span class="name small">{tr(d.title)}</span>
+                        {#if d.detail}<span class="desc">{tr(d.detail)}</span>{/if}
+                        {#if d.solution}<span class="solution">{tr(d.solution)}</span>{/if}
+                      </span>
+                    </div>
+                  {/each}
+                </section>
+              {/if}
+            {/each}
+          {/if}
         </div>
-        {#if diagnostics}
-          {#each ['system', 'paths', 'java', 'network', 'launcher', 'account', 'instances'] as area (area)}
-            {@const items = diagnostics.filter((d) => d.area === area)}
-            {#if items.length}
-              <h3>{t(`diagnostics.areas.${area}`)}</h3>
-              <div class="card">
-                {#each items as d, i (i)}
-                  <div class="diag {d.status}">
-                    <span class="d-icon"><Icon name={d.status === 'ok' ? 'check' : 'warning'} size={13} /></span>
-                    <span class="col grow" style="gap: 2px">
-                      <span class="name small">{tr(d.title)}</span>
-                      {#if d.detail}<span class="desc">{tr(d.detail)}</span>{/if}
-                      {#if d.solution}<span class="solution">{tr(d.solution)}</span>{/if}
-                    </span>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          {/each}
-        {/if}
       {/if}
       </div>
       {/key}
@@ -716,159 +809,167 @@
 {/if}
 
 <style>
-  .sync-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 8px 16px;
-    margin-top: 6px;
-  }
   .page {
     height: 100%;
-    display: flex;
-  }
-  .side {
-    position: relative;
-    width: 230px;
-    flex-shrink: 0;
-    padding: 24px 12px 20px 20px;
-    border-right: 1px solid var(--panel-2);
+    padding: 24px 32px 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 14px;
+    min-height: 0;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
   h1 {
     font-family: var(--display);
-    font-size: 30px;
+    font-size: 40px;
     font-weight: 700;
-    margin: 0 0 14px 8px;
     line-height: 0.95;
     letter-spacing: 0.01em;
     text-transform: uppercase;
     color: var(--text-strong);
   }
-  .nav {
-    height: 38px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 13.5px;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    text-align: left;
-  }
-  .nav:hover {
-    background: var(--panel);
-    color: var(--text);
-  }
-  .nav[aria-current='page'] {
-    background: transparent;
-    color: var(--accent-text);
-  }
-  .nav {
+
+  /* Tabs wie in der Instanz-Ansicht: schmale Großbuchstaben, gleitender Unterstrich */
+  .tabs {
     position: relative;
+    flex-shrink: 0;
+    height: 40px;
+    display: flex;
+    gap: 22px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
   }
-  .marker {
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab {
+    position: relative;
+    flex-shrink: 0;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--muted-2);
+    transition: color 0.2s ease;
+  }
+  .tab:hover {
+    color: var(--text-2);
+  }
+  .tab[aria-current='page'] {
+    color: var(--text-strong);
+  }
+  .indicator {
     position: absolute;
-    top: 0;
-    left: 20px;
-    right: 12px;
-    border-radius: 9px;
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent-ring);
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--text-strong);
     pointer-events: none;
   }
-  .marker.ready {
-    transition: transform var(--dur-slow) var(--ease-out), height var(--dur-slow) var(--ease-out);
+  .indicator.ready {
+    transition: transform 0.28s var(--ease-out), width 0.28s var(--ease-out);
   }
-  .about {
-    padding: 0 10px;
-    font-size: 12px;
-    color: var(--faint);
-  }
-  .link {
-    padding: 4px 10px;
-    border: 0;
-    background: transparent;
-    color: var(--muted-2);
-    font-size: 12.5px;
-    text-align: left;
-    cursor: pointer;
-  }
-  .link:hover {
-    color: var(--accent-text);
-  }
-  .content {
+
+  .scroll {
     flex-grow: 1;
-    min-width: 0;
+    min-height: 0;
     overflow-y: auto;
-    padding: 28px 32px 40px;
+    margin: 0 -12px;
+    padding: 4px 12px 40px;
   }
-  /* Mittig im freien Bereich neben der Navigation */
-  .inner {
-    width: 100%;
-    max-width: 1100px;
-    margin: 0 auto;
+  .body {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
-  h2 {
+  /* Zwei Spalten, sobald Platz ist; breite Bereiche gehen über beide */
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  @media (max-width: 1100px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* Bereich: dunkle Glasfläche mit Überschrift */
+  .group {
+    padding: 16px 20px 6px;
+    border-radius: var(--radius-l);
+    background: var(--glass);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .group-head {
+    padding-bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .group-head h2 {
     font-family: var(--display);
-    font-size: 24px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.1;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--text-strong);
   }
-  h3 {
-    margin-top: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
+  .group-head p {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted-2);
   }
-  .intro {
-    font-size: 13px;
-    color: var(--muted);
-    line-height: 1.5;
+  /* Geräte bringen ihre eigene Liste mit: ohne zweiten Rahmen */
+  .group.flush :global(.card) {
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
-  .card {
-    padding: 6px 18px;
-    border-radius: 12px;
-    background: var(--panel);
-    display: flex;
-    flex-direction: column;
-  }
+
   .item {
-    min-height: 60px;
+    min-height: 58px;
     padding: 12px 0;
-    border-bottom: 1px solid var(--panel-3);
+    border-top: 1px solid var(--line);
     display: flex;
     align-items: center;
     gap: 16px;
   }
-  .item:last-child {
-    border-bottom: 0;
+  .group-head + .item {
+    border-top: 0;
   }
   .item.column {
     flex-direction: column;
     align-items: stretch;
   }
   .item.compact {
-    min-height: 46px;
+    min-height: 44px;
     padding: 8px 0;
   }
-  /* Schalter immer rechtsbündig, auch in der zweispaltigen Liste */
-  .item.compact .name {
-    flex-grow: 1;
-    min-width: 0;
+  .item.sub {
+    padding-left: 18px;
+    box-shadow: inset 2px 0 0 var(--line-2);
   }
   .text {
     flex-grow: 1;
@@ -879,69 +980,115 @@
   }
   .name {
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text);
   }
   .name.small {
     font-size: 13px;
+    font-weight: 500;
   }
   .desc {
     font-size: 12.5px;
     color: var(--muted-2);
     line-height: 1.45;
   }
-  .blocked-empty {
-    padding: 14px 0;
+  .empty {
+    padding: 10px 0 16px;
+    font-size: 12.5px;
+    color: var(--muted-2);
   }
-  .blocked-hint {
-    margin-top: -6px;
-    padding: 0 4px;
+  .service-text {
+    padding: 4px 0 14px;
+    line-height: 1.55;
+  }
+  .danger-zone .name {
+    color: var(--red);
   }
   .field.small {
     width: 90px;
     height: 36px;
   }
+  .sync-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px 16px;
+    margin-top: 6px;
+  }
+  .table-wrap {
+    padding: 4px 0 12px;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    padding: 8px 0 14px;
+  }
+  .loading {
+    padding: 8px 0;
+  }
+
+  /* Akzentfarben */
   .presets {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 12px;
+    padding: 8px 0 16px;
   }
   .preset {
-    padding: 10px 10px 12px;
+    padding: 0;
     border: 0;
-    border-radius: 12px;
-    background: var(--panel);
+    background: transparent;
     display: flex;
     flex-direction: column;
     gap: 8px;
     align-items: stretch;
     cursor: pointer;
-    color: var(--text);
+    color: var(--muted);
     font-size: 13px;
     font-weight: 600;
+    text-align: left;
   }
+  .preset .swatch {
+    position: relative;
+    aspect-ratio: 16 / 8;
+    border-radius: var(--radius-m);
+    box-shadow: inset 0 0 0 1px var(--line);
+    transition: box-shadow var(--dur-fast) ease, transform var(--dur-med) var(--ease-out);
+  }
+  .preset:hover .swatch {
+    transform: translateY(-2px);
+  }
+  .preset.on .swatch {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text-strong);
+  }
+  .preset:hover,
   .preset.on {
-    box-shadow: inset 0 0 0 2px var(--accent-text);
+    color: var(--text-strong);
   }
-  .preset:not(.on):hover {
-    background: var(--panel-3);
+  .preset-name {
+    padding: 0 2px;
   }
-  .swatch {
-    aspect-ratio: 16 / 7;
-    border-radius: 8px;
+  .tick {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--text-strong);
+    color: #0d0d0f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .preset-wrap {
     position: relative;
     display: flex;
     flex-direction: column;
   }
-  .preset-wrap .preset {
-    flex-grow: 1;
-  }
   .preset-remove {
     position: absolute;
-    top: 16px;
-    right: 16px;
+    top: 6px;
+    right: 6px;
     width: 22px;
     height: 22px;
     padding: 0;
@@ -960,136 +1107,201 @@
   .preset-remove:focus-visible {
     opacity: 1;
   }
-  .preset.add {
-    background: transparent;
-    outline: 1.5px dashed rgba(255,255,255,0.16);
-    outline-offset: -1.5px;
-    color: var(--muted);
-  }
-  .preset.add:hover {
-    color: var(--text);
-    background: transparent;
-  }
   .add-swatch {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--panel);
+    background: transparent;
+    color: var(--muted);
+    box-shadow: none !important;
+    outline: 1.5px dashed var(--line-2);
+    outline-offset: -1.5px;
+  }
+  .preset.add:hover .add-swatch {
+    color: var(--text-strong);
+    outline-color: rgba(255, 255, 255, 0.3);
+  }
+  .custom {
+    display: flex;
+    flex-direction: column;
   }
   .color input {
     width: 52px;
     height: 36px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: transparent;
     cursor: pointer;
   }
   .warn {
     display: flex;
     gap: 8px;
-    padding: 10px 0;
+    padding: 0 0 14px;
     font-size: 12.5px;
     color: var(--yellow);
   }
-  /* Vorschau: verkleinerter Launcher in der gewählten Akzentfarbe */
+
+  /* Vorschau: verkleinerter Launcher mit Titelleiste und Bühne in der gewählten Akzentfarbe */
   .sample {
-    height: 230px;
-    border-radius: 12px;
-    background: var(--panel);
+    margin: 8px 0 16px;
+    border-radius: var(--radius-m);
     overflow: hidden;
-    display: flex;
+    border: 1px solid var(--line);
+    background: var(--bg);
   }
-  .mock-side {
-    width: 54px;
-    padding: 14px 0;
-    background: #1d1d1d;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    color: var(--muted-2);
-  }
-  .mock-side span {
-    width: 34px;
+  .mock-bar {
     height: 34px;
-    border-radius: 9px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .mock-side span.on {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    box-shadow: inset 0 0 0 1px var(--accent-ring);
-  }
-  .mock-main {
-    flex-grow: 1;
-    min-width: 0;
-    padding: 18px 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .mock-tabs {
-    display: flex;
-    gap: 22px;
-    border-bottom: 1px solid var(--panel-3);
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .mock-tabs span {
-    padding-bottom: 9px;
-  }
-  .mock-tabs span.on {
-    color: var(--text-strong);
-    box-shadow: inset 0 -2px 0 var(--accent-text);
-  }
-  .mock-row {
+    padding: 0 12px;
     display: flex;
     align-items: center;
     gap: 14px;
+    background: rgba(0, 0, 0, 0.35);
   }
-  .mock-bar {
-    height: 8px;
+  .mock-logo {
+    width: 14px;
+    height: 14px;
     border-radius: 4px;
+    background: var(--accent);
+  }
+  .mock-nav {
+    height: 100%;
+    display: flex;
+    gap: 14px;
+    font-family: var(--display);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mock-nav span {
+    display: flex;
+    align-items: center;
+  }
+  .mock-nav span.on {
+    color: var(--text-strong);
+    box-shadow: inset 0 -2px 0 var(--text-strong);
+  }
+  .mock-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    background: var(--accent-soft-strong);
+  }
+  .mock-stage {
+    padding: 22px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background:
+      radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, var(--accent-from) 28%, transparent), transparent 60%),
+      linear-gradient(180deg, #15161a, var(--bg));
+  }
+  .eyebrow {
+    font-size: 12px;
+  }
+  .mock-title {
+    font-family: var(--display);
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 0.95;
+    text-transform: uppercase;
+    color: var(--text-strong);
+  }
+  .mock-row {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mock-row .btn {
+    pointer-events: none;
+  }
+  .mock-progress {
+    height: 6px;
+    margin-top: 4px;
+    border-radius: 3px;
     background: var(--line-2);
     overflow: hidden;
   }
-  .mock-bar span {
+  .mock-progress span {
     display: block;
     width: 62%;
     height: 100%;
     background: var(--accent);
   }
+
+  /* Updates */
+  .version {
+    padding: 2px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .version-number {
+    font-family: var(--display);
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-strong);
+  }
+
+  /* Speicher */
   .total {
     display: flex;
     align-items: baseline;
     gap: 10px;
-    padding-top: 10px;
   }
   .big {
-    font-size: 24px;
+    font-family: var(--display);
+    font-size: 34px;
     font-weight: 700;
+    line-height: 1;
+    color: var(--text-strong);
   }
   .bar {
     height: 8px;
-    margin: 10px 0 8px;
+    margin: 12px 0 10px;
     border-radius: 4px;
     overflow: hidden;
     display: flex;
     gap: 2px;
-    background: var(--panel-3);
+    background: var(--line);
   }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .size {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  /* Größe und Aufräumen stehen in festen Spalten untereinander */
+  .part {
+    display: grid;
+    grid-template-columns: 8px minmax(0, 1fr) 72px 210px;
+    gap: 12px;
+  }
+  .part .size {
+    text-align: right;
+  }
+  .part .btn {
+    justify-self: end;
+  }
+
+  /* Diagnose */
   .diag {
     padding: 10px 0;
-    border-bottom: 1px solid var(--panel-3);
+    border-top: 1px solid var(--line);
     display: flex;
     gap: 10px;
   }
-  .diag:last-child {
-    border-bottom: 0;
+  .group-head + .diag {
+    border-top: 0;
   }
   .d-icon {
     width: 22px;
@@ -1098,16 +1310,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(63, 185, 80, 0.15);
+    background: var(--green-bg);
     color: var(--green);
     flex-shrink: 0;
   }
   .warning .d-icon {
-    background: rgba(227, 179, 65, 0.15);
+    background: rgba(242, 198, 107, 0.15);
     color: var(--yellow);
   }
   .error .d-icon {
-    background: rgba(244, 112, 103, 0.15);
+    background: var(--red-soft);
     color: var(--red);
   }
   .solution {
