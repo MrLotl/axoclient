@@ -14,7 +14,6 @@
   import PlayButton from '../lib/components/PlayButton.svelte';
   import FriendsPanel from './home/FriendsPanel.svelte';
   import ServerPanel from './home/ServerPanel.svelte';
-  import { loaderName, ago, duration } from '../lib/util/format';
   import { backdrop } from '../lib/util/art';
   import { orderInstances, moveId } from '../lib/util/order';
   import { fadeOnly } from '../lib/util/motion';
@@ -162,14 +161,7 @@
     {#if current}
       {#key current.id}
         <div class="hero" in:fadeOnly={{ duration: 180 }}>
-          <span class="eyebrow">{current.lastPlayed ? t('home.continue', { when: ago(current.lastPlayed) }) : t('home.neverPlayed')}</span>
-          <h1 class="display title">{current.name}</h1>
-          <p class="meta">
-            <span>Minecraft <b>{current.minecraftVersion}</b></span>
-            <span>{loaderName(current.loader)}</span>
-            {#if current.modCount}<span>{t('instances.mods', { count: current.modCount })}</span>{/if}
-            {#if current.totalSeconds > 0}<span>{@html t('home.played', { time: `<b>${duration(current.totalSeconds)}</b>` })}</span>{/if}
-          </p>
+          <h1 class="display title solo">{current.name}</h1>
           {#if joinable}
             <div class="with">
               <Head uuid={joinable.uuid} size={24} radius={12} />
@@ -273,6 +265,9 @@
     text-wrap: balance;
     text-shadow: 0 2px 30px rgba(0, 0, 0, 0.45);
     overflow-wrap: anywhere;
+  }
+  .title.solo {
+    margin: 0 0 20px;
   }
   .meta {
     display: flex;

@@ -82,8 +82,38 @@ namespace AxoClient.Launch
                 return false;
             }
 
-            return !(result.Severity == Severity.Warning && result.CanSilence && result.Key != null && content.IgnoredWarnings.Contains(result.Key));
+            return !(CanIgnore(result) && content.IgnoredWarnings.Contains(result.Key!));
         }
+
+        /// <summary>
+        /// Ob der Spieler eine Meldung dauerhaft ausblenden darf: Warnungen und Blocker rund um Mods (z. B. „X läuft laut
+        /// Hersteller nicht mit Y“), sofern sie einen festen Schlüssel haben. Fehlende Spieldateien, Java oder Konto nie.
+        /// </summary>
+        public bool CanIgnore(CheckResult result) =>
+            result.CanSilence && result.Key != null
+            && (result.Severity == Severity.Warning || result.Severity == Severity.Blocker && phaseOf(result.CheckId) is { } phase && canStartAnyway(phase));
+
+        /// <summary>Ein Problem aus der Diagnose dauerhaft ausblenden (Stelle wie bei <see cref="RepairOne"/>).</summary>
+        public async Task Ignore(string instanceId, string checkId, int index, CancellationToken cancellationToken)
+        {
+            var (_, issues) = await collectIssues(instanceId, "ignore", cancellationToken);
+            if (index < 0 || index >= issues.Count || issues[index].CheckId != checkId || !CanIgnore(issues[index]))
+            {
+                throw new AxoException("content.issueGone");
+            }
+
+            var key = issues[index].Key!;
+            _appLog.Info($"Meldung ausgeblendet: {checkId} ({key})");
+            await _instances.ContentOf(instanceId).Update(document =>
+            {
+                if (!document.IgnoredWarnings.Contains(key))
+                {
+                    document.IgnoredWarnings.Add(key);
+                }
+            });
+        }
+
+        private LaunchPhase? phaseOf(string checkId) => _checks.FirstOrDefault(check => check.Id == checkId)?.Phase;
 
         /// <summary>Für die Diagnose: alle Prüfungen einer Instanz ohne Dialog und ohne Reparatur.</summary>
         public async Task<IReadOnlyList<CheckResult>> Diagnose(string instanceId, CancellationToken cancellationToken) =>
@@ -235,9 +265,9 @@ namespace AxoClient.Launch
 
                     var ignored = context.Content.IgnoredWarnings.ToHashSet();
                     var issues = results
+                        .Where(result => !(CanIgnore(result) && ignored.Contains(result.Key!)))
                         .Where(result => result.Severity == Severity.Blocker
-                                    || result.Severity == Severity.Warning && !(result.CanSilence && result.Key != null && ignored.Contains(result.Key))
-                                                                     && !answered.Contains(warningKey(result)))
+                                    || result.Severity == Severity.Warning && !answered.Contains(warningKey(result)))
                         .Concat(failedFixes)
                         .ToList();
                     if (issues.Count == 0)
@@ -354,7 +384,7 @@ namespace AxoClient.Launch
                 return;
             }
 
-            var keys = issues.Where((issue, index) => issue.Severity == Severity.Warning && issue.CanSilence && issue.Key != null && silence.Contains(views[index].Id))
+            var keys = issues.Where((issue, index) => CanIgnore(issue) && silence.Contains(views[index].Id))
                 .Select(issue => issue.Key!).ToList();
             if (keys.Count == 0)
             {
@@ -373,7 +403,7 @@ namespace AxoClient.Launch
         private IssueView toView(CheckResult result, int index, LaunchPhase phase) => new(
             $"{result.CheckId}-{index}", result.Severity, result.Message, result.Detail,
             result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(),
-            result.Severity == Severity.Warning && result.CanSilence && result.Key != null,
+            CanIgnore(result),
             result.Severity != Severity.Blocker || canStartAnyway(phase));
 
         /// <summary>

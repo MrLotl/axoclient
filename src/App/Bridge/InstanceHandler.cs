@@ -40,7 +40,6 @@ namespace AxoClient.App.Bridge
         private readonly FileRefs _files;
         private readonly IDirectoryHelper _directoryHelper;
         private readonly IServerPing _serverPing;
-        private readonly InstanceShortcuts _shortcuts;
 
         public InstanceHandler(
             IVersionManager versions,
@@ -66,7 +65,6 @@ namespace AxoClient.App.Bridge
             FileRefs files,
             IDirectoryHelper directoryHelper,
             IServerPing serverPing,
-            InstanceShortcuts shortcuts,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -94,7 +92,6 @@ namespace AxoClient.App.Bridge
             _files = files;
             _directoryHelper = directoryHelper;
             _serverPing = serverPing;
-            _shortcuts = shortcuts;
         }
 
         private sealed record ModLockData(string Id, ModLockLevel Level, bool AdoptCurrent = false);
@@ -164,19 +161,19 @@ namespace AxoClient.App.Bridge
             // Probleme einer Instanz ohne Start (Mods-Tab "Reparieren") und "Alles reparieren"
             router.On<IdData>("instances.diagnose", async (request, cancellationToken) => (await _pipeline.Diagnose(request.Id, cancellationToken))
                 .Select((result, index) => new IssueView($"{result.CheckId}-{index}", result.Severity, result.Message, result.Detail,
-                    result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(), false))
+                    result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(), _pipeline.CanIgnore(result)))
                 .ToList());
+            router.On<IgnoreIssueData>("instances.ignoreIssue", async (request, cancellationToken) =>
+            {
+                var (checkId, index) = splitIssueId(request.IssueId);
+                await _pipeline.Ignore(request.Id, checkId, index, cancellationToken);
+                return true;
+            });
             router.On<RepairOneData>("instances.repairOne", async (request, _) =>
             {
-                // Id aus der Diagnose: "<Prüfung>-<Stelle>"
-                var cut = request.IssueId.LastIndexOf('-');
-                if (cut <= 0 || !int.TryParse(request.IssueId[(cut + 1)..], out var index))
-                {
-                    throw new AxoException("errors.invalidInput");
-                }
-
+                var (checkId, index) = splitIssueId(request.IssueId);
                 await _jobs.Run("content.repair", new TextRef("content.repairing"),
-                    job => _pipeline.RepairOne(request.Id, request.IssueId[..cut], index, request.ActionId, job), request.Id);
+                    job => _pipeline.RepairOne(request.Id, checkId, index, request.ActionId, job), request.Id);
                 return true;
             });
             router.On<IdData>("instances.repairAll", async (request, _) => await _jobs.Run("content.repair", new TextRef("content.repairing"),
@@ -257,12 +254,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On<IdData>("instances.shortcut", async (request, cancellationToken) =>
-            {
-                await _shortcuts.CreateOnDesktop(TextHelper.RequireId(request.Id), cancellationToken);
-                return null;
-            });
-
             router.On<IdData>("instances.delete", async (request, cancellationToken) =>
             {
                 await _instances.Delete(request.Id, cancellationToken);
@@ -332,6 +323,11 @@ namespace AxoClient.App.Bridge
             router.On<IdData>("worlds.backups", (request, _) => Task.FromResult<object?>(_worlds.ListBackups(request.Id)));
             router.On<BackupFileData>("worlds.restore", async (request, _) =>
                 await _jobs.Run("world.restore", new TextRef("worlds.restoring"), job => _worlds.RestoreBackup(request.Id, request.File, job), request.Id));
+            router.On<BackupFileData>("worlds.deleteBackup", async (request, cancellationToken) =>
+            {
+                await _worlds.DeleteBackup(request.Id, request.File, cancellationToken);
+                return _worlds.ListBackups(request.Id);
+            });
             router.On<WorldImportData>("worlds.import", async (request, _) =>
             {
                 var paths = request.FileRefs.Take(20).Select(_files.Resolve).ToList();
@@ -419,6 +415,18 @@ namespace AxoClient.App.Bridge
                 OpenInExplorer(_screenshots.PathOf(request.Id, request.File) ?? throw new AxoException("errors.notFound"));
                 return Task.FromResult<object?>(null);
             });
+        }
+
+        /// <summary>Id aus der Diagnose: "&lt;Prüfung&gt;-&lt;Stelle&gt;".</summary>
+        private (string CheckId, int Index) splitIssueId(string issueId)
+        {
+            var cut = issueId.LastIndexOf('-');
+            if (cut <= 0 || !int.TryParse(issueId[(cut + 1)..], out var index))
+            {
+                throw new AxoException("errors.invalidInput");
+            }
+
+            return (issueId[..cut], index);
         }
     }
 }

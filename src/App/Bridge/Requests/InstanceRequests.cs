@@ -7,6 +7,8 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record RepairOneData(string Id, string IssueId, string? ActionId);
 
+    public sealed record IgnoreIssueData(string Id, string IssueId);
+
     public sealed record VersionListData(bool Snapshots = false, bool Old = false);
 
     public sealed record LoaderVersionsData(LoaderType Loader, string Minecraft);

@@ -278,6 +278,19 @@ namespace AxoClient.Instances
             return target;
         }
 
+        public async Task DeleteBackup(string instanceId, string backupFile, CancellationToken cancellationToken = default)
+        {
+            var zipPath = _pathGuard.Combine(_paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
+            if (!File.Exists(zipPath))
+            {
+                throw new AxoException("errors.notFound");
+            }
+
+            await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(zipPath,
+                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin), cancellationToken);
+        }
+
         public async Task Delete(string instanceId, string folder, CancellationToken cancellationToken = default)
         {
             var directory = WorldDirectory(instanceId, folder);

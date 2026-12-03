@@ -16,6 +16,7 @@
   import { upload } from '../../lib/util/files';
   import type { BackupInfo, Instance, JobInfo, WorldInfo } from '../../lib/types';
   import DatapacksDialog from './DatapacksDialog.svelte';
+  import BackupsDialog from './BackupsDialog.svelte';
 
   let { instanceId, instance = null }: { instanceId: string; instance?: Instance | null } = $props();
   // Welt, deren Datapacks gerade bearbeitet werden
@@ -28,6 +29,8 @@
   const query = $derived(search.query);
   let view = $state<'grid' | 'list'>('grid');
   let showBackups = $state(false);
+  // Backups je Weltordner, für den Hinweis auf den Karten
+  const backupCounts = $derived(backups.reduce((counts, b) => counts.set(b.world, (counts.get(b.world) ?? 0) + 1), new Map<string, number>()));
 
   async function load() {
     try {
@@ -109,16 +112,6 @@
   }
 
   const totalSize = $derived(worlds.reduce((sum, w) => sum + w.sizeBytes, 0));
-
-  async function restore(b: BackupInfo) {
-    try {
-      const name = await call<string>('worlds.restore', { id: instanceId, file: b.file });
-      app.toast(t('worlds.restored', { name }), 'success');
-      await load();
-    } catch (e) {
-      app.error(e);
-    }
-  }
 </script>
 
 <div class="tab">
@@ -127,23 +120,14 @@
     <span class="summary">{t('worlds.count', { count: worlds.length })} · {bytes(totalSize)}</span>
     <div class="grow"></div>
     <button class="btn btn-tool square" aria-label={t('worlds.openFolder')} title={t('worlds.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'saves' })}><Icon name="folder" /></button>
-    <button class="btn btn-tool square" class:pressed={showBackups} onclick={() => (showBackups = !showBackups)} aria-pressed={showBackups} aria-label={t('worlds.backups', { count: backups.length })} title={t('worlds.backups', { count: backups.length })}><Icon name="archive" /></button>
+    <button class="btn btn-tool backups-btn" onclick={() => (showBackups = true)} aria-haspopup="dialog" title={t('worlds.backupsTitle')}>
+      <Icon name="archive" />{t('worlds.backupsButton')}{#if backups.length}<span class="count">{backups.length}</span>{/if}
+    </button>
     <button class="btn btn-tool" onclick={pickImport}><Icon name="import" stroke={1.8} />{t('worlds.import')}</button>
   </div>
 
   {#if showBackups}
-    <div class="backups panel" in:fadeSlide={{ y: -6 }} out:fadeOut>
-      {#each backups as b (b.file)}
-        <div class="b-row">
-          <Icon name="archive" size={14} />
-          <span class="grow truncate">{b.world}</span>
-          <span class="hint">{new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} · {bytes(b.sizeBytes)}</span>
-          <button class="btn btn-second sm" onclick={() => restore(b)}>{t('worlds.restore')}</button>
-        </div>
-      {:else}
-        <p class="hint">{t('worlds.noBackups')}</p>
-      {/each}
-    </div>
+    <BackupsDialog {instanceId} bind:backups {worlds} onrestored={load} onclose={() => (showBackups = false)} />
   {/if}
 
   {#if loaded && worlds.length === 0}
@@ -158,7 +142,7 @@
           </div>
           <div class="w-text">
             <h3 class="truncate">{w.name}</h3>
-            <span class="sub truncate">{view === 'list' ? `${modeLabel(w)} · ` : ''}{ago(w.lastPlayed)} · {bytes(w.sizeBytes)}{w.cheats ? ` · ${t('worlds.cheats')}` : ''}</span>
+            <span class="sub truncate">{view === 'list' ? `${modeLabel(w)} · ` : ''}{ago(w.lastPlayed)} · {bytes(w.sizeBytes)}{w.cheats ? ` · ${t('worlds.cheats')}` : ''}{backupCounts.get(w.folder) ? ` · ${t('worlds.backupCountShort', { count: backupCounts.get(w.folder) ?? 0 })}` : ''}</span>
           </div>
           <div class="w-actions">
             <button class="icon-btn small" aria-label={t('worlds.backupNamed', { name: w.name })} title={t('worlds.backup')} onclick={() => backup(w)}><Icon name="archive" size={14} /></button>
@@ -199,21 +183,17 @@
     font-size: 13px;
     color: var(--muted-2);
   }
-  .backups {
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 200px;
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-  .b-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    color: var(--muted);
+  .count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--panel-4);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
   }
   .grid {
     flex-grow: 1;
@@ -346,10 +326,6 @@
   .square {
     width: 36px;
     padding: 0;
-  }
-  .pressed {
-    background: var(--accent-soft-strong);
-    color: var(--accent-text);
   }
   .tab {
     position: relative;

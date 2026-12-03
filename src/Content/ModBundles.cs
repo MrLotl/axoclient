@@ -24,6 +24,9 @@ namespace AxoClient.Content
         public const string Performance = "performance";
         public const string Recommended = "recommended";
 
+        /// <summary>Sinytra Connector bei Modrinth.</summary>
+        private const string ConnectorProjectId = "u58R1TMW";
+
         public const string Available = "available";
         public const string Installed = "installed";
         public const string Disabled = "disabled";
@@ -251,7 +254,11 @@ namespace AxoClient.Content
                     continue;
                 }
 
-                var best = versions.FirstOrDefault(version => version.Channel == "release") ?? versions.FirstOrDefault();
+                // Fabric-Ports, die Sinytra Connector nachziehen, bleiben draußen: Connector lädt Fabric-Mods in NeoForge
+                // und bringt ganze Modpacks zum Absturz (z. B. doppeltes MixinSquared), manche Mods schließen ihn sogar aus
+                var usable = versions.Where(version => !version.Dependencies.Any(dependency =>
+                    dependency.Kind == DependencyKind.Required && dependency.ProjectId == ConnectorProjectId)).ToList();
+                var best = usable.FirstOrDefault(version => version.Channel == "release") ?? usable.FirstOrDefault();
                 if (best != null)
                 {
                     return best;

@@ -16,6 +16,12 @@ namespace AxoClient.Launch.Contract
         /// </summary>
         bool IsRepairIssue(CheckResult result, ContentDocument content);
 
+        /// <summary>Ob der Spieler diese Meldung dauerhaft ausblenden darf (Warnungen und Blocker rund um Mods mit festem Schlüssel).</summary>
+        bool CanIgnore(CheckResult result);
+
+        /// <summary>Ein Problem aus der Diagnose dauerhaft ausblenden, Stelle wie bei <see cref="RepairOne"/>.</summary>
+        Task Ignore(string instanceId, string checkId, int index, CancellationToken cancellationToken);
+
         /// <summary>Für die Diagnose: alle Prüfungen einer Instanz ohne Dialog und ohne Reparatur.</summary>
         Task<IReadOnlyList<CheckResult>> Diagnose(string instanceId, CancellationToken cancellationToken);
 

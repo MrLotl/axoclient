@@ -297,7 +297,6 @@ namespace AxoClient.App
             services.AddSingleton<GameWindow>();
             services.AddSingleton<ToastTexts>();
             services.AddSingleton<ShortcutFactory>();
-            services.AddSingleton<InstanceShortcuts>();
             services.AddSingleton<JumpList>();
             services.AddSingleton<TaskbarProgress>();
             services.AddSingleton<TrayTheme>();

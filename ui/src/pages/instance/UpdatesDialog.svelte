@@ -74,6 +74,19 @@
     }
   }
 
+  // Meldung dauerhaft ausblenden: der Spieler weiß es besser (z. B. Hersteller-Angaben, die nicht stimmen)
+  async function ignore(issue: IssueView) {
+    fixing = `${issue.id}:ignore`;
+    try {
+      await call('instances.ignoreIssue', { id: instanceId, issueId: issue.id });
+    } catch (e) {
+      app.error(e);
+    } finally {
+      await onrescan();
+      fixing = null;
+    }
+  }
+
   // Vorgeschlagene Maßnahme zuerst
   const ordered = (issue: IssueView) => [...issue.actions].sort((a, b) => Number(b.primary) - Number(a.primary));
 
@@ -136,13 +149,18 @@
             <Icon name="warning" size={15} />
             <span class="col grow" style="gap: 3px">
               <span class="msg">{tr(issue.message)}</span>
-              {#if issue.actions.length > 0}
+              {#if issue.actions.length > 0 || issue.canSilence}
                 <span class="fixes">
                   {#each ordered(issue) as action, ai (ai)}
                     <button class="btn sm {ai === 0 ? 'btn-second' : 'btn-flat'}" disabled={busy || fixing !== null} onclick={() => fixOne(issue, action.id)}>
                       {#if fixing === `${issue.id}:${action.id}`}<span class="spinner"></span>{/if}{tr(action.label)}
                     </button>
                   {/each}
+                  {#if issue.canSilence}
+                    <button class="btn sm btn-flat" disabled={busy || fixing !== null} title={t('content.ignoreHint')} onclick={() => ignore(issue)}>
+                      {#if fixing === `${issue.id}:ignore`}<span class="spinner dark"></span>{/if}{t('content.ignore')}
+                    </button>
+                  {/if}
                 </span>
               {/if}
             </span>

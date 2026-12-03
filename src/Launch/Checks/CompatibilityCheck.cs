@@ -107,7 +107,7 @@ namespace AxoClient.Launch.Checks
                 {
                     results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.wrongLoader", ("name", mod.Name),
                             ("modLoader", loaderLabel(meta.Loaders[0])), ("loader", _loaderNames.Display(loader))),
-                        [DisableAction(_content, ContentType.Mod, mod.File)], CanSilence: false));
+                        [DisableAction(_content, ContentType.Mod, mod.File)], Key: $"wrong-loader:{key}"));
                     continue;
                 }
 
@@ -141,7 +141,7 @@ namespace AxoClient.Launch.Checks
                 foreach (var other in meta?.Breaks.Where(id => hits(mods, provided, id, meta.BreakRanges, meta.Format)) ?? [])
                 {
                     results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.breaks", ("name", mod.Name), ("other", nameOf(mods, other))),
-                        [DisableAction(_content, ContentType.Mod, mod.File)], CanSilence: false));
+                        [DisableAction(_content, ContentType.Mod, mod.File)], Key: $"breaks:{key}:{other}"));
                 }
 
                 foreach (var other in meta?.Conflicts.Where(id => hits(mods, provided, id, meta.ConflictRanges, meta.Format)) ?? [])

@@ -8,7 +8,6 @@
   import PlayButton from '../../lib/components/PlayButton.svelte';
   import { versionLabel } from '../../lib/util/format';
   import ImageBox from '../../lib/components/ImageBox.svelte';
-  import BackdropPicker from '../../lib/components/BackdropPicker.svelte';
   import Overview from './Overview.svelte';
   import ContentTab from './ContentTab.svelte';
   import WorldsTab from './WorldsTab.svelte';
@@ -65,26 +64,8 @@
     count('servers', 'serverlist.list', { id });
   }
 
-  // Instanzbild im Kopf bearbeiten (Zuschneiden übernimmt ImageBox), Hintergrund über das Bild-Menü
+  // Instanzbild im Kopf bearbeiten (Zuschneiden übernimmt ImageBox)
   let imageVersion = $state(0);
-  let backdropOpen = $state(false);
-
-  async function backdropChanged() {
-    imageVersion++;
-    backdropOpen = false;
-    await app.refreshInstances();
-    await load();
-    app.toast(t('backdrop.saved'), 'success');
-  }
-
-  async function createShortcut() {
-    try {
-      await call('instances.shortcut', { id });
-      app.toast(t('instance.shortcutCreated'), 'success');
-    } catch (e) {
-      app.error(e);
-    }
-  }
 
   async function saveImage(banner: boolean, base64: string | null) {
     try {
@@ -179,27 +160,6 @@
             {/if}
           </div>
         </div>
-        <div class="backdrop-area">
-          <button
-            class="hero-btn"
-            class:open={backdropOpen}
-            aria-label={t('backdrop.change')}
-            title={t('backdrop.change')}
-            aria-haspopup="dialog"
-            aria-expanded={backdropOpen}
-            onclick={() => (backdropOpen = !backdropOpen)}>
-            <Icon name="image" size={18} stroke={1.6} />
-          </button>
-          {#if backdropOpen}
-            <BackdropPicker instance={s} onclose={() => (backdropOpen = false)} onchanged={backdropChanged} />
-          {/if}
-        </div>
-        <button class="hero-btn" aria-label={t('instance.share')} title={t('instance.share')} onclick={() => (app.dialog = { kind: 'share', data: { mode: 'instance', instanceId: id } })}>
-          <Icon name="send" size={18} stroke={1.6} />
-        </button>
-        <button class="hero-btn" aria-label={t('instance.shortcut')} title={t('instance.shortcut')} onclick={createShortcut}>
-          <Icon name="external" size={18} stroke={1.6} />
-        </button>
         <button class="hero-btn" aria-label={t('instance.openFolder')} title={t('instance.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instance', id })}>
           <Icon name="folder" size={18} stroke={1.6} />
         </button>
@@ -286,12 +246,6 @@
     flex-shrink: 0;
     border-radius: 12px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  }
-  .backdrop-area {
-    position: relative;
-  }
-  .hero-btn.open {
-    background: rgba(255, 255, 255, 0.22);
   }
   h1 {
     text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55);

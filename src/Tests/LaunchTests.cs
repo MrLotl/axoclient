@@ -126,6 +126,20 @@ namespace AxoClient.Tests
             document.IgnoredWarnings.Add("version-mismatch:x@1");
             Assert.False(_pipeline.IsRepairIssue(result("compat", Severity.Warning, "version-mismatch:x@1"), document));
         }
+
+        [Fact]
+        public void ModBlockersCanBeIgnoredButNotJava()
+        {
+            var document = new ContentDocument();
+            document.IgnoredWarnings.Add("breaks:sable@1:scalablelux");
+            document.IgnoredWarnings.Add("java-missing");
+
+            Assert.True(_pipeline.CanIgnore(result("compat", Severity.Blocker, "breaks:sable@1:scalablelux")));
+            Assert.False(_pipeline.IsRepairIssue(result("compat", Severity.Blocker, "breaks:sable@1:scalablelux"), document));
+            Assert.False(_pipeline.CanIgnore(result("compat", Severity.Blocker)));
+            Assert.False(_pipeline.CanIgnore(result("java", Severity.Blocker, "java-missing")));
+            Assert.True(_pipeline.IsRepairIssue(result("java", Severity.Blocker, "java-missing"), document));
+        }
     }
 
     public class AxoModInstallerTests

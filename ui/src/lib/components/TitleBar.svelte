@@ -282,16 +282,6 @@
               <button class="menu-item" role="menuitem" onclick={addAccount} disabled={busy}>
                 <span style="color: var(--accent-text); display: flex"><Icon name="addUser" stroke={1.6} /></span>{t('accounts.add')}
               </button>
-              <button class="menu-item" role="menuitem" onclick={() => { accountOpen = false; app.navigate({ page: 'skins' }); }}>
-                <Icon name="skins" stroke={1.6} />{t('app.nav.skins')}
-              </button>
-              <button class="menu-item" role="menuitem" onclick={() => { accountOpen = false; app.navigate({ page: 'stats' }); }}>
-                <Icon name="stats" stroke={1.6} />{t('app.nav.stats')}
-              </button>
-              <button class="menu-item" role="menuitem" onclick={() => { accountOpen = false; app.navigate({ page: 'settings' }); }}>
-                <Icon name="settings" stroke={1.6} />{t('app.nav.settings')}
-              </button>
-              <div class="menu-sep"></div>
               <button class="menu-item danger" role="menuitem" onclick={logout}>
                 <Icon name="logout" stroke={1.6} />{t('accounts.logout', { name: account.name })}
               </button>
