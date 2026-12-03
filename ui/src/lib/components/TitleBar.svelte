@@ -4,7 +4,7 @@
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
   import Head from './Head.svelte';
-  import { pop, bounce, DUR } from '../util/motion';
+  import { pop, bounce, fadeOnly, DUR } from '../util/motion';
 
   let { minimal = false }: { minimal?: boolean } = $props();
   let accountOpen = $state(false);
@@ -61,6 +61,25 @@
     observer.observe(navEl);
     if (measureEl) observer.observe(measureEl);
     fit();
+    return () => observer.disconnect();
+  });
+
+  // Suchfeld: Beschriftung je nach Seite. Die Breite folgt dem Text weich, statt zu springen.
+  const searchText = $derived(
+    app.pageSearch?.active
+      ? t('palette.filtered', { query: app.pageSearch.query.trim() })
+      : app.pageSearch
+        ? t('palette.searchIn', { scope: app.pageSearch.label })
+        : t('palette.short')
+  );
+  let searchTextEl = $state<HTMLElement | null>(null);
+  let searchWidth = $state<number | null>(null);
+
+  $effect(() => {
+    const element = searchTextEl;
+    if (!element) return;
+    const observer = new ResizeObserver(() => (searchWidth = element.offsetWidth));
+    observer.observe(element);
     return () => observer.disconnect();
   });
 
@@ -190,14 +209,10 @@
         aria-label={app.pageSearch ? t('palette.searchIn', { scope: app.pageSearch.label }) : t('palette.open')}
         title={app.pageSearch ? t('palette.scopeHint', { scope: app.pageSearch.label }) : t('palette.open')}>
         <Icon name="search" size={15} stroke={1.8} />
-        <span class="search-label truncate">
-          {#if app.pageSearch?.active}
-            {t('palette.filtered', { query: app.pageSearch.query.trim() })}
-          {:else if app.pageSearch}
-            {t('palette.searchIn', { scope: app.pageSearch.label })}
-          {:else}
-            {t('palette.short')}
-          {/if}
+        <span class="search-label" style:width={searchWidth === null ? null : `${searchWidth}px`}>
+          <span class="search-text truncate" bind:this={searchTextEl}>
+            {#key searchText}<span in:fadeOnly>{searchText}</span>{/key}
+          </span>
         </span>
         <kbd>{t('palette.key')}</kbd>
       </button>
@@ -451,12 +466,23 @@
     font-size: 13.5px;
     font-weight: 500;
     cursor: pointer;
+    transition:
+      background var(--dur-med) ease,
+      color var(--dur-med) ease,
+      box-shadow var(--dur-med) ease;
   }
   .search:hover {
     background: rgba(255, 255, 255, 0.12);
     color: var(--text-strong);
   }
   .search-label {
+    display: block;
+    overflow: hidden;
+    transition: width var(--dur-slow) var(--ease-out);
+  }
+  .search-text {
+    display: block;
+    width: max-content;
     max-width: 200px;
   }
   .search.filtering {
