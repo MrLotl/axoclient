@@ -296,25 +296,35 @@
 </header>
 
 <style>
-  /* Glas: hebt sich vom Launcher ab, der Hintergrund scheint verschwommen durch. Liegt über allen Overlays
-     (die beginnen darunter), damit Menüs der Leiste auch bei offenem Dialog nach unten aufklappen können. */
+  /* Eigene Leiste über dem Launcher: dunkler Grund mit einem Hauch Akzent von links (Logo) und rechts,
+     unten eine Akzentlinie, die zu den Rändern ausläuft. Liegt über allen Overlays (die beginnen darunter),
+     damit Menüs der Leiste auch bei offenem Dialog nach unten aufklappen können. */
   .titlebar {
     position: relative;
     z-index: 95;
     height: var(--titlebar-h);
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02)),
-      rgba(14, 15, 18, 0.55);
-    backdrop-filter: blur(20px) saturate(160%);
-    box-shadow:
-      inset 0 -1px 0 rgba(255, 255, 255, 0.07),
-      0 8px 24px rgba(0, 0, 0, 0.25);
+      radial-gradient(120% 220% at 0% 0%, color-mix(in srgb, var(--accent-from) 13%, transparent), transparent 42%),
+      radial-gradient(90% 220% at 100% 0%, color-mix(in srgb, var(--accent-to) 9%, transparent), transparent 38%),
+      #0e0f13;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 20px;
     padding: 0 10px 0 28px;
     white-space: nowrap;
+  }
+  .titlebar::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--accent-from) 22%, var(--accent-to) 78%, transparent);
+    opacity: 0.55;
   }
   .brand {
     display: flex;
@@ -344,9 +354,10 @@
     flex: 1 1 0;
     min-width: 0;
     display: flex;
-    gap: 20px;
+    align-items: center;
+    gap: 4px;
     height: 100%;
-    margin-left: 10px;
+    margin-left: 6px;
   }
   .measure {
     position: absolute;
@@ -364,16 +375,16 @@
   }
   .more-area {
     position: relative;
-    height: 100%;
     flex-shrink: 0;
   }
   .more {
-    width: 36px;
+    width: 38px;
+    padding: 0;
     justify-content: center;
   }
   .more-menu {
     position: absolute;
-    top: 54px;
+    top: 44px;
     left: 0;
     z-index: 40;
     min-width: 190px;
@@ -381,41 +392,44 @@
   .more-menu .menu-item {
     justify-content: space-between;
   }
+  /* Navigation als Pillen: die aktive Seite leuchtet im Akzentverlauf */
   .nav-btn {
     position: relative;
-    height: 100%;
-    padding: 0;
+    height: 36px;
+    padding: 0 12px;
     border: 0;
+    border-radius: 11px;
     background: transparent;
     font-family: var(--display);
     font-weight: 600;
-    font-size: 15px;
+    font-size: 14.5px;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--muted);
     display: flex;
     align-items: center;
     gap: 7px;
+    flex-shrink: 0;
     cursor: pointer;
-    transition: color var(--dur-fast) ease;
+    transition:
+      color var(--dur-fast) ease,
+      background var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease;
   }
-  .nav-btn:hover,
-  .nav-btn.on {
+  .nav-btn:hover {
     color: var(--text-strong);
+    background: rgba(255, 255, 255, 0.05);
   }
-  .nav-btn::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 14px;
-    height: 2px;
-    background: var(--text-strong);
-    transform: scaleX(0);
-    transition: transform var(--dur-med) var(--ease-out);
-  }
-  .nav-btn.on::after {
-    transform: scaleX(1);
+  .nav-btn.on {
+    color: #fff;
+    background: linear-gradient(
+      var(--accent-angle),
+      color-mix(in srgb, var(--accent-from) 30%, transparent),
+      color-mix(in srgb, var(--accent-to) 24%, transparent)
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--accent-from) 35%, transparent),
+      0 4px 18px color-mix(in srgb, var(--accent-from) 22%, transparent);
   }
   .live {
     width: 6px;
@@ -476,7 +490,7 @@
     cursor: pointer;
   }
   .stack > :global(*:not(.stack-count)) {
-    box-shadow: 0 0 0 2px #121316;
+    box-shadow: 0 0 0 2px #0e0f13;
   }
   .stack > :global(*:not(:first-child):not(.stack-count)) {
     margin-left: -8px;
@@ -625,8 +639,8 @@
     .stack-count {
       display: none;
     }
-    .nav {
-      gap: 16px;
+    .nav-btn {
+      padding: 0 11px;
     }
   }
   @media (max-width: 1140px) {
@@ -634,7 +648,8 @@
       display: none;
     }
     .nav-btn {
-      font-size: 14px;
+      padding: 0 9px;
+      font-size: 13.5px;
       letter-spacing: 0.05em;
     }
   }
