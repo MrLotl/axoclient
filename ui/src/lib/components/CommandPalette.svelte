@@ -129,8 +129,8 @@
       ['palette.items.import', 'palette.items.importSub', 'import', () => (app.dialog = { kind: 'import' })],
       ['palette.items.addFriend', 'palette.items.addFriendSub', 'addUser', () => (app.dialog = { kind: 'addFriend' })],
       ['palette.items.notifications', undefined, 'bell', () => (app.dialog = { kind: 'notifications' })],
-      ['palette.items.diagnostics', undefined, 'wrench', go({ page: 'settings', tab: 'diagnostics' })],
-      ['palette.items.storage', undefined, 'archive', go({ page: 'settings', tab: 'storage' })]
+      ['palette.items.diagnostics', undefined, 'wrench', go({ page: 'settings', tab: 'system' })],
+      ['palette.items.storage', undefined, 'archive', go({ page: 'settings', tab: 'system' })]
     ];
     for (const [label, sub, icon, run] of actions) list.push({ group: 'palette.groups.actions', label: t(label), sub: sub ? t(sub) : undefined, act: 'palette.acts.open', icon, run });
     return list;

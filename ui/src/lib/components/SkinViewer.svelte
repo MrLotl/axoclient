@@ -19,6 +19,7 @@
     zoom = 0.9,
     elytra = false,
     facing = 'front',
+    reachLeft = 0,
     label = ''
   }: {
     skin?: string | null;
@@ -32,6 +33,11 @@
     elytra?: boolean;
     /** back: dreht einmal kurz auf den Rücken (Capes), statt sich dauernd zu drehen */
     facing?: 'front' | 'back';
+    /**
+     * Zusätzlicher Platz links neben der Figur, z. B. für den winkenden Arm. Die Figur bleibt an derselben Stelle,
+     * die Fläche wird nur nach links breiter.
+     */
+    reachLeft?: number;
     label?: string;
   } = $props();
 
@@ -39,7 +45,7 @@
   let viewer: SkinViewer | null = null;
 
   onMount(() => {
-    viewer = new SkinViewer({ canvas, width, height, zoom, enableControls: true });
+    viewer = new SkinViewer({ canvas, width: width + reachLeft, height, zoom, enableControls: true });
     viewer.controls.enableZoom = false;
     viewer.controls.enablePan = false;
     viewer.fov = 40;
@@ -48,6 +54,7 @@
     viewer.autoRotate = rotate;
     viewer.autoRotateSpeed = 0.6;
     viewer.playerWrapper.rotation.y = lastYaw;
+    applySize(viewer);
     return () => {
       viewer?.dispose();
       viewer = null;
@@ -118,10 +125,28 @@
     return () => cancelAnimationFrame(turnFrame);
   });
 
+  /**
+   * Bei reachLeft rendert die Kamera außermittig: Das Sichtfeld ist um die Figur herum symmetrisch und doppelt so
+   * breit erweitert, gezeigt wird nur der linke Teil bis zum alten rechten Rand. So steht die Figur weiter mittig
+   * in ihrer ursprünglichen Breite, und links ist Platz für den Arm.
+   */
+  function applySize(target: SkinViewer) {
+    const canvasWidth = width + reachLeft;
+    target.setSize(canvasWidth, height);
+    const camera = target.camera;
+    if (reachLeft > 0) {
+      const fullWidth = width + 2 * reachLeft;
+      camera.aspect = fullWidth / height;
+      camera.setViewOffset(fullWidth, height, 0, 0, canvasWidth, height);
+    } else {
+      camera.clearViewOffset();
+    }
+    camera.updateProjectionMatrix();
+  }
+
   $effect(() => {
     if (viewer) {
-      viewer.width = width;
-      viewer.height = height;
+      applySize(viewer);
       viewer.autoRotate = rotate;
     }
   });

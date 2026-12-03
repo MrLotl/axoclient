@@ -59,6 +59,8 @@
   // 3D-Skin wächst mit dem Fenster, bleibt aber über dem Regal
   const viewerHeight = $derived(Math.round(Math.max(260, Math.min(600, leftHeight * 0.82))));
   const skinWidth = $derived(Math.round(viewerHeight * 0.62));
+  // Platz links neben der Figur, damit der erhobene Arm beim Winken nicht abgeschnitten wird
+  const waveReach = $derived(Math.round(viewerHeight * 0.3));
 
   // Mausrad scrollt das Regal seitwärts
   function onShelfWheel(e: WheelEvent) {
@@ -143,7 +145,7 @@
 
 <div class="home">
   <div class="left" bind:clientHeight={leftHeight}>
-    <div class="skin" style="width: {skinWidth}px">
+    <div class="skin" style="width: {skinWidth + waveReach}px">
       {#key account?.uuid}
         <SkinViewer
           skin={account ? `/axo/head/${account.uuid.replaceAll('-', '')}?v=${profile?.skinUrl ?? ''}` : null}
@@ -151,6 +153,7 @@
           model={profile?.model === 'slim' ? 'slim' : 'default'}
           width={skinWidth}
           height={viewerHeight}
+          reachLeft={waveReach}
           animate={skinAnimation}
           label={t('home.skinModel')} />
       {/key}

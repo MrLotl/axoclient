@@ -71,9 +71,29 @@
 
   const startSetup = () => run(async () => (setup = await call<TotpSetup>('admin.totp.setup')));
 
+  // Sechs Ziffernfelder über einem unsichtbaren Eingabefeld: Einfügen und Autofill funktionieren wie gewohnt
+  let codeInput: HTMLInputElement | undefined = $state();
+  let codeFocused = $state(false);
+  const digits = $derived(code.split(''));
+
+  function onCodeInput(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    code = input.value.replace(/\D/g, '').slice(0, 6);
+    input.value = code;
+    if (code.length === 6) verify();
+  }
+
   function verify() {
+    if (busy || code.length !== 6) return;
     run(async () => {
-      totp = await call<TotpStatus>('admin.totp.verify', { code });
+      try {
+        totp = await call<TotpStatus>('admin.totp.verify', { code });
+      } catch (e) {
+        // Falscher Code: Felder leeren, damit man direkt neu tippen kann
+        code = '';
+        codeInput?.focus();
+        throw e;
+      }
       code = '';
       setup = null;
       load(tab);
@@ -173,38 +193,55 @@
 {#if !totp}
   <div class="card"><p class="desc">{t('admin.loading')}</p></div>
 {:else if !unlocked}
-  <div class="card gate">
-    <span class="gate-icon"><Icon name="shield" size={22} /></span>
-    {#if !totp.configured && !setup}
-      <h3>{t('admin.totp.setupTitle')}</h3>
-      <p class="desc">{t('admin.totp.setupText')}</p>
-      <button class="btn btn-second" disabled={busy} onclick={startSetup}>{t('admin.totp.setupStart')}</button>
-    {:else}
-      {#if setup}
+  <div class="gate">
+    <div class="gate-card">
+      <span class="gate-icon"><Icon name="shield" size={26} /></span>
+      {#if !totp.configured && !setup}
         <h3>{t('admin.totp.setupTitle')}</h3>
-        <p class="desc">{t('admin.totp.setupStep')}</p>
-        {#if setup.qr}
-          <div class="qr" role="img" aria-label={t('admin.totp.qr')}>{@html setup.qr}</div>
-        {/if}
-        <div class="secret">
-          <code>{grouped(setup.secret)}</code>
-          <button class="icon-btn flat" aria-label={t('admin.totp.copy')} title={t('admin.totp.copy')} onclick={copySecret}><Icon name="copy" size={14} /></button>
-        </div>
-        <p class="desc small">{t('admin.totp.setupDetails')}</p>
+        <p class="desc">{t('admin.totp.setupText')}</p>
+        <button class="btn btn-grad" disabled={busy} onclick={startSetup}>{t('admin.totp.setupStart')}</button>
       {:else}
-        <h3>{t('admin.totp.title')}</h3>
-        <p class="desc">{t('admin.totp.text')}</p>
+        {#if setup}
+          <h3>{t('admin.totp.setupTitle')}</h3>
+          <p class="desc">{t('admin.totp.setupStep')}</p>
+          {#if setup.qr}
+            <div class="qr" role="img" aria-label={t('admin.totp.qr')}>{@html setup.qr}</div>
+          {/if}
+          <div class="secret">
+            <code>{grouped(setup.secret)}</code>
+            <button class="icon-btn flat" aria-label={t('admin.totp.copy')} title={t('admin.totp.copy')} onclick={copySecret}><Icon name="copy" size={14} /></button>
+          </div>
+          <p class="desc small">{t('admin.totp.setupDetails')}</p>
+        {:else}
+          <h3>{t('admin.totp.title')}</h3>
+          <p class="desc">{t('admin.totp.text')}</p>
+        {/if}
+        {#if totp.lockedUntil && totp.lockedUntil > now}
+          <p class="desc warn"><Icon name="warning" size={13} />{t('admin.totp.locked', { when: new Date(totp.lockedUntil).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })}</p>
+        {/if}
+        <form class="code" onsubmit={(e) => { e.preventDefault(); verify(); }}>
+          <label class="otp" class:focused={codeFocused} class:busy>
+            <input
+              bind:this={codeInput}
+              value={code}
+              oninput={onCodeInput}
+              onfocus={() => (codeFocused = true)}
+              onblur={() => (codeFocused = false)}
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              disabled={busy}
+              aria-label={t('admin.totp.code')} />
+            {#each [0, 1, 2, 3, 4, 5] as i (i)}
+              <span class="cell" class:filled={digits[i] !== undefined} class:active={codeFocused && i === Math.min(code.length, 5)} class:gap={i === 3} aria-hidden="true">{digits[i] ?? ''}</span>
+            {/each}
+          </label>
+          <button class="btn btn-grad confirm" disabled={busy || code.length !== 6}>
+            {#if busy}<span class="spinner dark"></span>{/if}{t('admin.totp.confirm')}
+          </button>
+        </form>
       {/if}
-      {#if totp.lockedUntil && totp.lockedUntil > now}
-        <p class="desc warn">{t('admin.totp.locked', { when: new Date(totp.lockedUntil).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })}</p>
-      {/if}
-      <form class="code" onsubmit={(e) => { e.preventDefault(); verify(); }}>
-        <span class="field">
-          <input bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" aria-label={t('admin.totp.code')} />
-        </span>
-        <button class="btn btn-second" disabled={busy || code.replace(/\D/g, '').length !== 6}>{t('admin.totp.confirm')}</button>
-      </form>
-    {/if}
+    </div>
   </div>
 {:else}
 <div class="unlocked">
@@ -355,44 +392,66 @@
 {/if}
 
 <style>
+  /* Zwei-Faktor: zentrierte Glasfläche wie die Bereiche der Einstellungen */
   .gate {
-    margin-top: 0;
-    padding: 22px 22px 24px;
+    padding: 24px 0 40px;
+    display: flex;
+    justify-content: center;
+  }
+  .gate-card {
+    width: min(460px, 100%);
+    padding: 32px 32px 28px;
+    border-radius: var(--radius-l);
+    background: var(--glass);
+    border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    max-width: 520px;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
   }
   .gate-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 4px;
+    border-radius: 28px;
     background: var(--accent-soft-strong);
     color: var(--accent-text);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-from) 8%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
   }
   h3 {
-    font-size: 15px;
+    font-family: var(--display);
+    font-size: 22px;
     font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     color: var(--text-strong);
   }
   .gate .desc {
-    font-size: 12.5px;
-    line-height: 1.5;
+    max-width: 380px;
+    font-size: 13px;
+    line-height: 1.55;
   }
   .gate .small {
     font-size: 11.5px;
   }
   .gate .warn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--yellow);
   }
   .qr {
-    width: 168px;
-    height: 168px;
-    border-radius: 8px;
+    width: 176px;
+    height: 176px;
+    margin-top: 4px;
+    padding: 8px;
+    border-radius: var(--radius-m);
+    background: #fff;
     overflow: hidden;
   }
   .qr :global(svg) {
@@ -405,7 +464,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 10px 8px 14px;
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--field);
     user-select: all;
   }
@@ -416,17 +475,71 @@
     color: var(--text-strong);
   }
   .code {
+    width: 100%;
+    margin-top: 10px;
     display: flex;
-    gap: 10px;
-    margin-top: 4px;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
   }
-  .code .field {
-    width: 130px;
-    height: 36px;
+  .otp {
+    position: relative;
+    display: flex;
+    gap: 8px;
+    cursor: text;
   }
-  .code input {
+  .otp.busy {
+    opacity: 0.6;
+  }
+  .otp input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    border: 0;
+    caret-color: transparent;
+  }
+  .cell {
+    width: 46px;
+    height: 56px;
+    border-radius: var(--radius-m);
+    background: var(--field);
+    box-shadow: inset 0 0 0 1px var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-family: 'IBM Plex Mono', monospace;
-    letter-spacing: 0.12em;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--text-strong);
+    transition: box-shadow 0.15s ease, background 0.15s ease;
+  }
+  .cell.gap {
+    margin-left: 10px;
+  }
+  .cell.filled {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .cell.active {
+    box-shadow: inset 0 0 0 2px var(--text-strong);
+  }
+  .cell.active:not(.filled)::after {
+    content: '';
+    width: 2px;
+    height: 24px;
+    background: var(--text-strong);
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  .confirm {
+    width: 100%;
+    max-width: 316px;
+    justify-content: center;
   }
   .unlocked {
     display: flex;

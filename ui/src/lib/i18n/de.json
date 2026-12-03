@@ -1594,17 +1594,13 @@
       "appearance": "Aussehen",
       "notifications": "Benachrichtigungen",
       "privacy": "Freunde & Privatsphäre",
-      "integrations": "Integrationen",
       "updates": "Updates",
-      "storage": "Speicher",
-      "diagnostics": "Diagnose",
+      "system": "System",
       "admin": "Verwaltung"
     },
     "groups": {
       "launcher": "Launcher",
       "launcherHint": "Wie sich AxoClient unter Windows verhält",
-      "files": "Dateien",
-      "filesHint": "Wo AxoClient Instanzen, Einstellungen und Logs ablegt",
       "window": "Spielfenster",
       "accent": "Akzentfarbe",
       "stage": "Hintergrund",
@@ -1615,15 +1611,9 @@
       "visibilityHint": "Was Freunde und Zuschauer von dir sehen",
       "ingame": "Im Spiel",
       "ingameHint": "Was AxoClient in deinen Instanzen ergänzt",
-      "version": "Version",
-      "autoUpdate": "Automatische Updates",
       "storage": "Belegter Speicher",
       "selfTest": "Selbsttest"
     },
-    "dataFolder": "Datenordner",
-    "dataFolderHint": "Instanzen, Einstellungen, Java und Spieldateien",
-    "logs": "Launcher-Logs",
-    "logsHint": "Helfen bei der Fehlersuche. Vor dem Weitergeben bitte durchsehen.",
     "autostart": "Mit Windows starten",
     "autostartHint": "AxoClient startet beim Anmelden bei Windows im Hintergrund (Symbol im Infobereich der Taskleiste)",
     "runInBackground": "Im Hintergrund weiterlaufen",
@@ -1777,7 +1767,8 @@
       "cleanCache": "Cache leeren",
       "cleanLogs": "Alte Logs löschen",
       "freed": "{size} freigegeben",
-      "perInstance": "Pro Instanz"
+      "perInstance": "Pro Instanz",
+      "hint": "Was AxoClient auf der Festplatte belegt. Aufräumen löscht nur, was der Launcher neu laden kann."
     },
     "diagnostics": {
       "hint": "Der Launcher prüft sich selbst: System, Pfade, Java, Netzwerk, eigene Dateien, Anmeldung und alle Instanzen.",
