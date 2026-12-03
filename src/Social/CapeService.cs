@@ -108,12 +108,8 @@ namespace AxoClient.Social
                 throw new AxoException("capes.invalidImage");
             }
 
-            using var form = new MultipartFormDataContent();
-            form.Add(new StringContent(view.Name), "name");
-            form.Add(new StringContent(capeId), "localId");
-            var file = new ByteArrayContent(png);
-            file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            form.Add(file, "file", "cape.png");
+            using var form = createCapeForm(view.Name, png);
+            addFormField(form, new StringContent(capeId), "localId");
             using var _ = await _client.SendRaw(HttpMethod.Post, "/capes/submissions", form, cancellationToken);
             // Es gibt höchstens eine Einreichung: alle anderen gelten wieder als lokal
             foreach (var other in (await _capes.List(cancellationToken)).Where(capeView => capeView.Status == CapeStatus.Pending && capeView.Id != capeId))
@@ -171,12 +167,33 @@ namespace AxoClient.Social
                 throw new AxoException("capes.invalidImage");
             }
 
-            using var form = new MultipartFormDataContent();
-            form.Add(new StringContent(_textHelper.Clean(name, 40)), "name");
+            using var form = createCapeForm(_textHelper.Clean(name, 40), png);
+            using var _ = await _client.SendRaw(HttpMethod.Post, "/admin/capes", form, cancellationToken);
+        }
+
+        /// <summary>Formular mit Name und Cape-Bild für den Dienst.</summary>
+        private MultipartFormDataContent createCapeForm(string name, byte[] png)
+        {
+            var form = new MultipartFormDataContent();
+            addFormField(form, new StringContent(name), "name");
             var file = new ByteArrayContent(png);
             file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            form.Add(file, "file", "cape.png");
-            using var _ = await _client.SendRaw(HttpMethod.Post, "/admin/capes", form, cancellationToken);
+            addFormField(form, file, "file", "cape.png");
+            return form;
+        }
+
+        /// <summary>
+        /// Feld mit Namen in Anführungszeichen. .NET schreibt sonst name=file ohne Anführungszeichen, und Cloudflare lehnt
+        /// das ganze Formular ab ("Content-Disposition header in FormData part is missing a name").
+        /// </summary>
+        private void addFormField(MultipartFormDataContent form, HttpContent content, string name, string? fileName = null)
+        {
+            content.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")
+            {
+                Name = $"\"{name}\"",
+                FileName = fileName == null ? null : $"\"{fileName}\""
+            };
+            form.Add(content);
         }
 
         public Task DeleteOfficial(string id, CancellationToken cancellationToken) =>
