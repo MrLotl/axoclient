@@ -115,15 +115,23 @@
 </script>
 
 <div class="tab">
+  <!-- Gleiche Reihenfolge wie bei Mods: Suche links, Werkzeuge, Ansicht ganz rechts -->
   <div class="toolbar">
-    <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
-    <span class="summary">{t('worlds.count', { count: worlds.length })} · {bytes(totalSize)}</span>
-    <div class="grow"></div>
+    <!-- Filtert die Welten; dieselbe Suche wie oben rechts in der Titelleiste -->
+    <label class="field filter">
+      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
+      <input bind:value={search.query} placeholder={t('worlds.filter')} aria-label={t('worlds.filter')} />
+      {#if search.query}
+        <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={() => (search.query = '')}><Icon name="x" size={12} /></button>
+      {/if}
+    </label>
+    <span class="summary truncate">{t('worlds.count', { count: worlds.length })} · {bytes(totalSize)}</span>
     <button class="btn btn-tool square" aria-label={t('worlds.openFolder')} title={t('worlds.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'saves' })}><Icon name="folder" /></button>
     <button class="btn btn-tool backups-btn" onclick={() => (showBackups = true)} aria-haspopup="dialog" title={t('worlds.backupsTitle')}>
       <Icon name="archive" />{t('worlds.backupsButton')}{#if backups.length}<span class="count">{backups.length}</span>{/if}
     </button>
     <button class="btn btn-tool" onclick={pickImport}><Icon name="import" stroke={1.8} />{t('worlds.import')}</button>
+    <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
   </div>
 
   {#if showBackups}
@@ -176,10 +184,17 @@
   }
   .toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
   }
+  .filter {
+    flex: 1 1 240px;
+    min-width: 160px;
+    height: 36px;
+  }
   .summary {
+    min-width: 0;
     font-size: 13px;
     color: var(--muted-2);
   }

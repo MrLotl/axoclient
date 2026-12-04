@@ -872,6 +872,7 @@
   },
   "worlds": {
     "notFound": "Die Welt gibt es nicht mehr.",
+    "filter": "Welten durchsuchen …",
     "backingUp": "Sichere Welt …",
     "backingUpAll": "Sichere Welten vor dem Versionswechsel …",
     "backingUpOf": "Sichere Welt {index} von {count} …",
