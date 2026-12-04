@@ -9,7 +9,8 @@
   import Toggle from '../../lib/components/Toggle.svelte';
   import { bytes } from '../../lib/util/format';
   import { upload } from '../../lib/util/files';
-  import AddContentDialog from './AddContentDialog.svelte';
+  import ContentBrowser from './ContentBrowser.svelte';
+  import Segmented from '../../lib/components/Segmented.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
   import ModBundleDialog from './ModBundleDialog.svelte';
@@ -90,7 +91,9 @@
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
-  let dialog = $state<null | 'add' | 'updates' | 'performance' | 'recommended' | { version: ContentItem } | { profile: ContentItem }>(null);
+  // Installiert zeigt die eigenen Inhalte, Entdecken sucht neue direkt im Tab (statt in einem Fenster)
+  let mode = $state<'installed' | 'discover'>('installed');
+  let dialog = $state<null | 'updates' | 'performance' | 'recommended' | { version: ContentItem } | { profile: ContentItem }>(null);
   // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
@@ -120,7 +123,11 @@
 
   function openFromMenu(next: 'add' | 'performance' | 'recommended') {
     addMenu = false;
-    dialog = next;
+    if (next === 'add') {
+      mode = 'discover';
+    } else {
+      dialog = next;
+    }
   }
   // Nur ein Symbol: Updates und (bei Mods) Reparieren liegen im selben Fenster
   const updateLabel = $derived(
@@ -254,6 +261,20 @@
 
 <div class="tab">
   <div class="toolbar">
+    <Segmented
+      bind:value={mode}
+      label={t(`instance.tabs.${key}`)}
+      options={[
+        { value: 'installed', label: t('content.installedCount', { count: items.filter((i) => i.source !== 'axoclient').length }) },
+        { value: 'discover', label: t('content.discover') }
+      ]}
+      onchange={(v) => {
+        if (v === 'discover' && addBlocked) {
+          mode = 'installed';
+          app.toast(t('content.modLock.full'), 'error');
+        }
+      }} />
+    {#if mode === 'installed'}
     <span class="summary truncate">
       {t(`content.${key}.count`, { count: items.filter((i) => i.source !== 'axoclient').length })}{disabledCount ? ` · ${t('content.disabledCount', { count: disabledCount })}` : ''}
     </span>
@@ -309,13 +330,16 @@
         disabled={addBlocked}
         aria-label={t(`content.${key}.add`)}
         title={addBlocked ? t('content.modLock.full') : t(`content.${key}.add`)}
-        onclick={() => (dialog = 'add')}>
+        onclick={() => (mode = 'discover')}>
         <Icon name="plus" stroke={1.8} />
       </button>
     {/if}
+    {/if}
   </div>
 
-  {#if !loaded}
+  {#if mode === 'discover'}
+    <ContentBrowser {instance} {type} installed={items} />
+  {:else if !loaded}
     <div class="skel-grid" aria-busy="true" aria-label={t('common.loading')}>
       {#each Array(8) as _, i (i)}<div class="skeleton" style="animation-delay: {i * 60}ms"></div>{/each}
     </div>
@@ -325,7 +349,7 @@
       <h2>{t(`content.${key}.emptyTitle`)}</h2>
       <p>{t(`content.${key}.emptyText`)}</p>
       <div class="empty-actions">
-        <button class="btn btn-second" disabled={addBlocked} onclick={() => (dialog = 'add')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
+        <button class="btn btn-second" disabled={addBlocked} onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
         {#if bundles}
           <button class="btn btn-flat" disabled={addBlocked} onclick={() => (dialog = 'performance')}><Icon name="bolt" size={14} />{t('modBundles.performance.title')}</button>
           <button class="btn btn-flat" disabled={addBlocked} onclick={() => (dialog = 'recommended')}><Icon name="star" size={14} />{t('modBundles.recommended.title')}</button>
@@ -430,9 +454,7 @@
   onmousedown={(e) => addMenu && !(e.target as HTMLElement).closest('.add-menu') && (addMenu = false)}
   onkeydown={(e) => e.key === 'Escape' && (addMenu = false)} />
 
-{#if dialog === 'add'}
-  <AddContentDialog {instance} {type} installed={items} onclose={() => (dialog = null)} />
-{:else if dialog === 'performance' || dialog === 'recommended'}
+{#if dialog === 'performance' || dialog === 'recommended'}
   <ModBundleDialog {instance} bundle={dialog} onclose={() => (dialog = null)} />
 {:else if dialog === 'updates'}
   <UpdatesDialog

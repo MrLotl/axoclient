@@ -673,6 +673,8 @@
     "onSource": "Auf {source} ansehen",
     "install": "Installieren",
     "installed": "Installiert",
+    "installedCount": "Installiert · {count}",
+    "discover": "Entdecken",
     "installingShort": "Installiere …",
     "versions": "Versionen",
     "newest": "Neueste",
