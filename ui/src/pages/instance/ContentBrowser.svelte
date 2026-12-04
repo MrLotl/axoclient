@@ -40,6 +40,7 @@
   // Profil eines Suchtreffers im Launcher ansehen (Klick auf Titel oder Symbol)
   let profileFor = $state<ContentProject | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let latestRequest = 0;
 
   // Karten oder Liste; die Wahl merkt sich der Launcher (nur hier im Browser-Speicher)
   const VIEW_KEY = 'axo.addContent.view';
@@ -60,7 +61,75 @@
     } catch {
       // nur für dieses Mal
     }
+    // Karten laden so viele, wie aufs Fenster passen, die Liste die eingestellte Seitengröße
+    fit = measureFit();
+    search();
   }
+
+  // Karten: genau so viele laden, wie volle Zeilen in den sichtbaren Bereich passen
+  const CARD_MIN_WIDTH = 250;
+  const CARD_GAP = 14;
+  // Höhe einer Karte ohne Vorschaubild (Titel, Autor, zwei Zeilen Text, Zahlen, Knöpfe), bis echte Karten da sind
+  const CARD_BODY_ESTIMATE = 176;
+  let listEl = $state<HTMLElement>();
+  let fit = $state<number | null>(null);
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const perPage = $derived(cards && fit ? Math.min(fit, source === 'curseforge' ? 50 : 100) : pageSize.for(source));
+
+  function measureFit(): number | null {
+    if (!listEl || !cards) {
+      return null;
+    }
+    const width = listEl.clientWidth;
+    const height = listEl.clientHeight;
+    if (width <= 0 || height <= 0) {
+      return null;
+    }
+    const columns = Math.max(1, Math.floor((width + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)));
+    const columnWidth = (width - CARD_GAP * (columns - 1)) / columns;
+    // Die höchste echte Karte zählt (eine Zeile ist so hoch wie ihre höchste Karte), sonst geschätzt
+    const rendered = [...listEl.querySelectorAll<HTMLElement>('.card')].map((c) => c.offsetHeight);
+    const cardHeight = rendered.length ? Math.max(...rendered) : (columnWidth * 7) / 16 + CARD_BODY_ESTIMATE;
+    const rows = Math.max(1, Math.floor((height + CARD_GAP) / (cardHeight + CARD_GAP)));
+    return columns * rows;
+  }
+
+  /** Passt nach Größenänderung oder neu gemessenen Karten die Seitengröße an; die Position in der Liste bleibt */
+  function refit() {
+    const next = measureFit();
+    if (next === null || next === fit) {
+      return;
+    }
+    const firstShown = page * perPage;
+    fit = next;
+    page = Math.floor(firstShown / perPage);
+    search(false);
+  }
+
+  function scheduleRefit() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(refit, 150);
+  }
+
+  $effect(() => {
+    if (!listEl) {
+      return;
+    }
+    const observer = new ResizeObserver(scheduleRefit);
+    observer.observe(listEl);
+    return () => {
+      observer.disconnect();
+      clearTimeout(resizeTimer);
+    };
+  });
+
+  // Mit den echten Karten nachmessen (die Schätzung kann daneben liegen)
+  $effect(() => {
+    if (result && cards) {
+      requestAnimationFrame(scheduleRefit);
+    }
+  });
 
   const installedProjects = $derived(new Set(installed.map((i) => i.projectId).filter(Boolean)));
 
@@ -76,8 +145,10 @@
       page = 0;
     }
     loading = true;
+    // Kommt eine ältere Antwort erst nach einer neueren an, zählt nur die neueste
+    const request = ++latestRequest;
     try {
-      result = await call<SearchPage>('content.search', {
+      const next = await call<SearchPage>('content.search', {
         source,
         kind,
         text: query,
@@ -86,17 +157,25 @@
         category,
         sort: query.trim() && sort === 'popular' ? 'relevance' : sort,
         page,
-        pageSize: pageSize.for(source)
+        pageSize: perPage
       });
+      if (request === latestRequest) {
+        result = next;
+      }
     } catch (e) {
-      app.error(e);
-      result = { items: [], total: 0 };
+      if (request === latestRequest) {
+        app.error(e);
+        result = { items: [], total: 0 };
+      }
     } finally {
-      loading = false;
+      if (request === latestRequest) {
+        loading = false;
+      }
     }
   }
 
   onMount(() => {
+    fit = measureFit();
     search();
     // Fertige Installationen markieren
     return on<JobInfo>('job.changed', (job) => {
@@ -180,7 +259,7 @@
   }
 
   const webLabel = $derived(t('content.onSource', { source: source === 'curseforge' ? 'CurseForge' : 'Modrinth' }));
-  const pages = $derived(result ? Math.ceil(result.total / pageSize.for(source)) : 0);
+  const pages = $derived(result ? Math.ceil(result.total / perPage) : 0);
 </script>
 
 {#snippet actionsFor(p: ContentProject, state: 'busy' | 'done' | undefined)}
@@ -246,7 +325,7 @@
     {/each}
   </div>
 
-  <div class="list" class:loading class:cards>
+  <div class="list" class:loading class:cards bind:this={listEl}>
     {#if result}
       {#each result.items as p (p.id)}
         {@const state = installedProjects.has(p.id) ? 'done' : installing[p.id]}
@@ -290,16 +369,18 @@
     {/if}
   </div>
 
-  {#if result && result.total > 0}
-    <div class="pager">
-      {#if pages > 1}
-        <button class="icon-btn" disabled={page === 0} aria-label={t('content.prevPage')} onclick={() => { page--; search(false); }}><Icon name="chevronLeft" /></button>
-        <span>{t('content.page', { page: page + 1, pages })}</span>
-        <button class="icon-btn" disabled={page + 1 >= pages} aria-label={t('content.nextPage')} onclick={() => { page++; search(false); }}><Icon name="chevronRight" /></button>
-      {/if}
+  <!-- Steht immer da, damit die Liste gleich hoch bleibt und die Karten-Rechnung stimmt -->
+  <div class="pager">
+    {#if result && pages > 1}
+      <button class="icon-btn" disabled={page === 0} aria-label={t('content.prevPage')} onclick={() => { page--; search(false); }}><Icon name="chevronLeft" /></button>
+      <span>{t('content.page', { page: page + 1, pages })}</span>
+      <button class="icon-btn" disabled={page + 1 >= pages} aria-label={t('content.nextPage')} onclick={() => { page++; search(false); }}><Icon name="chevronRight" /></button>
+    {/if}
+    <!-- Bei Karten bestimmt das Fenster die Anzahl, nur die Liste hat eine feste Seitengröße -->
+    {#if result && result.total > 0 && !cards}
       <span class="pager-end"><PageSizeSwitch onchange={() => search()} /></span>
-    </div>
-  {/if}
+    {/if}
+  </div>
 </div>
 
 {#if profileFor}
@@ -395,6 +476,8 @@
     opacity: 0.5;
   }
   .list.cards {
+    /* Die Breite ändert sich nicht, wenn eine Bildlaufleiste kommt: sonst rechnet die Spaltenzahl hin und her */
+    scrollbar-gutter: stable;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
     grid-auto-rows: max-content;
