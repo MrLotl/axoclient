@@ -267,10 +267,17 @@
     <!-- Entdecken hängt seine Suchzeile hier ein, damit Tabs und Suche in einer Zeile stehen -->
     <div class="toolbar-slot" bind:this={toolbarSlot}></div>
     {#if mode === 'installed'}
-    <span class="summary truncate">
-      {t(`content.${key}.count`, { count: items.filter((i) => i.source !== 'axoclient').length })}{disabledCount ? ` · ${t('content.disabledCount', { count: disabledCount })}` : ''}
-    </span>
-    <div class="grow"></div>
+    <!-- Filtert die eigenen Inhalte; dieselbe Suche wie oben rechts in der Titelleiste -->
+    <label class="field filter">
+      <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
+      <input bind:value={search.query} placeholder={t(`content.${key}.filterInstalled`)} aria-label={t(`content.${key}.filterInstalled`)} />
+      {#if search.query}
+        <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={() => (search.query = '')}><Icon name="x" size={12} /></button>
+      {/if}
+    </label>
+    {#if disabledCount}
+      <span class="summary truncate">{t('content.disabledCount', { count: disabledCount })}</span>
+    {/if}
     <!-- Von links: Schutz der Instanz, Ansicht, Ordner, Updates (mit Reparieren) -->
     {#if modLock !== 'off'}
       <span class="lock-chip" title={t(`modLock.levels.${modLock}.text`)}><Icon name="lock" size={12} />{t(`modLock.levels.${modLock}.name`)}</span>
@@ -477,6 +484,11 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  .filter {
+    flex: 1 1 240px;
+    min-width: 160px;
+    height: 36px;
   }
   .summary {
     min-width: 0;

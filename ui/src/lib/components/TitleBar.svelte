@@ -12,6 +12,20 @@
 
   const account = $derived(app.activeAccount);
 
+  // Beim Start sieht die Leiste erst schlicht aus (weißes Logo, kein Akzent) und leuchtet dann einmal auf:
+  // Schimmer, Farblinie und Logo blenden zur gewählten Darstellung über
+  let lit = $state(false);
+  $effect(() => {
+    if (lit || !app.settings) {
+      return;
+    }
+    const timer = setTimeout(() => (lit = true), 350);
+    return () => clearTimeout(timer);
+  });
+  const glow = $derived(lit && app.settings?.appearance.headerGlow !== false);
+  const line = $derived(lit && app.settings?.appearance.headerAccent !== false);
+  const whiteLogo = $derived(!lit || !!app.settings?.appearance.whiteLogo);
+
   // Hauptnavigation sitzt auf der Bühne direkt in der Titelleiste
   const items: { page: Page; label: string; also?: Page[] }[] = [
     { page: 'home', label: 'app.nav.home' },
@@ -147,9 +161,10 @@
   }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="titlebar" class:minimal class:no-line={app.settings?.appearance.headerAccent === false} class:no-glow={app.settings?.appearance.headerGlow === false} {onmousedown}>
+<header class="titlebar" class:minimal class:glow class:line {onmousedown}>
+  <span class="accent-line" aria-hidden="true"></span>
   <div class="brand">
-    <img class="logo" class:white={app.settings?.appearance.whiteLogo} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
+    <img class="logo" class:white={whiteLogo} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
     <span class="word">AXOCLIENT</span>
     {#if minimal}<span class="ver">v{app.shortVersion}</span>{/if}
   </div>
@@ -308,10 +323,7 @@
     position: relative;
     z-index: 95;
     height: var(--titlebar-h);
-    background:
-      radial-gradient(120% 220% at 0% 0%, color-mix(in srgb, var(--accent-from) 13%, transparent), transparent 42%),
-      radial-gradient(90% 220% at 100% 0%, color-mix(in srgb, var(--accent-to) 9%, transparent), transparent 38%),
-      #0e0f13;
+    background: #0e0f13;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     flex-shrink: 0;
     display: flex;
@@ -320,6 +332,23 @@
     padding: 0 10px 0 28px;
     white-space: nowrap;
   }
+  /* Akzentschimmer als eigene Ebene, damit er weich ein- und ausblenden kann (Verläufe selbst lassen sich nicht überblenden) */
+  .titlebar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(120% 220% at 0% 0%, color-mix(in srgb, var(--accent-from) 13%, transparent), transparent 42%),
+      radial-gradient(90% 220% at 100% 0%, color-mix(in srgb, var(--accent-to) 9%, transparent), transparent 38%);
+    opacity: 0;
+    transition: opacity 0.9s var(--ease-out);
+  }
+  .titlebar.glow::before {
+    opacity: 1;
+  }
+  /* Ohne Akzent bleibt unten nur eine feine graue Trennung */
   .titlebar::after {
     content: '';
     position: absolute;
@@ -328,8 +357,27 @@
     bottom: 0;
     height: 1px;
     pointer-events: none;
+    background: rgba(255, 255, 255, 0.06);
+  }
+  /* Die Farblinie zieht sich beim Aufleuchten von der Mitte nach außen */
+  .accent-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    height: 1px;
+    pointer-events: none;
     background: linear-gradient(90deg, transparent, var(--accent-from) 22%, var(--accent-to) 78%, transparent);
+    opacity: 0;
+    transform: scaleX(0.2);
+    transition:
+      opacity 0.6s var(--ease-out),
+      transform 0.9s var(--ease-out);
+  }
+  .titlebar.line .accent-line {
     opacity: 0.55;
+    transform: none;
   }
   .brand {
     display: flex;
@@ -341,19 +389,18 @@
     width: 30px;
     height: 30px;
     display: block;
-    transition: filter var(--dur-med) ease;
+    transition: filter 0.8s var(--ease-out);
   }
-  /* Rein weiß: aus jeder Farbe des Logos wird Weiß, die Form bleibt */
+  /* Rein weiß: aus jeder Farbe des Logos wird Weiß, die Form bleibt. Beim Start immer erst weiß */
   .logo.white {
     filter: brightness(0) invert(1);
   }
-  /* Beides einzeln abschaltbar: ohne Schimmer schlicht dunkel, ohne Akzentlinie nur eine feine graue Trennung */
-  .titlebar.no-glow {
-    background: #0e0f13;
-  }
-  .titlebar.no-line::after {
-    background: rgba(255, 255, 255, 0.06);
-    opacity: 1;
+  @media (prefers-reduced-motion: reduce) {
+    .titlebar::before,
+    .accent-line,
+    .logo {
+      transition: none;
+    }
   }
   .word {
     font-family: var(--display);

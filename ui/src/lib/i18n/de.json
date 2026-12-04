@@ -160,6 +160,7 @@
     "cancel": "Abbrechen",
     "undo": "Rückgängig",
     "close": "Schließen",
+    "clearSearch": "Suche leeren",
     "save": "Speichern",
     "add": "Hinzufügen",
     "delete": "Löschen",
@@ -590,6 +591,7 @@
     "fileInUse": "„{name}“ ist gerade in Benutzung, meist vom laufenden Spiel. Beende Minecraft und versuche es erneut.",
     "mods": {
       "search": "Mods durchsuchen …",
+      "filterInstalled": "Installierte Mods durchsuchen …",
       "count": "{count} Mods",
       "add": "Mods hinzufügen",
       "emptyTitle": "Noch keine Mods",
@@ -598,6 +600,7 @@
     },
     "packs": {
       "search": "Ressourcepacks durchsuchen …",
+      "filterInstalled": "Installierte Ressourcepacks durchsuchen …",
       "count": "{count} Ressourcepacks",
       "add": "Ressourcepacks hinzufügen",
       "emptyTitle": "Noch keine Ressourcepacks",
@@ -606,6 +609,7 @@
     },
     "shaders": {
       "search": "Shader durchsuchen …",
+      "filterInstalled": "Installierte Shader durchsuchen …",
       "count": "{count} Shader",
       "add": "Shader hinzufügen",
       "emptyTitle": "Noch keine Shader",
