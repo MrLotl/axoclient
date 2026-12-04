@@ -12,6 +12,7 @@
   import DropOverlay from '../../lib/components/DropOverlay.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
+  import { cardSize } from '../../lib/stores/cardSize.svelte';
   import { ago, bytes } from '../../lib/util/format';
   import { upload } from '../../lib/util/files';
   import type { BackupInfo, Instance, JobInfo, WorldInfo } from '../../lib/types';
@@ -141,7 +142,8 @@
   {#if loaded && worlds.length === 0}
     <div class="empty" in:fadeSlide={{ y: 10, duration: DUR.slow }}><Icon name="world" size={24} /><span>{t('worlds.empty')}</span></div>
   {:else}
-    <div class={view === 'grid' ? 'grid' : 'list'}>
+    <!-- Größe folgt der globalen Kartengröße (Einstellungen › Aussehen), wie bei Mods und Instanzen -->
+    <div class={view === 'grid' ? 'grid' : 'list'} style="--k: {cardSize.value}">
       {#each shown as w, i (w.folder)}
         <article class={view === 'grid' ? 'card' : 'row-card'} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
           <div class="shot">
@@ -216,7 +218,8 @@
     overflow-y: auto;
     overflow-x: hidden;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    /* Kartengröße: 150 px bis 560 px breite Kacheln, wie im Mods-Tab */
+    grid-template-columns: repeat(auto-fill, minmax(calc(150px + var(--k) * 410px), 1fr));
     grid-auto-rows: max-content;
     gap: 16px;
     align-content: start;
@@ -240,7 +243,7 @@
     transition: background-color 0.12s ease;
   }
   .row-card {
-    padding: 6px 12px 6px 6px;
+    padding: calc(4px + var(--k) * 6px) 12px calc(4px + var(--k) * 6px) calc(4px + var(--k) * 6px);
     border-radius: 10px;
     background: var(--panel);
     display: flex;
@@ -273,8 +276,9 @@
     aspect-ratio: 16 / 9;
   }
   .row-card .shot {
-    width: 96px;
-    height: 54px;
+    width: calc(64px + var(--k) * 72px);
+    height: auto;
+    aspect-ratio: 16 / 9;
   }
   .mode {
     position: absolute;
@@ -304,7 +308,7 @@
   }
   h3 {
     margin: 0;
-    font-size: 14.5px;
+    font-size: calc(13px + var(--k) * 4px);
     font-weight: 600;
   }
   .sub {
