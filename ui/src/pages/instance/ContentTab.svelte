@@ -93,6 +93,13 @@
   // Installiert zeigt die eigenen Inhalte, Entdecken sucht neue direkt im Tab (statt in einem Fenster)
   type Mode = 'installed' | 'discover';
   let mode = $state<Mode>('installed');
+  // Entdecken wird erst beim ersten Öffnen aufgebaut und bleibt danach bestehen (Suche und Ergebnisse bleiben erhalten)
+  let discovered = $state(false);
+  $effect.pre(() => {
+    if (mode === 'discover') {
+      discovered = true;
+    }
+  });
   // Platz in der Leiste für die Suchzeile von Entdecken
   let toolbarSlot = $state<HTMLElement>();
   let dialog = $state<null | 'updates' | { version: ContentItem } | { profile: ContentItem }>(null);
@@ -254,8 +261,9 @@
   <div class="toolbar">
     <Segmented bind:value={mode} label={t(`instance.tabs.${key}`)} options={modeOptions} onchange={changeMode} />
     <!-- Entdecken hängt seine Suchzeile hier ein, damit Tabs und Suche in einer Zeile stehen -->
-    <div class="toolbar-slot" bind:this={toolbarSlot}></div>
-    {#if mode === 'installed'}
+    <div class="toolbar-slot" class:hidden={mode !== 'discover'} bind:this={toolbarSlot}></div>
+    <!-- Werkzeuge von Installiert: bleiben bestehen und werden beim Wechsel nur ausgeblendet -->
+    <div class="tools" class:hidden={mode !== 'installed'}>
     <!-- Filtert die eigenen Inhalte; dieselbe Suche wie oben rechts in der Titelleiste -->
     <label class="field filter">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
@@ -286,14 +294,18 @@
     <!-- Ansicht ganz rechts, wie bei Entdecken -->
     <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ content: v })}
       options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
-    {/if}
+    </div>
   </div>
 
-  {#key mode}
-  <div class="pane" in:fadeSlide={{ y: 6, duration: DUR.med }}>
-  {#if mode === 'discover'}
-    <ContentBrowser {instance} {type} installed={items} toolbarTarget={toolbarSlot} />
-  {:else if !loaded}
+  <!-- Beide Ansichten bleiben bestehen (Entdecken ab dem ersten Besuch): kein Neuladen, kein erneutes Einblenden
+       aller Karten. Gewechselt wird nur, welche sichtbar ist -->
+  {#if discovered}
+    <div class="pane" class:hidden={mode !== 'discover'}>
+      <ContentBrowser {instance} {type} installed={items} toolbarTarget={toolbarSlot} />
+    </div>
+  {/if}
+  <div class="pane" class:hidden={mode !== 'installed'}>
+  {#if !loaded}
     <div class="skel-grid" aria-busy="true" aria-label={t('common.loading')}>
       {#each Array(8) as _, i (i)}<div class="skeleton" style="animation-delay: {i * 60}ms"></div>{/each}
     </div>
@@ -397,7 +409,7 @@
     </div>
   {/if}
   </div>
-  {/key}
+
 
   <DropOverlay hint={t(`content.${key}.dropHint`)} inset={0} accept={(f) => (type === 'mod' ? /\.jar$/i : /\.zip$/i).test(f.name)} {ondrop} />
 </div>
@@ -458,8 +470,13 @@
     gap: 10px;
   }
   /* Die eingehängte Suchzeile soll wie ein direktes Kind der Leiste wirken */
-  .toolbar-slot {
+  .toolbar-slot,
+  .tools {
     display: contents;
+  }
+  /* Nicht sichtbare Ansicht bzw. ihre Werkzeuge: bleiben im Speicher, nehmen keinen Platz ein */
+  .hidden {
+    display: none !important;
   }
   .pane {
     flex-grow: 1;
@@ -467,6 +484,28 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+    /* Startet jedes Mal neu, wenn die Ansicht wieder sichtbar wird */
+    animation: pane-in var(--dur-med) var(--ease-out);
+  }
+  .tools > :global(*) {
+    animation: tools-in var(--dur-med) var(--ease-out);
+  }
+  @keyframes pane-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes tools-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pane,
+    .tools > :global(*) {
+      animation: none;
+    }
   }
   .filter {
     flex: 1 1 240px;
