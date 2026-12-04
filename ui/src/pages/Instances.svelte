@@ -352,8 +352,6 @@
         width="150px"
         options={(['custom', 'recent', 'name', 'playtime', 'mods'] as const).map((k) => ({ value: k, label: t(`instances.sort.${k}`) }))}
         onchange={(v) => setSort(v as InstanceSort)} />
-      <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ instances: v })}
-        options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
       <div class="pw">
         <button class="btn btn-grad" aria-haspopup="menu" aria-expanded={menu === 'new'} onclick={() => (menu = menu === 'new' ? null : 'new')}>
           <Icon name="plus" stroke={2} />{t('instances.new')}<Icon name="chevronDown" size={14} />
@@ -378,6 +376,9 @@
           </form>
         {/if}
       </div>
+      <!-- Ansicht ganz rechts, wie bei Entdecken -->
+      <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ instances: v })}
+        options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     </div>
 
     <div class="scroll">

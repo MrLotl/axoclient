@@ -267,9 +267,7 @@
     {#if disabledCount}
       <span class="summary truncate">{t('content.disabledCount', { count: disabledCount })}</span>
     {/if}
-    <!-- Von links: Ansicht, Ordner, Updates (mit Reparieren). Der Mod-Schutz steht schon im Kopf der Instanz -->
-    <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ content: v })}
-      options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
+    <!-- Von links: Ordner, Updates (mit Reparieren), Ansicht. Der Mod-Schutz steht schon im Kopf der Instanz -->
     <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instance.id, sub: folder })}>
       <Icon name="folder" />
     </button>
@@ -285,6 +283,9 @@
         <span class="corner" in:bounce>{updates.length}</span>
       {/if}
     </button>
+    <!-- Ansicht ganz rechts, wie bei Entdecken -->
+    <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ content: v })}
+      options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     {/if}
   </div>
 
