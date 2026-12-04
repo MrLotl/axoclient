@@ -414,9 +414,11 @@
   .search-home {
     display: contents;
   }
+  /* Neben den Tabs: bleibt eine Zeile. Ist dafür kein Platz (unter ~760px), rutscht sie als Ganzes unter die Tabs */
   .search-row.moved {
-    flex: 1 1 0;
+    flex: 1 1 760px;
     min-width: 0;
+    flex-wrap: nowrap;
     animation: appear var(--dur-med) var(--ease-out);
   }
   @keyframes appear {
@@ -433,6 +435,7 @@
   /* Alles in der Leiste so hoch wie die Umschalter (36px): Suchfeld und Sortierung haben sonst eigene Höhen */
   .search-row .field {
     flex: 1 1 260px;
+    min-width: 160px;
     height: 36px;
   }
   .search-row :global(.trigger.field) {
