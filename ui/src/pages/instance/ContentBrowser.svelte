@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount } from 'svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
   import Select from '../../lib/components/Select.svelte';
@@ -20,8 +20,8 @@
     type,
     installed,
     world = null,
-    lead = undefined
-  }: { instance: Instance; type: ContentType | 'dataPack'; installed: { projectId: string | null }[]; world?: string | null; lead?: Snippet } = $props();
+    toolbarTarget = undefined
+  }: { instance: Instance; type: ContentType | 'dataPack'; installed: { projectId: string | null }[]; world?: string | null; toolbarTarget?: HTMLElement } = $props();
   const isDatapack = $derived(type === 'dataPack');
 
   const kind = $derived(type === 'mod' ? 'mod' : type === 'resourcePack' ? 'resourcePack' : type === 'dataPack' ? 'dataPack' : 'shaderPack');
@@ -164,6 +164,21 @@
     }
   }
 
+  /** Hängt die Suchzeile in eine fremde Leiste (z. B. neben die Tabs der Instanz) und räumt sie beim Verlassen wieder weg */
+  function moveTo(node: HTMLElement, target: HTMLElement | undefined) {
+    const home = node.parentElement;
+    function place(next: HTMLElement | undefined) {
+      (next ?? home)?.appendChild(node);
+    }
+    place(target);
+    return {
+      update: place,
+      destroy() {
+        node.remove();
+      }
+    };
+  }
+
   const webLabel = $derived(t('content.onSource', { source: source === 'curseforge' ? 'CurseForge' : 'Modrinth' }));
   const pages = $derived(result ? Math.ceil(result.total / pageSize.for(source)) : 0);
 </script>
@@ -198,9 +213,9 @@
 {/snippet}
 
 <div class="browser">
-  <div class="search-row">
-    <!-- Im Instanz-Tab stehen hier die Tabs (Installiert, Entdecken …), damit alles in einer Zeile bleibt -->
-    {@render lead?.()}
+  <!-- Eigener Wrapper: die Suchzeile wandert im Instanz-Tab in dessen Leiste neben die Tabs -->
+  <div class="search-home">
+  <div class="search-row" class:moved={!!toolbarTarget} use:moveTo={toolbarTarget}>
     <label class="field">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
       <input bind:value={query} oninput={onQuery} placeholder={t(`content.${key}.search`)} data-autofocus />
@@ -221,6 +236,7 @@
       onchange={changeSource} />
     <Segmented bind:value={view} label={t('common.view')} onchange={saveView}
       options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
+  </div>
   </div>
 
   <div class="cats" role="radiogroup" aria-label={t('content.categories')}>
@@ -313,6 +329,25 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
+  }
+  .search-home {
+    display: contents;
+  }
+  .search-row.moved {
+    flex: 1 1 0;
+    min-width: 0;
+    animation: appear var(--dur-med) var(--ease-out);
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .search-row.moved {
+      animation: none;
+    }
   }
   .search-row .field {
     flex: 1 1 260px;
