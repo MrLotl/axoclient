@@ -13,7 +13,7 @@
   import Segmented from '../../lib/components/Segmented.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
-  import ModBundleDialog from './ModBundleDialog.svelte';
+  import ModBundlePanel from './ModBundlePanel.svelte';
   import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
@@ -92,8 +92,9 @@
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
   // Installiert zeigt die eigenen Inhalte, Entdecken sucht neue direkt im Tab (statt in einem Fenster)
-  let mode = $state<'installed' | 'discover'>('installed');
-  let dialog = $state<null | 'updates' | 'performance' | 'recommended' | { version: ContentItem } | { profile: ContentItem }>(null);
+  type Mode = 'installed' | 'discover' | 'performance' | 'recommended';
+  let mode = $state<Mode>('installed');
+  let dialog = $state<null | 'updates' | { version: ContentItem } | { profile: ContentItem }>(null);
   // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
@@ -117,16 +118,23 @@
   // Mod-Schutz gilt nur für Mods
   const modLock = $derived(type === 'mod' ? (instance.modLock?.level ?? 'off') : 'off');
   const addBlocked = $derived(modLock === 'full');
-  // Bei Mods klappt das Plus ein Menü auf: suchen, Leistungs-Mods oder empfohlene Mods
+  // Bei Mods kommen Leistungs-Mods und empfohlene Mods als eigene Tabs dazu
   const bundles = $derived(type === 'mod' && instance.loader.type !== 'vanilla');
-  let addMenu = $state(false);
+  const modeOptions = $derived([
+    { value: 'installed' as Mode, label: t('content.installedCount', { count: items.filter((i) => i.source !== 'axoclient').length }) },
+    { value: 'discover' as Mode, label: t('content.discover') },
+    ...(bundles
+      ? [
+          { value: 'performance' as Mode, label: t('modBundles.performance.title') },
+          { value: 'recommended' as Mode, label: t('modBundles.recommended.title') }
+        ]
+      : [])
+  ]);
 
-  function openFromMenu(next: 'add' | 'performance' | 'recommended') {
-    addMenu = false;
-    if (next === 'add') {
-      mode = 'discover';
-    } else {
-      dialog = next;
+  function changeMode(next: Mode) {
+    if (next === 'discover' && addBlocked) {
+      mode = 'installed';
+      app.toast(t('content.modLock.full'), 'error');
     }
   }
   // Nur ein Symbol: Updates und (bei Mods) Reparieren liegen im selben Fenster
@@ -260,26 +268,24 @@
 </script>
 
 <div class="tab">
+  {#snippet modeTabs()}
+    <Segmented bind:value={mode} label={t(`instance.tabs.${key}`)} options={modeOptions} onchange={changeMode} />
+  {/snippet}
+
+  {#if mode === 'discover'}
+    <!-- Tabs und Suche in einer Zeile -->
+    <ContentBrowser {instance} {type} installed={items} lead={modeTabs} />
+  {:else if mode === 'performance' || mode === 'recommended'}
+    <div class="toolbar">{@render modeTabs()}</div>
+    {#key mode}<ModBundlePanel {instance} bundle={mode} fill />{/key}
+  {:else}
   <div class="toolbar">
-    <Segmented
-      bind:value={mode}
-      label={t(`instance.tabs.${key}`)}
-      options={[
-        { value: 'installed', label: t('content.installedCount', { count: items.filter((i) => i.source !== 'axoclient').length }) },
-        { value: 'discover', label: t('content.discover') }
-      ]}
-      onchange={(v) => {
-        if (v === 'discover' && addBlocked) {
-          mode = 'installed';
-          app.toast(t('content.modLock.full'), 'error');
-        }
-      }} />
-    {#if mode === 'installed'}
+    {@render modeTabs()}
     <span class="summary truncate">
       {t(`content.${key}.count`, { count: items.filter((i) => i.source !== 'axoclient').length })}{disabledCount ? ` · ${t('content.disabledCount', { count: disabledCount })}` : ''}
     </span>
     <div class="grow"></div>
-    <!-- Von links: Schutz der Instanz, Ansicht, Ordner, Updates (mit Reparieren), Hinzufügen -->
+    <!-- Von links: Schutz der Instanz, Ansicht, Ordner, Updates (mit Reparieren) -->
     {#if modLock !== 'off'}
       <span class="lock-chip" title={t(`modLock.levels.${modLock}.text`)}><Icon name="lock" size={12} />{t(`modLock.levels.${modLock}.name`)}</span>
     {/if}
@@ -304,41 +310,11 @@
         <span class="corner" in:bounce>{updates.length}</span>
       {/if}
     </button>
-    {#if bundles}
-      <div class="add-menu">
-        <button
-          class="btn btn-tool add-split"
-          disabled={addBlocked}
-          aria-haspopup="menu"
-          aria-expanded={addMenu}
-          aria-label={t(`content.${key}.add`)}
-          title={addBlocked ? t('content.modLock.full') : t(`content.${key}.add`)}
-          onclick={() => (addMenu = !addMenu)}>
-          <Icon name="plus" stroke={1.8} /><Icon name="chevronDown" size={12} />
-        </button>
-        {#if addMenu}
-          <div class="menu popup items" role="menu" in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
-            <button role="menuitem" onclick={() => openFromMenu('add')}><Icon name="search" size={15} />{t('modBundles.menu.add')}</button>
-            <button role="menuitem" onclick={() => openFromMenu('performance')}><Icon name="bolt" size={15} />{t('modBundles.menu.performance')}</button>
-            <button role="menuitem" onclick={() => openFromMenu('recommended')}><Icon name="star" size={15} />{t('modBundles.menu.recommended')}</button>
-          </div>
-        {/if}
-      </div>
-    {:else}
-      <button
-        class="btn btn-tool square"
-        disabled={addBlocked}
-        aria-label={t(`content.${key}.add`)}
-        title={addBlocked ? t('content.modLock.full') : t(`content.${key}.add`)}
-        onclick={() => (mode = 'discover')}>
-        <Icon name="plus" stroke={1.8} />
-      </button>
-    {/if}
-    {/if}
   </div>
+  {/if}
 
-  {#if mode === 'discover'}
-    <ContentBrowser {instance} {type} installed={items} />
+  {#if mode !== 'installed'}
+    <!-- Die anderen Tabs zeigen sich schon oben -->
   {:else if !loaded}
     <div class="skel-grid" aria-busy="true" aria-label={t('common.loading')}>
       {#each Array(8) as _, i (i)}<div class="skeleton" style="animation-delay: {i * 60}ms"></div>{/each}
@@ -351,8 +327,8 @@
       <div class="empty-actions">
         <button class="btn btn-second" disabled={addBlocked} onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
         {#if bundles}
-          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (dialog = 'performance')}><Icon name="bolt" size={14} />{t('modBundles.performance.title')}</button>
-          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (dialog = 'recommended')}><Icon name="star" size={14} />{t('modBundles.recommended.title')}</button>
+          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (mode = 'performance')}><Icon name="bolt" size={14} />{t('modBundles.performance.title')}</button>
+          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (mode = 'recommended')}><Icon name="star" size={14} />{t('modBundles.recommended.title')}</button>
         {/if}
       </div>
     </div>
@@ -450,13 +426,7 @@
   <DropOverlay hint={t(`content.${key}.dropHint`)} inset={0} accept={(f) => (type === 'mod' ? /\.jar$/i : /\.zip$/i).test(f.name)} {ondrop} />
 </div>
 
-<svelte:window
-  onmousedown={(e) => addMenu && !(e.target as HTMLElement).closest('.add-menu') && (addMenu = false)}
-  onkeydown={(e) => e.key === 'Escape' && (addMenu = false)} />
-
-{#if dialog === 'performance' || dialog === 'recommended'}
-  <ModBundleDialog {instance} bundle={dialog} onclose={() => (dialog = null)} />
-{:else if dialog === 'updates'}
+{#if dialog === 'updates'}
   <UpdatesDialog
     instanceId={instance.id}
     {updates}
@@ -476,42 +446,6 @@
 {/if}
 
 <style>
-  .add-menu {
-    position: relative;
-  }
-  .add-split {
-    gap: 2px;
-    padding: 0 8px 0 10px;
-  }
-  .add-menu .menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 20;
-    min-width: 250px;
-    padding: 6px;
-    display: grid;
-    gap: 2px;
-  }
-  .add-menu .menu button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 36px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--radius-s);
-    background: transparent;
-    color: var(--text);
-    font-size: 13.5px;
-    font-weight: 600;
-    text-align: left;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .add-menu .menu button:hover {
-    background: rgba(255, 255, 255, 0.08);
-  }
   .empty-actions {
     display: flex;
     gap: 8px;

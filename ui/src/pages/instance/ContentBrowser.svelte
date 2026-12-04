@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
   import Select from '../../lib/components/Select.svelte';
@@ -19,8 +19,9 @@
     instance,
     type,
     installed,
-    world = null
-  }: { instance: Instance; type: ContentType | 'dataPack'; installed: { projectId: string | null }[]; world?: string | null } = $props();
+    world = null,
+    lead = undefined
+  }: { instance: Instance; type: ContentType | 'dataPack'; installed: { projectId: string | null }[]; world?: string | null; lead?: Snippet } = $props();
   const isDatapack = $derived(type === 'dataPack');
 
   const kind = $derived(type === 'mod' ? 'mod' : type === 'resourcePack' ? 'resourcePack' : type === 'dataPack' ? 'dataPack' : 'shaderPack');
@@ -198,6 +199,8 @@
 
 <div class="browser">
   <div class="search-row">
+    <!-- Im Instanz-Tab stehen hier die Tabs (Installiert, Entdecken …), damit alles in einer Zeile bleibt -->
+    {@render lead?.()}
     <label class="field">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
       <input bind:value={query} oninput={onQuery} placeholder={t(`content.${key}.search`)} data-autofocus />
