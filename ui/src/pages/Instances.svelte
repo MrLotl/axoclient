@@ -5,7 +5,8 @@
   import DropOverlay from '../lib/components/DropOverlay.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import Select from '../lib/components/Select.svelte';
-  import ViewMenu from '../lib/components/ViewMenu.svelte';
+  import Segmented from '../lib/components/Segmented.svelte';
+  import { cardSize } from '../lib/stores/cardSize.svelte';
   import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { loaderName, ago, duration } from '../lib/util/format';
   import { backdrop } from '../lib/util/art';
@@ -19,10 +20,11 @@
   const flipMs = reducedMotion() ? 0 : 220;
 
   let view = $state<'grid' | 'list'>(app.ui?.views.instances ?? 'grid');
-  let size = $state(app.ui?.views.instancesSize ?? 0.5);
+  const size = $derived(cardSize.value);
   let sort = $state<InstanceSort>(app.ui?.sort.instances ?? 'recent');
   let filter = $state<string>('all');
-  let showRecent = $state(app.ui?.views.instancesRecent ?? true);
+  // Zuletzt gespielte oben: einstellbar unter Einstellungen › Aussehen
+  const showRecent = $derived(app.ui?.views.instancesRecent ?? true);
   // Gesucht wird über die Suche oben rechts; Treffer öffnen die Instanz
   const search = usePageSearch({
     label: () => t('app.nav.instances'),
@@ -159,15 +161,10 @@
     ];
   });
 
-  // Kachelbreite bzw. Zeilenhöhe folgen dem Regler (0 = klein, 1 = groß)
+  // Kachelbreite bzw. Zeilenhöhe folgen der globalen Kartengröße (Einstellungen › Aussehen; 0 = klein, 1 = groß)
   const tileMin = $derived(Math.round(190 + size * 190));
   const rowHeight = $derived(Math.round(48 + size * 44));
 
-  let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  function onSize() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => app.updateUiState({ instancesSize: size }), 300);
-  }
 
   function setSort(value: InstanceSort) {
     sort = value;
@@ -355,14 +352,8 @@
         width="150px"
         options={(['custom', 'recent', 'name', 'playtime', 'mods'] as const).map((k) => ({ value: k, label: t(`instances.sort.${k}`) }))}
         onchange={(v) => setSort(v as InstanceSort)} />
-      <ViewMenu
-        {view}
-        {size}
-        sizeLabel={view === 'grid' ? t('instances.gridSize') : t('instances.listSize')}
-        onview={(v) => { view = v; app.updateUiState({ instances: v }); }}
-        onsize={(v) => { size = v; onSize(); }}
-        recent={view === 'grid' ? showRecent : undefined}
-        onrecent={(v) => { showRecent = v; app.updateUiState({ instancesRecent: v ? 'true' : 'false' }); }} />
+      <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ instances: v })}
+        options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
       <div class="pw">
         <button class="btn btn-grad" aria-haspopup="menu" aria-expanded={menu === 'new'} onclick={() => (menu = menu === 'new' ? null : 'new')}>
           <Icon name="plus" stroke={2} />{t('instances.new')}<Icon name="chevronDown" size={14} />

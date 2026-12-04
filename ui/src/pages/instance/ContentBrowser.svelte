@@ -6,6 +6,7 @@
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import PageSizeSwitch from '../../lib/components/PageSizeSwitch.svelte';
   import { pageSize } from '../../lib/stores/pageSize.svelte';
+  import { cardSize } from '../../lib/stores/cardSize.svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call, on } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
@@ -67,7 +68,8 @@
   }
 
   // Karten: genau so viele laden, wie volle Zeilen in den sichtbaren Bereich passen
-  const CARD_MIN_WIDTH = 250;
+  // Mindestbreite einer Karte folgt der globalen Kartengröße (Einstellungen › Aussehen)
+  const cardMinWidth = $derived(Math.round(200 + cardSize.value * 120));
   const CARD_GAP = 14;
   // Höhe einer Karte ohne Vorschaubild (Titel, Autor, zwei Zeilen Text, Zahlen, Knöpfe), bis echte Karten da sind
   const CARD_BODY_ESTIMATE = 176;
@@ -86,7 +88,7 @@
     if (width <= 0 || height <= 0) {
       return null;
     }
-    const columns = Math.max(1, Math.floor((width + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)));
+    const columns = Math.max(1, Math.floor((width + CARD_GAP) / (cardMinWidth + CARD_GAP)));
     const columnWidth = (width - CARD_GAP * (columns - 1)) / columns;
     // Die höchste echte Karte zählt (eine Zeile ist so hoch wie ihre höchste Karte), sonst geschätzt
     const rendered = [...listEl.querySelectorAll<HTMLElement>('.card')].map((c) => c.offsetHeight);
@@ -122,6 +124,12 @@
       observer.disconnect();
       clearTimeout(resizeTimer);
     };
+  });
+
+  // Andere Kartengröße: andere Spaltenzahl, also neu rechnen (die Liste selbst ändert dabei ihre Größe nicht)
+  $effect(() => {
+    void cardMinWidth;
+    requestAnimationFrame(scheduleRefit);
   });
 
   // Mit den echten Karten nachmessen (die Schätzung kann daneben liegen)
@@ -325,7 +333,7 @@
     {/each}
   </div>
 
-  <div class="list" class:loading class:cards bind:this={listEl}>
+  <div class="list" class:loading class:cards bind:this={listEl} style="--min: {cardMinWidth}px">
     {#if result}
       {#each result.items as p (p.id)}
         {@const state = installedProjects.has(p.id) ? 'done' : installing[p.id]}
@@ -486,7 +494,7 @@
     /* Die Breite ändert sich nicht, wenn eine Bildlaufleiste kommt: sonst rechnet die Spaltenzahl hin und her */
     scrollbar-gutter: stable;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--min), 1fr));
     grid-auto-rows: max-content;
     gap: 14px;
     align-content: start;

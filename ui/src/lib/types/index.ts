@@ -36,7 +36,7 @@ export interface LauncherSettings {
   sync: { enabled: boolean; keybinds: boolean; video: boolean; sound: boolean; controls: boolean; interface: boolean; servers: boolean; resourcePacks: boolean };
   integrations: { discordRpc: boolean; discordShow: 'always' | 'playing'; friendJoinRelay: boolean; tablistIcon: boolean; streamerMode: boolean };
   social: { showOnline: boolean; allowJoin: boolean };
-  appearance: { preset: string; accent: AccentGradient; customGradients: CustomGradient[]; waveOnStart: boolean; versionPanorama: boolean; stageMotion: boolean; whiteLogo: boolean; headerAccent: boolean; headerGlow: boolean };
+  appearance: { preset: string; accent: AccentGradient; customGradients: CustomGradient[]; waveOnStart: boolean; versionPanorama: boolean; stageMotion: boolean; whiteLogo: boolean; headerAccent: boolean; headerGlow: boolean; cardSize: number };
   notifications: {
     windowsToasts: boolean;
     quietWhilePlaying: boolean;

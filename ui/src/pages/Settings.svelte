@@ -17,6 +17,7 @@
   import { ago, bytes } from '../lib/util/format';
   import { copyText } from '../lib/util/clipboard';
   import { fadeSlide, expand, bounce, DUR } from '../lib/util/motion';
+  import { cardSize } from '../lib/stores/cardSize.svelte';
   import type { BlockedPlayer, DiagnosticItem, CustomGradient, FileRef, LauncherSettings, StorageOverview } from '../lib/types';
 
   const s = $derived(app.settings!);
@@ -653,6 +654,24 @@
             </div>
           </section>
           <section class="group">
+            {@render groupHead(t('settings.groups.cards'), t('settings.groups.cardsHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.cardSize')}</span><span class="desc">{t('settings.cardSizeHint')}</span></div>
+              <!-- Zieht man, ändern sich die Karten überall sofort; gespeichert wird beim Loslassen -->
+              <label class="card-sizer">
+                <i class="a" aria-hidden="true"></i>
+                <input type="range" min="0" max="1" step="0.05" value={cardSize.value} aria-label={t('settings.cardSize')}
+                  oninput={(e) => (cardSize.preview = parseFloat(e.currentTarget.value))}
+                  onchange={(e) => cardSize.save(parseFloat(e.currentTarget.value))} />
+                <i class="b" aria-hidden="true"></i>
+              </label>
+            </div>
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.showRecent')}</span><span class="desc">{t('settings.showRecentHint')}</span></div>
+              <Toggle checked={app.ui?.views.instancesRecent ?? true} label={t('settings.showRecent')} onchange={(v) => app.updateUiState({ instancesRecent: v ? 'true' : 'false' })} />
+            </div>
+          </section>
+          <section class="group">
             {@render groupHead(t('settings.samplePreview'))}
             <!-- Vorschau: verkleinerter Launcher in der gewählten Akzentfarbe -->
             <div class="sample" aria-hidden="true">
@@ -1171,6 +1190,34 @@
   .custom {
     display: flex;
     flex-direction: column;
+  }
+  /* Kartengröße: klein und groß als Kästchen links und rechts vom Regler */
+  .card-sizer {
+    width: 220px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+  }
+  .card-sizer i {
+    display: block;
+    flex-shrink: 0;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+  }
+  .card-sizer i.a {
+    width: 8px;
+    height: 8px;
+  }
+  .card-sizer i.b {
+    width: 14px;
+    height: 14px;
+  }
+  .card-sizer input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--accent-light);
   }
   .logo-choice {
     display: flex;

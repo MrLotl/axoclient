@@ -26,5 +26,8 @@ namespace AxoClient.DataModel.Settings
 
         /// <summary>Akzentschimmer im Hintergrund der Titelleiste (hinter dem Logo).</summary>
         public bool HeaderGlow { get; set; } = true;
+
+        /// <summary>Größe aller Karten (Instanzen, Inhalte, Entdecken): 0 = klein, 1 = groß. Gilt auch für die Zeilen der Listen.</summary>
+        public double CardSize { get; set; } = 0.5;
     }
 }

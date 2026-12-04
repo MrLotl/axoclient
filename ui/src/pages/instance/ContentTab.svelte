@@ -5,7 +5,7 @@
   import { t } from '../../lib/i18n';
   import DropOverlay from '../../lib/components/DropOverlay.svelte';
   import Icon from '../../lib/components/Icon.svelte';
-  import ViewMenu from '../../lib/components/ViewMenu.svelte';
+  import { cardSize } from '../../lib/stores/cardSize.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
   import { bytes } from '../../lib/util/format';
   import { upload } from '../../lib/util/files';
@@ -99,19 +99,8 @@
   // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
-  // Größe der Kacheln bzw. Zeilen (0 = klein, 1 = groß), je Ansicht gemerkt. Liegt in state.json:
-  // localStorage hilft hier nicht, die Oberfläche läuft bei jedem Start auf einem anderen Port.
-  const clamp = (n: number | undefined) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
-  let sizes = $state({ grid: clamp(app.ui?.views.contentGridSize), list: clamp(app.ui?.views.contentListSize) });
-  let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  function setSize(value: number) {
-    sizes[view] = value;
-    // Beim Ziehen am Regler erst nach einer kurzen Pause speichern
-    clearTimeout(saveTimer);
-    const key = view === 'grid' ? 'contentGridSize' : 'contentListSize';
-    saveTimer = setTimeout(() => app.updateUiState({ [key]: value }), 400);
-  }
-  const size = $derived(sizes[view]);
+  // Größe der Kacheln bzw. Zeilen (0 = klein, 1 = groß): eine Einstellung für alle Karten (Einstellungen › Aussehen)
+  const size = $derived(cardSize.value);
 
   const folder = $derived(type === 'mod' ? 'mods' : type === 'resourcePack' ? 'resourcepacks' : 'shaderpacks');
   const key = $derived(type === 'mod' ? 'mods' : type === 'resourcePack' ? 'packs' : 'shaders');
@@ -278,16 +267,9 @@
     {#if disabledCount}
       <span class="summary truncate">{t('content.disabledCount', { count: disabledCount })}</span>
     {/if}
-    <!-- Von links: Schutz der Instanz, Ansicht, Ordner, Updates (mit Reparieren) -->
-    {#if modLock !== 'off'}
-      <span class="lock-chip" title={t(`modLock.levels.${modLock}.text`)}><Icon name="lock" size={12} />{t(`modLock.levels.${modLock}.name`)}</span>
-    {/if}
-    <ViewMenu
-      {view}
-      {size}
-      sizeLabel={t('content.size')}
-      onview={(v) => { view = v; app.updateUiState({ content: v }); }}
-      onsize={setSize} />
+    <!-- Von links: Ansicht, Ordner, Updates (mit Reparieren). Der Mod-Schutz steht schon im Kopf der Instanz -->
+    <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ content: v })}
+      options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instance.id, sub: folder })}>
       <Icon name="folder" />
     </button>
@@ -654,20 +636,6 @@
   }
   .corner.warn {
     background: var(--yellow);
-  }
-  .lock-chip {
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 14px;
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    font-size: 12px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    cursor: help;
   }
   .list {
     flex-grow: 1;
