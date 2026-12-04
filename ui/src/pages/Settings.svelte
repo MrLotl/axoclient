@@ -666,6 +666,24 @@
                 <i class="b" aria-hidden="true"></i>
               </label>
             </div>
+            <!-- Vorschau in echter Größe, wie die Karten im Mods-Tab: folgt dem Regler schon beim Ziehen -->
+            <div class="card-preview" style="--k: {cardSize.value}" aria-hidden="true">
+              {#each [{ name: 'Sodium', sub: '0.6.13 · Modrinth', on: true }, { name: 'Iris Shaders', sub: '1.8.12 · Modrinth', on: true }, { name: 'Lithium', sub: '0.15.1 · Modrinth', on: false }] as mock (mock.name)}
+                <div class="mock-card" class:off={!mock.on}>
+                  <div class="mock-thumb"><span class="mock-icon"><Icon name="puzzle" size={22} /></span></div>
+                  <div class="mock-meta">
+                    <span class="mock-name truncate">{mock.name}</span>
+                    <span class="mock-sub truncate">{mock.sub}</span>
+                  </div>
+                  <div class="mock-actions">
+                    <span class="mock-btn"><Icon name="send" size={13} /></span>
+                    <span class="mock-btn"><Icon name="swap" size={13} /></span>
+                    <span class="grow"></span>
+                    <Toggle checked={mock.on} label={mock.name} />
+                  </div>
+                </div>
+              {/each}
+            </div>
             <div class="item">
               <div class="text"><span class="name">{t('settings.showRecent')}</span><span class="desc">{t('settings.showRecentHint')}</span></div>
               <Toggle checked={app.ui?.views.instancesRecent ?? true} label={t('settings.showRecent')} onchange={(v) => app.updateUiState({ instancesRecent: v ? 'true' : 'false' })} />
@@ -1190,6 +1208,88 @@
   .custom {
     display: flex;
     flex-direction: column;
+  }
+  /* Kartenvorschau: dieselben Maße wie die Karten im Mods-Tab (150 bis 560 px breit), rechts weich abgeschnitten */
+  .card-preview {
+    margin-top: 6px;
+    padding: 14px;
+    border-radius: var(--radius-m);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    display: flex;
+    gap: 14px;
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    pointer-events: none;
+  }
+  .mock-card {
+    flex: none;
+    width: calc(150px + var(--k) * 410px);
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: width var(--dur-fast) ease;
+  }
+  .mock-card.off {
+    opacity: 0.55;
+  }
+  .mock-thumb {
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    background: var(--field);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mock-icon {
+    height: calc(100% - 36px);
+    aspect-ratio: 1 / 1;
+    border-radius: 18px;
+    background: var(--accent-soft-strong);
+    color: var(--accent-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mock-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 2px;
+  }
+  .mock-name {
+    font-size: calc(13px + var(--k) * 5px);
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+  .mock-sub {
+    font-size: 12px;
+    color: var(--muted-2);
+  }
+  .mock-actions {
+    min-height: 30px;
+    padding: 0 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mock-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-s);
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mock-card {
+      transition: none;
+    }
   }
   /* Kartengröße: klein und groß als Kästchen links und rechts vom Regler */
   .card-sizer {
