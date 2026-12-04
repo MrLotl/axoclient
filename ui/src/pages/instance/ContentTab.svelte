@@ -13,7 +13,6 @@
   import Segmented from '../../lib/components/Segmented.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
-  import ModBundlePanel from './ModBundlePanel.svelte';
   import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
@@ -92,7 +91,7 @@
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
   // Installiert zeigt die eigenen Inhalte, Entdecken sucht neue direkt im Tab (statt in einem Fenster)
-  type Mode = 'installed' | 'discover' | 'performance' | 'recommended';
+  type Mode = 'installed' | 'discover';
   let mode = $state<Mode>('installed');
   // Platz in der Leiste für die Suchzeile von Entdecken
   let toolbarSlot = $state<HTMLElement>();
@@ -120,17 +119,9 @@
   // Mod-Schutz gilt nur für Mods
   const modLock = $derived(type === 'mod' ? (instance.modLock?.level ?? 'off') : 'off');
   const addBlocked = $derived(modLock === 'full');
-  // Bei Mods kommen Leistungs-Mods und empfohlene Mods als eigene Tabs dazu
-  const bundles = $derived(type === 'mod' && instance.loader.type !== 'vanilla');
   const modeOptions = $derived([
     { value: 'installed' as Mode, label: t('content.installedCount', { count: items.filter((i) => i.source !== 'axoclient').length }) },
-    { value: 'discover' as Mode, label: t('content.discover') },
-    ...(bundles
-      ? [
-          { value: 'performance' as Mode, label: t('modBundles.performance.title') },
-          { value: 'recommended' as Mode, label: t('modBundles.recommended.title') }
-        ]
-      : [])
+    { value: 'discover' as Mode, label: t('content.discover') }
   ]);
 
   function changeMode(next: Mode) {
@@ -312,8 +303,6 @@
   <div class="pane" in:fadeSlide={{ y: 6, duration: DUR.med }}>
   {#if mode === 'discover'}
     <ContentBrowser {instance} {type} installed={items} toolbarTarget={toolbarSlot} />
-  {:else if mode === 'performance' || mode === 'recommended'}
-    <ModBundlePanel {instance} bundle={mode} fill />
   {:else if !loaded}
     <div class="skel-grid" aria-busy="true" aria-label={t('common.loading')}>
       {#each Array(8) as _, i (i)}<div class="skeleton" style="animation-delay: {i * 60}ms"></div>{/each}
@@ -325,10 +314,6 @@
       <p>{t(`content.${key}.emptyText`)}</p>
       <div class="empty-actions">
         <button class="btn btn-second" disabled={addBlocked} onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
-        {#if bundles}
-          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (mode = 'performance')}><Icon name="bolt" size={14} />{t('modBundles.performance.title')}</button>
-          <button class="btn btn-flat" disabled={addBlocked} onclick={() => (mode = 'recommended')}><Icon name="star" size={14} />{t('modBundles.recommended.title')}</button>
-        {/if}
       </div>
     </div>
   {:else if view === 'grid'}
