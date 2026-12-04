@@ -430,9 +430,13 @@
       animation: none;
     }
   }
+  /* Alles in der Leiste so hoch wie die Umschalter (36px): Suchfeld und Sortierung haben sonst eigene Höhen */
   .search-row .field {
     flex: 1 1 260px;
-    height: 38px;
+    height: 36px;
+  }
+  .search-row :global(.trigger.field) {
+    height: 36px;
   }
   /* Kategorien als Chips in einer Zeile statt einer Seitenleiste */
   .cats {
