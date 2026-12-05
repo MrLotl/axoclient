@@ -7,29 +7,32 @@
   import { pop, bounce, fadeOnly, DUR } from '../util/motion';
   import { intro } from '../stores/intro.svelte';
 
-  let { minimal = false }: { minimal?: boolean } = $props();
+  // skeleton: Platzhalter-Gerüst im Ladebildschirm, bis Einstellungen und Konto da sind
+  let { minimal = false, skeleton = false }: { minimal?: boolean; skeleton?: boolean } = $props();
   let accountOpen = $state(false);
   let busy = $state(false);
 
   const account = $derived(app.activeAccount);
 
-  // Beim Start sieht die Leiste erst schlicht aus (weißes Logo, kein Akzent) und leuchtet einmal auf, sobald die
-  // Oberfläche eingeblendet ist: erst das Logo, dann Schimmer und Farblinie. Im Ladebildschirm noch nicht.
-  const INTRO_DELAY_MS = 450;
+  // Start: Im Ladebildschirm steht ein Platzhalter-Gerüst (wie bei ladenden Karten). Sobald die Oberfläche da ist,
+  // blenden Logo, Schimmer und Farblinie direkt in der gewählten Darstellung ein, ohne Zwischenstufe. Nur einmal pro Start.
   $effect(() => {
-    if (intro.titlebarLit || !app.ready || !app.settings) {
+    if (intro.titlebarLit || skeleton || !app.ready || !app.settings) {
       return;
     }
-    const timer = setTimeout(() => (intro.titlebarLit = true), INTRO_DELAY_MS);
-    return () => clearTimeout(timer);
+    // Zwei Bilder warten, damit der Ausgangszustand einmal gezeichnet ist und die Übergänge wirklich laufen
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => (intro.titlebarLit = true));
+    });
+    return () => cancelAnimationFrame(frame);
   });
   const lit = $derived(intro.titlebarLit);
   const glow = $derived(lit && app.settings?.appearance.headerGlow !== false);
   const line = $derived(lit && app.settings?.appearance.headerAccent !== false);
   // Logo: weiß, im Verlauf oder in einer eigenen Farbe. Jede Variante ist eine eigene Ebene, gewechselt wird per Überblenden
-  // (ein Filter-Übergang von Weiß zu Farbe läuft über ein graues Zwischenbild)
-  const logoStyle = $derived<'white' | 'color' | 'tint'>(
-    !lit || app.settings?.appearance.whiteLogo ? 'white' : app.settings?.appearance.tintLogo ? 'tint' : 'color'
+  // (ein Filter-Übergang von Weiß zu Farbe läuft über ein graues Zwischenbild). Vor dem Aufleuchten ist keine sichtbar.
+  const logoStyle = $derived<'none' | 'white' | 'color' | 'tint'>(
+    !lit ? 'none' : app.settings?.appearance.whiteLogo ? 'white' : app.settings?.appearance.tintLogo ? 'tint' : 'color'
   );
   const logoTint = $derived(app.settings?.appearance.logoTint ?? '#a78bfa');
 
@@ -171,6 +174,10 @@
 <header class="titlebar" class:minimal class:glow class:line {onmousedown}>
   <span class="accent-line" aria-hidden="true"></span>
   <div class="brand">
+    {#if skeleton}
+      <span class="skeleton sk-logo" aria-hidden="true"></span>
+      <span class="skeleton sk-word" aria-hidden="true"></span>
+    {:else}
     <span class="logo" aria-hidden="true">
       <img class="logo-layer white" class:on={logoStyle === 'white'} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
       <img class="logo-layer" class:on={logoStyle === 'color'} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
@@ -178,7 +185,17 @@
     </span>
     <span class="word">AXOCLIENT</span>
     {#if minimal}<span class="ver">v{app.shortVersion}</span>{/if}
+    {/if}
   </div>
+  {#if skeleton}
+    <!-- Platzhalter für Navigation, Suche und Konto, bis der Launcher bereit ist -->
+    <div class="sk-nav" aria-hidden="true">
+      {#each [64, 84, 58, 50, 96, 74] as width, i (i)}<span class="skeleton sk-bar" style="width: {width}px; animation-delay: {i * 60}ms"></span>{/each}
+    </div>
+    <div class="grow"></div>
+    <span class="skeleton sk-search" aria-hidden="true"></span>
+    <span class="skeleton sk-avatar" aria-hidden="true"></span>
+  {/if}
 
   {#if !minimal}
     <nav class="nav" aria-label={t('app.nav.main')} bind:this={navEl}>
@@ -395,6 +412,39 @@
     align-items: center;
     gap: 10px;
     flex-shrink: 0;
+  }
+  /* Platzhalter-Gerüst im Ladebildschirm: gleiche Maße wie die echte Leiste, damit beim Übergang nichts springt */
+  .sk-logo {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 8px;
+  }
+  .sk-word {
+    width: 118px;
+    height: 16px;
+    border-radius: 5px;
+  }
+  .sk-nav {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: 8px;
+  }
+  .sk-bar {
+    height: 12px;
+    border-radius: 4px;
+  }
+  .sk-search {
+    width: 180px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+  .sk-avatar {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 8px;
   }
   /* Drei übereinanderliegende Logos (weiß, Verlauf, eigene Farbe); sichtbar ist nur eins, gewechselt wird per Überblenden */
   .logo {

@@ -55,14 +55,21 @@
 
 {#if !app.ready}
   <div class="boot">
-    <TitleBar minimal />
-    <div class="boot-body">
-      {#if failed}
+    <TitleBar minimal skeleton={!failed} />
+    {#if failed}
+      <div class="boot-body">
         <p>{t('errors.unexpected', { detail: 'Bridge' })}</p>
-      {:else}
-        <span class="spinner dark"></span>
-      {/if}
-    </div>
+      </div>
+    {:else}
+      <!-- Platzhalter-Gerüst statt Ladekreis: Überschrift, Kacheln, großer Bereich – wie Seiten, deren Inhalt noch lädt -->
+      <div class="boot-page" aria-busy="true" aria-label={t('common.loading')}>
+        <span class="skeleton boot-title"></span>
+        <div class="boot-tiles">
+          {#each Array(4) as _, i (i)}<span class="skeleton boot-tile" style="animation-delay: {i * 60}ms"></span>{/each}
+        </div>
+        <span class="skeleton boot-main"></span>
+      </div>
+    {/if}
   </div>
 {:else if fullscreenPage}
   <div class="shell" in:fadeSlide={{ y: 0, duration: DUR.slow }}>
@@ -128,6 +135,32 @@
     display: flex;
     flex-direction: column;
     background: var(--bg);
+  }
+  .boot-page {
+    flex-grow: 1;
+    min-height: 0;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .boot-title {
+    width: 220px;
+    height: 34px;
+  }
+  .boot-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .boot-tile {
+    height: 104px;
+    border-radius: 12px;
+  }
+  .boot-main {
+    flex-grow: 1;
+    max-height: 340px;
+    border-radius: 12px;
   }
   .boot-body {
     flex-grow: 1;
