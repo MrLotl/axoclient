@@ -35,7 +35,12 @@ namespace AxoClient.Settings
                 .Select(customGradient => customGradient with { Angle = Math.Clamp(customGradient.Angle, 0, 360) })
                 .ToList();
 
-            appearanceSettings.CardSize = double.IsFinite(appearanceSettings.CardSize) ? Math.Clamp(appearanceSettings.CardSize, 0, 1) : 0.5;
+            if (!IsColor(appearanceSettings.LogoTint))
+            {
+                appearanceSettings.LogoTint = "#a78bfa";
+            }
+
+            appearanceSettings.CardSize =double.IsFinite(appearanceSettings.CardSize) ? Math.Clamp(appearanceSettings.CardSize, 0, 1) : 0.5;
 
             var accent = appearanceSettings.Accent;
             if (accent == null || !IsColor(accent.From) || !IsColor(accent.To))

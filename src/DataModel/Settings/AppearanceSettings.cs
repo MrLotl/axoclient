@@ -27,6 +27,12 @@ namespace AxoClient.DataModel.Settings
         /// <summary>Akzentschimmer im Hintergrund der Titelleiste (hinter dem Logo).</summary>
         public bool HeaderGlow { get; set; } = true;
 
+        /// <summary>Logo in einer eigenen Farbe (<see cref="LogoTint"/>) statt im Verlauf. <see cref="WhiteLogo"/> hat Vorrang.</summary>
+        public bool TintLogo { get; set; }
+
+        /// <summary>Farbe des Logos, wenn <see cref="TintLogo"/> an ist (Hex wie <c>#a78bfa</c>).</summary>
+        public string LogoTint { get; set; } = "#a78bfa";
+
         /// <summary>Größe aller Karten (Instanzen, Inhalte, Entdecken): 0 = klein, 1 = groß. Gilt auch für die Zeilen der Listen.</summary>
         public double CardSize { get; set; } = 0.5;
     }

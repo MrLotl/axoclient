@@ -631,17 +631,26 @@
             <div class="item">
               <div class="text"><span class="name">{t('settings.logo')}</span><span class="desc">{t('settings.logoHint')}</span></div>
               <div class="logo-choice" role="radiogroup" aria-label={t('settings.logo')}>
-                {#each [false, true] as white (white)}
+                {#each ['color', 'white', 'tint'] as const as style (style)}
+                  {@const current = s.appearance.whiteLogo ? 'white' : s.appearance.tintLogo ? 'tint' : 'color'}
                   <button
                     class="logo-option"
-                    class:on={s.appearance.whiteLogo === white}
+                    class:on={current === style}
                     role="radio"
-                    aria-checked={s.appearance.whiteLogo === white}
-                    onclick={() => set((x) => (x.appearance.whiteLogo = white))}>
-                    <img src="/img/logo.svg" alt="" class:white draggable="false" />
-                    {white ? t('settings.logoWhite') : t('settings.logoColor')}
+                    aria-checked={current === style}
+                    onclick={() => set((x) => { x.appearance.whiteLogo = style === 'white'; x.appearance.tintLogo = style === 'tint'; })}>
+                    {#if style === 'tint'}
+                      <span class="logo-mask" style:background-color={s.appearance.logoTint}></span>
+                    {:else}
+                      <img src="/img/logo.svg" alt="" class:white={style === 'white'} draggable="false" />
+                    {/if}
+                    {t(`settings.logoStyles.${style}`)}
                   </button>
                 {/each}
+                <!-- Eigene Farbe: Farbwähler direkt daneben, nur wenn diese Variante gewählt ist -->
+                {#if s.appearance.tintLogo && !s.appearance.whiteLogo}
+                  <ColorPicker value={s.appearance.logoTint} label={t('settings.logoTint')} onchange={(hex) => set((x) => (x.appearance.logoTint = hex))} />
+                {/if}
               </div>
             </div>
             <div class="item">
@@ -1321,6 +1330,7 @@
   }
   .logo-choice {
     display: flex;
+    align-items: center;
     gap: 6px;
     flex-shrink: 0;
   }
@@ -1355,6 +1365,14 @@
   }
   .logo-option img.white {
     filter: brightness(0) invert(1);
+  }
+  /* Logo in eigener Farbe: die Form als Maske, gefüllt mit der gewählten Farbe (wie in der Titelleiste) */
+  .logo-mask {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    -webkit-mask: url('/img/logo.svg') center / contain no-repeat;
+    mask: url('/img/logo.svg') center / contain no-repeat;
   }
   .warn {
     display: flex;

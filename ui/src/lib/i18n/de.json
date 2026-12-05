@@ -1714,9 +1714,13 @@
     "versionPanoramaHint": "Zeigt das Titelbild der jeweiligen Version aus den Spieldateien. Ohne Panorama oder vor dem ersten Start erscheint eine Pixel-Landschaft. Ein eigenes Banner geht immer vor.",
     "stageMotion": "Hintergrund bewegen",
     "logo": "Logo",
-    "logoHint": "Farbig wie das Axolotl oder schlicht in Weiß",
-    "logoColor": "Farbig",
-    "logoWhite": "Weiß",
+    "logoHint": "Farbig wie das Axolotl, schlicht in Weiß oder in einer eigenen Farbe",
+    "logoStyles": {
+      "color": "Farbig",
+      "white": "Weiß",
+      "tint": "Eigene Farbe"
+    },
+    "logoTint": "Farbe des Logos",
     "headerAccent": "Akzentlinie",
     "headerAccentHint": "Farblinie unter der Leiste",
     "headerGlow": "Akzent im Hintergrund",

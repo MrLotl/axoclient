@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte';
   import Head from './Head.svelte';
   import { pop, bounce, fadeOnly, DUR } from '../util/motion';
+  import { intro } from '../stores/intro.svelte';
 
   let { minimal = false }: { minimal?: boolean } = $props();
   let accountOpen = $state(false);
@@ -12,19 +13,25 @@
 
   const account = $derived(app.activeAccount);
 
-  // Beim Start sieht die Leiste erst schlicht aus (weißes Logo, kein Akzent) und leuchtet dann einmal auf:
-  // Schimmer, Farblinie und Logo blenden zur gewählten Darstellung über
-  let lit = $state(false);
+  // Beim Start sieht die Leiste erst schlicht aus (weißes Logo, kein Akzent) und leuchtet einmal auf, sobald die
+  // Oberfläche eingeblendet ist: erst das Logo, dann Schimmer und Farblinie. Im Ladebildschirm noch nicht.
+  const INTRO_DELAY_MS = 450;
   $effect(() => {
-    if (lit || !app.settings) {
+    if (intro.titlebarLit || !app.ready || !app.settings) {
       return;
     }
-    const timer = setTimeout(() => (lit = true), 350);
+    const timer = setTimeout(() => (intro.titlebarLit = true), INTRO_DELAY_MS);
     return () => clearTimeout(timer);
   });
+  const lit = $derived(intro.titlebarLit);
   const glow = $derived(lit && app.settings?.appearance.headerGlow !== false);
   const line = $derived(lit && app.settings?.appearance.headerAccent !== false);
-  const whiteLogo = $derived(!lit || !!app.settings?.appearance.whiteLogo);
+  // Logo: weiß, im Verlauf oder in einer eigenen Farbe. Jede Variante ist eine eigene Ebene, gewechselt wird per Überblenden
+  // (ein Filter-Übergang von Weiß zu Farbe läuft über ein graues Zwischenbild)
+  const logoStyle = $derived<'white' | 'color' | 'tint'>(
+    !lit || app.settings?.appearance.whiteLogo ? 'white' : app.settings?.appearance.tintLogo ? 'tint' : 'color'
+  );
+  const logoTint = $derived(app.settings?.appearance.logoTint ?? '#a78bfa');
 
   // Hauptnavigation sitzt auf der Bühne direkt in der Titelleiste
   const items: { page: Page; label: string; also?: Page[] }[] = [
@@ -164,7 +171,11 @@
 <header class="titlebar" class:minimal class:glow class:line {onmousedown}>
   <span class="accent-line" aria-hidden="true"></span>
   <div class="brand">
-    <img class="logo" class:white={whiteLogo} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
+    <span class="logo" aria-hidden="true">
+      <img class="logo-layer white" class:on={logoStyle === 'white'} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
+      <img class="logo-layer" class:on={logoStyle === 'color'} src="/img/logo.svg" alt="" width="30" height="30" draggable="false" />
+      <span class="logo-layer tint" class:on={logoStyle === 'tint'} style:background-color={logoTint}></span>
+    </span>
     <span class="word">AXOCLIENT</span>
     {#if minimal}<span class="ver">v{app.shortVersion}</span>{/if}
   </div>
@@ -343,7 +354,7 @@
       radial-gradient(120% 220% at 0% 0%, color-mix(in srgb, var(--accent-from) 13%, transparent), transparent 42%),
       radial-gradient(90% 220% at 100% 0%, color-mix(in srgb, var(--accent-to) 9%, transparent), transparent 38%);
     opacity: 0;
-    transition: opacity 0.9s var(--ease-out);
+    transition: opacity 1.2s var(--ease-out);
   }
   .titlebar.glow::before {
     opacity: 1;
@@ -373,7 +384,7 @@
     transform: scaleX(0.2);
     transition:
       opacity 0.6s var(--ease-out),
-      transform 0.9s var(--ease-out);
+      transform 1.1s var(--ease-out);
   }
   .titlebar.line .accent-line {
     opacity: 0.55;
@@ -385,20 +396,46 @@
     gap: 10px;
     flex-shrink: 0;
   }
+  /* Drei übereinanderliegende Logos (weiß, Verlauf, eigene Farbe); sichtbar ist nur eins, gewechselt wird per Überblenden */
   .logo {
+    position: relative;
     width: 30px;
     height: 30px;
+    flex-shrink: 0;
     display: block;
-    transition: filter 0.8s var(--ease-out);
+  }
+  .logo-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 0.7s var(--ease-out);
+  }
+  .logo-layer.on {
+    opacity: 1;
   }
   /* Rein weiß: aus jeder Farbe des Logos wird Weiß, die Form bleibt. Beim Start immer erst weiß */
-  .logo.white {
+  .logo-layer.white {
     filter: brightness(0) invert(1);
+  }
+  /* Eigene Farbe: die Form des Logos als Maske, gefüllt mit der gewählten Farbe */
+  .logo-layer.tint {
+    -webkit-mask: url('/img/logo.svg') center / contain no-repeat;
+    mask: url('/img/logo.svg') center / contain no-repeat;
+  }
+  /* Beim Aufleuchten nacheinander: Logo, dann Schimmer, zuletzt die Linie */
+  .titlebar.glow::before {
+    transition-delay: 0.15s;
+  }
+  .titlebar.line .accent-line {
+    transition-delay: 0.25s;
   }
   @media (prefers-reduced-motion: reduce) {
     .titlebar::before,
     .accent-line,
-    .logo {
+    .logo-layer {
       transition: none;
     }
   }
