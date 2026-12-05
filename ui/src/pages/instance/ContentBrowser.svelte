@@ -427,16 +427,18 @@
     flex: 1 1 760px;
     min-width: 0;
     flex-wrap: nowrap;
+  }
+  /* Das Suchfeld bleibt stehen und ändert nur seine Breite (macht der Instanz-Tab); Sortierung und Umschalter blenden ein */
+  .search-row.moved > :global(:not(label.field)) {
     animation: appear var(--dur-med) var(--ease-out);
   }
   @keyframes appear {
     from {
       opacity: 0;
-      transform: translateX(-6px);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .search-row.moved {
+    .search-row.moved > :global(:not(label.field)) {
       animation: none;
     }
   }

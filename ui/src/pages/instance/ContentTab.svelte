@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call, on } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
@@ -102,6 +102,50 @@
   });
   // Platz in der Leiste für die Suchzeile von Entdecken
   let toolbarSlot = $state<HTMLElement>();
+  let toolbar = $state<HTMLElement>();
+
+  // Beim Wechsel Installiert ↔ Entdecken springt die Leiste nicht: das Suchfeld wächst bzw. schrumpft fließend auf seine
+  // neue Breite, die Leiste gleitet auf ihre neue Höhe. Gemessen wird vor dem Umbau (effect.pre), animiert danach
+  const MORPH_MS = 260;
+  const MORPH_EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
+  $effect.pre(() => {
+    void mode;
+    untrack(() => {
+      void morphToolbar();
+    });
+  });
+
+  async function morphToolbar() {
+    if (!toolbar || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const toolbarEl = toolbar;
+    const fieldWidthBefore = visibleSearchField(toolbarEl)?.getBoundingClientRect().width;
+    const heightBefore = toolbarEl.getBoundingClientRect().height;
+    await tick();
+    const field = visibleSearchField(toolbarEl);
+    if (field && fieldWidthBefore) {
+      const fieldWidthAfter = field.getBoundingClientRect().width;
+      if (Math.abs(fieldWidthAfter - fieldWidthBefore) > 1) {
+        field.animate(
+          [
+            { minWidth: `${fieldWidthBefore}px`, maxWidth: `${fieldWidthBefore}px` },
+            { minWidth: `${fieldWidthAfter}px`, maxWidth: `${fieldWidthAfter}px` }
+          ],
+          { duration: MORPH_MS, easing: MORPH_EASE }
+        );
+      }
+    }
+    const heightAfter = toolbarEl.getBoundingClientRect().height;
+    if (Math.abs(heightAfter - heightBefore) > 1) {
+      toolbarEl.animate([{ height: `${heightBefore}px` }, { height: `${heightAfter}px` }], { duration: MORPH_MS, easing: MORPH_EASE });
+    }
+  }
+
+  /** Das gerade sichtbare Suchfeld der Leiste (Filter von Installiert oder Suche von Entdecken) */
+  function visibleSearchField(toolbarEl: HTMLElement): HTMLElement | undefined {
+    return [...toolbarEl.querySelectorAll<HTMLElement>('label.field')].find((field) => field.offsetParent !== null);
+  }
   let dialog = $state<null | 'updates' | { version: ContentItem } | { profile: ContentItem }>(null);
   // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
@@ -258,7 +302,7 @@
 
 <div class="tab">
   <!-- Die Leiste bleibt beim Tab-Wechsel stehen, damit die Markierung gleitet; nur der Inhalt darunter wechselt -->
-  <div class="toolbar">
+  <div class="toolbar" bind:this={toolbar}>
     <Segmented bind:value={mode} label={t(`instance.tabs.${key}`)} options={modeOptions} onchange={changeMode} />
     <!-- Entdecken hängt seine Suchzeile hier ein, damit Tabs und Suche in einer Zeile stehen -->
     <div class="toolbar-slot" class:hidden={mode !== 'discover'} bind:this={toolbarSlot}></div>
@@ -487,7 +531,8 @@
     /* Startet jedes Mal neu, wenn die Ansicht wieder sichtbar wird */
     animation: pane-in var(--dur-med) var(--ease-out);
   }
-  .tools > :global(*) {
+  /* Das Suchfeld blendet nicht, es wechselt nur fließend die Breite; alles andere kommt sanft dazu */
+  .tools > :global(:not(.filter)) {
     animation: tools-in var(--dur-med) var(--ease-out);
   }
   @keyframes pane-in {
@@ -503,7 +548,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .pane,
-    .tools > :global(*) {
+    .tools > :global(:not(.filter)) {
       animation: none;
     }
   }
