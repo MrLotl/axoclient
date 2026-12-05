@@ -11,6 +11,31 @@
   const SWATCHES = ['#db2777', '#7c3aed', '#2563eb', '#0891b2', '#059669', '#65a30d', '#eab308', '#ea580c', '#dc2626', '#f472b6', '#a78bfa', '#94a3b8'];
 
   let open = $state(false);
+  let root = $state<HTMLElement | null>(null);
+  // Klappt nach links auf, wenn rechts kein Platz ist (z. B. ganz rechts in einer Einstellungszeile)
+  let alignRight = $state(false);
+  const POP_WIDTH = 236;
+  const EDGE_GAP = 12;
+
+  function toggle() {
+    if (!open && root) {
+      alignRight = root.getBoundingClientRect().left + POP_WIDTH > visibleRight(root) - EDGE_GAP;
+    }
+    open = !open;
+  }
+
+  /** Rechter Rand des sichtbaren Bereichs: Fenster oder das nächste Elternelement, das Überstehendes abschneidet */
+  function visibleRight(node: HTMLElement): number {
+    let right = window.innerWidth;
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      const overflow = getComputedStyle(parent).overflowX;
+      if (overflow !== 'visible') {
+        right = Math.min(right, parent.getBoundingClientRect().right);
+        break;
+      }
+    }
+    return right;
+  }
   // Startwert setzt der Effekt unten aus `value`
   let hsv = $state<Hsv>({ h: 0, s: 0, v: 1 });
   let hexText = $state('');
@@ -131,14 +156,14 @@
   onkeydown={(e) => e.key === 'Escape' && open && (open = false)}
   onpointerdown={(e) => open && !(e.target as HTMLElement).closest('.picker') && (open = false)} />
 
-<div class="picker">
-  <button class="swatch-btn" class:open aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open} onclick={() => (open = !open)}>
+<div class="picker" bind:this={root}>
+  <button class="swatch-btn" class:open aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open} onclick={toggle}>
     <span class="swatch" style:background={current}></span>
     <span class="hex">{current.toUpperCase()}</span>
   </button>
 
   {#if open}
-    <div class="pop" role="dialog" aria-label={label} in:pop={{ origin: 'top left', scale: 0.95, y: -4, duration: DUR.med }}>
+    <div class="pop" class:right={alignRight} role="dialog" aria-label={label} in:pop={{ origin: alignRight ? 'top right' : 'top left', scale: 0.95, y: -4, duration: DUR.med }}>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
         class="area"
@@ -237,6 +262,10 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+  .pop.right {
+    left: auto;
+    right: 0;
   }
   .area {
     position: relative;
