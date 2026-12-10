@@ -66,11 +66,6 @@ export function bounce(node: Element, { delay = 0, duration = 260 }: Opts = {}):
   return { delay, duration, easing: backOut, css: (t) => `opacity: ${Math.min(1, t * 2)}; transform: ${base} scale(${0.4 + 0.6 * t});` };
 }
 
-export function stagger(step = 30, max = 10, span = 400) {
-  const start = performance.now();
-  return (i: number) => (performance.now() - start < span ? Math.min(i, max) * step : 0);
-}
-
 export function fadeLoad(node: HTMLImageElement, _src?: string | null) {
   const ready = () => node.complete && node.naturalWidth > 0;
   const done = () => {

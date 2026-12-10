@@ -10,10 +10,9 @@
   import { bytes } from '../lib/util/format';
   import type { ScreenshotInfo } from '../lib/types';
   import { fade } from 'svelte/transition';
-  import { fadeSlide, fadeOut, fadeLoad, pop, stagger, reducedMotion, DUR } from '../lib/util/motion';
+  import { fadeOut, fadeLoad, pop, reducedMotion, DUR, fadeOnly } from '../lib/util/motion';
   import { portal } from '../lib/util/portal';
 
-  const delay = stagger(25, 12);
   let shots = $state<ScreenshotInfo[]>([]);
   let loaded = $state(false);
   let instanceFilter = $state<string>(app.route.id ?? '');
@@ -154,7 +153,7 @@
         <h2>{group.day}</h2>
         <div class="grid">
           {#each group.items as s, i (s.instanceId + '/' + s.file)}
-            <button class="shot" onclick={() => (preview = s)} aria-label={t('screenshots.open', { name: s.file })} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
+            <button class="shot" onclick={() => (preview = s)} aria-label={t('screenshots.open', { name: s.file })} in:fadeOnly|global={{ duration: DUR.med }}>
               <img src={s.url} alt="" loading="lazy" use:fadeLoad={s.url} />
               <span class="date">{s.fromUuid ? s.fromName : s.instanceName} · {new Date(s.takenAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
               {#if s.fromUuid}

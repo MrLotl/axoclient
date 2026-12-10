@@ -6,9 +6,8 @@
   import Head from '../../lib/components/Head.svelte';
   import { statusText, presenceColors as colors } from '../../lib/util/social';
   import { flip } from 'svelte/animate';
-  import { fadeSlide, fadeOut, pop, stagger, reducedMotion, DUR } from '../../lib/util/motion';
+  import { fadeSlide, fadeOut, pop, reducedMotion, DUR, fadeOnly } from '../../lib/util/motion';
 
-  const delay = stagger(35, 8, 600);
   const flipMs = reducedMotion() ? 0 : DUR.slow;
 
   const friends = $derived(app.social.friends.filter((f) => f.relation === 'friends'));
@@ -56,7 +55,7 @@
       <p class="empty">{app.activeAccount?.type === 'microsoft' ? t('friends.unavailable') : t('service.notSignedIn')}</p>
     {:else}
       {#each incoming as f, i (f.uuid)}
-        <div class="row incoming" animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
+        <div class="row incoming" animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
           <Head uuid={f.uuid} size={40} radius={6} />
           <div class="text">
             <span class="name truncate">{f.name}</span>
@@ -71,7 +70,7 @@
         </div>
       {/each}
       {#each pending as f, i (f.uuid)}
-        <div class="row pending" animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
+        <div class="row pending" animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
           <Head uuid={f.uuid} size={40} radius={6} dim />
           <div class="text">
             <span class="name muted truncate">{f.name}</span>
@@ -83,7 +82,7 @@
         </div>
       {/each}
       {#each friends as f, i (f.uuid)}
-        <div class="row" animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
+        <div class="row" animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
           <button class="open" aria-label={t('friends.openProfile', { name: f.name })} aria-haspopup="dialog" onclick={() => (app.dialog = { kind: 'friendProfile', data: f.uuid })}>
             <Head uuid={f.uuid} size={40} radius={6} />
             <span class="text">

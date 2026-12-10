@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { fadeSlide, pop, stagger, reducedMotion, DUR } from '../../lib/util/motion';
+  import { pop, reducedMotion, DUR, fadeOnly } from '../../lib/util/motion';
 
-  const delay = stagger(30, 12, 700);
   const flipMs = reducedMotion() ? 0 : DUR.slow;
   import { app } from '../../lib/stores/app.svelte';
   import { call, on } from '../../lib/bridge/bridge';
@@ -208,7 +207,7 @@
     {:else}
       <div class="grid">
         {#each imported as e, i (e.id)}
-          <article class="card" animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }}>
+          <article class="card" animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.94, duration: DUR.med }}>
             <span class="figure">
               {#if true}
                 {@const f = figure(e.id)}

@@ -11,6 +11,7 @@
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
   import type { ActivityLog, InstanceDetails, KeyConflict } from '../../lib/types';
+  import { expand, fadeOnly, DUR } from '../../lib/util/motion';
 
   let { details }: { details: InstanceDetails } = $props();
 
@@ -29,24 +30,26 @@
     }
   }
 
-  onMount(async () => {
+  let ready = $state(false);
+  let sizeReady = $state(false);
+
+  onMount(() => {
     const id = details.instance.id;
-    try {
-      activity = await call<ActivityLog>('instances.activity', { id });
-    } catch {
-      activity = null;
-    }
-    try {
-      size = await call('instances.size', { id });
-    } catch {
-      size = null;
-    }
-    loadKeyConflicts();
-    try {
-      places = await call<Place[]>('instances.places', { id });
-    } catch {
-      places = [];
-    }
+    void loadKeyConflicts();
+    void Promise.all([
+      call<ActivityLog>('instances.activity', { id }).catch(() => null),
+      call<Place[]>('instances.places', { id }).catch(() => [] as Place[])
+    ]).then(([nextActivity, nextPlaces]) => {
+      activity = nextActivity;
+      places = nextPlaces;
+      ready = true;
+    });
+    void call<{ worlds: number; mods: number; rest: number }>('instances.size', { id })
+      .catch(() => null)
+      .then((next) => {
+        size = next;
+        sizeReady = true;
+      });
   });
 
   type Place = { kind: 'world' | 'server'; id: string; name: string; iconUrl: string | null; seconds: number; lastPlayed: string | null; exists: boolean };
@@ -187,7 +190,7 @@
 
 <div class="overview">
   {#if keyConflicts.length > 0}
-    <div class="key-banner">
+    <div class="key-banner" transition:expand>
       <Icon name="warning" size={15} />
       <span class="grow">
         {t('keys.banner', { count: keyConflicts.length })}
@@ -199,36 +202,60 @@
   <div class="stats">
     <article class="stat">
       <div class="stat-head"><span class="stat-icon"><Icon name="clock" /></span>{t('instance.overview.total')}</div>
-      <span class="big">{activity ? t('common.hours', { count: Math.round(activity.totalSeconds / 3600) }) : '–'}</span>
-      <span class="small">{activity?.firstPlayed ? t('instance.overview.since', { date: new Date(activity.firstPlayed).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) }) : t('instance.overview.notPlayed')}</span>
+      {#if ready}
+        <span class="big" in:fadeOnly={{ duration: DUR.slow }}>{activity ? t('common.hours', { count: Math.round(activity.totalSeconds / 3600) }) : '–'}</span>
+        <span class="small" in:fadeOnly={{ duration: DUR.slow }}>{activity?.firstPlayed ? t('instance.overview.since', { date: new Date(activity.firstPlayed).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) }) : t('instance.overview.notPlayed')}</span>
+      {:else}
+        <span class="skeleton sk-big"></span>
+        <span class="skeleton sk-small"></span>
+      {/if}
     </article>
     <article class="stat">
       <div class="stat-head"><span class="stat-icon"><Icon name="stats" /></span>{t('instance.overview.week')}</div>
       <div class="week-row">
-        <span class="big">{fmt(week.total)}</span>
+        {#if ready}<span class="big" in:fadeOnly={{ duration: DUR.slow }}>{fmt(week.total)}</span>{:else}<span class="skeleton sk-big"></span>{/if}
         <div class="bars" aria-hidden="true">
           {#each week.bars as b, i (i)}
             <span style="height: {Math.max(3, (b.minutes / maxWeek) * 30)}px; background: {b.minutes ? 'var(--accent)' : 'var(--line-2)'}"></span>
           {/each}
         </div>
       </div>
-      <span class="small">{week.diff >= 0 ? '+' : '−'}{fmt(Math.abs(week.diff))} {t('instance.overview.vsLastWeek')}</span>
+      {#if ready}
+        <span class="small" in:fadeOnly={{ duration: DUR.slow }}>{week.diff >= 0 ? '+' : '−'}{fmt(Math.abs(week.diff))} {t('instance.overview.vsLastWeek')}</span>
+      {:else}
+        <span class="skeleton sk-small"></span>
+      {/if}
     </article>
     <article class="stat">
       <div class="stat-head"><span class="stat-icon"><Icon name="play" size={14} /></span>{t('instance.overview.lastPlayed')}</div>
-      <span class="big">{lastPlayed}</span>
-      <span class="small">{activity?.lastSessionSeconds ? t('instance.overview.session', { value: duration(activity.lastSessionSeconds) }) : ''}</span>
+      {#if ready}
+        <span class="big" in:fadeOnly={{ duration: DUR.slow }}>{lastPlayed}</span>
+        <span class="small" in:fadeOnly={{ duration: DUR.slow }}>{activity?.lastSessionSeconds ? t('instance.overview.session', { value: duration(activity.lastSessionSeconds) }) : ''}</span>
+      {:else}
+        <span class="skeleton sk-big"></span>
+        <span class="skeleton sk-small"></span>
+      {/if}
     </article>
     <article class="stat">
       <div class="stat-head"><span class="stat-icon"><Icon name="folder" /></span>{t('instance.overview.size')}</div>
-      <span class="big">{size ? bytes(totalSize) : '–'}</span>
-      {#if size && totalSize > 0}
-        <div class="size-bar" aria-hidden="true">
-          <span style="width: {(size.worlds / totalSize) * 100}%; background: var(--accent-from)"></span>
-          <span style="width: {(size.mods / totalSize) * 100}%; background: color-mix(in srgb, var(--accent-light) 55%, transparent)"></span>
-          <span class="grow" style="background: rgba(255,255,255,0.18)"></span>
-        </div>
-        <span class="small">{t('instance.overview.sizeParts', { worlds: bytes(size.worlds), mods: bytes(size.mods), rest: bytes(size.rest) })}</span>
+      {#if sizeReady}
+        <span class="big" in:fadeOnly={{ duration: DUR.slow }}>{size ? bytes(totalSize) : '–'}</span>
+      {:else}
+        <span class="skeleton sk-big"></span>
+      {/if}
+      <div class="size-bar" class:skeleton={!sizeReady} aria-hidden="true">
+        {#if size && totalSize > 0}
+          <span in:fadeOnly={{ duration: DUR.slow }} style="width: {(size.worlds / totalSize) * 100}%; background: var(--accent-from)"></span>
+          <span in:fadeOnly={{ duration: DUR.slow }} style="width: {(size.mods / totalSize) * 100}%; background: color-mix(in srgb, var(--accent-light) 55%, transparent)"></span>
+          <span in:fadeOnly={{ duration: DUR.slow }} class="grow" style="background: rgba(255,255,255,0.18)"></span>
+        {/if}
+      </div>
+      {#if !sizeReady}
+        <span class="skeleton sk-small"></span>
+      {:else if size && totalSize > 0}
+        <span class="small" in:fadeOnly={{ duration: DUR.slow }}>{t('instance.overview.sizeParts', { worlds: bytes(size.worlds), mods: bytes(size.mods), rest: bytes(size.rest) })}</span>
+      {:else}
+        <span class="small"></span>
       {/if}
     </article>
   </div>
@@ -338,7 +365,11 @@
           <span class="p-time">{duration(p.seconds)}</span>
         </div>
       {:else}
+        {#if !ready}
+          {#each [0, 1, 2] as k (k)}<span class="skeleton sk-place" style="animation-delay: {k * 60}ms"></span>{/each}
+        {:else}
         <p class="p-empty">{placeFilter === 'world' ? t('instance.overview.placesEmptySingle') : placeFilter === 'server' ? t('instance.overview.placesEmptyMulti') : t('instance.overview.placesEmpty')}</p>
+        {/if}
       {/each}
     </div>
   </section>
@@ -410,6 +441,7 @@
   .big {
     font-size: 26px;
     font-weight: 700;
+    line-height: 32px;
     color: var(--text-strong);
     letter-spacing: -0.4px;
   }
@@ -433,6 +465,23 @@
   .bars span {
     width: 6px;
     border-radius: 2px;
+  }
+  .sk-big {
+    width: 96px;
+    height: 24px;
+    margin: 4px 0;
+    border-radius: 6px;
+  }
+  .sk-small {
+    width: 140px;
+    height: 10px;
+    margin: 2.5px 0;
+    border-radius: 4px;
+  }
+  .sk-place {
+    flex-shrink: 0;
+    height: 56px;
+    border-radius: 10px;
   }
   .size-bar {
     height: 6px;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
-  import { fadeSlide, fadeLoad, stagger } from '../lib/util/motion';
+  import { fadeLoad, fadeOnly, DUR } from '../lib/util/motion';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
@@ -33,10 +33,6 @@
   });
   let page = $state(0);
   let result = $state<SearchPage | null>(null);
-  const delay = $derived.by(() => {
-    void result;
-    return stagger(25, 12);
-  });
   let loading = $state(false);
   let picking = $state<ContentProject | null>(null);
   let versions = $state<ContentVersion[]>([]);
@@ -177,7 +173,7 @@
     {#if result}
       {#key result}
         {#each result.items as p, i (p.id)}
-          <article class={view === 'grid' ? 'card' : 'row-card'} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
+          <article class={view === 'grid' ? 'card' : 'row-card'} in:fadeOnly|global={{ duration: DUR.med }}>
             <div class="thumb">
               {#if p.imageUrl}<img class="banner" src={p.imageUrl} alt="" loading="lazy" use:fadeLoad={p.imageUrl} />{:else if p.iconUrl}<img class="banner blur" src={p.iconUrl} alt="" loading="lazy" use:fadeLoad={p.iconUrl} />{/if}
               {#if p.iconUrl}<img class="icon" src={p.iconUrl} alt="" loading="lazy" use:fadeLoad={p.iconUrl} />{/if}
@@ -203,6 +199,18 @@
           <p class="none">{t('modpacks.none')}</p>
         {/each}
       {/key}
+    {:else}
+      {#each Array(9) as _, i (i)}
+        <article class="{view === 'grid' ? 'card' : 'row-card'} skel" aria-hidden="true">
+          <div class="thumb skeleton" style="animation-delay: {i * 60}ms"></div>
+          <div class="info">
+            <span class="skeleton sk-line" style="width: {[58, 44, 66][i % 3]}%; height: 15px"></span>
+            <span class="skeleton sk-line" style="width: 28%"></span>
+            <span class="skeleton sk-line" style="width: 92%"></span>
+            <span class="skeleton sk-line" style="width: 74%"></span>
+          </div>
+        </article>
+      {/each}
     {/if}
   </div>
   {#if result && result.total > 0}
@@ -276,6 +284,14 @@
     gap: 16px;
     align-content: start;
     transition: opacity 0.15s ease;
+  }
+  .skel {
+    pointer-events: none;
+  }
+  .sk-line {
+    height: 11px;
+    margin: 3px 0;
+    border-radius: 4px;
   }
   .list {
     flex-grow: 1;

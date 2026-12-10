@@ -19,9 +19,8 @@
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
   import { flip } from 'svelte/animate';
-  import { fadeSlide, fadeOut, pop, bounce, fadeLoad, stagger, reducedMotion, DUR } from '../../lib/util/motion';
+  import { fadeSlide, fadeOut, pop, bounce, fadeLoad, reducedMotion, DUR, fadeOnly } from '../../lib/util/motion';
 
-  let delay = $state.raw(stagger(20, 14));
 
   let { instance, type, count = $bindable(null) }: { instance: Instance; type: ContentType; count?: number | null } = $props();
 
@@ -176,9 +175,6 @@
     try {
       items = await call<ContentItem[]>('content.list', { id: instance.id, type });
       count = items.filter((i) => i.source !== 'axoclient').length;
-      if (!loaded) {
-        delay = stagger(20, 14);
-      }
       loaded = true;
     } catch (e) {
       app.error(e);
@@ -540,9 +536,31 @@
   {/if}
   <div class="pane" class:hidden={mode !== 'installed'}>
   {#if !loaded}
-    <div class="skel-grid" aria-busy="true" aria-label={t('common.loading')}>
-      {#each Array(8) as _, i (i)}<div class="skeleton" style="animation-delay: {i * 60}ms"></div>{/each}
-    </div>
+    {#if view === 'grid'}
+      <div class="grid skel" aria-busy="true" aria-label={t('common.loading')} style="--k: {size}">
+        {#each Array(8) as _, i (i)}
+          <div class="card">
+            <span class="skeleton skel-thumb" style="animation-delay: {i * 60}ms"></span>
+            <span class="meta">
+              <span class="skeleton skel-line" style="width: {[62, 48, 70, 54][i % 4]}%"></span>
+              <span class="skeleton skel-line short"></span>
+            </span>
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="list skel" aria-busy="true" aria-label={t('common.loading')} style="--k: {size}">
+        {#each Array(8) as _, i (i)}
+          <div class="row">
+            <span class="skeleton row-icon" style="animation-delay: {i * 60}ms"></span>
+            <span class="meta grow">
+              <span class="skeleton skel-line" style="width: {[34, 26, 40, 30][i % 4]}%"></span>
+              <span class="skeleton skel-line short"></span>
+            </span>
+          </div>
+        {/each}
+      </div>
+    {/if}
   {:else if items.length === 0}
     <div class="empty" in:fadeSlide={{ y: 10, duration: DUR.slow }}>
       <span class="empty-icon"><Icon name={type === 'mod' ? 'puzzle' : type === 'resourcePack' ? 'image' : 'sun'} size={22} /></span>
@@ -556,7 +574,7 @@
     <div class="grid" class:selecting style="--k: {size}">
       {#each shown as m, i (m.file)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <article class="card" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }}>
+        <article class="card" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.94, duration: DUR.med }}>
           {#if selectable(m)}
             {@render pick(m)}
             <button class="remove" aria-label={t('content.removeNamed', { name: m.name })} title={t('common.remove')} onclick={() => remove(m)}><Icon name="x" size={12} /></button>
@@ -604,7 +622,7 @@
     <div class="list" class:selecting style="--k: {size}">
       {#each shown as m, i (m.file)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="row" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
+        <div class="row" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
           {#if selectable(m)}{@render pick(m)}{/if}
           {#if m.iconUrl}<img class="row-icon" src={m.iconUrl} alt="" use:fadeLoad={m.iconUrl} />{:else}<span class="row-icon no-icon"><Icon name={m.locked ? 'sparkle' : type === 'mod' ? 'puzzle' : 'image'} size={18} /></span>{/if}
           <div class="row-text">
@@ -785,18 +803,22 @@
   .card:hover .icon {
     transform: scale(1.05);
   }
-  .skel-grid {
-    flex-grow: 1;
-    min-height: 0;
+  .skel {
     overflow: hidden;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    grid-auto-rows: 210px;
-    gap: 14px;
-    align-content: start;
+    pointer-events: none;
   }
-  .skel-grid .skeleton {
-    border-radius: 12px;
+  .skel-thumb {
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+  }
+  .skel-line {
+    height: 12px;
+    margin: 3px 0;
+    border-radius: 4px;
+  }
+  .skel-line.short {
+    width: 30%;
+    height: 10px;
   }
   .card.off,
   .row.off {

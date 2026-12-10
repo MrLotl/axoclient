@@ -8,7 +8,7 @@
   import ImageBox from '../lib/components/ImageBox.svelte';
   import { duration } from '../lib/util/format';
   import type { PlaytimeOverview } from '../lib/types';
-  import { fadeSlide } from '../lib/util/motion';
+  import { fadeSlide, fadeOnly, DUR } from '../lib/util/motion';
 
   let data = $state<PlaytimeOverview | null>(null);
   let failed = $state(false);
@@ -66,6 +66,15 @@
 
   const summaryOf = (id: string) => app.instances.find((i) => i.id === id);
 
+  const tiles = $derived([
+    { icon: 'clock', label: t('stats.total'), big: data ? hours(data.totalSeconds) : null, small: data ? t('stats.activeDays', { count: data.activeDays }) : null },
+    { icon: 'stats', label: t('stats.last7'), big: data ? hours(data.last7DaysSeconds) : null, small: data ? t('stats.perDay', { value: hours(Math.round(data.last7DaysSeconds / 7)) }) : null },
+    { icon: 'stats', label: t('stats.last30'), big: data ? hours(data.last30DaysSeconds) : null, small: data ? t('stats.perDay', { value: hours(Math.round(data.last30DaysSeconds / 30)) }) : null },
+    { icon: 'sparkle', label: t('stats.streak'), big: data ? t('stats.days', { count: data.currentStreak }) : null, small: data ? t('stats.longestStreak', { count: data.longestStreak }) : null }
+  ]);
+  const weekdayValues = $derived(data?.weekdays ?? [0, 0, 0, 0, 0, 0, 0]);
+  const yearNumber = $derived(String(data?.year.year ?? today.getFullYear()));
+
   function openInstance(id: string) {
     if (summaryOf(id)) {
       app.navigate({ page: 'instance', id });
@@ -73,51 +82,53 @@
   }
 </script>
 
+{#snippet skelRows(count: number)}
+  <div class="list" aria-hidden="true">
+    {#each Array.from({ length: count }, (_, i) => i) as i (i)}
+      <div class="row-item static">
+        <span class="skeleton sk-icon"></span>
+        <span class="col grow">
+          <span class="skeleton sk-line" style="width: {[46, 34, 40, 28][i % 4]}%"></span>
+          <span class="meter"></span>
+        </span>
+        <span class="col right">
+          <span class="skeleton sk-line" style="width: 56px"></span>
+        </span>
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
 <div class="page">
   <div class="toolbar">
     <h1>{t('stats.title')}</h1>
     {#if data?.firstPlayed}
-      <span class="hint">{t('stats.since', { date: new Date(data.firstPlayed).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
+      <span class="hint" in:fadeOnly>{t('stats.since', { date: new Date(data.firstPlayed).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
     {/if}
   </div>
 
-  {#if !data}
-    {#if failed}
-      <p class="empty">{t('stats.failed')}</p>
-    {:else}
-      <div class="tiles" aria-busy="true" aria-label={t('common.loading')}>
-        {#each [0, 1, 2, 3] as k (k)}<div class="skeleton tile-skel"></div>{/each}
-      </div>
-      <div class="skeleton" style="height: 220px; border-radius: 12px"></div>
-    {/if}
-  {:else if data.totalSeconds === 0}
+  {#if failed}
+    <p class="empty">{t('stats.failed')}</p>
+  {:else if data && data.totalSeconds === 0}
     <div class="empty-state" in:fadeSlide>
       <Icon name="stats" size={28} />
       <p>{t('stats.empty')}</p>
     </div>
   {:else}
-    <div class="scroll">
-      <div class="tiles" in:fadeSlide={{ y: 6 }}>
-        <article class="tile">
-          <span class="tile-head"><Icon name="clock" size={14} />{t('stats.total')}</span>
-          <span class="big">{hours(data.totalSeconds)}</span>
-          <span class="small">{t('stats.activeDays', { count: data.activeDays })}</span>
-        </article>
-        <article class="tile">
-          <span class="tile-head"><Icon name="stats" size={14} />{t('stats.last7')}</span>
-          <span class="big">{hours(data.last7DaysSeconds)}</span>
-          <span class="small">{t('stats.perDay', { value: hours(Math.round(data.last7DaysSeconds / 7)) })}</span>
-        </article>
-        <article class="tile">
-          <span class="tile-head"><Icon name="stats" size={14} />{t('stats.last30')}</span>
-          <span class="big">{hours(data.last30DaysSeconds)}</span>
-          <span class="small">{t('stats.perDay', { value: hours(Math.round(data.last30DaysSeconds / 30)) })}</span>
-        </article>
-        <article class="tile">
-          <span class="tile-head"><Icon name="sparkle" size={14} />{t('stats.streak')}</span>
-          <span class="big">{t('stats.days', { count: data.currentStreak })}</span>
-          <span class="small">{t('stats.longestStreak', { count: data.longestStreak })}</span>
-        </article>
+    <div class="scroll" aria-busy={!data}>
+      <div class="tiles">
+        {#each tiles as tile, i (i)}
+          <article class="tile">
+            <span class="tile-head"><Icon name={tile.icon} size={14} />{tile.label}</span>
+            {#if tile.big !== null}
+              <span class="big" in:fadeOnly={{ duration: DUR.slow }}>{tile.big}</span>
+              <span class="small" in:fadeOnly={{ duration: DUR.slow }}>{tile.small}</span>
+            {:else}
+              <span class="skeleton sk-big"></span>
+              <span class="skeleton sk-small"></span>
+            {/if}
+          </article>
+        {/each}
       </div>
 
       <section class="panel">
@@ -135,8 +146,8 @@
                       class="cell"
                       class:today={d.key === key(today)}
                       style="background: {d.future ? 'transparent' : LEVELS[level(d.minutes)]}"
-                      title={d.future ? '' : `${dateLabel(d.date)} · ${hours(d.minutes * 60)}`}
-                      onmouseenter={() => !d.future && (hover = d.key)}
+                      title={d.future || !data ? '' : `${dateLabel(d.date)} · ${hours(d.minutes * 60)}`}
+                      onmouseenter={() => data && !d.future && (hover = d.key)}
                       onmouseleave={() => (hover = null)}></span>
                   {/each}
                 </div>
@@ -148,11 +159,19 @@
 
       <div class="grid">
         <section class="panel year">
-          <div class="panel-head"><h2>{t('stats.yearTitle', { year: String(data.year.year) })}</h2></div>
-          {#if data.year.seconds > 0}
-            <span class="year-big">{hours(data.year.seconds)}</span>
-            <span class="hint">{t('stats.yearDays', { count: data.year.activeDays })}</span>
-            <div class="facts">
+          <div class="panel-head"><h2>{t('stats.yearTitle', { year: yearNumber })}</h2></div>
+          {#if !data}
+            <span class="skeleton sk-year"></span>
+            <span class="skeleton sk-small"></span>
+            <div class="facts" aria-hidden="true">
+              {#each [0, 1, 2, 3] as k (k)}
+                <div><span class="skeleton sk-tiny"></span><span class="skeleton sk-line" style="width: 60%"></span><span class="skeleton sk-tiny"></span></div>
+              {/each}
+            </div>
+          {:else if data.year.seconds > 0}
+            <span class="year-big" in:fadeOnly={{ duration: DUR.slow }}>{hours(data.year.seconds)}</span>
+            <span class="hint" in:fadeOnly={{ duration: DUR.slow }}>{t('stats.yearDays', { count: data.year.activeDays })}</span>
+            <div class="facts" in:fadeOnly={{ duration: DUR.slow }}>
               {#if data.year.topInstanceName}
                 <div><span class="lbl">{t('stats.yearTopInstance')}</span><span class="val">{data.year.topInstanceName}</span><span class="hint">{hours(data.year.topInstanceSeconds)}</span></div>
               {/if}
@@ -174,9 +193,9 @@
         <section class="panel">
           <div class="panel-head"><h2>{t('stats.weekdays')}</h2></div>
           <div class="bars">
-            {#each data.weekdays as seconds, i (i)}
-              <div class="bar-col" title={`${weekdayNames[i]}: ${hours(seconds)}`}>
-                <span class="bar" style="height: {Math.max(2, (seconds / maxWeekday) * 100)}%"></span>
+            {#each weekdayValues as seconds, i (i)}
+              <div class="bar-col" title={data ? `${weekdayNames[i]}: ${hours(seconds)}` : ''}>
+                <span class="bar" class:empty={!data} style="height: {data ? Math.max(2, (seconds / maxWeekday) * 100) : 2}%"></span>
                 <span class="bar-label">{weekdayNames[i]}</span>
               </div>
             {/each}
@@ -187,30 +206,36 @@
       <div class="grid">
         <section class="panel">
           <div class="panel-head"><h2>{t('stats.instances')}</h2></div>
-          <div class="list">
-            {#each data.instances as i (i.id)}
-              {@const summary = summaryOf(i.id)}
-              <button class="row-item" disabled={!summary} onclick={() => openInstance(i.id)}>
-                <ImageBox url={summary?.hasIcon ? summary.iconUrl : null} name={i.name} width={30} radius={6} />
-                <span class="col grow">
-                  <span class="name truncate">{i.name}</span>
-                  <span class="meter"><span style="width: {(i.totalSeconds / maxInstance) * 100}%"></span></span>
-                </span>
-                <span class="col right">
-                  <span class="val">{hours(i.totalSeconds)}</span>
-                  <span class="hint">{i.last30DaysSeconds > 0 ? t('stats.recent', { value: hours(i.last30DaysSeconds) }) : ''}</span>
-                </span>
-              </button>
-            {/each}
-          </div>
+          {#if !data}
+            {@render skelRows(3)}
+          {:else}
+            <div class="list" in:fadeOnly={{ duration: DUR.slow }}>
+              {#each data.instances as i (i.id)}
+                {@const summary = summaryOf(i.id)}
+                <button class="row-item" disabled={!summary} onclick={() => openInstance(i.id)}>
+                  <ImageBox url={summary?.hasIcon ? summary.iconUrl : null} name={i.name} width={30} radius={6} />
+                  <span class="col grow">
+                    <span class="name truncate">{i.name}</span>
+                    <span class="meter"><span style="width: {(i.totalSeconds / maxInstance) * 100}%"></span></span>
+                  </span>
+                  <span class="col right">
+                    <span class="val">{hours(i.totalSeconds)}</span>
+                    <span class="hint">{i.last30DaysSeconds > 0 ? t('stats.recent', { value: hours(i.last30DaysSeconds) }) : ''}</span>
+                  </span>
+                </button>
+              {/each}
+            </div>
+          {/if}
         </section>
 
         <section class="panel">
           <div class="panel-head"><h2>{t('stats.places')}</h2></div>
-          {#if data.places.length === 0}
+          {#if !data}
+            {@render skelRows(4)}
+          {:else if data.places.length === 0}
             <p class="hint">{t('stats.placesEmpty')}</p>
           {:else}
-            <div class="list">
+            <div class="list" in:fadeOnly={{ duration: DUR.slow }}>
               {#each data.places as p (`${p.instanceId}:${p.kind}:${p.id}`)}
                 <div class="row-item static">
                   <span class="p-icon"><Icon name={p.kind === 'world' ? 'map' : 'servers'} size={15} /></span>
@@ -293,9 +318,38 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
   }
-  .tile-skel {
-    height: 104px;
-    border-radius: 12px;
+  .sk-big {
+    width: 92px;
+    height: 26px;
+    margin: 5px 0;
+  }
+  .sk-small {
+    width: 128px;
+    height: 11px;
+    margin: 3.5px 0;
+    border-radius: 4px;
+  }
+  .sk-year {
+    width: 150px;
+    height: 36px;
+    margin: 4px 0;
+  }
+  .sk-line {
+    height: 12px;
+    margin: 3px 0;
+    border-radius: 4px;
+  }
+  .sk-tiny {
+    width: 70px;
+    height: 9px;
+    margin: 3px 0;
+    border-radius: 3px;
+  }
+  .sk-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    flex-shrink: 0;
   }
   .tile {
     padding: 16px 18px;
@@ -317,10 +371,12 @@
     font-family: var(--display);
     font-size: 30px;
     font-weight: 700;
+    line-height: 36px;
     color: var(--text-strong);
   }
   .small {
     font-size: 12.5px;
+    line-height: 18px;
     color: var(--muted-2);
   }
   .panel {
@@ -394,6 +450,7 @@
     width: var(--cell);
     height: var(--cell);
     border-radius: 3px;
+    transition: background-color var(--dur-slow) ease;
   }
   .cell.today {
     outline: 1.5px solid var(--text-strong);
@@ -403,7 +460,7 @@
     font-family: var(--display);
     font-size: 44px;
     font-weight: 700;
-    line-height: 1;
+    line-height: 44px;
     background: var(--accent);
     -webkit-background-clip: text;
     background-clip: text;
@@ -453,6 +510,10 @@
     max-width: 38px;
     border-radius: 5px 5px 2px 2px;
     background: linear-gradient(180deg, var(--accent-from), var(--accent-to));
+    transition: height 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--dur-slow) ease;
+  }
+  .bar.empty {
+    opacity: 0.15;
   }
   .bar-label {
     font-size: 12px;

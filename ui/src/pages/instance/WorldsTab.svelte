@@ -2,9 +2,8 @@
   import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
   import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { fadeSlide, fadeOut, fadeLoad, stagger, reducedMotion, DUR } from '../../lib/util/motion';
+  import { fadeSlide, fadeOut, fadeLoad, reducedMotion, DUR, fadeOnly } from '../../lib/util/motion';
 
-  const delay = stagger(30, 12, 700);
   const flipMs = reducedMotion() ? 0 : DUR.slow;
   import { app } from '../../lib/stores/app.svelte';
   import { call, on } from '../../lib/bridge/bridge';
@@ -149,7 +148,7 @@
   {:else}
     <div class={view === 'grid' ? 'grid' : 'list'} style="--k: {cardSize.value}">
       {#each shown as w, i (w.folder)}
-        <article class={view === 'grid' ? 'card' : 'row-card'} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
+        <article class={view === 'grid' ? 'card' : 'row-card'} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
           <div class="shot">
             {#if w.iconUrl}<img src={w.iconUrl} alt="" use:fadeLoad={w.iconUrl} />{:else}<Icon name="map" size={view === 'grid' ? 22 : 18} />{/if}
             {#if view === 'grid'}<span class="mode" class:hardcore={w.hardcore}>{modeLabel(w)}</span>{/if}

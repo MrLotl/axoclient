@@ -79,7 +79,10 @@
 </script>
 
 {#if !data}
-  <div class="skeleton" style="height: 150px; border-radius: 10px"></div>
+  <p class="hint machine" aria-busy="true"><span class="skeleton" style="width: 240px; height: 11px; margin: 3px 0; border-radius: 4px"></span></p>
+  <div class="profiles" aria-hidden="true">
+    {#each [0, 1, 2] as k (k)}<span class="skeleton" style="height: 132px; border-radius: var(--radius-l); animation-delay: {k * 60}ms"></span>{/each}
+  </div>
 {:else}
   <p class="hint machine">
     <Icon name="memory" size={13} />

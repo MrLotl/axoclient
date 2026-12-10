@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { fadeSlide, pop, stagger, reducedMotion, DUR } from '../lib/util/motion';
+  import { pop, reducedMotion, DUR, fadeOnly } from '../lib/util/motion';
 
-  const delay = stagger(30, 12, 700);
   const flipMs = reducedMotion() ? 0 : DUR.slow;
   import { app } from '../lib/stores/app.svelte';
   import { call, on } from '../lib/bridge/bridge';
@@ -150,7 +149,7 @@
     {#each servers as s, i (s.id)}
       {@const st = statusOf(s)}
       {@const job = startJob(s.id)}
-      <article class="server" class:running={s.running} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.95, duration: DUR.med }}>
+      <article class="server" class:running={s.running} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.95, duration: DUR.med }}>
         <div class="cover">
           <span class="cover-img">
             <ImageBox url={s.bannerUrl} width="100%" height="100%" radius={0} droppable aspect={4} outputWidth={1200}

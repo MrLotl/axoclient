@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { fadeSlide, pop, stagger, reducedMotion, DUR } from '../../lib/util/motion';
+  import { fadeSlide, pop, reducedMotion, DUR, fadeOnly } from '../../lib/util/motion';
 
-  const delay = stagger(30, 12, 700);
   const flipMs = reducedMotion() ? 0 : DUR.slow;
   import { app } from '../../lib/stores/app.svelte';
   import { call, on } from '../../lib/bridge/bridge';
@@ -254,7 +253,7 @@
       </div>
       <div class="own">
         {#each own as c, i (c.id)}
-          <div animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }} class="own-card" class:on={c.active} class:selected={isSelected('custom', c.id)} role="group" aria-label={c.name}>
+          <div animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.94, duration: DUR.med }} class="own-card" class:on={c.active} class:selected={isSelected('custom', c.id)} role="group" aria-label={c.name}>
             <div class="own-tools">
               {#if c.hasEditState}<button class="tool" aria-label={t('common.edit')} title={t('common.edit')} onclick={() => (editor = { cape: c })}><Icon name="edit" size={12} /></button>{/if}
               <button class="tool trash" aria-label={t('capes.deleteNamed', { name: c.name })} title={t('common.delete')} onclick={() => remove(c)}><Icon name="trash" size={12} /></button>

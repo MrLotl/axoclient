@@ -4,9 +4,8 @@
   import { call, on } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
   import { flip } from 'svelte/animate';
-  import { fadeSlide, pop, stagger, reducedMotion, DUR } from '../lib/util/motion';
+  import { fadeSlide, pop, reducedMotion, DUR, fadeOnly } from '../lib/util/motion';
 
-  const delay = stagger(30, 12, 700);
   const flipMs = reducedMotion() ? 0 : DUR.slow;
   import Icon from '../lib/components/Icon.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
@@ -115,7 +114,7 @@
         <span class="section-label">{t('skins.library', { count: skins.length })}</span>
         <div class="grid">
           {#each skins as s, i (s.id)}
-            <article class="card" class:active={s.active} class:selected={preview?.id === s.id} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }}>
+            <article class="card" class:active={s.active} class:selected={preview?.id === s.id} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.94, duration: DUR.med }}>
               <button class="remove" aria-label={t('skins.deleteNamed', { name: s.name })} title={t('common.delete')} onclick={() => remove(s)}><Icon name="x" size={12} /></button>
               <button class="figure" aria-label={t('skins.preview', { name: s.name })} onclick={() => (preview = s)}>
                 <SkinFront src={s.url} slim={s.model === 'slim'} scale={7} />
