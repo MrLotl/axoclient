@@ -135,7 +135,7 @@ namespace AxoClient.Accounts
                         SynchronizationContext.SetSynchronizationContext(context);
                         var task = work();
                         _ = task.ContinueWith(value => _ = context.Complete(), TaskScheduler.Default);
-                        await context.RunUntilComplete();
+                        context.RunUntilComplete();
                         completionSource.TrySetResult(await task);
                     }
                     catch (Exception exception)
@@ -148,31 +148,6 @@ namespace AxoClient.Accounts
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
             return completionSource.Task;
-        }
-
-        private sealed class StaSynchronizationContext : SynchronizationContext
-        {
-            private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback, object?)> _queue = new();
-
-            public override void Post(SendOrPostCallback d, object? state) => _queue.TryAdd((d, state));
-
-            public override void Send(SendOrPostCallback d, object? state) => d(state);
-
-            public Task Complete()
-            {
-                _queue.CompleteAdding();
-                return Task.CompletedTask;
-            }
-
-            public Task RunUntilComplete()
-            {
-                foreach (var (callback, state) in _queue.GetConsumingEnumerable())
-                {
-                    callback(state);
-                }
-
-                return Task.CompletedTask;
-            }
         }
     }
 }

@@ -148,7 +148,7 @@ namespace AxoClient.Social
             }
             catch (AxoException exception)
             {
-                _appLog.Info($"Nachrichten als gelesen melden: {exception.Message}");
+                await _appLog.Info($"Nachrichten als gelesen melden: {exception.Message}");
             }
         }
 
@@ -265,7 +265,7 @@ namespace AxoClient.Social
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or InvalidOperationException)
             {
-                _appLog.Info($"Chat-Schlüssel hinterlegen: {exception.Message}");
+                await _appLog.Info($"Chat-Schlüssel hinterlegen: {exception.Message}");
             }
         }
 

@@ -139,7 +139,7 @@ namespace AxoClient.Common
             }
 
             var temporary = Path + ".tmp";
-            await _fs.File.WriteAllTextAsync(temporary, _jsonHelper.Serialize(value), cancellationToken);
+            await _fs.File.WriteAllTextAsync(temporary, await _jsonHelper.Serialize(value), cancellationToken);
             _fs.File.Move(temporary, Path, overwrite: true);
         }
     }

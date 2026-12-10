@@ -46,7 +46,7 @@ namespace AxoClient.App.Tray
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException or ArgumentException or OperationCanceledException)
             {
-                _appLog.Info($"Kopf für das Menü nicht geladen: {exception.Message}");
+                await _appLog.Info($"Kopf für das Menü nicht geladen: {exception.Message}");
                 return null;
             }
         }

@@ -84,7 +84,7 @@ namespace AxoClient.Social
                 }
                 catch (Exception exception) when (exception is AxoException or HttpRequestException or ArgumentException)
                 {
-                    _appLog.Info($"Vorschau: Namen von {group.Key} nicht abrufbar: {exception.Message}");
+                    await _appLog.Info($"Vorschau: Namen von {group.Key} nicht abrufbar: {exception.Message}");
                 }
             }
 

@@ -32,14 +32,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class ModMetadataReaderTests
+    public class ModMetadataReaderTests : IAsyncLifetime
     {
-        private readonly IModMetadataReader _modMetadataReader;
-        public ModMetadataReaderTests()
+        private IModMetadataReader _modMetadataReader = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _modMetadataReader = services.Get<IModMetadataReader>();
+            _modMetadataReader = await services.Get<IModMetadataReader>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
         public async Task ReadsFabricModJson()
@@ -61,9 +63,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class CurseForgeFingerprintTests
+    public class CurseForgeFingerprintTests : IAsyncLifetime
     {
-        private readonly CurseForgeProvider _curseForge = new TestServices().Create<CurseForgeProvider>("https://localhost", false);
+        private CurseForgeProvider _curseForge = null!;
+
+        public async Task InitializeAsync()
+        {
+            _curseForge = await new TestServices().Create<CurseForgeProvider>("https://localhost", false);
+        }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
         public async Task IgnoresWhitespace()
@@ -75,14 +84,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class NbtTests
+    public class NbtTests : IAsyncLifetime
     {
-        private readonly INbtReader _nbtReader;
-        public NbtTests()
+        private INbtReader _nbtReader = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _nbtReader = services.Get<INbtReader>();
+            _nbtReader = await services.Get<INbtReader>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private async Task<byte[]> levelDat(bool gzip)
         {

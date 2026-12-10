@@ -186,7 +186,7 @@ namespace AxoClient.Social
                 }
 
                 var previous = _friends;
-                if (apply(update))
+                if (await apply(update))
                 {
                     await detectLocalNotifications(previous);
                     await publish(available: true);
@@ -194,19 +194,19 @@ namespace AxoClient.Social
             }
         }
 
-        private bool apply(PresenceUpdate update)
+        private Task<bool> apply(PresenceUpdate update)
         {
             var friends = _friends;
             if (!friends.TryGetValue(update.Uuid, out var friend) || friend.Relation != Relation.Friends)
             {
-                return false;
+                return Task.FromResult(false);
             }
 
             _friends = new Dictionary<string, Friend>(friends)
             {
                 [update.Uuid] = friend with { State = update.State, Since = update.Since, Join = update.Join }
             };
-            return true;
+            return Task.FromResult(true);
         }
 
         public async Task SyncNow(CancellationToken cancellationToken = default)
@@ -234,12 +234,15 @@ namespace AxoClient.Social
                 Me = sync.Me;
                 var previous = _friends;
                 _friends = sync.Friends.ToDictionary(friend => friend.Uuid);
+                List<PresenceUpdate> pending;
                 lock (_duringSync)
                 {
-                    foreach (var update in _duringSync.Values)
-                    {
-                        apply(update);
-                    }
+                    pending = [.. _duringSync.Values];
+                }
+
+                foreach (var update in pending)
+                {
+                    await apply(update);
                 }
 
                 Inbox = sync.Inbox;
@@ -439,7 +442,7 @@ namespace AxoClient.Social
             }
             catch (Exception exception) when (exception is HttpRequestException or AxoException)
             {
-                _appLog.Info($"Spielername nicht bei Mojang nachgeschlagen: {exception.Message}");
+                await _appLog.Info($"Spielername nicht bei Mojang nachgeschlagen: {exception.Message}");
             }
 
             await _client.Send(HttpMethod.Post, "/friends/requests",
@@ -478,7 +481,7 @@ namespace AxoClient.Social
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException)
             {
-                _appLog.Info($"Blockliste nicht geladen: {exception.Message}");
+                await _appLog.Info($"Blockliste nicht geladen: {exception.Message}");
             }
             await SyncNow(cancellationToken);
         }

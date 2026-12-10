@@ -19,6 +19,7 @@ namespace AxoClient.Social
         private readonly IChatCrypto _crypto;
         private readonly SemaphoreSlim _uploadLock = new(1, 1);
         private readonly Lock _lock = new();
+        private readonly SemaphoreSlim _ownLock = new(1, 1);
         private readonly Dictionary<string, ChatDeviceKeys> _own = [];
         private readonly Dictionary<string, (DateTime Fetched, IReadOnlyList<DeviceKey> Keys)> _cache = [];
         private readonly Dictionary<string, bool> _verified = [];
@@ -36,41 +37,43 @@ namespace AxoClient.Social
 
         public string Me => _uuidHelper.RequireUuid(_accounts.Active?.Uuid ?? throw new AxoException("service.notSignedIn"));
 
-        public ChatDeviceKeys Own
+        public async Task<ChatDeviceKeys> Own()
         {
-            get
+            var uuid = Me;
+            await _ownLock.WaitAsync();
+            try
             {
-                var uuid = Me;
-                lock (_lock)
+                if (_own.TryGetValue(uuid, out var existing))
                 {
-                    if (_own.TryGetValue(uuid, out var existing))
-                    {
-                        return existing;
-                    }
-
-                    var storeKey = "chatkeys:" + uuid;
-                    ChatDeviceKeys? keys = null;
-                    if (_tokens.Get(storeKey) is JsonObject stored
-                        && stored["agreement"]?.GetValue<string>() is { } agreement && stored["signing"]?.GetValue<string>() is { } signing)
-                    {
-                        try
-                        {
-                            keys = _crypto.ImportKeys(agreement, signing);
-                        }
-                        catch (Exception exception) when (exception is CryptographicException or FormatException)
-                        {
-                            _appLog.Warn("Chat-Schlüssel nicht lesbar, es werden neue erzeugt", exception);
-                        }
-                    }
-                    if (keys == null)
-                    {
-                        keys = _crypto.CreateKeys();
-                        var (newAgreement, newSigning) = _crypto.ExportKeys(keys);
-                        _tokens.Set(storeKey, new JsonObject { ["agreement"] = newAgreement, ["signing"] = newSigning });
-                    }
-                    _own[uuid] = keys;
-                    return keys;
+                    return existing;
                 }
+
+                var storeKey = "chatkeys:" + uuid;
+                ChatDeviceKeys? keys = null;
+                if (_tokens.Get(storeKey) is JsonObject stored
+                    && stored["agreement"]?.GetValue<string>() is { } agreement && stored["signing"]?.GetValue<string>() is { } signing)
+                {
+                    try
+                    {
+                        keys = await _crypto.ImportKeys(agreement, signing);
+                    }
+                    catch (Exception exception) when (exception is CryptographicException or FormatException)
+                    {
+                        _appLog.Warn("Chat-Schlüssel nicht lesbar, es werden neue erzeugt", exception);
+                    }
+                }
+                if (keys == null)
+                {
+                    keys = await _crypto.CreateKeys();
+                    var (newAgreement, newSigning) = await _crypto.ExportKeys(keys);
+                    _tokens.Set(storeKey, new JsonObject { ["agreement"] = newAgreement, ["signing"] = newSigning });
+                }
+                _own[uuid] = keys;
+                return keys;
+            }
+            finally
+            {
+                _ownLock.Release();
             }
         }
 
@@ -91,7 +94,7 @@ namespace AxoClient.Social
                     return;
                 }
 
-                var own = Own;
+                var own = await Own();
                 var certificate = await _client.Certificate(cancellationToken);
                 using var player = RSA.Create();
                 player.ImportPkcs8PrivateKey(certificate.PrivateKey, out _);
@@ -171,7 +174,8 @@ namespace AxoClient.Social
 
         public void Dispose()
         {
-            lock (_lock)
+            _ownLock.Wait();
+            try
             {
                 foreach (var keys in _own.Values)
                 {
@@ -179,6 +183,11 @@ namespace AxoClient.Social
                 }
                 _own.Clear();
             }
+            finally
+            {
+                _ownLock.Release();
+            }
+            _ownLock.Dispose();
             _uploadLock.Dispose();
         }
     }

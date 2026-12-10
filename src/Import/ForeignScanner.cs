@@ -37,25 +37,29 @@ namespace AxoClient.Import
 
         private sealed record Source(string Id, string Name, Func<bool> Installed, Func<Task<IEnumerable<ForeignInstance>>> Scan);
 
-        private Task<IEnumerable<Source>> getSources()
+        private async Task<IEnumerable<Source>> getSources()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<Source> iterate()
+            return await iterate();
+            Task<IEnumerable<Source>> iterate()
             {
-                string[] modrinthRoots = [Path.Combine(AppData, "ModrinthApp"), Path.Combine(AppData, "com.modrinth.theseus")];
-                yield return new("axoclient-old", "AxoClient (alt)", () => OldAxoRoots.Any(Directory.Exists), oldAxoClient);
-                yield return new("modrinth", "Modrinth App", () => modrinthRoots.Any(Directory.Exists), modrinth);
-                yield return new("curseforge", "CurseForge", () => CurseForgeRoots.Any(Directory.Exists), curseForge);
-                yield return new("prism", "Prism Launcher", () => Directory.Exists(Path.Combine(AppData, "PrismLauncher")),
-                    async () => await multiMcStyle("prism", Path.Combine(AppData, "PrismLauncher")));
-                yield return new("official", "Minecraft Launcher", () => File.Exists(Path.Combine(DotMinecraft, "launcher_profiles.json")), official);
-                yield return new("lunar", "Lunar Client", () => Directory.Exists(Path.Combine(Home, ".lunarclient")), lunar);
-                yield return new("norisk", "NoRiskClient", () => Directory.Exists(Path.Combine(AppData, "norisk", "NoRiskClientV3")), noRisk);
-                yield return new("badlion", "Badlion Client", () => Directory.Exists(Path.Combine(AppData, "Badlion Client")),
-                    () => Task.FromResult(dotMinecraftClient("badlion", "Badlion Client", Path.Combine(AppData, "Badlion Client"))));
-                yield return new("feather", "Feather Client", () => Directory.Exists(Path.Combine(AppData, ".feather")), feather);
-                yield return new("labymod", "LabyMod",
-                    () => Directory.Exists(Path.Combine(AppData, "LabyMod")) || Directory.Exists(Path.Combine(DotMinecraft, "labymod-neo")), labyMod);
+                return Task.FromResult(iterate1());
+                IEnumerable<Source> iterate1()
+                {
+                    string[] modrinthRoots = [Path.Combine(AppData, "ModrinthApp"), Path.Combine(AppData, "com.modrinth.theseus")];
+                    yield return new("axoclient-old", "AxoClient (alt)", () => OldAxoRoots.Any(Directory.Exists), oldAxoClient);
+                    yield return new("modrinth", "Modrinth App", () => modrinthRoots.Any(Directory.Exists), modrinth);
+                    yield return new("curseforge", "CurseForge", () => CurseForgeRoots.Any(Directory.Exists), curseForge);
+                    yield return new("prism", "Prism Launcher", () => Directory.Exists(Path.Combine(AppData, "PrismLauncher")),
+                        async () => await multiMcStyle("prism", Path.Combine(AppData, "PrismLauncher")));
+                    yield return new("official", "Minecraft Launcher", () => File.Exists(Path.Combine(DotMinecraft, "launcher_profiles.json")), official);
+                    yield return new("lunar", "Lunar Client", () => Directory.Exists(Path.Combine(Home, ".lunarclient")), lunar);
+                    yield return new("norisk", "NoRiskClient", () => Directory.Exists(Path.Combine(AppData, "norisk", "NoRiskClientV3")), noRisk);
+                    yield return new("badlion", "Badlion Client", () => Directory.Exists(Path.Combine(AppData, "Badlion Client")),
+                        () => Task.FromResult(dotMinecraftClient("badlion", "Badlion Client", Path.Combine(AppData, "Badlion Client"))));
+                    yield return new("feather", "Feather Client", () => Directory.Exists(Path.Combine(AppData, ".feather")), feather);
+                    yield return new("labymod", "LabyMod",
+                        () => Directory.Exists(Path.Combine(AppData, "LabyMod")) || Directory.Exists(Path.Combine(DotMinecraft, "labymod-neo")), labyMod);
+                }
             }
         }
 
@@ -136,67 +140,71 @@ namespace AxoClient.Import
             }
         }
 
-        private Task<IEnumerable<ForeignInstance>> modrinth()
+        private async Task<IEnumerable<ForeignInstance>> modrinth()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                foreach (var root in new[] { Path.Combine(AppData, "ModrinthApp"), Path.Combine(AppData, "com.modrinth.theseus") })
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    var profiles = Path.Combine(root, "profiles");
-                    if (!Directory.Exists(profiles))
+                    foreach (var root in new[] { Path.Combine(AppData, "ModrinthApp"), Path.Combine(AppData, "com.modrinth.theseus") })
                     {
-                        continue;
-                    }
+                        var profiles = Path.Combine(root, "profiles");
+                        if (!Directory.Exists(profiles))
+                        {
+                            continue;
+                        }
 
-                    var rows = new Dictionary<string, string?[]>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var row in _sqliteReader.ReadCopy(Path.Combine(root, "app.db"),
-                             [
-                                 "SELECT path, name, game_version, mod_loader, mod_loader_version FROM profiles",
+                        var rows = new Dictionary<string, string?[]>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var row in _sqliteReader.ReadCopy(Path.Combine(root, "app.db"),
+                                 [
+                                     "SELECT path, name, game_version, mod_loader, mod_loader_version FROM profiles",
                              "SELECT path, name, game_version, mod_loader, NULL FROM profiles"
-                             ])[0])
-                    {
-                        if (!string.IsNullOrEmpty(row[0]))
+                                 ])[0])
                         {
-                            rows[row[0]!] = row;
-                        }
-                    }
-
-                    foreach (var directory in Directory.EnumerateDirectories(profiles))
-                    {
-                        var folder = Path.GetFileName(directory);
-                        if (rows.TryGetValue(folder, out var row))
-                        {
-                            yield return new ForeignInstance
+                            if (!string.IsNullOrEmpty(row[0]))
                             {
-                                Launcher = "modrinth",
-                                Name = row[1] ?? folder,
-                                GameDir = directory,
-                                Loader = parseLoader(row[3]),
-                                MinecraftVersion = row[2],
-                                LoaderVersion = row[4]
-                            };
-                        }
-                        else if (readJson(Path.Combine(directory, "profile.json")) is { } json && json.TryGetProperty("metadata", out var meta))
-                        {
-                            var instance = new ForeignInstance
-                            {
-                                Launcher = "modrinth",
-                                Name = readString(meta, "name") ?? folder,
-                                GameDir = directory,
-                                Loader = parseLoader(readString(meta, "loader")),
-                                MinecraftVersion = readString(meta, "game_version")
-                            };
-                            if (meta.TryGetProperty("loader_version", out var loaderVersion) && loaderVersion.ValueKind == JsonValueKind.Object)
-                            {
-                                instance.LoaderVersion = readString(loaderVersion, "id");
+                                rows[row[0]!] = row;
                             }
-
-                            yield return instance;
                         }
-                        else
+
+                        foreach (var directory in Directory.EnumerateDirectories(profiles))
                         {
-                            yield return new ForeignInstance { Launcher = "modrinth", Name = folder, GameDir = directory };
+                            var folder = Path.GetFileName(directory);
+                            if (rows.TryGetValue(folder, out var row))
+                            {
+                                yield return new ForeignInstance
+                                {
+                                    Launcher = "modrinth",
+                                    Name = row[1] ?? folder,
+                                    GameDir = directory,
+                                    Loader = parseLoader(row[3]),
+                                    MinecraftVersion = row[2],
+                                    LoaderVersion = row[4]
+                                };
+                            }
+                            else if (readJson(Path.Combine(directory, "profile.json")) is { } json && json.TryGetProperty("metadata", out var meta))
+                            {
+                                var instance = new ForeignInstance
+                                {
+                                    Launcher = "modrinth",
+                                    Name = readString(meta, "name") ?? folder,
+                                    GameDir = directory,
+                                    Loader = parseLoader(readString(meta, "loader")),
+                                    MinecraftVersion = readString(meta, "game_version")
+                                };
+                                if (meta.TryGetProperty("loader_version", out var loaderVersion) && loaderVersion.ValueKind == JsonValueKind.Object)
+                                {
+                                    instance.LoaderVersion = readString(loaderVersion, "id");
+                                }
+
+                                yield return instance;
+                            }
+                            else
+                            {
+                                yield return new ForeignInstance { Launcher = "modrinth", Name = folder, GameDir = directory };
+                            }
                         }
                     }
                 }
@@ -209,60 +217,68 @@ namespace AxoClient.Import
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Curse", "Minecraft", "Instances")
         ];
 
-        private Task<IEnumerable<ForeignInstance>> curseForge()
+        private async Task<IEnumerable<ForeignInstance>> curseForge()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                foreach (var root in CurseForgeRoots.Where(Directory.Exists))
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    foreach (var directory in Directory.EnumerateDirectories(root))
+                    foreach (var root in CurseForgeRoots.Where(Directory.Exists))
                     {
-                        var json = readJson(Path.Combine(directory, "minecraftinstance.json"));
-                        var instance = new ForeignInstance
+                        foreach (var directory in Directory.EnumerateDirectories(root))
                         {
-                            Launcher = "curseforge",
-                            Name = json is { } instanceJson ? readString(instanceJson, "name") ?? Path.GetFileName(directory) : Path.GetFileName(directory),
-                            GameDir = directory
-                        };
-                        if (json is { } data)
-                        {
-                            instance.MinecraftVersion = readString(data, "gameVersion");
-                            if (data.TryGetProperty("baseModLoader", out var loader) && loader.ValueKind == JsonValueKind.Object)
+                            var json = readJson(Path.Combine(directory, "minecraftinstance.json"));
+                            var instance = new ForeignInstance
                             {
-                                var name = readString(loader, "name") ?? "";
-                                var dash = name.IndexOf('-');
-                                instance.Loader = parseLoader(dash > 0 ? name[..dash] : name);
-                                instance.LoaderVersion = readString(loader, "forgeVersion") ?? (dash > 0 ? name[(dash + 1)..].Split('-')[0] : null);
-                                instance.MinecraftVersion = readString(loader, "minecraftVersion") ?? instance.MinecraftVersion;
-                            }
-                            else if (instance.MinecraftVersion != null)
+                                Launcher = "curseforge",
+                                Name = json is { } instanceJson ? readString(instanceJson, "name") ?? Path.GetFileName(directory) : Path.GetFileName(directory),
+                                GameDir = directory
+                            };
+                            if (json is { } data)
                             {
-                                instance.Loader = LoaderType.Vanilla;
+                                instance.MinecraftVersion = readString(data, "gameVersion");
+                                if (data.TryGetProperty("baseModLoader", out var loader) && loader.ValueKind == JsonValueKind.Object)
+                                {
+                                    var name = readString(loader, "name") ?? "";
+                                    var dash = name.IndexOf('-');
+                                    instance.Loader = parseLoader(dash > 0 ? name[..dash] : name);
+                                    instance.LoaderVersion = readString(loader, "forgeVersion") ?? (dash > 0 ? name[(dash + 1)..].Split('-')[0] : null);
+                                    instance.MinecraftVersion = readString(loader, "minecraftVersion") ?? instance.MinecraftVersion;
+                                }
+                                else if (instance.MinecraftVersion != null)
+                                {
+                                    instance.Loader = LoaderType.Vanilla;
+                                }
                             }
+                            yield return instance;
                         }
-                        yield return instance;
                     }
                 }
             }
         }
 
-        private Task<IEnumerable<ForeignInstance>> multiMcStyle(string launcher, string root)
+        private async Task<IEnumerable<ForeignInstance>> multiMcStyle(string launcher, string root)
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                var instances = Path.Combine(root, "instances");
-                if (!Directory.Exists(instances))
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    yield break;
-                }
-
-                foreach (var directory in Directory.EnumerateDirectories(instances))
-                {
-                    if (File.Exists(Path.Combine(directory, "instance.cfg")))
+                    var instances = Path.Combine(root, "instances");
+                    if (!Directory.Exists(instances))
                     {
-                        yield return multiMcInstance(launcher, directory, Path.GetFileName(directory));
+                        yield break;
+                    }
+
+                    foreach (var directory in Directory.EnumerateDirectories(instances))
+                    {
+                        if (File.Exists(Path.Combine(directory, "instance.cfg")))
+                        {
+                            yield return multiMcInstance(launcher, directory, Path.GetFileName(directory));
+                        }
                     }
                 }
             }
@@ -342,47 +358,51 @@ namespace AxoClient.Import
             return Task.FromResult(new ForeignInstance { Launcher = "file", Name = fallbackName, GameDir = gameDirectory });
         }
 
-        private Task<IEnumerable<ForeignInstance>> official()
+        private async Task<IEnumerable<ForeignInstance>> official()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                if (readJson(Path.Combine(DotMinecraft, "launcher_profiles.json")) is not { } json
-                    || !json.TryGetProperty("profiles", out var profiles) || profiles.ValueKind != JsonValueKind.Object)
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    yield break;
-                }
-
-                foreach (var profile in profiles.EnumerateObject())
-                {
-                    var profileElement = profile.Value;
-                    if (profileElement.ValueKind != JsonValueKind.Object)
+                    if (readJson(Path.Combine(DotMinecraft, "launcher_profiles.json")) is not { } json
+                        || !json.TryGetProperty("profiles", out var profiles) || profiles.ValueKind != JsonValueKind.Object)
                     {
-                        continue;
+                        yield break;
                     }
 
-                    var type = readString(profileElement, "type");
-                    var name = readString(profileElement, "name");
-                    if (string.IsNullOrWhiteSpace(name))
+                    foreach (var profile in profiles.EnumerateObject())
                     {
-                        name = type switch
+                        var profileElement = profile.Value;
+                        if (profileElement.ValueKind != JsonValueKind.Object)
                         {
-                            "latest-release" => "Neueste Version",
-                            "latest-snapshot" => "Neuester Snapshot",
-                            _ => profile.Name
-                        };
-                    }
+                            continue;
+                        }
 
-                    var gameDirectory = readString(profileElement, "gameDir");
-                    var instance = new ForeignInstance
-                    {
-                        Launcher = "official",
-                        Name = name,
-                        GameDir = string.IsNullOrWhiteSpace(gameDirectory) ? DotMinecraft : gameDirectory,
-                        Shared = string.IsNullOrWhiteSpace(gameDirectory)
-                    };
-                    parseVersionId(instance, readString(profileElement, "lastVersionId"));
-                    yield return instance;
+                        var type = readString(profileElement, "type");
+                        var name = readString(profileElement, "name");
+                        if (string.IsNullOrWhiteSpace(name))
+                        {
+                            name = type switch
+                            {
+                                "latest-release" => "Neueste Version",
+                                "latest-snapshot" => "Neuester Snapshot",
+                                _ => profile.Name
+                            };
+                        }
+
+                        var gameDirectory = readString(profileElement, "gameDir");
+                        var instance = new ForeignInstance
+                        {
+                            Launcher = "official",
+                            Name = name,
+                            GameDir = string.IsNullOrWhiteSpace(gameDirectory) ? DotMinecraft : gameDirectory,
+                            Shared = string.IsNullOrWhiteSpace(gameDirectory)
+                        };
+                        parseVersionId(instance, readString(profileElement, "lastVersionId"));
+                        yield return instance;
+                    }
                 }
             }
         }
@@ -423,48 +443,52 @@ namespace AxoClient.Import
 
         private string[] OldAxoRoots => [Path.Combine(AppData, ".axoclient"), Path.Combine(AppData, ".mclauncher")];
 
-        private Task<IEnumerable<ForeignInstance>> oldAxoClient()
+        private async Task<IEnumerable<ForeignInstance>> oldAxoClient()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var root in OldAxoRoots.Where(Directory.Exists))
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    var found = new List<ForeignInstance>();
-                    var instancesDirectory = Path.Combine(root, "instances");
-                    if (Directory.Exists(instancesDirectory))
+                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var root in OldAxoRoots.Where(Directory.Exists))
                     {
-                        foreach (var directory in Directory.EnumerateDirectories(instancesDirectory))
+                        var found = new List<ForeignInstance>();
+                        var instancesDirectory = Path.Combine(root, "instances");
+                        if (Directory.Exists(instancesDirectory))
                         {
-                            if (readJson(Path.Combine(directory, "instance.json")) is { } json)
+                            foreach (var directory in Directory.EnumerateDirectories(instancesDirectory))
                             {
-                                found.Add(oldAxoInstance(root, readString(json, "name") ?? Path.GetFileName(directory),
-                                    readString(json, "customGameDir") is { Length: > 0 } custom ? custom : Path.Combine(directory, ".minecraft"),
-                                    readString(json, "loader"), readString(json, "minecraftVersion"), readString(json, "loaderVersion")));
+                                if (readJson(Path.Combine(directory, "instance.json")) is { } json)
+                                {
+                                    found.Add(oldAxoInstance(root, readString(json, "name") ?? Path.GetFileName(directory),
+                                        readString(json, "customGameDir") is { Length: > 0 } custom ? custom : Path.Combine(directory, ".minecraft"),
+                                        readString(json, "loader"), readString(json, "minecraftVersion"), readString(json, "loaderVersion")));
+                                }
                             }
                         }
-                    }
 
-                    if (found.Count == 0
-                        && (readJson(Path.Combine(root, "settings.json")) ?? readJson(Path.Combine(root, "launcher-settings.json"))) is { } settings
-                        && settings.TryGetProperty("Installations", out var list) && list.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var item in list.EnumerateArray())
+                        if (found.Count == 0
+                            && (readJson(Path.Combine(root, "settings.json")) ?? readJson(Path.Combine(root, "launcher-settings.json"))) is { } settings
+                            && settings.TryGetProperty("Installations", out var list) && list.ValueKind == JsonValueKind.Array)
                         {
-                            if (readString(item, "GameDir") is { Length: > 0 } gameDirectory)
+                            foreach (var item in list.EnumerateArray())
                             {
-                                found.Add(oldAxoInstance(root, readString(item, "Name") ?? Path.GetFileName(gameDirectory.TrimEnd('\\', '/')), gameDirectory,
-                                    readString(item, "Loader"), readString(item, "MinecraftVersion"), readString(item, "LoaderVersion")));
+                                if (readString(item, "GameDir") is { Length: > 0 } gameDirectory)
+                                {
+                                    found.Add(oldAxoInstance(root, readString(item, "Name") ?? Path.GetFileName(gameDirectory.TrimEnd('\\', '/')), gameDirectory,
+                                        readString(item, "Loader"), readString(item, "MinecraftVersion"), readString(item, "LoaderVersion")));
+                                }
                             }
                         }
-                    }
 
-                    foreach (var instance in found)
-                    {
-                        if (seen.Add(fullPath(instance.GameDir)))
+                        foreach (var instance in found)
                         {
-                            yield return instance;
+                            if (seen.Add(fullPath(instance.GameDir)))
+                            {
+                                yield return instance;
+                            }
                         }
                     }
                 }
@@ -496,28 +520,32 @@ namespace AxoClient.Import
             }
         }
 
-        private Task<IEnumerable<ForeignInstance>> lunar()
+        private async Task<IEnumerable<ForeignInstance>> lunar()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                var root = Path.Combine(Home, ".lunarclient");
-                var rows = _sqliteReader.ReadCopy(Path.Combine(root, "db", "profiles.db"),
-                    ["SELECT name, path, game_version, loaders, game_directory, mods_directory, is_badlion FROM profiles"])[0];
-                if (rows.Count == 0)
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    foreach (var instance in dotMinecraftClient("lunar", "Lunar Client", root))
+                    var root = Path.Combine(Home, ".lunarclient");
+                    var rows = _sqliteReader.ReadCopy(Path.Combine(root, "db", "profiles.db"),
+                        ["SELECT name, path, game_version, loaders, game_directory, mods_directory, is_badlion FROM profiles"])[0];
+                    if (rows.Count == 0)
                     {
-                        yield return instance;
-                    }
+                        foreach (var instance in dotMinecraftClient("lunar", "Lunar Client", root))
+                        {
+                            yield return instance;
+                        }
 
-                    yield break;
-                }
-                foreach (var row in rows)
-                {
-                    if (lunarProfile(root, row) is { } instance)
+                        yield break;
+                    }
+                    foreach (var row in rows)
                     {
-                        yield return instance;
+                        if (lunarProfile(root, row) is { } instance)
+                        {
+                            yield return instance;
+                        }
                     }
                 }
             }
@@ -569,40 +597,44 @@ namespace AxoClient.Import
         private sealed record NoRiskProfile(string Id, string? Name, string Path, string? Version, string? Loader,
             string? LoaderVersion, string? Group, bool SharedFolder, bool Standard, List<ForeignModrinthMod> Mods);
 
-        private Task<IEnumerable<ForeignInstance>> noRisk()
+        private async Task<IEnumerable<ForeignInstance>> noRisk()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                var root = Path.Combine(AppData, "norisk", "NoRiskClientV3");
-                var profilesDirectory = Path.Combine(root, "data", "profiles");
-                var tables = _sqliteReader.ReadCopy(Path.Combine(root, "meta", "app.db"),
-                    ["SELECT id, name, path, game_version, loader, loader_version, group_name, use_shared_minecraft_folder, " +
-                 "is_standard_version FROM profiles"],
-                    ["SELECT profile_id, project_id, version_id, enabled FROM profile_mods " +
-                 "WHERE source_type = 'modrinth' AND project_id IS NOT NULL"]);
-                var profiles = new List<NoRiskProfile>();
-                foreach (var row in tables[0])
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    if (string.IsNullOrEmpty(row[0]) || string.IsNullOrEmpty(row[2]))
+                    var root = Path.Combine(AppData, "norisk", "NoRiskClientV3");
+                    var profilesDirectory = Path.Combine(root, "data", "profiles");
+                    var tables = _sqliteReader.ReadCopy(Path.Combine(root, "meta", "app.db"),
+                        ["SELECT id, name, path, game_version, loader, loader_version, group_name, use_shared_minecraft_folder, " +
+                 "is_standard_version FROM profiles"],
+                        ["SELECT profile_id, project_id, version_id, enabled FROM profile_mods " +
+                 "WHERE source_type = 'modrinth' AND project_id IS NOT NULL"]);
+                    var profiles = new List<NoRiskProfile>();
+                    foreach (var row in tables[0])
                     {
-                        continue;
+                        if (string.IsNullOrEmpty(row[0]) || string.IsNullOrEmpty(row[2]))
+                        {
+                            continue;
+                        }
+
+                        var mods = tables[1].Where(modRow => modRow[0] == row[0] && !string.IsNullOrEmpty(modRow[1]))
+                            .Select(modRow => new ForeignModrinthMod(modRow[1]!, modRow[2], modRow[3] != "0")).ToList();
+                        profiles.Add(new NoRiskProfile(row[0]!, row[1], row[2]!, row[3], row[4], row[5], row[6], row[7] == "1", row[8] == "1", mods));
+                    }
+                    if (profiles.Count == 0)
+                    {
+                        profiles.AddRange(noRiskLegacyProfiles(Path.Combine(root, "profiles.json")));
                     }
 
-                    var mods = tables[1].Where(modRow => modRow[0] == row[0] && !string.IsNullOrEmpty(modRow[1]))
-                        .Select(modRow => new ForeignModrinthMod(modRow[1]!, modRow[2], modRow[3] != "0")).ToList();
-                    profiles.Add(new NoRiskProfile(row[0]!, row[1], row[2]!, row[3], row[4], row[5], row[6], row[7] == "1", row[8] == "1", mods));
-                }
-                if (profiles.Count == 0)
-                {
-                    profiles.AddRange(noRiskLegacyProfiles(Path.Combine(root, "profiles.json")));
-                }
-
-                foreach (var profile in profiles)
-                {
-                    if (noRiskInstance(profilesDirectory, profile) is { } instance)
+                    foreach (var profile in profiles)
                     {
-                        yield return instance;
+                        if (noRiskInstance(profilesDirectory, profile) is { } instance)
+                        {
+                            yield return instance;
+                        }
                     }
                 }
             }
@@ -724,109 +756,117 @@ namespace AxoClient.Import
             };
         }
 
-        private Task<IEnumerable<ForeignInstance>> feather()
+        private async Task<IEnumerable<ForeignInstance>> feather()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                var root = Path.Combine(AppData, ".feather");
-                if (!Directory.Exists(DotMinecraft))
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    yield break;
-                }
-
-                var userMods = Path.Combine(root, "user-mods");
-                var any = false;
-                if (Directory.Exists(userMods))
-                {
-                    foreach (var directory in Directory.EnumerateDirectories(userMods))
+                    var root = Path.Combine(AppData, ".feather");
+                    if (!Directory.Exists(DotMinecraft))
                     {
-                        var match = featherFolder().Match(Path.GetFileName(directory));
-                        if (!match.Success || !Directory.EnumerateFiles(directory, "*.jar").Any())
-                        {
-                            continue;
-                        }
-
-                        any = true;
-                        yield return new ForeignInstance
-                        {
-                            Launcher = "feather",
-                            Name = $"Feather {match.Groups[1].Value}",
-                            GameDir = DotMinecraft,
-                            Shared = true,
-                            GameDirMods = false,
-                            ExtraModsDir = directory,
-                            Loader = LoaderType.Fabric,
-                            MinecraftVersion = match.Groups[1].Value,
-                            Hint = new TextRef("import.hint.clientWithMods", ("launcher", "Feather"))
-                        };
+                        yield break;
                     }
-                }
 
-                if (!any)
-                {
-                    foreach (var instance in dotMinecraftClient("feather", "Feather Client", root))
+                    var userMods = Path.Combine(root, "user-mods");
+                    var any = false;
+                    if (Directory.Exists(userMods))
                     {
-                        yield return instance;
+                        foreach (var directory in Directory.EnumerateDirectories(userMods))
+                        {
+                            var match = featherFolder().Match(Path.GetFileName(directory));
+                            if (!match.Success || !Directory.EnumerateFiles(directory, "*.jar").Any())
+                            {
+                                continue;
+                            }
+
+                            any = true;
+                            yield return new ForeignInstance
+                            {
+                                Launcher = "feather",
+                                Name = $"Feather {match.Groups[1].Value}",
+                                GameDir = DotMinecraft,
+                                Shared = true,
+                                GameDirMods = false,
+                                ExtraModsDir = directory,
+                                Loader = LoaderType.Fabric,
+                                MinecraftVersion = match.Groups[1].Value,
+                                Hint = new TextRef("import.hint.clientWithMods", ("launcher", "Feather"))
+                            };
+                        }
+                    }
+
+                    if (!any)
+                    {
+                        foreach (var instance in dotMinecraftClient("feather", "Feather Client", root))
+                        {
+                            yield return instance;
+                        }
                     }
                 }
             }
         }
 
-        private Task<IEnumerable<ForeignInstance>> labyMod()
+        private async Task<IEnumerable<ForeignInstance>> labyMod()
         {
-            return Task.FromResult(iterate());
-            IEnumerable<ForeignInstance> iterate()
+            return await iterate();
+            Task<IEnumerable<ForeignInstance>> iterate()
             {
-                var launcherRoot = Path.Combine(AppData, "LabyMod");
-                if (readJson(Path.Combine(launcherRoot, "instances.json")) is { } json
-                    && json.TryGetProperty("instances", out var list) && list.ValueKind == JsonValueKind.Array)
+                return Task.FromResult(iterate1());
+                IEnumerable<ForeignInstance> iterate1()
                 {
-                    foreach (var entry in list.EnumerateArray())
+                    var launcherRoot = Path.Combine(AppData, "LabyMod");
+                    if (readJson(Path.Combine(launcherRoot, "instances.json")) is { } json
+                        && json.TryGetProperty("instances", out var list) && list.ValueKind == JsonValueKind.Array)
                     {
-                        if (labyModInstance(launcherRoot, entry) is { } instance)
+                        foreach (var entry in list.EnumerateArray())
+                        {
+                            if (labyModInstance(launcherRoot, entry) is { } instance)
+                            {
+                                yield return instance;
+                            }
+                        }
+
+                        yield break;
+                    }
+                    var root = Path.Combine(DotMinecraft, "labymod-neo");
+                    var fabric = Path.Combine(root, "fabric");
+                    var any = false;
+                    if (Directory.Exists(fabric))
+                    {
+                        foreach (var directory in Directory.EnumerateDirectories(fabric))
+                        {
+                            var mods = Path.Combine(directory, "mods");
+                            if (!Directory.Exists(mods) || !Directory.EnumerateFiles(mods, "*.jar").Any())
+                            {
+                                continue;
+                            }
+
+                            any = true;
+                            var version = Path.GetFileName(directory);
+                            yield return new ForeignInstance
+                            {
+                                Launcher = "labymod",
+                                Name = $"LabyMod {version}",
+                                GameDir = DotMinecraft,
+                                Shared = true,
+                                GameDirMods = false,
+                                ExtraModsDir = mods,
+                                Loader = LoaderType.Fabric,
+                                MinecraftVersion = version,
+                                Hint = new TextRef("import.hint.clientWithMods", ("launcher", "LabyMod"))
+                            };
+                        }
+                    }
+
+                    if (!any)
+                    {
+                        foreach (var instance in dotMinecraftClient("labymod", "LabyMod", root))
                         {
                             yield return instance;
                         }
-                    }
-
-                    yield break;
-                }
-                var root = Path.Combine(DotMinecraft, "labymod-neo");
-                var fabric = Path.Combine(root, "fabric");
-                var any = false;
-                if (Directory.Exists(fabric))
-                {
-                    foreach (var directory in Directory.EnumerateDirectories(fabric))
-                    {
-                        var mods = Path.Combine(directory, "mods");
-                        if (!Directory.Exists(mods) || !Directory.EnumerateFiles(mods, "*.jar").Any())
-                        {
-                            continue;
-                        }
-
-                        any = true;
-                        var version = Path.GetFileName(directory);
-                        yield return new ForeignInstance
-                        {
-                            Launcher = "labymod",
-                            Name = $"LabyMod {version}",
-                            GameDir = DotMinecraft,
-                            Shared = true,
-                            GameDirMods = false,
-                            ExtraModsDir = mods,
-                            Loader = LoaderType.Fabric,
-                            MinecraftVersion = version,
-                            Hint = new TextRef("import.hint.clientWithMods", ("launcher", "LabyMod"))
-                        };
-                    }
-                }
-
-                if (!any)
-                {
-                    foreach (var instance in dotMinecraftClient("labymod", "LabyMod", root))
-                    {
-                        yield return instance;
                     }
                 }
             }

@@ -227,7 +227,7 @@ namespace AxoClient.Content
                     }
                     catch (Exception exception) when (exception is JsonException or IOException)
                     {
-                        _appLog.Info($"Prüfergebnisse nicht lesbar, es wird neu geprüft: {exception.Message}");
+                        await _appLog.Info($"Prüfergebnisse nicht lesbar, es wird neu geprüft: {exception.Message}");
                         _cache = [];
                     }
                 }
@@ -244,18 +244,20 @@ namespace AxoClient.Content
             await _cacheLock.WaitAsync(cancellationToken);
             try
             {
-                string text;
+                Dictionary<string, List<ModScanFinding>> snapshot;
                 lock (_cache!)
                 {
-                    text = _jsonHelper.Serialize(new CacheDocument { Version = RulesVersion, Files = _cache }, false);
+                    snapshot = new(_cache);
                 }
+
+                var text = await _jsonHelper.Serialize(new CacheDocument { Version = RulesVersion, Files = snapshot }, false);
                 Directory.CreateDirectory(_paths.Cache);
                 await File.WriteAllTextAsync(cacheFile + ".tmp", text, cancellationToken);
                 File.Move(cacheFile + ".tmp", cacheFile, overwrite: true);
             }
             catch (IOException exception)
             {
-                _appLog.Info($"Prüfergebnisse nicht gespeichert: {exception.Message}");
+                await _appLog.Info($"Prüfergebnisse nicht gespeichert: {exception.Message}");
             }
             finally
             {

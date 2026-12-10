@@ -23,12 +23,13 @@ namespace AxoClient.App
 
         public Uri BaseUri => new($"http://127.0.0.1:{Port}/");
 
-        public void Start()
+        public Task Start()
         {
             _listener = new TcpListener(IPAddress.Loopback, 0);
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _ = Task.Run(() => acceptLoop(_cts.Token));
+            return Task.CompletedTask;
         }
 
         private async Task acceptLoop(CancellationToken cancellationToken)

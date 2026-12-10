@@ -88,7 +88,7 @@ namespace AxoClient.App.Shell
             }
             catch (Exception exception) when (exception is COMException or InvalidCastException or UnauthorizedAccessException or ArgumentException)
             {
-                _appLog.Info($"Sprungliste nicht aktualisiert: {exception.Message}");
+                await _appLog.Info($"Sprungliste nicht aktualisiert: {exception.Message}");
             }
         }
 

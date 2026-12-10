@@ -28,11 +28,11 @@ namespace AxoClient.Tests
             return Task.FromResult(stream.ToArray());
         }
 
-        private Task<(IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths)> setup()
+        private async Task<(IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths)> setup()
         {
             var fileSystem = new MockFileSystem();
             var paths = new AppPaths(Root, fileSystem);
-            return Task.FromResult<(IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths)>((new TestServices(Root, fileSystem).Get<IPanoramaManager>(), fileSystem, paths));
+            return (await new TestServices(Root, fileSystem).Get<IPanoramaManager>(), fileSystem, paths);
         }
 
         [Fact]
@@ -160,13 +160,13 @@ namespace AxoClient.Tests
             }
         }
 
-        private Task<(IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths)> online(FakeMojang mojang, MockFileSystem? fileSystem = null)
+        private async Task<(IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths)> online(FakeMojang mojang, MockFileSystem? fileSystem = null)
         {
             fileSystem ??= new MockFileSystem();
             var paths = new AppPaths(Root, fileSystem);
             var services = new TestServices(Root, fileSystem, mojang);
-            ((ApiClient)services.Get<IApiClient>()).NoRetryDelay = true;
-            return Task.FromResult<(IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths)>((services.Get<IPanoramaManager>(), fileSystem, paths));
+            ((ApiClient)await services.Get<IApiClient>()).NoRetryDelay = true;
+            return (await services.Get<IPanoramaManager>(), fileSystem, paths);
         }
 
         [Fact]
@@ -178,7 +178,7 @@ namespace AxoClient.Tests
             Assert.Null(service.Get("26.3"));
             Assert.Equal(_png, await service.Fetch("26.3"));
 
-            IPanoramaManager offline = new TestServices(Root, fileSystem).Get<IPanoramaManager>();
+            IPanoramaManager offline = await new TestServices(Root, fileSystem).Get<IPanoramaManager>();
             Assert.Equal(_png, offline.Get("26.3"));
             Assert.True(fileSystem.File.Exists(fileSystem.Path.Combine(paths.Cache, "panoramas", "26.3_0.png")));
         }

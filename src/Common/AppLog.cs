@@ -15,20 +15,26 @@ namespace AxoClient.Common
             _logRedactor = logRedactor;
         }
 
-        public void Initialize(string logsDirectory)
+        public Task Initialize(string logsDirectory)
         {
             if (_writer != null)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             _dir = logsDirectory;
             Directory.CreateDirectory(logsDirectory);
             _writer = new Thread(writeLoop) { IsBackground = true, Name = "AppLog" };
             _writer.Start();
+            return Task.CompletedTask;
         }
 
-        public void Info(string message) => write("INFO", message, null);
+        public Task Info(string message)
+        {
+            write("INFO", message, null);
+            return Task.CompletedTask;
+        }
+
         public void Warn(string message, Exception? exception = null) => write("WARN", message, exception);
         public void Error(string message, Exception? exception = null) => write("ERROR", message, exception);
 
@@ -66,11 +72,11 @@ namespace AxoClient.Common
             }
         }
 
-        public void Prune(int days = 14)
+        public Task Prune(int days = 14)
         {
             if (_dir == null || !Directory.Exists(_dir))
             {
-                return;
+                return Task.CompletedTask;
             }
 
             foreach (var file in Directory.EnumerateFiles(_dir, "launcher-*.log"))
@@ -86,6 +92,8 @@ namespace AxoClient.Common
                 {
                 }
             }
+
+            return Task.CompletedTask;
         }
     }
 }

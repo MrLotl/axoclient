@@ -43,29 +43,29 @@ namespace AxoClient.App
             _paths = paths;
         }
 
-        public void ConfigureServices(IServiceCollection services)
+        public async Task ConfigureServices(IServiceCollection services)
         {
             services.AddSingleton(_paths);
             services.AddSingleton(_paths.Fs);
 
-            addHelpers(services);
-            addCommon(services);
-            addAccounts(services);
-            addGame(services);
-            addInstances(services);
-            addContent(services);
-            addLaunch(services);
-            addIntegrations(services);
-            addSocial(services);
-            addSkins(services);
-            addServers(services);
-            addDiagnostics(services);
-            addUpdates(services);
-            addApp(services);
-            addHandlers(services);
+            await addHelpers(services);
+            await addCommon(services);
+            await addAccounts(services);
+            await addGame(services);
+            await addInstances(services);
+            await addContent(services);
+            await addLaunch(services);
+            await addIntegrations(services);
+            await addSocial(services);
+            await addSkins(services);
+            await addServers(services);
+            await addDiagnostics(services);
+            await addUpdates(services);
+            await addApp(services);
+            await addHandlers(services);
         }
 
-        private void addHelpers(IServiceCollection services)
+        private Task addHelpers(IServiceCollection services)
         {
             services.AddSingleton<IAppInfo, AppInfo>();
             services.AddSingleton<IAppLog, AppLog>();
@@ -99,9 +99,10 @@ namespace AxoClient.App
             services.AddSingleton<ISkinFiles, SkinFiles>();
             services.AddSingleton<IOptionsFile, OptionsFile>();
             services.AddSingleton<IInstallLocation, InstallLocation>();
+            return Task.CompletedTask;
         }
 
-        private void addCommon(IServiceCollection services)
+        private Task addCommon(IServiceCollection services)
         {
             services.AddSingleton<IEventHub, EventHub>();
             services.AddSingleton<IJobManager, JobManager>();
@@ -112,9 +113,10 @@ namespace AxoClient.App
             services.AddSingleton<IDownloadManager, DownloadManager>();
             services.AddSingleton<IProcessRunner, ProcessRunner>();
             services.AddSingleton<IActivityTracker, ActivityTracker>();
+            return Task.CompletedTask;
         }
 
-        private void addAccounts(IServiceCollection services)
+        private Task addAccounts(IServiceCollection services)
         {
             services.AddSingleton<ITokenStore>(provider => ActivatorUtilities.CreateInstance<TokenStore>(provider, _paths.Fs, _paths.TokensFile));
             services.AddSingleton<IDevAuthProvider, DevAuthProvider>();
@@ -124,9 +126,10 @@ namespace AxoClient.App
                 services.AddSingleton<IAuthProvider>(provider => provider.GetRequiredService<IDevAuthProvider>());
             }
             services.AddSingleton<IAccountManager, AccountManager>();
+            return Task.CompletedTask;
         }
 
-        private void addGame(IServiceCollection services)
+        private Task addGame(IServiceCollection services)
         {
             services.AddSingleton<IVersionManager, VersionManager>();
             services.AddSingleton<ILoaderInstaller, FabricLoader>();
@@ -138,9 +141,10 @@ namespace AxoClient.App
             services.AddSingleton<IMinecraftInstaller, MinecraftInstaller>();
             services.AddSingleton<IAxoModInstaller, AxoModInstaller>();
             services.AddSingleton<IPanoramaManager, PanoramaManager>();
+            return Task.CompletedTask;
         }
 
-        private void addInstances(IServiceCollection services)
+        private Task addInstances(IServiceCollection services)
         {
             services.AddSingleton<IInstanceManager, InstanceManager>();
             services.AddSingleton<IWorldManager, WorldManager>();
@@ -153,9 +157,10 @@ namespace AxoClient.App
             services.AddSingleton<IPlaceTracker, PlaceTracker>();
             services.AddSingleton<IPlaytimeStats, PlaytimeStats>();
             services.AddSingleton<IPerformanceProfiles, PerformanceProfiles>();
+            return Task.CompletedTask;
         }
 
-        private void addContent(IServiceCollection services)
+        private Task addContent(IServiceCollection services)
         {
             services.AddSingleton<IModrinthProvider, ModrinthProvider>();
             services.AddSingleton<IContentProvider>(provider => provider.GetRequiredService<IModrinthProvider>());
@@ -171,9 +176,10 @@ namespace AxoClient.App
             services.AddSingleton<IForeignScanner, ForeignScanner>();
             services.AddSingleton<IForeignImporter, ForeignImporter>();
             services.AddSingleton<IInstanceTransfer, InstanceTransfer>();
+            return Task.CompletedTask;
         }
 
-        private void addLaunch(IServiceCollection services)
+        private Task addLaunch(IServiceCollection services)
         {
             services.AddSingleton<LaunchPromptBridge>();
             services.AddSingleton<ILaunchPrompt>(provider => provider.GetRequiredService<LaunchPromptBridge>());
@@ -208,9 +214,10 @@ namespace AxoClient.App
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<SocialHookProxy>());
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IPerformanceTracker>());
             services.AddSingleton<IGameLauncher, GameLauncher>();
+            return Task.CompletedTask;
         }
 
-        private void addIntegrations(IServiceCollection services)
+        private Task addIntegrations(IServiceCollection services)
         {
             services.AddSingleton<IGameActivity, GameActivity>();
             services.AddSingleton<IAxoModBridge, AxoModBridge>();
@@ -219,9 +226,10 @@ namespace AxoClient.App
             services.AddSingleton<ILiveChannel, LiveChannel>();
             services.AddSingleton<IEmoteLibrary, EmoteLibrary>();
             services.AddSingleton<IIngameLink, IngameLink>();
+            return Task.CompletedTask;
         }
 
-        private void addSocial(IServiceCollection services)
+        private Task addSocial(IServiceCollection services)
         {
             services.AddSingleton<INotificationManager, NotificationManager>();
             services.AddSingleton<IOnlineClient, OnlineClient>();
@@ -240,17 +248,19 @@ namespace AxoClient.App
             services.AddSingleton<ISharedInstanceManager, SharedInstanceManager>();
             services.AddSingleton<IDeviceManager, DeviceManager>();
             services.AddSingleton<IModerationManager, ModerationManager>();
+            return Task.CompletedTask;
         }
 
-        private void addSkins(IServiceCollection services)
+        private Task addSkins(IServiceCollection services)
         {
             services.AddSingleton<IMojangApi, MojangApi>();
             services.AddSingleton<ISkinManager, SkinManager>();
             services.AddSingleton<ICapeManager, CapeManager>();
             services.AddSingleton<IAxoCapeManager, AxoCapeManager>();
+            return Task.CompletedTask;
         }
 
-        private void addServers(IServiceCollection services)
+        private Task addServers(IServiceCollection services)
         {
             services.AddSingleton<IServerSoftware, VanillaServer>();
             services.AddSingleton<IServerSoftware, PaperServer>();
@@ -259,9 +269,10 @@ namespace AxoClient.App
             services.AddSingleton<IServerJava, ServerJava>();
             services.AddSingleton<IPortForwarding, PortForwarding>();
             services.AddSingleton<ILocalServerManager, LocalServerManager>();
+            return Task.CompletedTask;
         }
 
-        private void addDiagnostics(IServiceCollection services)
+        private Task addDiagnostics(IServiceCollection services)
         {
             services.AddSingleton<IDiagnosticCheck, SystemDiagnostic>();
             services.AddSingleton<IDiagnosticCheck, PathDiagnostic>();
@@ -271,15 +282,17 @@ namespace AxoClient.App
             services.AddSingleton<IDiagnosticCheck, AccountDiagnostic>();
             services.AddSingleton<IDiagnosticCheck, InstancesDiagnostic>();
             services.AddSingleton<IDiagnosticsManager, DiagnosticsManager>();
+            return Task.CompletedTask;
         }
 
-        private void addUpdates(IServiceCollection services)
+        private Task addUpdates(IServiceCollection services)
         {
             services.AddSingleton<IUpdateManager>(provider => ActivatorUtilities.CreateInstance<UpdateManager>(provider,
                 new Func<bool>(() => provider.GetRequiredService<IProcessRunner>().AnyRunning())));
+            return Task.CompletedTask;
         }
 
-        private void addApp(IServiceCollection services)
+        private Task addApp(IServiceCollection services)
         {
             services.AddSingleton<NativeMessage>();
             services.AddSingleton<Installer>();
@@ -304,9 +317,10 @@ namespace AxoClient.App
             services.AddSingleton<McFontLoader>();
             services.AddSingleton<OverlayRenderer>();
             services.AddSingleton<PrivateOverlay>();
+            return Task.CompletedTask;
         }
 
-        private void addHandlers(IServiceCollection services)
+        private Task addHandlers(IServiceCollection services)
         {
             services.AddSingleton<BridgeHandler, AppHandler>();
             services.AddSingleton<BridgeHandler, AccountHandler>();
@@ -321,6 +335,7 @@ namespace AxoClient.App
             services.AddSingleton<BridgeHandler, SettingsHandler>();
             services.AddSingleton<BridgeHandler, ImportHandler>();
             services.AddSingleton<BridgeHandler, StatsHandler>();
+            return Task.CompletedTask;
         }
     }
 }

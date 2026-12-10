@@ -257,7 +257,7 @@ namespace AxoClient.Launch.Checks
             async Task<bool> Fits(LoaderVersionInfo loaderVersion) => await ranges.ToAsyncEnumerable().AllAsync(async (string range, CancellationToken _) => _versionRange.Satisfies(await stripMinecraftPrefix(loaderVersion.Version, minecraftVersion), range));
             var pick = await versions.ToAsyncEnumerable().FirstOrDefaultAsync(async (LoaderVersionInfo version, CancellationToken _) => version.Stable && await Fits(version)) ?? await versions.ToAsyncEnumerable().FirstOrDefaultAsync(async (LoaderVersionInfo item, CancellationToken _) => await Fits(item))
                        ?? throw new AxoException("pipeline.compat.noLoaderVersion", new() { ["loader"] = await _loaderNames.Display(loader) });
-            _appLog.Info($"Loader für {context.Instance.Id}: {context.Instance.Loader.Version} → {pick.Version}");
+            await _appLog.Info($"Loader für {context.Instance.Id}: {context.Instance.Loader.Version} → {pick.Version}");
             context.Instance = await _instances.Update(context.Instance.Id, new InstanceUpdate(Loader: loader, LoaderVersion: pick.Version),
                 job.Token);
             context.VersionName = null;
@@ -330,52 +330,56 @@ namespace AxoClient.Launch.Checks
             return otherFirst ? [disableOther, disableThis] : [disableThis, disableOther];
         }
 
-        private Task<IEnumerable<CheckResult>> libraryClashes(List<ContentEntry> mods)
+        private async Task<IEnumerable<CheckResult>> libraryClashes(List<ContentEntry> mods)
         {
-            return Task.FromResult(iterate());
-            IEnumerable<CheckResult> iterate()
+            return await iterate();
+            Task<IEnumerable<CheckResult>> iterate()
             {
-                var owners = new Dictionary<string, List<(ContentEntry Mod, string Library)>>(StringComparer.Ordinal);
-                foreach (var mod in mods.Where(mod => mod.Meta != null))
+                return Task.FromResult(iterate1());
+                IEnumerable<CheckResult> iterate1()
                 {
-                    foreach (var (library, packages) in mod.Meta!.Libraries)
+                    var owners = new Dictionary<string, List<(ContentEntry Mod, string Library)>>(StringComparer.Ordinal);
+                    foreach (var mod in mods.Where(mod => mod.Meta != null))
                     {
-                        foreach (var package in packages)
+                        foreach (var (library, packages) in mod.Meta!.Libraries)
                         {
-                            if (!owners.TryGetValue(package, out var owner))
+                            foreach (var package in packages)
                             {
-                                owner = [];
-                                owners[package] = owner;
-                            }
+                                if (!owners.TryGetValue(package, out var owner))
+                                {
+                                    owner = [];
+                                    owners[package] = owner;
+                                }
 
-                            owner.Add((mod, library));
+                                owner.Add((mod, library));
+                            }
                         }
                     }
-                }
 
-                var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var owner in owners.Values.Where(owner => owner.Count > 1))
-                {
-                    foreach (var first in owner)
+                    var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var owner in owners.Values.Where(owner => owner.Count > 1))
                     {
-                        foreach (var second in owner)
+                        foreach (var first in owner)
                         {
-                            if (first.Mod == second.Mod || string.Equals(first.Library, second.Library, StringComparison.OrdinalIgnoreCase))
+                            foreach (var second in owner)
                             {
-                                continue;
-                            }
+                                if (first.Mod == second.Mod || string.Equals(first.Library, second.Library, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    continue;
+                                }
 
-                            var pairKey = string.CompareOrdinal(first.Mod.File, second.Mod.File) < 0
-                                ? $"{first.Mod.File}:{second.Mod.File}"
-                                : $"{second.Mod.File}:{first.Mod.File}";
-                            if (!reported.Add(pairKey))
-                            {
-                                continue;
-                            }
+                                var pairKey = string.CompareOrdinal(first.Mod.File, second.Mod.File) < 0
+                                    ? $"{first.Mod.File}:{second.Mod.File}"
+                                    : $"{second.Mod.File}:{first.Mod.File}";
+                                if (!reported.Add(pairKey))
+                                {
+                                    continue;
+                                }
 
-                            yield return new CheckResult(Id, Severity.Blocker,
-                                new TextRef("pipeline.compat.libraryClash", ("name", first.Mod.Name), ("other", second.Mod.Name), ("library", first.Library)),
-                                pairActions(mods, first.Mod, second.Mod), Key: $"library-clash:{pairKey}");
+                                yield return new CheckResult(Id, Severity.Blocker,
+                                    new TextRef("pipeline.compat.libraryClash", ("name", first.Mod.Name), ("other", second.Mod.Name), ("library", first.Library)),
+                                    pairActions(mods, first.Mod, second.Mod), Key: $"library-clash:{pairKey}");
+                            }
                         }
                     }
                 }

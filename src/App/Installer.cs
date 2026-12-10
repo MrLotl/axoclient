@@ -26,26 +26,23 @@ namespace AxoClient.App
             _nativeMessage = nativeMessage;
         }
 
-        public bool Handle(string[] arguments, out int exitCode)
+        public async Task<int?> Handle(string[] arguments)
         {
-            exitCode = 0;
             try
             {
                 if (arguments.Contains("--uninstall"))
                 {
-                    exitCode = uninstall();
-                    return true;
+                    return await uninstall();
                 }
                 if (_installLocation.IsSingleFile && !_installLocation.IsInstalled)
                 {
-                    exitCode = install();
-                    return true;
+                    return await install();
                 }
-                waitForPreviousVersion(arguments);
+                await waitForPreviousVersion(arguments);
                 if (_installLocation.IsInstalled)
                 {
-                    _installLocation.KeepOldAsPrevious();
-                    registerUninstall();
+                    await _installLocation.KeepOldAsPrevious();
+                    await registerUninstall();
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException or COMException)
@@ -53,50 +50,49 @@ namespace AxoClient.App
                 _appLog.Warn("Installation", exception);
                 if (arguments.Contains("--uninstall") || (_installLocation.IsSingleFile && !_installLocation.IsInstalled))
                 {
-                    _nativeMessage.Show("AxoClient konnte nicht installiert werden", exception.Message);
-                    exitCode = 1;
-                    return true;
+                    await _nativeMessage.Show("AxoClient konnte nicht installiert werden", exception.Message);
+                    return 1;
                 }
             }
-            return false;
+            return null;
         }
 
-        private int install()
+        private async Task<int> install()
         {
-            while (launcherRunning())
+            while (await launcherRunning())
             {
-                if (!_nativeMessage.RetryCancel("AxoClient-Setup",
+                if (!await _nativeMessage.RetryCancel("AxoClient-Setup",
                         "AxoClient läuft noch. Schließe AxoClient (auch unten rechts im Infobereich) und klicke auf „Wiederholen“."))
                 {
                     return 1;
                 }
             }
 
-            _installLocation.ReplaceExe(Environment.ProcessPath!, copy: true);
+            await _installLocation.ReplaceExe(Environment.ProcessPath!, copy: true);
             var exePath = _installLocation.ExePath;
-            _shortcuts.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AxoClient.lnk"), exePath);
-            _shortcuts.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AxoClient.lnk"), exePath);
-            registerUninstall();
-            removeOldVelopackInstall();
+            await _shortcuts.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AxoClient.lnk"), exePath);
+            await _shortcuts.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AxoClient.lnk"), exePath);
+            await registerUninstall();
+            await removeOldVelopackInstall();
             Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = false, WorkingDirectory = _installLocation.Directory });
             return 0;
         }
 
-        private int uninstall()
+        private async Task<int> uninstall()
         {
-            if (launcherRunning())
+            if (await launcherRunning())
             {
-                _nativeMessage.Show("AxoClient deinstallieren", "AxoClient läuft noch. Bitte zuerst schließen.");
+                await _nativeMessage.Show("AxoClient deinstallieren", "AxoClient läuft noch. Bitte zuerst schließen.");
                 return 1;
             }
-            if (!_nativeMessage.YesNo("AxoClient deinstallieren",
+            if (!await _nativeMessage.YesNo("AxoClient deinstallieren",
                     "AxoClient wirklich entfernen?\n\nDeine Instanzen, Welten und Einstellungen bleiben in %AppData%\\AxoClient erhalten."))
             {
                 return 0;
             }
 
-            tryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AxoClient.lnk"));
-            tryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AxoClient.lnk"));
+            await tryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AxoClient.lnk"));
+            await tryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AxoClient.lnk"));
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
             using (var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true))
             {
@@ -112,12 +108,12 @@ namespace AxoClient.App
             return 0;
         }
 
-        private void waitForPreviousVersion(string[] arguments)
+        private Task waitForPreviousVersion(string[] arguments)
         {
             var afterIndex = Array.IndexOf(arguments, "--after");
             if (afterIndex < 0 || afterIndex + 1 >= arguments.Length || !int.TryParse(arguments[afterIndex + 1], out var processId))
             {
-                return;
+                return Task.CompletedTask;
             }
 
             try
@@ -128,26 +124,28 @@ namespace AxoClient.App
             catch (ArgumentException)
             {
             }
+
+            return Task.CompletedTask;
         }
 
-        private bool launcherRunning()
+        private Task<bool> launcherRunning()
         {
             if (!Mutex.TryOpenExisting($"Local\\{_name}", out var mutex))
             {
-                return false;
+                return Task.FromResult(false);
             }
 
             mutex.Dispose();
-            return true;
+            return Task.FromResult(true);
         }
 
-        private void registerUninstall()
+        private Task registerUninstall()
         {
             var exePath = _installLocation.ExePath;
             using var key = Registry.CurrentUser.CreateSubKey(UninstallKey);
             if (key.GetValue("DisplayVersion") as string == _appInfo.Version && key.GetValue("InstallLocation") as string == _installLocation.Directory)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             key.SetValue("DisplayName", "AxoClient");
@@ -164,20 +162,22 @@ namespace AxoClient.App
             {
                 key.SetValue("EstimatedSize", (int)(new FileInfo(exePath).Length / 1024), RegistryValueKind.DWord);
             }
+
+            return Task.CompletedTask;
         }
 
-        private void removeOldVelopackInstall()
+        private Task removeOldVelopackInstall()
         {
             var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AxoClient");
             if (!Directory.Exists(directory))
             {
-                return;
+                return Task.CompletedTask;
             }
 
             if (!File.Exists(Path.Combine(directory, "Update.exe")) && !Directory.Exists(Path.Combine(directory, "current"))
                                                                && !Directory.Exists(Path.Combine(directory, "packages")))
             {
-                return;
+                return Task.CompletedTask;
             }
 
             try
@@ -188,9 +188,11 @@ namespace AxoClient.App
             {
                 _appLog.Warn("Alte Velopack-Installation entfernen", exception);
             }
+
+            return Task.CompletedTask;
         }
 
-        private void tryDelete(string path)
+        private Task tryDelete(string path)
         {
             try
             {
@@ -203,6 +205,8 @@ namespace AxoClient.App
             {
                 _appLog.Warn($"{path} löschen", exception);
             }
+
+            return Task.CompletedTask;
         }
     }
 }

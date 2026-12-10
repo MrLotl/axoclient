@@ -20,10 +20,10 @@ namespace AxoClient.Tests
         [Fact]
         public async Task NurEmpfaengerUndEigeneGeraeteKoennenLesen()
         {
-            using var anna = _crypto.CreateKeys();
-            using var annaLaptop = _crypto.CreateKeys();
-            using var ben = _crypto.CreateKeys();
-            using var eve = _crypto.CreateKeys();
+            using var anna = await _crypto.CreateKeys();
+            using var annaLaptop = await _crypto.CreateKeys();
+            using var ben = await _crypto.CreateKeys();
+            using var eve = await _crypto.CreateKeys();
             var channel = await _crypto.DirectChannel(Ben, Anna);
             Assert.Equal($"dm:{Anna}:{Ben}", channel);
 
@@ -43,8 +43,8 @@ namespace AxoClient.Tests
         [Fact]
         public async Task UnterschriftUndInhaltSindGegenAenderungenGeschuetzt()
         {
-            using var anna = _crypto.CreateKeys();
-            using var ben = _crypto.CreateKeys();
+            using var anna = await _crypto.CreateKeys();
+            using var ben = await _crypto.CreateKeys();
             var channel = await _crypto.DirectChannel(Anna, Ben);
             var envelope = await _crypto.Seal(channel, Anna, "Treffen um 8", 1234, anna, await recipients(anna, ben));
             var opened = (await _crypto.Open(envelope, channel, ben))!;
@@ -62,12 +62,12 @@ namespace AxoClient.Tests
         [Fact]
         public async Task GespeicherteSchluesselBleibenGueltig()
         {
-            using var anna = _crypto.CreateKeys();
-            using var ben = _crypto.CreateKeys();
+            using var anna = await _crypto.CreateKeys();
+            using var ben = await _crypto.CreateKeys();
             var channel = await _crypto.DirectChannel(Anna, Ben);
             var envelope = await _crypto.Seal(channel, Anna, "x", 1, anna, await recipients(anna, ben));
-            var (agreement, signing) = _crypto.ExportKeys(ben);
-            using var restored = _crypto.ImportKeys(agreement, signing);
+            var (agreement, signing) = await _crypto.ExportKeys(ben);
+            using var restored = await _crypto.ImportKeys(agreement, signing);
             Assert.Equal(ben.Kid, restored.Kid);
             Assert.Equal("x", (await _crypto.Open(envelope, channel, restored))?.Text);
         }
@@ -77,8 +77,8 @@ namespace AxoClient.Tests
         {
             using var mojang = RSA.Create(2048);
             using var player = RSA.Create(2048);
-            using var device = _crypto.CreateKeys();
-            using var other = _crypto.CreateKeys();
+            using var device = await _crypto.CreateKeys();
+            using var other = await _crypto.CreateKeys();
             var playerSpki = player.ExportSubjectPublicKeyInfo();
             const long expires = 1_900_000_000_000;
             var certified = new byte[24 + playerSpki.Length];

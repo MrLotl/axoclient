@@ -64,11 +64,11 @@ namespace AxoClient.App
 
         public event Action<NotificationItem>? ToastClicked;
 
-        public void Start()
+        public Task Start()
         {
             if (_dispatcher != null)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             var thread = new Thread(runMessageLoop) { IsBackground = true, Name = "AxoClient Infobereich" };
@@ -76,6 +76,7 @@ namespace AxoClient.App
             thread.Start();
             _ready.Wait(TimeSpan.FromSeconds(5));
             _events.Published += onEvent;
+            return Task.CompletedTask;
         }
 
         public Task ShowToast(string title, string text, NotificationItem item)

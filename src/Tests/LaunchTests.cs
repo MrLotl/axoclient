@@ -9,14 +9,16 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Tests
 {
-    public class VersionRangeTests
+    public class VersionRangeTests : IAsyncLifetime
     {
-        private readonly IVersionRange _versionRange;
-        public VersionRangeTests()
+        private IVersionRange _versionRange = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _versionRange = services.Get<IVersionRange>();
+            _versionRange = await services.Get<IVersionRange>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Theory]
         [InlineData("1.21.1", ">=1.21", true)]
@@ -50,24 +52,25 @@ namespace AxoClient.Tests
         }
     }
 
-    public class CrashAnalyzerTests
+    public class CrashAnalyzerTests : IAsyncLifetime
     {
-        private readonly ICrashAnalyzer _crashAnalyzer;
-        public CrashAnalyzerTests()
+        private ICrashAnalyzer _crashAnalyzer = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _crashAnalyzer = services.Get<ICrashAnalyzer>();
+            _crashAnalyzer = await services.Get<ICrashAnalyzer>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private Task<CrashInput> log(string text) => Task.FromResult<CrashInput>(new(1, null, null, text, null));
 
         [Fact]
-        public Task EmbeddedRulesLoadAndCompile()
+        public async Task EmbeddedRulesLoadAndCompile()
         {
-            ICrashAnalyzer analyzer = new TestServices().Get<ICrashAnalyzer>();
+            ICrashAnalyzer analyzer = await new TestServices().Get<ICrashAnalyzer>();
             Assert.NotEmpty(analyzer.Rules);
             Assert.All(analyzer.Rules, crashRule => Assert.False(string.IsNullOrEmpty(crashRule.Cause)));
-            return Task.CompletedTask;
         }
 
         [Fact]
@@ -81,7 +84,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task DetectsOutOfMemory()
         {
-            var result = await new TestServices().Get<ICrashAnalyzer>().Analyze(await log("Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space"), null);
+            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(await log("Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space"), null);
             Assert.True(result.KnownCause);
             Assert.Equal("outOfMemory", result.RuleId);
             Assert.Contains("increaseRam", result.Actions);
@@ -90,15 +93,22 @@ namespace AxoClient.Tests
         [Fact]
         public async Task UnknownCauseStaysUnknown()
         {
-            var result = await new TestServices().Get<ICrashAnalyzer>().Analyze(await log("Etwas völlig Unbekanntes ist passiert"), null);
+            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(await log("Etwas völlig Unbekanntes ist passiert"), null);
             Assert.False(result.KnownCause);
             Assert.Null(result.RuleId);
         }
     }
 
-    public class RepairIssueTests
+    public class RepairIssueTests : IAsyncLifetime
     {
-        private readonly ILaunchPipeline _pipeline = new TestServices().Get<ILaunchPipeline>();
+        private ILaunchPipeline _pipeline = null!;
+
+        public async Task InitializeAsync()
+        {
+            _pipeline = await new TestServices().Get<ILaunchPipeline>();
+        }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private Task<CheckResult> result(string check, Severity severity, string? key = null) =>
             Task.FromResult<CheckResult>(new(check, severity, new TextRef("x"), [], Key: key));
@@ -168,14 +178,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class ContainerJarTests
+    public class ContainerJarTests : IAsyncLifetime
     {
-        private readonly IModMetadataReader _modMetadataReader;
-        public ContainerJarTests()
+        private IModMetadataReader _modMetadataReader = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _modMetadataReader = services.Get<IModMetadataReader>();
+            _modMetadataReader = await services.Get<IModMetadataReader>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private Task<byte[]> createZip(params (string Name, byte[] Data)[] files)
         {
@@ -206,14 +218,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class MultiLoaderJarTests
+    public class MultiLoaderJarTests : IAsyncLifetime
     {
-        private readonly IModMetadataReader _modMetadataReader;
-        public MultiLoaderJarTests()
+        private IModMetadataReader _modMetadataReader = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _modMetadataReader = services.Get<IModMetadataReader>();
+            _modMetadataReader = await services.Get<IModMetadataReader>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private Task<System.IO.Compression.ZipArchive> createJar(params (string Name, string Text)[] files)
         {
@@ -265,14 +279,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class LooseVersionTests
+    public class LooseVersionTests : IAsyncLifetime
     {
-        private readonly IVersionRange _versionRange;
-        public LooseVersionTests()
+        private IVersionRange _versionRange = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _versionRange = services.Get<IVersionRange>();
+            _versionRange = await services.Get<IVersionRange>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Theory]
         [InlineData("1.21.1", "[1.21, 1.21.1)", true)]
@@ -316,7 +332,7 @@ namespace AxoClient.Tests
                     await mod("sable.jar", "Sable", "sable", "sable.mixins.json")
                 ]
             };
-            var result = await new TestServices().Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), content);
+            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
             Assert.Equal("mixin", result.RuleId);
             Assert.Equal(["Sable", "Immersive Portals"], result.Suspects.Select(suspect => suspect.Name).ToArray());
             Assert.Equal("crash.cause.mixinConflict", result.Cause.Code);

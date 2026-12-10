@@ -6,7 +6,7 @@ namespace AxoClient.Social.Contract
     {
         int MaxTextLength { get; }
 
-        string KeyId(byte[] agreementSpki);
+        Task<string> KeyId(byte[] agreementSpki);
 
         Task<string> SignedText(string channel, string sender, long timestamp, string text);
 
@@ -18,11 +18,11 @@ namespace AxoClient.Social.Contract
 
         Task<string> Clean(string text);
 
-        ChatDeviceKeys CreateKeys();
+        Task<ChatDeviceKeys> CreateKeys();
 
-        ChatDeviceKeys ImportKeys(string agreementPkcs8, string signingPkcs8);
+        Task<ChatDeviceKeys> ImportKeys(string agreementPkcs8, string signingPkcs8);
 
-        (string Agreement, string Signing) ExportKeys(ChatDeviceKeys keys);
+        Task<(string Agreement, string Signing)> ExportKeys(ChatDeviceKeys keys);
 
         Task<ChatEnvelope> Seal(string channel, string sender, string text, long timestamp, ChatDeviceKeys me, IReadOnlyDictionary<string, byte[]> recipients);
 

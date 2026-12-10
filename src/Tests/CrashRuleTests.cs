@@ -10,7 +10,7 @@ namespace AxoClient.Tests
     public class CrashRuleTests
     {
         private async Task<CrashAnalysis> analyze(string log, ContentDocument? content = null) =>
-            await new TestServices().Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), content);
+            await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
 
         private Task<ContentEntry> mod(string file, string name, string id) => Task.FromResult<ContentEntry>(new()
         {
@@ -110,7 +110,7 @@ namespace AxoClient.Tests
             }
             Directory.CreateDirectory(Path.Combine(saves, "kein-level-dat"));
 
-            IWorldManager manager = services.Get<IWorldManager>();
+            IWorldManager manager = await services.Get<IWorldManager>();
             var count = await manager.BackupAll("inst1", new JobContext());
 
             Assert.Equal(2, count);
@@ -123,7 +123,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task NoWorldsMeansNoBackup()
         {
-            IWorldManager manager = new TestServices(_root).Get<IWorldManager>();
+            IWorldManager manager = await new TestServices(_root).Get<IWorldManager>();
             Assert.Equal(0, await manager.BackupAll("inst1", new JobContext()));
         }
     }

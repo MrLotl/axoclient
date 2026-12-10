@@ -51,7 +51,7 @@ namespace AxoClient.Settings
 
         public async Task Update(Func<LauncherSettings, Task> change)
         {
-            var copy = (await _jsonHelper.Deserialize<LauncherSettings>(_jsonHelper.Serialize(Current)))!;
+            var copy = (await _jsonHelper.Deserialize<LauncherSettings>(await _jsonHelper.Serialize(Current)))!;
             await change(copy);
             await Save(copy);
         }

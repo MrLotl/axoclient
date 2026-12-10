@@ -4,9 +4,16 @@ using AxoClient.DataModel.Content;
 
 namespace AxoClient.Tests
 {
-    public class ModBundlesTests
+    public class ModBundlesTests : IAsyncLifetime
     {
-        private readonly ModBundles _bundles = new TestServices().Create<ModBundles>();
+        private ModBundles _bundles = null!;
+
+        public async Task InitializeAsync()
+        {
+            _bundles = await new TestServices().Create<ModBundles>();
+        }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private Task<ContentVersion> version(string projectId) =>
             Task.FromResult<ContentVersion>(new("modrinth", projectId + "-v", projectId, "1.0", "1.0", "release", DateTimeOffset.UtcNow, ["1.21.4"], ["fabric"], [], []));

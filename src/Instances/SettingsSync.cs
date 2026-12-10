@@ -79,7 +79,7 @@ namespace AxoClient.Instances
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(await snapshotFile(context.Instance.Id))!);
-                await writeAtomic(await snapshotFile(context.Instance.Id), _jsonHelper.Serialize(snapshot), cancellationToken);
+                await writeAtomic(await snapshotFile(context.Instance.Id), await _jsonHelper.Serialize(snapshot), cancellationToken);
             }
             finally
             {
@@ -140,7 +140,7 @@ namespace AxoClient.Instances
                     var merged = seed
                         ? await serversOf(instanceId)
                         : await _merge.CaptureServers(File.Exists(profileServers) ? await readProfileServers() : [], atStart, await serversOf(instanceId));
-                    await writeAtomic(profileServers, _jsonHelper.Serialize(merged.Select(server => new SyncedServer(server.Name, server.Address)).ToList()),
+                    await writeAtomic(profileServers, await _jsonHelper.Serialize(merged.Select(server => new SyncedServer(server.Name, server.Address)).ToList()),
                         cancellationToken);
                 }
 

@@ -156,7 +156,7 @@ namespace AxoClient.Social
                 return;
             }
 
-            _appLog.Info($"Komplett gesperrt: {extras.Count} eigene Mods entfernt ({string.Join(", ", extras.Take(10))})");
+            await _appLog.Info($"Komplett gesperrt: {extras.Count} eigene Mods entfernt ({string.Join(", ", extras.Take(10))})");
             await _content.Remove(instanceId, ContentType.Mod, extras, cancellationToken);
         }
 

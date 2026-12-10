@@ -32,7 +32,7 @@ namespace AxoClient.Social
 
         public int MaxTextLength => 500;
 
-        public string KeyId(byte[] agreementSpki) => Convert.ToHexStringLower(SHA256.HashData(agreementSpki))[..32];
+        public Task<string> KeyId(byte[] agreementSpki) => Task.FromResult(Convert.ToHexStringLower(SHA256.HashData(agreementSpki))[..32]);
 
         public Task<string> SignedText(string channel, string sender, long timestamp, string text) =>
             Task.FromResult($"axoclient-chat-v1\n{channel}\n{sender}\n{timestamp}\n{text}");
@@ -45,23 +45,23 @@ namespace AxoClient.Social
 
         public Task<string> Clean(string text) => Task.FromResult(manyBreaks().Replace(controlCharacters().Replace(text.ReplaceLineEndings("\n"), ""), "\n\n").Trim());
 
-        public ChatDeviceKeys CreateKeys() =>
-            keysOf(ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256), ECDsa.Create(ECCurve.NamedCurves.nistP256));
+        public async Task<ChatDeviceKeys> CreateKeys() =>
+            await keysOf(ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256), ECDsa.Create(ECCurve.NamedCurves.nistP256));
 
-        public ChatDeviceKeys ImportKeys(string agreementPkcs8, string signingPkcs8)
+        public async Task<ChatDeviceKeys> ImportKeys(string agreementPkcs8, string signingPkcs8)
         {
             var agreement = ECDiffieHellman.Create();
             var signing = ECDsa.Create();
             agreement.ImportPkcs8PrivateKey(Convert.FromBase64String(agreementPkcs8), out _);
             signing.ImportPkcs8PrivateKey(Convert.FromBase64String(signingPkcs8), out _);
-            return keysOf(agreement, signing);
+            return await keysOf(agreement, signing);
         }
 
-        public (string Agreement, string Signing) ExportKeys(ChatDeviceKeys keys) =>
-            (Convert.ToBase64String(keys.Agreement.ExportPkcs8PrivateKey()), Convert.ToBase64String(keys.Signing.ExportPkcs8PrivateKey()));
+        public Task<(string Agreement, string Signing)> ExportKeys(ChatDeviceKeys keys) =>
+            Task.FromResult<(string Agreement, string Signing)>((Convert.ToBase64String(keys.Agreement.ExportPkcs8PrivateKey()), Convert.ToBase64String(keys.Signing.ExportPkcs8PrivateKey())));
 
-        private ChatDeviceKeys keysOf(ECDiffieHellman agreement, ECDsa signing) =>
-            new(agreement, signing, KeyId(agreement.ExportSubjectPublicKeyInfo()));
+        private async Task<ChatDeviceKeys> keysOf(ECDiffieHellman agreement, ECDsa signing) =>
+            new(agreement, signing, await KeyId(agreement.ExportSubjectPublicKeyInfo()));
 
         public async Task<ChatEnvelope> Seal(string channel, string sender, string text, long timestamp, ChatDeviceKeys me,
             IReadOnlyDictionary<string, byte[]> recipients)
@@ -159,7 +159,7 @@ namespace AxoClient.Social
                     rsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(mojang), out _);
                     return rsa.VerifyData(certified, certificateSignature, HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1);
                 });
-                if (!issued || KeyId(Convert.FromBase64String(key.Agreement)) != key.Kid)
+                if (!issued || await KeyId(Convert.FromBase64String(key.Agreement)) != key.Kid)
                 {
                     return false;
                 }

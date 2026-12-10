@@ -28,7 +28,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task SummarizeAddsDaysAcrossInstancesAndCountsStreaks()
         {
-            var stats = _services.Create<PlaytimeStats>();
+            var stats = await _services.Create<PlaytimeStats>();
             var logs = new[]
             {
                 await instance("a", ("2026-12-01", 3600), ("2026-12-02", 600), ("2026-11-20", 7200)),
@@ -53,9 +53,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class PerformanceTrackerTests
+    public class PerformanceTrackerTests : IAsyncLifetime
     {
-        private readonly PerformanceTracker _tracker = new TestServices().Create<PerformanceTracker>();
+        private PerformanceTracker _tracker = null!;
+
+        public async Task InitializeAsync()
+        {
+            _tracker = await new TestServices().Create<PerformanceTracker>();
+        }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private Task<PerformanceSession> session(string modSet, int fps, int minutes = 10, string? profile = null) =>
             Task.FromResult<PerformanceSession>(new() { ModSet = modSet, AverageFps = fps, Minutes = minutes, Profile = profile });
@@ -129,9 +136,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class PerformanceProfilesTests
+    public class PerformanceProfilesTests : IAsyncLifetime
     {
-        private readonly PerformanceProfiles _profiles = new TestServices().Create<PerformanceProfiles>();
+        private PerformanceProfiles _profiles = null!;
+
+        public async Task InitializeAsync()
+        {
+            _profiles = await new TestServices().Create<PerformanceProfiles>();
+        }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
         public async Task ApplyOptionsKeepsOtherLinesAndOnlyTouchesKnownFormats()
@@ -179,7 +193,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task RestoreBringsBackModsAndConfigAndUndoReverts()
         {
-            var states = Services.Get<IWorkingStates>();
+            var states = await Services.Get<IWorkingStates>();
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
             var mods = await Content.Folder(instance.Id, ContentType.Mod);
             var config = Path.Combine(await Instances.GameDirectory(instance.Id), "config");
@@ -228,7 +242,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task UpdatedModCountsAsChangedNotAddedAndRemoved()
         {
-            var states = Services.Create<WorkingStates>();
+            var states = await Services.Create<WorkingStates>();
             var (added, removed, changed) = await states.Compare(
                 [new ContentEntry { File = "sodium-2.jar", Name = "Sodium", ProjectId = "AANobbMI" }],
                 [new ContentEntry { File = "sodium-1.jar", Name = "Sodium", ProjectId = "AANobbMI" }]);

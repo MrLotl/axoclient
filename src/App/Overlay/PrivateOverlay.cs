@@ -91,7 +91,7 @@ namespace AxoClient.App.Overlay
             }
         }
 
-        internal Task<(JsonElement Frame, DateTime At, McFont? Font, IntPtr Game)?> Current()
+        internal async Task<(JsonElement Frame, DateTime At, McFont? Font, IntPtr Game)?> Current()
         {
             (string Instance, JsonElement Frame, DateTime At)? latest;
             lock (_lock)
@@ -100,31 +100,32 @@ namespace AxoClient.App.Overlay
             }
             if (latest is not { } latestFrame || DateTime.UtcNow - latestFrame.At > TimeSpan.FromSeconds(1))
             {
-                return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
+                return null;
             }
 
             var game = _games.Running.FirstOrDefault(runningGame => runningGame.InstanceId == latestFrame.Instance);
             if (game == null)
             {
-                return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
+                return null;
             }
 
+            McFont? font;
             lock (_fonts)
             {
-                if (!_fonts.TryGetValue(latestFrame.Instance, out var font))
+                if (!_fonts.TryGetValue(latestFrame.Instance, out font))
                 {
                     _fonts[latestFrame.Instance] = null;
                     _loading.Add(latestFrame.Instance);
                     _ = loadFont(latestFrame.Instance);
-                    return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
+                    return null;
                 }
                 if (_loading.Contains(latestFrame.Instance))
                 {
-                    return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
+                    return null;
                 }
-
-                return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>((latestFrame.Frame, latestFrame.At, font, gameWindow(game.Pid)));
             }
+
+            return (latestFrame.Frame, latestFrame.At, font, await gameWindow(game.Pid));
         }
 
         private readonly HashSet<string> _loading = new();
@@ -155,11 +156,11 @@ namespace AxoClient.App.Overlay
 
         private readonly Dictionary<int, IntPtr> _windows = new();
 
-        private IntPtr gameWindow(int processId)
+        private Task<IntPtr> gameWindow(int processId)
         {
             if (_windows.TryGetValue(processId, out var known) && Native.IsWindow(known))
             {
-                return known;
+                return Task.FromResult(known);
             }
 
             try
@@ -172,11 +173,11 @@ namespace AxoClient.App.Overlay
                     _windows[processId] = handle;
                 }
 
-                return handle;
+                return Task.FromResult(handle);
             }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
             {
-                return IntPtr.Zero;
+                return Task.FromResult(IntPtr.Zero);
             }
         }
 

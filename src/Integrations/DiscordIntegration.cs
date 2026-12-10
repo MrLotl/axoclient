@@ -20,7 +20,7 @@ namespace AxoClient.Integrations
         private const string ImageKey = "axolotl";
         private const int MaxText = 128;
 
-        private readonly Lock _lock = new();
+        private readonly SemaphoreSlim _gate = new(1, 1);
         private readonly DateTimeOffset _launcherStartedAt = DateTimeOffset.Now;
         private DiscordRpcClient? _client;
         private bool _started;
@@ -37,19 +37,27 @@ namespace AxoClient.Integrations
 
         public event Action<string, string?>? JoinRequested;
 
-        public Task Start()
+        public async Task Start()
         {
-            lock (_lock)
+            await _gate.WaitAsync();
+            try
             {
                 _started = true;
             }
-            _ = Task.Run(update);
-            return Task.CompletedTask;
+            finally
+            {
+                _gate.Release();
+            }
+
+            _ = Task.Run(updatePresence);
         }
 
-        private void update()
+        private void update() => _ = updatePresence();
+
+        private async Task updatePresence()
         {
-            lock (_lock)
+            await _gate.WaitAsync();
+            try
             {
                 if (!_started)
                 {
@@ -63,19 +71,19 @@ namespace AxoClient.Integrations
                     _client?.ClearPresence();
                     if (!integrations.DiscordRpc)
                     {
-                        disconnect();
+                        await disconnect();
                     }
 
                     return;
                 }
-                if (!connect())
+                if (!await connect())
                 {
                     return;
                 }
 
                 if (!playing)
                 {
-                    setLauncherPresence();
+                    await setLauncherPresence();
                     return;
                 }
                 try
@@ -84,8 +92,8 @@ namespace AxoClient.Integrations
                     var server = streamer ? null : _activity.JoinAddress;
                     var presence = new RichPresence
                     {
-                        Details = limit(_activity.InstanceName ?? AppInfo.Name),
-                        State = limit(server != null ? $"Auf {server}" : $"Minecraft {_activity.Minecraft}"),
+                        Details = await limit(_activity.InstanceName ?? AppInfo.Name),
+                        State = await limit(server != null ? $"Auf {server}" : $"Minecraft {_activity.Minecraft}"),
                         Timestamps = new Timestamps((_activity.StartedAt ?? DateTimeOffset.Now).UtcDateTime),
                         Assets = new Assets { LargeImageKey = ImageKey, LargeImageText = AppInfo.Name }
                     };
@@ -108,9 +116,13 @@ namespace AxoClient.Integrations
                     _appLog.Warn("Discord-Status setzen", exception);
                 }
             }
+            finally
+            {
+                _gate.Release();
+            }
         }
 
-        private void setLauncherPresence()
+        private Task setLauncherPresence()
         {
             try
             {
@@ -125,13 +137,15 @@ namespace AxoClient.Integrations
             {
                 _appLog.Warn("Discord-Status setzen", exception);
             }
+
+            return Task.CompletedTask;
         }
 
-        private bool connect()
+        private Task<bool> connect()
         {
             if (_client != null)
             {
-                return true;
+                return Task.FromResult(true);
             }
 
             try
@@ -143,12 +157,12 @@ namespace AxoClient.Integrations
                 client.Initialize();
                 client.Subscribe(EventType.Join | EventType.JoinRequest);
                 _client = client;
-                return true;
+                return Task.FromResult(true);
             }
             catch (Exception exception)
             {
                 _appLog.Warn("Discord-Verbindung aufbauen", exception);
-                return false;
+                return Task.FromResult(false);
             }
         }
 
@@ -166,24 +180,31 @@ namespace AxoClient.Integrations
             }
         }
 
-        private string limit(string text) => text.Length switch
+        private Task<string> limit(string text) => Task.FromResult(text.Length switch
         {
             < 2 => text.PadRight(2),
             > MaxText => text[..(MaxText - 3)] + "...",
             _ => text
-        };
+        });
 
-        private void disconnect()
+        private Task disconnect()
         {
             _client?.Dispose();
             _client = null;
+            return Task.CompletedTask;
         }
 
         public void Dispose()
         {
-            lock (_lock)
+            _gate.Wait();
+            try
             {
-                disconnect();
+                _client?.Dispose();
+                _client = null;
+            }
+            finally
+            {
+                _gate.Release();
             }
         }
     }

@@ -30,7 +30,7 @@ namespace AxoClient.App.Bridge
             _shown[promptId] = shown;
             await using var _ = cancellationToken.Register(() => completionSource.TrySetCanceled(cancellationToken));
             var summary = string.Join("; ", issues.Select(issue => $"{issue.Severity} {issue.Message}"));
-            _appLog.Info($"Start {launchId}: Rückfrage ({phase}) mit {issues.Count} Punkt(en): {summary}");
+            await _appLog.Info($"Start {launchId}: Rückfrage ({phase}) mit {issues.Count} Punkt(en): {summary}");
             try
             {
                 if (!await _events.TryPublish("launch.prompt", new { promptId, instanceId, phase, issues }))

@@ -22,7 +22,7 @@ namespace AxoClient.Social
         {
             await _keys.EnsureUploaded(cancellationToken);
             var me = _keys.Me;
-            var own = _keys.Own;
+            var own = await _keys.Own();
             var recipients = new Dictionary<string, byte[]> { [own.Kid] = own.AgreementSpki };
             var withoutKeys = new List<string>();
             foreach (var uuid in uuids.Append(me).Distinct())
@@ -70,7 +70,7 @@ namespace AxoClient.Social
             {
                 parsed = null;
             }
-            if (parsed?.K == null || await _crypto.Open(parsed, channel, _keys.Own) is not { } payload)
+            if (parsed?.K == null || await _crypto.Open(parsed, channel, await _keys.Own()) is not { } payload)
             {
                 return new OpenedContent(null, ChatSecurity.Unreadable, null);
             }
@@ -89,7 +89,7 @@ namespace AxoClient.Social
             }
             catch (AxoException exception)
             {
-                _appLog.Info($"Absender nicht prüfbar: {exception.Message}");
+                await _appLog.Info($"Absender nicht prüfbar: {exception.Message}");
                 return false;
             }
         }

@@ -36,13 +36,14 @@ namespace AxoClient.Launch.Checks
             return results;
         }
 
-        private string keyOf(LaunchContext context) => context.Instance.Minecraft.Version + "/" + context.Instance.Loader.Type;
+        private Task<string> keyOf(LaunchContext context) => Task.FromResult(context.Instance.Minecraft.Version + "/" + context.Instance.Loader.Type);
 
-        private Task<bool> isUnavailable(LaunchContext context)
+        private async Task<bool> isUnavailable(LaunchContext context)
         {
+            var key = await keyOf(context);
             lock (_unavailable)
             {
-                return Task.FromResult(_unavailable.Contains(keyOf(context)));
+                return _unavailable.Contains(key);
             }
         }
 
@@ -57,9 +58,10 @@ namespace AxoClient.Launch.Checks
             {
                 _appLog.Warn($"e4mc konnte nicht installiert werden: {exception.Message}");
                 context.Hints.Add(new TextRef("pipeline.relay.unavailable"));
+                var key = await keyOf(context);
                 lock (_unavailable)
                 {
-                    _unavailable.Add(keyOf(context));
+                    _unavailable.Add(key);
                 }
             }
         }

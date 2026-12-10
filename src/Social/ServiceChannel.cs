@@ -47,7 +47,7 @@ namespace AxoClient.Social
                 catch (Exception exception) when (exception is WebSocketException or HttpRequestException or IOException or AxoException
                                                or OperationCanceledException)
                 {
-                    AppLog.Info($"{ChannelName} getrennt: {exception.Message}");
+                    await AppLog.Info($"{ChannelName} getrennt: {exception.Message}");
                 }
                 delay = DateTimeOffset.UtcNow - connectedAt > TimeSpan.FromMinutes(1)
                     ? TimeSpan.FromSeconds(2)

@@ -39,7 +39,7 @@ namespace AxoClient.Tests
         private async Task<IReadOnlyList<CheckResult>> runCompatibility(ContentDocument document, LoaderType loader)
         {
             var services = new TestServices();
-            var check = services.Get<IEnumerable<ILaunchCheck>>().Single(candidate => candidate.Id == "compat");
+            var check = (await services.Get<IEnumerable<ILaunchCheck>>()).Single(candidate => candidate.Id == "compat");
             var context = new LaunchContext
             {
                 LaunchId = "test",
@@ -76,7 +76,7 @@ namespace AxoClient.Tests
         public async Task CrashNamesBothModsNewestFirst()
         {
             var log = $"java.lang.module.ResolutionException: Modules MixinSquared and mixinsquared.fabric export package {SharedPackage} to module molang.compiler";
-            var result = await new TestServices().Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), await content(DateTimeOffset.UtcNow));
+            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), await content(DateTimeOffset.UtcNow));
 
             Assert.Equal("libraryClash", result.RuleId);
             Assert.Equal("crash.cause.libraryClash", result.Cause.Code);
@@ -94,7 +94,7 @@ namespace AxoClient.Tests
                 ("META-INF/jarjar/mixinsquared-neoforge-0.2.0.jar", middle));
 
             using var zip = new ZipArchive(new MemoryStream(outer), ZipArchiveMode.Read);
-            var result = await new TestServices().Get<IModMetadataReader>().Read(zip, "neoforge");
+            var result = await (await new TestServices().Get<IModMetadataReader>()).Read(zip, "neoforge");
 
             Assert.NotNull(result);
             Assert.Equal([SharedPackage], result.Meta.Libraries["mixinsquared"]);

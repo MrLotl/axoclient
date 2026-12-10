@@ -2,9 +2,9 @@ namespace AxoClient.Common
 {
     public interface IAppLog
     {
-        void Initialize(string logsDirectory);
+        Task Initialize(string logsDirectory);
 
-        void Info(string message);
+        Task Info(string message);
 
         void Warn(string message, Exception? exception = null);
 
@@ -12,6 +12,6 @@ namespace AxoClient.Common
 
         string? CurrentFile { get; }
 
-        void Prune(int days = 14);
+        Task Prune(int days = 14);
     }
 }

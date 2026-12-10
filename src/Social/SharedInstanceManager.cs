@@ -352,7 +352,7 @@ namespace AxoClient.Social
             }
             catch (AxoException exception)
             {
-                _appLog.Info($"Fassung melden: {exception.Message}");
+                await _appLog.Info($"Fassung melden: {exception.Message}");
             }
         }
 

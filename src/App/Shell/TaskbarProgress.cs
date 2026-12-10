@@ -25,11 +25,12 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        public void Start(Func<Func<Task>, Task> invoke, Func<IntPtr> window)
+        public Task Start(Func<Func<Task>, Task> invoke, Func<IntPtr> window)
         {
             _invoke = invoke;
             _window = window;
             _events.Published += onEvent;
+            return Task.CompletedTask;
         }
 
         public void Dispose() => _events.Published -= onEvent;
@@ -71,17 +72,17 @@ namespace AxoClient.App.Shell
 
                 if (_invoke != null)
                 {
-                    _ = _invoke(() =>
+                    _ = _invoke(async () =>
                     {
-                        update();
-                        return Task.CompletedTask;
+                        await update();
+                        return;
                     });
                 }
             }, TaskScheduler.Default);
             return Task.CompletedTask;
         }
 
-        private void update()
+        private async Task update()
         {
             var window = _window?.Invoke() ?? IntPtr.Zero;
             if (window == IntPtr.Zero)
@@ -115,7 +116,7 @@ namespace AxoClient.App.Shell
             }
             catch (Exception exception) when (exception is COMException or InvalidCastException)
             {
-                _appLog.Info($"Fortschritt in der Taskleiste: {exception.Message}");
+                await _appLog.Info($"Fortschritt in der Taskleiste: {exception.Message}");
                 Dispose();
             }
         }

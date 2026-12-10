@@ -84,7 +84,7 @@ namespace AxoClient.Launch
             }
 
             var key = issues[index].Key!;
-            _appLog.Info($"Meldung ausgeblendet: {checkId} ({key})");
+            await _appLog.Info($"Meldung ausgeblendet: {checkId} ({key})");
             await (await _instances.ContentOf(instanceId)).Update(document =>
             {
                 if (!document.IgnoredWarnings.Contains(key))
@@ -113,7 +113,7 @@ namespace AxoClient.Launch
             var action = issue.Actions.FirstOrDefault(candidateAction => candidateAction.Id == actionId)
                          ?? issue.Actions.FirstOrDefault(candidateAction => candidateAction.Primary) ?? issue.Actions.FirstOrDefault()
                          ?? throw new AxoException("content.issueGone");
-            _appLog.Info($"Reparatur einzeln: {issue.CheckId}/{action.Id} ({issue.Message.Code})");
+            await _appLog.Info($"Reparatur einzeln: {issue.CheckId}/{action.Id} ({issue.Message.Code})");
             await action.Run(context, job.Sub(0, 1));
         }
 
@@ -208,7 +208,7 @@ namespace AxoClient.Launch
                         try
                         {
                             await job.Report(progressFrom, fix.Message);
-                            _appLog.Info($"Start {context.LaunchId}: Auto-Fix {fix.CheckId} ({fix.Message.Code})");
+                            await _appLog.Info($"Start {context.LaunchId}: Auto-Fix {fix.CheckId} ({fix.Message.Code})");
                             var sub = new JobContextScope(job, progressFrom, progressTo);
                             await fix.AutoFix!.Run(context, sub.Context);
                         }
@@ -334,7 +334,7 @@ namespace AxoClient.Launch
                     context.Hints.Add(new TextRef("pipeline.checkSkipped", ("check", check.Id)));
                     continue;
                 }
-                _appLog.Info($"Start {context.LaunchId}: Prüfung {check.Id} fertig ({started.ElapsedMilliseconds} ms)");
+                await _appLog.Info($"Start {context.LaunchId}: Prüfung {check.Id} fertig ({started.ElapsedMilliseconds} ms)");
             }
             return results;
         }

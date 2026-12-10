@@ -37,7 +37,7 @@ namespace AxoClient.Social
                 }
                 catch (AxoException exception)
                 {
-                    _appLog.Info($"Verlauf für die Meldung nicht verfügbar: {exception.Message}");
+                    await _appLog.Info($"Verlauf für die Meldung nicht verfügbar: {exception.Message}");
                 }
             }
             await _client.Send(HttpMethod.Post, "/reports", new { uuid, kind, text = await clean(text, 500), messages }, cancellationToken);

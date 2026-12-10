@@ -67,7 +67,7 @@ namespace AxoClient.Updates
             }
 
             await _settings.Update(async settings => settings.Updates.SkippedVersion = (await ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0)).ToString(3));
-            _installLocation.ReplaceExe(_installLocation.PreviousExePath, copy: true);
+            await _installLocation.ReplaceExe(_installLocation.PreviousExePath, copy: true);
             await restart();
         }
 
@@ -185,27 +185,25 @@ namespace AxoClient.Updates
                 await Download(await job.Range(0, 0.95), job.Token);
             }
 
-            _installLocation.ReplaceExe(DownloadPath, copy: false);
+            await _installLocation.ReplaceExe(DownloadPath, copy: false);
             await restart();
         }
 
-        public Task ApplyOnExitIfReady()
+        public async Task ApplyOnExitIfReady()
         {
             if (_pending == null || !_downloaded || !_settings.Current.Updates.Auto || !File.Exists(DownloadPath))
             {
-                return Task.CompletedTask;
+                return;
             }
 
             try
             {
-                _installLocation.ReplaceExe(DownloadPath, copy: false);
+                await _installLocation.ReplaceExe(DownloadPath, copy: false);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 _appLog.Warn("Update beim Beenden einsetzen", exception);
             }
-
-            return Task.CompletedTask;
         }
 
         private async Task<List<GithubRelease>> withRecentTags(List<GithubRelease> listed, CancellationToken cancellationToken)
@@ -219,7 +217,7 @@ namespace AxoClient.Updates
             }
             catch (Exception exception) when (exception is HttpRequestException or AxoException or System.Text.Json.JsonException)
             {
-                _appLog.Info($"Tags für Updates nicht abrufbar: {exception.Message}");
+                await _appLog.Info($"Tags für Updates nicht abrufbar: {exception.Message}");
                 return listed;
             }
 
@@ -233,7 +231,7 @@ namespace AxoClient.Updates
                 }
                 catch (Exception exception) when (exception is HttpRequestException or AxoException or System.Text.Json.JsonException)
                 {
-                    _appLog.Info($"Kein Release zu {tag.Name}: {exception.Message}");
+                    await _appLog.Info($"Kein Release zu {tag.Name}: {exception.Message}");
                 }
             }
             return result;

@@ -19,7 +19,7 @@ namespace AxoClient.Tests
         public async Task BenachrichtigungenWerdenUeberNeustartsHinwegNurEinmalVerarbeitet()
         {
             var services = new TestServices();
-            var manager = services.Get<INotificationManager>();
+            var manager = await services.Get<INotificationManager>();
             await manager.Load();
 
             var first = await manager.TakeUnprocessed("anna", [await notification(5, read: true), await notification(7)]);
@@ -30,7 +30,7 @@ namespace AxoClient.Tests
 
             await waitFor(() => File.Exists(services.Paths.NotificationsJson));
             await Task.Delay(200);
-            var restarted = new TestServices(services.Paths.Root).Get<INotificationManager>();
+            var restarted = await new TestServices(services.Paths.Root).Get<INotificationManager>();
             await restarted.Load();
             Assert.Empty(await restarted.TakeUnprocessed("anna", [await notification(9), await notification(8)]));
         }
@@ -39,14 +39,14 @@ namespace AxoClient.Tests
         public async Task LokaleEintraegeUeberlebenDenNeustart()
         {
             var services = new TestServices();
-            var manager = services.Get<INotificationManager>();
+            var manager = await services.Get<INotificationManager>();
             await manager.Load();
             await manager.Add("modUpdates", new TextRef("notifications.modUpdates", ("count", 2)), new() { ["instanceId"] = "abc" }, "modUpdates:abc");
             await manager.Add("chatMessage", new TextRef("notifications.chatMessage"), new() { ["chat"] = "x" }, "chat:x");
             await waitFor(() => File.Exists(services.Paths.NotificationsJson));
             await Task.Delay(300);
 
-            var restarted = new TestServices(services.Paths.Root).Get<INotificationManager>();
+            var restarted = await new TestServices(services.Paths.Root).Get<INotificationManager>();
             await restarted.Load();
             Assert.Equal(2, restarted.All.Count);
             await restarted.RemoveByPrefix("chat:");
@@ -58,7 +58,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task WeltInfosZaehlenNurVomErwartetenGastgeber()
         {
-            var channel = new TestServices().Create<LiveChannel>();
+            var channel = await new TestServices().Create<LiveChannel>();
             var host = new string('a', 32);
             var message = JsonSerializer.Serialize(new { type = "world", uuid = host, info = new { minecraft = "1.21" } });
             Assert.NotNull(await channel.worldOf(message, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
@@ -70,9 +70,9 @@ namespace AxoClient.Tests
         public async Task RezeptEntferntNurWasDieVorigeFassungMitgebrachtHat()
         {
             var services = new TestServices();
-            var instances = services.Get<IInstanceManager>();
-            var content = services.Get<IContentManager>();
-            var recipes = services.Get<IInstanceRecipes>();
+            var instances = await services.Get<IInstanceManager>();
+            var content = await services.Get<IContentManager>();
+            var recipes = await services.Get<IInstanceRecipes>();
             var instance = await instances.Create(new CreateInstanceRequest("Test", "1.21.4", LoaderType.Vanilla, null));
             foreach (var project in new[] { "vomHost", "bleibt", "eigenes" })
             {
@@ -110,7 +110,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task RezeptSchluesselUndUngueltigeRezepte()
         {
-            var recipes = new TestServices().Get<IInstanceRecipes>();
+            var recipes = await new TestServices().Get<IInstanceRecipes>();
             var recipe = new InstanceRecipe { Content = [new RecipeContent("mod", "modrinth", "abc", "v1"), new RecipeContent("shaderpack", "curseforge", "1", "2")] };
             Assert.Equal(["mod:abc", "shaderpack:1"], await recipes.ItemKeys(await recipes.Parse(await recipes.Serialize(recipe))));
             await Assert.ThrowsAsync<AxoException>(async () => await recipes.Parse("kein json"));

@@ -65,7 +65,7 @@ namespace AxoClient.Common
         public Task<string> UptimeJson(string id) => Task.FromResult(combine("servers", id, "uptime.json"));
         public string ServerData(string id) => combine("servers", id, "data");
 
-        public void EnsureCreated()
+        public Task EnsureCreated()
         {
             foreach (var directory in new[]
                      {
@@ -75,6 +75,8 @@ namespace AxoClient.Common
             {
                 Fs.Directory.CreateDirectory(directory);
             }
+
+            return Task.CompletedTask;
         }
 
         private string combine(params string[] parts) => Fs.Path.Combine([Root, .. parts]);

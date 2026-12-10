@@ -17,10 +17,10 @@ namespace AxoClient.Updates
 
         public bool IsSingleFile => string.IsNullOrEmpty(typeof(InstallLocation).Assembly.Location);
 
-        public void ReplaceExe(string newExePath, bool copy)
+        public async Task ReplaceExe(string newExePath, bool copy)
         {
             System.IO.Directory.CreateDirectory(Directory);
-            TryDeleteOld();
+            await TryDeleteOld();
             if (File.Exists(ExePath))
             {
                 File.Move(ExePath, OldExePath, overwrite: true);
@@ -65,7 +65,7 @@ namespace AxoClient.Updates
             }
         }
 
-        public void KeepOldAsPrevious()
+        public Task KeepOldAsPrevious()
         {
             try
             {
@@ -77,9 +77,11 @@ namespace AxoClient.Updates
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
             }
+
+            return Task.CompletedTask;
         }
 
-        public void TryDeleteOld()
+        public Task TryDeleteOld()
         {
             try
             {
@@ -91,6 +93,8 @@ namespace AxoClient.Updates
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
             }
+
+            return Task.CompletedTask;
         }
     }
 }

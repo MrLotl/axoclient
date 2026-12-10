@@ -241,7 +241,7 @@ namespace AxoClient.Launch
             var content = await (await _instances.ContentOf(context.Instance.Id)).Load();
             var analysis = await _crashAnalyzer.Analyze(new CrashInput(exitCode, crashText, hsErr, await running.Tail(), crashFile), content);
             analysis = await withWorkingState(context.Instance.Id, analysis);
-            _appLog.Info($"Absturz erkannt ({context.Instance.Id}, Exit {exitCode}): {analysis.RuleId ?? "unbekannt"}");
+            await _appLog.Info($"Absturz erkannt ({context.Instance.Id}, Exit {exitCode}): {analysis.RuleId ?? "unbekannt"}");
             _events.Publish("game.crashed", new CrashEvent(context.Instance.Id, context.Instance.Name, analysis));
         }
 

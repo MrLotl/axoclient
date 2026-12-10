@@ -18,13 +18,13 @@ namespace AxoClient.App
 
         public event Action<string[]>? Activated;
 
-        public bool TryAcquire(string[] arguments)
+        public async Task<bool> TryAcquire(string[] arguments)
         {
             var mutex = new Mutex(initiallyOwned: true, $"Local\\{_name}", out var created);
             if (!created)
             {
                 mutex.Dispose();
-                notifyFirst(arguments);
+                await notifyFirst(arguments);
                 return false;
             }
             _mutex = mutex;
@@ -32,12 +32,12 @@ namespace AxoClient.App
             return true;
         }
 
-        private void notifyFirst(string[] arguments)
+        private async Task notifyFirst(string[] arguments)
         {
             try
             {
                 using var pipe = new NamedPipeClientStream(".", _name, PipeDirection.Out);
-                pipe.Connect(2000);
+                await pipe.ConnectAsync(2000);
                 var bytes = Encoding.UTF8.GetBytes(string.Join('\n', arguments.Prepend("activate")));
                 pipe.Write(bytes);
             }
@@ -98,10 +98,14 @@ namespace AxoClient.App
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
-        public void Show(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x10);
+        public Task Show(string title, string text)
+        {
+            MessageBoxW(IntPtr.Zero, text, title, 0x10);
+            return Task.CompletedTask;
+        }
 
-        public bool RetryCancel(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x05 | 0x30) == 4;
+        public Task<bool> RetryCancel(string title, string text) => Task.FromResult(MessageBoxW(IntPtr.Zero, text, title, 0x05 | 0x30) == 4);
 
-        public bool YesNo(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x04 | 0x20) == 6;
+        public Task<bool> YesNo(string title, string text) => Task.FromResult(MessageBoxW(IntPtr.Zero, text, title, 0x04 | 0x20) == 6);
     }
 }

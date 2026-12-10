@@ -105,22 +105,26 @@ namespace AxoClient.Content
             return result;
         }
 
-        private Task<IEnumerable<string>> serviceLoaders(ZipArchive zip)
+        private async Task<IEnumerable<string>> serviceLoaders(ZipArchive zip)
         {
-            return Task.FromResult(iterate());
-            IEnumerable<string> iterate()
+            return await iterate();
+            Task<IEnumerable<string>> iterate()
             {
-                const string services = "META-INF/services/";
-                foreach (var entry in zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith(services, StringComparison.Ordinal)))
+                return Task.FromResult(iterate1());
+                IEnumerable<string> iterate1()
                 {
-                    var name = entry.FullName[services.Length..];
-                    if (name.StartsWith("net.minecraftforge.", StringComparison.Ordinal))
+                    const string services = "META-INF/services/";
+                    foreach (var entry in zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith(services, StringComparison.Ordinal)))
                     {
-                        yield return "forge";
-                    }
-                    else if (name.StartsWith("net.neoforged.", StringComparison.Ordinal))
-                    {
-                        yield return "neoforge";
+                        var name = entry.FullName[services.Length..];
+                        if (name.StartsWith("net.minecraftforge.", StringComparison.Ordinal))
+                        {
+                            yield return "forge";
+                        }
+                        else if (name.StartsWith("net.neoforged.", StringComparison.Ordinal))
+                        {
+                            yield return "neoforge";
+                        }
                     }
                 }
             }

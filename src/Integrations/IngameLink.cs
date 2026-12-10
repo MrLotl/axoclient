@@ -182,7 +182,7 @@ namespace AxoClient.Integrations
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException or JsonException or InvalidOperationException
                                            or KeyNotFoundException or TaskCanceledException)
             {
-                _appLog.Info($"Ingame-Menü: {type} fehlgeschlagen: {exception.Message}");
+                await _appLog.Info($"Ingame-Menü: {type} fehlgeschlagen: {exception.Message}");
                 var code = exception is AxoException axoException ? axoException.Text.Code : "errors.unknown";
                 if (type == "join" || type == "joinCheck")
                 {
@@ -229,7 +229,7 @@ namespace AxoClient.Integrations
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException or JsonException or TaskCanceledException)
             {
-                _appLog.Info($"Ingame-Menü: Blockliste nicht geladen: {exception.Message}");
+                await _appLog.Info($"Ingame-Menü: Blockliste nicht geladen: {exception.Message}");
             }
         }
 
@@ -638,7 +638,7 @@ namespace AxoClient.Integrations
             }
             catch (Exception exception) when (exception is AxoException or IOException or InvalidOperationException)
             {
-                _appLog.Info($"Nachjoinen mit anderer Instanz fehlgeschlagen: {exception.Message}");
+                await _appLog.Info($"Nachjoinen mit anderer Instanz fehlgeschlagen: {exception.Message}");
                 _events.Publish("app.focus");
             }
         }
@@ -701,7 +701,7 @@ namespace AxoClient.Integrations
             }
             catch (Exception exception) when (exception is AxoException or IOException or JsonException)
             {
-                _appLog.Info($"Welt-Infos nicht gesendet: {exception.Message}");
+                await _appLog.Info($"Welt-Infos nicht gesendet: {exception.Message}");
             }
         }
 

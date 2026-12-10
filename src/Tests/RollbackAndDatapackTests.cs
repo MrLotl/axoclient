@@ -10,23 +10,29 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Tests
 {
-    public abstract class TempInstanceTest : IDisposable
+    public abstract class TempInstanceTest : IDisposable, IAsyncLifetime
     {
         protected readonly string Root = Path.Combine(Path.GetTempPath(), "axo-test-" + Guid.NewGuid().ToString("N"));
         protected readonly TestServices Services;
         protected readonly AppPaths Paths;
-        protected readonly IInstanceManager Instances;
-        protected readonly IContentManager Content;
-        protected readonly IDownloadManager Downloads;
+        protected IInstanceManager Instances = null!;
+        protected IContentManager Content = null!;
+        protected IDownloadManager Downloads = null!;
 
         protected TempInstanceTest()
         {
             Services = new TestServices(Root);
             Paths = Services.Paths;
-            Instances = Services.Get<IInstanceManager>();
-            Downloads = Services.Get<IDownloadManager>();
-            Content = Services.Get<IContentManager>();
         }
+
+        public virtual async Task InitializeAsync()
+        {
+            Instances = await Services.Get<IInstanceManager>();
+            Downloads = await Services.Get<IDownloadManager>();
+            Content = await Services.Get<IContentManager>();
+        }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         protected async Task WriteZip(string path, string entry = "x.txt")
         {
@@ -34,7 +40,6 @@ namespace AxoClient.Tests
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
             using var writer = new StreamWriter(zip.CreateEntry(entry).Open());
             await writer.WriteAsync(path);
-            return;
         }
 
         public void Dispose()
@@ -123,7 +128,7 @@ namespace AxoClient.Tests
                 ]
             };
             var log = "java.lang.NullPointerException\n\tat net.caffeinemc.sodium.render.Foo.bar(Foo.java:1)\n\tat net.caffeinemc.lithium.Baz.q(Baz.java:2)";
-            var result = await Services.Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), content);
+            var result = await (await Services.Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
             Assert.Equal("rollbackMod", result.Actions[0]);
             Assert.True(result.Suspects.Single(suspect => suspect.Name == "Sodium").CanRollback);
             Assert.False(result.Suspects.Single(suspect => suspect.Name == "Lithium").CanRollback);
@@ -132,7 +137,13 @@ namespace AxoClient.Tests
 
     public class DatapackTests : TempInstanceTest
     {
-        private IDatapackManager Manager => Services.Get<IDatapackManager>();
+        private IDatapackManager _manager = null!;
+
+        public override async Task InitializeAsync()
+        {
+            await base.InitializeAsync();
+            _manager = await Services.Get<IDatapackManager>();
+        }
 
         private async Task<(string Id, string Dir)> world()
         {
@@ -154,7 +165,7 @@ namespace AxoClient.Tests
             Directory.CreateDirectory(Path.Combine(directory, "kein-pack"));
             await File.WriteAllTextAsync(Path.Combine(directory, "notiz.txt"), "x");
 
-            var items = await Manager.List(id, "Welt");
+            var items = await _manager.List(id, "Welt");
 
             Assert.Equal(["eigenes", "incendium.zip", "terralith.zip"], items.Select(item => item.File).ToArray());
             Assert.False(items.Single(item => item.File == "incendium.zip").Enabled);
@@ -167,11 +178,11 @@ namespace AxoClient.Tests
             var (id, directory) = await world();
             await WriteZip(Path.Combine(directory, "terralith.zip"));
 
-            await Manager.SetEnabled(id, "Welt", "terralith.zip", false);
+            await _manager.SetEnabled(id, "Welt", "terralith.zip", false);
             Assert.True(File.Exists(Path.Combine(directory, "terralith.zip.disabled")));
-            Assert.False((await Manager.List(id, "Welt")).Single().Enabled);
+            Assert.False((await _manager.List(id, "Welt")).Single().Enabled);
 
-            await Manager.SetEnabled(id, "Welt", "terralith.zip", true);
+            await _manager.SetEnabled(id, "Welt", "terralith.zip", true);
             Assert.True(File.Exists(Path.Combine(directory, "terralith.zip")));
         }
 
@@ -180,10 +191,10 @@ namespace AxoClient.Tests
         {
             var (id, directory) = await world();
             Directory.CreateDirectory(Path.Combine(directory, "eigenes"));
-            var exception = await Assert.ThrowsAsync<AxoException>(() => Manager.SetEnabled(id, "Welt", "eigenes", false));
+            var exception = await Assert.ThrowsAsync<AxoException>(() => _manager.SetEnabled(id, "Welt", "eigenes", false));
             Assert.Equal("datapacks.folderToggle", exception.Message);
-            await Assert.ThrowsAsync<AxoException>(() => Manager.SetEnabled(id, "Welt", "..\\level.dat", false));
-            await Assert.ThrowsAsync<AxoException>(() => Manager.List(id, "..\\..\\.."));
+            await Assert.ThrowsAsync<AxoException>(() => _manager.SetEnabled(id, "Welt", "..\\level.dat", false));
+            await Assert.ThrowsAsync<AxoException>(() => _manager.List(id, "..\\..\\.."));
         }
     }
 }

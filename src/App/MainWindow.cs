@@ -171,7 +171,7 @@ namespace AxoClient.App
             return true;
         }
 
-        public void Run(string[] arguments)
+        public async Task Run(string[] arguments)
         {
             var startHidden = arguments.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
             _startHidden = startHidden;
@@ -180,7 +180,7 @@ namespace AxoClient.App
                 _window.SetMinimized(true);
             }
 
-            _trayIcon.Start();
+            await _trayIcon.Start();
             _ = _host.Start().ContinueWith(task => {
                 _ = handle1();
 
@@ -196,9 +196,14 @@ namespace AxoClient.App
                     await _jumpList.Start();
                 }
             }, TaskScheduler.Default);
-            _taskbarProgress.Start(Invoke, () => _window.WindowHandle);
-            _server.Start();
+            await _taskbarProgress.Start(Invoke, () => _window.WindowHandle);
+            await _server.Start();
             _window.Load(_server.BaseUri);
+            if (SynchronizationContext.Current is StaSynchronizationContext startup)
+            {
+                _ = startup.Detach();
+            }
+
             _window.WaitForClose();
             _taskbarProgress.Dispose();
             _jumpList.Dispose();
@@ -260,8 +265,6 @@ namespace AxoClient.App
             catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException or ApplicationException)
             {
             }
-
-            return;
         }
 
         public async Task Invoke(Func<Task> action)

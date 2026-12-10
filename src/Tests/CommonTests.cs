@@ -67,14 +67,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class LogRedactorTests
+    public class LogRedactorTests : IAsyncLifetime
     {
-        private readonly ILogRedactor _logRedactor;
-        public LogRedactorTests()
+        private ILogRedactor _logRedactor = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _logRedactor = services.Get<ILogRedactor>();
+            _logRedactor = await services.Get<ILogRedactor>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
         public Task RemovesAccessToken()
@@ -112,14 +114,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class PathGuardTests
+    public class PathGuardTests : IAsyncLifetime
     {
-        private readonly IPathGuard _pathGuard;
-        public PathGuardTests()
+        private IPathGuard _pathGuard = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _pathGuard = services.Get<IPathGuard>();
+            _pathGuard = await services.Get<IPathGuard>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Theory]
         [InlineData(@"..\evil.txt")]
@@ -158,14 +162,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class TextTests
+    public class TextTests : IAsyncLifetime
     {
-        private readonly ITextHelper _textHelper;
-        public TextTests()
+        private ITextHelper _textHelper = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _textHelper = services.Get<ITextHelper>();
+            _textHelper = await services.Get<ITextHelper>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
         public async Task NewIdIsValidSlug()
@@ -194,14 +200,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class AppearanceTests
+    public class AppearanceTests : IAsyncLifetime
     {
-        private readonly IAppearance _appearance;
-        public AppearanceTests()
+        private IAppearance _appearance = null!;
+        public async Task InitializeAsync()
         {
             var services = new TestServices();
-            _appearance = services.Get<IAppearance>();
+            _appearance = await services.Get<IAppearance>();
         }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
         public async Task OldCustomBecomesSavedGradient()
@@ -237,9 +245,16 @@ namespace AxoClient.Tests
         }
     }
 
-    public class EmoteOptionTests
+    public class EmoteOptionTests : IAsyncLifetime
     {
-        private readonly EmoteLibrary _emotes = (EmoteLibrary)new TestServices().Get<IEmoteLibrary>();
+        private EmoteLibrary _emotes = null!;
+
+        public async Task InitializeAsync()
+        {
+            _emotes = (EmoteLibrary)(await new TestServices().Get<IEmoteLibrary>());
+        }
+
+        public Task DisposeAsync() => Task.CompletedTask;
 
         private Task<System.Text.Json.Nodes.JsonObject> parse(string json) =>
             Task.FromResult((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(json)!);

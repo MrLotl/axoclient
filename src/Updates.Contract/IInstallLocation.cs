@@ -12,14 +12,14 @@ namespace AxoClient.Updates.Contract
 
         bool IsSingleFile { get; }
 
-        void ReplaceExe(string newExePath, bool copy);
+        Task ReplaceExe(string newExePath, bool copy);
 
-        void TryDeleteOld();
+        Task TryDeleteOld();
 
         string PreviousExePath { get; }
 
         string? PreviousVersion { get; }
 
-        void KeepOldAsPrevious();
+        Task KeepOldAsPrevious();
     }
 }

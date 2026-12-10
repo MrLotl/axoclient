@@ -10,7 +10,7 @@ namespace AxoClient.Social
     public sealed partial class LiveChannel : ServiceChannel, ILiveChannel
     {
         private readonly IJsonHelper _jsonHelper;
-        private readonly Lock _lock = new();
+        private readonly SemaphoreSlim _gate = new(1, 1);
         private string? _server;
         private CancellationTokenSource? _cancellation;
         private ClientWebSocket? _socket;
@@ -29,31 +29,38 @@ namespace AxoClient.Social
 
         protected override string ChannelName => "Echtzeit-Kanal";
 
-        public Task SetServer(string? address)
+        public async Task SetServer(string? address)
         {
-            lock (_lock)
+            await _gate.WaitAsync();
+            try
             {
                 if (string.Equals(address, _server, StringComparison.OrdinalIgnoreCase))
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 _server = address;
-                _ = _cancellation?.CancelAsync();
+                if (_cancellation != null)
+                {
+                    await _cancellation.CancelAsync();
+                }
+
                 _cancellation = null;
                 if (address == null || !Client.CanUse)
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 _cancellation = new CancellationTokenSource();
-                _ = Run(pathOf(address, peek: false), _cancellation.Token);
+                _ = Run(await pathOf(address, peek: false), _cancellation.Token);
             }
-
-            return Task.CompletedTask;
+            finally
+            {
+                _gate.Release();
+            }
         }
 
-        private string pathOf(string server, bool peek) => $"/live?server={Uri.EscapeDataString(server)}{(peek ? "&peek=1" : "")}";
+        private Task<string> pathOf(string server, bool peek) => Task.FromResult($"/live?server={Uri.EscapeDataString(server)}{(peek ? "&peek=1" : "")}");
 
         public async Task SendEmote(string? emote, string? otherAnimation = null, string? animation = null)
         {
@@ -100,7 +107,7 @@ namespace AxoClient.Social
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeout.CancelAfter(wait + TimeSpan.FromSeconds(4));
-                using var socket = await Connect(pathOf(address, peek: true), timeout.Token);
+                using var socket = await Connect(await pathOf(address, peek: true), timeout.Token);
                 var deadline = DateTimeOffset.UtcNow + wait;
                 while (socket.State == WebSocketState.Open && DateTimeOffset.UtcNow < deadline)
                 {
@@ -227,7 +234,6 @@ namespace AxoClient.Social
         public async ValueTask DisposeAsync()
         {
             await SetServer(null);
-            return;
         }
 
         [GeneratedRegex("^[a-z0-9_]{1,32}$")]
