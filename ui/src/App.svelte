@@ -71,7 +71,7 @@
   </div>
 {:else if fullscreenPage}
   <div class="shell" in:fadeSlide={{ y: 0, duration: DUR.slow }}>
-    <Stage mode="home" />
+    <Stage mode={app.route.page === 'welcome' ? 'intro' : 'home'} />
     <TitleBar minimal />
     {#key app.route.page}
       <div class="full-slot" in:fadeSlide={{ y: 10, duration: DUR.slow }}>
