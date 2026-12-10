@@ -308,7 +308,7 @@
         title: t('modConfig.restoreTitle'),
         text: t('modConfig.restoreText', { when: ago(backup.at) }),
         confirm: t('modConfig.restore'),
-        icon: 'restore',
+        icon: 'history',
         onconfirm: async () => {
           try {
             const next = await call<ModConfigDocument>('modConfig.restore', { id: instanceId, path, backup: backup.id });
@@ -473,7 +473,7 @@
             ]} />
         {/if}
         <div class="backups" bind:this={backupsBox}>
-          <button class="icon-btn" title={t('modConfig.backups')} aria-label={t('modConfig.backups')} aria-expanded={backupsOpen} onclick={toggleBackups}><Icon name="restore" size={16} /></button>
+          <button class="icon-btn" title={t('modConfig.backups')} aria-label={t('modConfig.backups')} aria-expanded={backupsOpen} onclick={toggleBackups}><Icon name="history" size={16} /></button>
           {#if backupsOpen}
             <div class="menu backups-menu" role="menu" transition:fadeOnly={{ duration: DUR.fast }}>
               {#if backups === null}

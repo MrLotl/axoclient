@@ -47,6 +47,7 @@
     warning: { d: '<path d="M8 1.8L14.6 13.5H1.4z"/><path d="M8 6.2v3.3M8 11.6v.01"/>' },
     info: { d: '<circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.8M8 5v.01"/>' },
     clock: { d: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2 1.3"/>' },
+    history: { d: '<path d="M2.6 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.3 2.6v3h3"/><path d="M8 5.2V8l2 1.3"/>' },
     globe: { d: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.7 2.6 3.7 2.6 6S9.8 12.3 8 14M8 2C6.2 3.7 5.4 5.7 5.4 8s.8 4.3 2.6 6"/>' },
     external: { d: '<path d="M9 2.5h4.5V7"/><path d="M13.5 2.5L7 9"/><path d="M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/>' },
     more: { d: '<circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/>', fill: true },
