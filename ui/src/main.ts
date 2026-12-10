@@ -29,6 +29,11 @@ window.addEventListener(
   { capture: true }
 );
 
+if (import.meta.env.DEV && typeof (window as unknown as { external?: { sendMessage?: unknown } }).external?.sendMessage !== 'function') {
+  const { installMockBridge } = await import('./lib/bridge/mock');
+  await installMockBridge();
+}
+
 const fonts = ['500 14px Barlow', '600 14px Barlow', '700 14px Barlow', '600 15px "Barlow Condensed"', '700 40px "Barlow Condensed"', '400 12px "IBM Plex Mono"'];
 await Promise.race([Promise.all(fonts.map((f) => document.fonts.load(f))).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
 
