@@ -1,9 +1,5 @@
 import { app } from './app.svelte';
 
-/**
- * Größe aller Karten und Listenzeilen (0 = klein, 1 = groß), eingestellt einmal in den Einstellungen.
- * Während der Regler dort gezogen wird, gilt die Vorschau sofort überall; gespeichert wird beim Loslassen.
- */
 class CardSize {
   preview = $state<number | null>(null);
 

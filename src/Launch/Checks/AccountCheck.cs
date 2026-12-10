@@ -5,7 +5,6 @@ using AxoClient.DataModel.Launch;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Konto: Token abgelaufen → still erneuern; schlägt das fehl → Blocker "Neu anmelden".</summary>
     public sealed class AccountCheck : LaunchCheck
     {
         private readonly IAccountManager _accounts;
@@ -33,7 +32,6 @@ namespace AxoClient.Launch.Checks
             }
             catch (AxoException exception) when (exception.Code == "errors.offline")
             {
-                // Offline: Microsoft-Spiele starten trotzdem (nur Einzelspieler sinnvoll)
                 context.Session = _accounts.CachedSession;
                 context.Offline = true;
                 return context.Session != null

@@ -8,16 +8,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.App.Overlay
 {
-    /// <summary>
-    /// Das private Overlay: ein durchsichtiges Fenster genau über dem Minecraft-Fenster, durch das Klicks hindurchgehen und
-    /// das Windows aus jeder Bildschirmaufnahme heraushält (Discord, OBS, Screenshots). Darin zeichnet der Launcher die
-    /// Widgets, die in der Mod auf "Privat" stehen – mit der Minecraft-Schrift aus der Jar der Instanz, also genauso wie
-    /// im Spiel.
-    /// <para>
-    /// Läuft auf einem eigenen Thread mit eigener Nachrichtenschleife. Sichtbar nur, solange Minecraft das aktive Fenster
-    /// ist (sonst stünde es über anderen Programmen). Im exklusiven Vollbild kann Windows nichts darüber legen.
-    /// </para>
-    /// </summary>
     public sealed class PrivateOverlay : IDisposable
     {
         private readonly IAppLog _appLog;
@@ -31,10 +21,8 @@ namespace AxoClient.App.Overlay
         private OverlayWindow? _window;
         private Thread? _thread;
 
-        /// <summary>Neuestes Bild: Instanz und Befehle; null = nichts zu zeigen.</summary>
         private (string Instance, JsonElement Frame, DateTime At)? _latest;
 
-        /// <summary>Ob Windows Fenster aus Aufnahmen heraushalten kann (ab Windows 10 2004).</summary>
         public bool Supported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
 
         public PrivateOverlay(IAppLog appLog, IAxoModBridge bridge, IGameLauncher games, IInstanceManager instances, AppPaths paths,
@@ -49,10 +37,8 @@ namespace AxoClient.App.Overlay
             Renderer = renderer;
         }
 
-        /// <summary>Zeichnet die Befehle der Mod in ein Bild.</summary>
         internal OverlayRenderer Renderer { get; }
 
-        /// <summary>Ab jetzt auf Bilder der Mod hören (nur, wenn <see cref="Supported"/>).</summary>
         public void Start()
         {
             _bridge.PrivateOverlay = true;
@@ -105,10 +91,6 @@ namespace AxoClient.App.Overlay
             }
         }
 
-        /// <summary>
-        /// Für das Fenster: aktuelles Bild (mit Zeitstempel), die Minecraft-Schrift und das Spielfenster. Null, solange es
-        /// nichts zu zeigen gibt – auch, solange die Schrift noch lädt.
-        /// </summary>
         internal (JsonElement Frame, DateTime At, McFont? Font, IntPtr Game)? Current()
         {
             (string Instance, JsonElement Frame, DateTime At)? latest;
@@ -116,7 +98,6 @@ namespace AxoClient.App.Overlay
             {
                 latest = _latest;
             }
-            // Kommt eine Sekunde nichts mehr (Spiel hängt, Verbindung weg), nichts mehr zeigen
             if (latest is not { } latestFrame || DateTime.UtcNow - latestFrame.At > TimeSpan.FromSeconds(1))
             {
                 return null;
@@ -148,7 +129,6 @@ namespace AxoClient.App.Overlay
 
         private readonly HashSet<string> _loading = new();
 
-        /// <summary>Minecraft-Schrift aus der Jar der Instanz (einmal je Instanz, im Hintergrund).</summary>
         private async Task loadFont(string instance)
         {
             McFont? font = null;
@@ -210,7 +190,6 @@ namespace AxoClient.App.Overlay
             }
         }
 
-        /// <summary>Das Fenster selbst: durchsichtig, ohne Rahmen, nicht anklickbar, aus Aufnahmen ausgenommen.</summary>
         private sealed class OverlayWindow : System.Windows.Forms.Form
         {
             private readonly PrivateOverlay _owner;
@@ -247,7 +226,6 @@ namespace AxoClient.App.Overlay
             protected override void OnHandleCreated(EventArgs eventArgs)
             {
                 base.OnHandleCreated(eventArgs);
-                // Aus Aufnahmen heraushalten; geht das nicht, lieber gar nichts zeigen
                 if (!Native.SetWindowDisplayAffinity(Handle, Native.WdaExcludeFromCapture))
                 {
                     _appLog.Warn("Privates Overlay: Windows kann das Fenster nicht aus Aufnahmen heraushalten – es bleibt leer");
@@ -265,7 +243,6 @@ namespace AxoClient.App.Overlay
                 base.Dispose(disposing);
             }
 
-            /// <summary>Was zuletzt gezeigt wurde: Bild-Zeitstempel und Lage des Spielfensters (sonst nichts neu zeichnen).</summary>
             private (DateTime At, int X, int Y, int W, int H) _shown;
 
             private void tick()
@@ -300,7 +277,6 @@ namespace AxoClient.App.Overlay
                 }
             }
 
-            /// <summary>Nur über Minecraft: ist ein anderes Programm vorn, verschwindet das Overlay.</summary>
             private bool gameInFront(IntPtr game)
             {
                 var front = Native.GetForegroundWindow();
@@ -319,12 +295,10 @@ namespace AxoClient.App.Overlay
                 _shown = default;
             }
 
-            /// <summary>Bild mit Deckkraft je Pixel ins Fenster (UpdateLayeredWindow).</summary>
             private void present(uint[] pixels, int x, int y, int width, int height)
             {
                 var screen = Native.GetDC(IntPtr.Zero);
                 var memory = Native.CreateCompatibleDC(screen);
-                // Kopf der Bitmap (BITMAPINFOHEADER, 40 Byte); negative Höhe = Zeilen von oben nach unten
                 var bitmapInfo = new Native.BitmapInfo { Size = 40, Width = width, Height = -height, Planes = 1, BitCount = 32 };
                 var bitmap = Native.CreateDIBSection(memory, ref bitmapInfo, 0, out var bits, IntPtr.Zero, 0);
                 var old = IntPtr.Zero;

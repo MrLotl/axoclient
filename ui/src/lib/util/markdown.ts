@@ -1,7 +1,3 @@
-// Kleiner Markdown-Umwandler für Mod-Beschreibungen (Modrinth). Deckt ab, was dort üblich ist:
-// Überschriften, Absätze, Listen (auch verschachtelt), Zitate, Code, Tabellen, Trennlinien,
-// Bilder, Links, fett/kursiv/durchgestrichen. Eingebettetes HTML bleibt stehen.
-// Das Ergebnis ist NICHT sicher: vor der Anzeige immer durch sanitizeHtml (richText.ts).
 
 const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const TABLE_RULE = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
@@ -38,7 +34,6 @@ function isTableStart(line: string, next: string | undefined) {
   return line.includes('|') && next !== undefined && TABLE_RULE.test(next) && next.includes('-');
 }
 
-/** Beginnt hier ein neuer Block (beendet einen Absatz)? */
 function isBlockStart(line: string, next?: string) {
   return isFence(line) || isHeading(line) || isRule(line) || isQuote(line) || ITEM.test(line) || isHtmlBlock(line) || isTableStart(line, next);
 }
@@ -122,7 +117,6 @@ export function markdownToHtml(source: string): string {
     }
 
     if (isHtmlBlock(line)) {
-      // HTML-Block bis zur Leerzeile; Markdown darin (z. B. Bilder in <p align="center">) wird mit umgewandelt
       const block: string[] = [];
       while (i < lines.length && lines[i]!.trim()) {
         block.push(lines[i]!);
@@ -142,7 +136,6 @@ export function markdownToHtml(source: string): string {
   return out.join('\n');
 }
 
-/** Liste ab Zeile start; gibt HTML und die erste Zeile danach zurück. */
 function list(lines: string[], start: number): [string, number] {
   const first = ITEM.exec(lines[start]!)!;
   const base = indentOf(lines[start]!);
@@ -169,7 +162,6 @@ function list(lines: string[], start: number): [string, number] {
       break;
     }
     if (indent > base) {
-      // Fortsetzung oder verschachtelte Liste: um die Einrückung des Eintrags kürzen
       items[items.length - 1]!.push(line.replace(/\t/g, '    ').slice(Math.min(indent, base + 2)));
       i++;
       continue;
@@ -186,8 +178,9 @@ function list(lines: string[], start: number): [string, number] {
     .map((itemLines) => {
       const text = itemLines.join('\n');
       const simple = itemLines.length === 1 || !itemLines.slice(1).some((part) => !part.trim() || ITEM.test(part) || isBlockStart(part));
-      if (simple) return `<li>${inline(text)}</li>`;
-      // Erste Zeile ohne Absatz-Rahmen, der Rest (z. B. Unterliste) als Blöcke
+      if (simple) {
+        return `<li>${inline(text)}</li>`;
+      }
       const [head, ...rest] = itemLines;
       return `<li>${inline(head!)}${markdownToHtml(rest.join('\n'))}</li>`;
     })
@@ -195,29 +188,22 @@ function list(lines: string[], start: number): [string, number] {
   return [`<${tag}${ordered && startNumber !== 1 ? ` start="${startNumber}"` : ''}>${body}</${tag}>`, i];
 }
 
-/** Inline-Markdown: Code, Bilder, Links, Hervorhebungen. HTML-Tags im Text bleiben unberührt. */
 export function inline(text: string): string {
   const kept: string[] = [];
   const keep = (html: string) => `\u0000${kept.push(html) - 1}\u0000`;
 
   let result = text
-    // Code zuerst, darin gilt nichts anderes
     .replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, _ticks, code: string) => keep(`<code>${escapeHtml(code.trim())}</code>`))
-    // Escapes wie \* oder \_
     .replace(/\\([\\`*_{}[\]()#+\-.!|~<>])/g, (_, character: string) => keep(escapeHtml(character)));
 
-  // Bilder vor Links (Badges sind oft [![Bild](…)](Link))
   result = result.replace(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+["']([^"']*)["'])?\s*\)/g, (_, alt: string, url: string, title?: string) =>
     keep(`<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}"${title ? ` title="${escapeHtml(title)}"` : ''}>`)
   );
   result = result.replace(/\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^"']*["'])?\s*\)/g, (_, label: string, url: string) =>
     keep(`<a href="${escapeHtml(url)}">`) + label + keep('</a>')
   );
-  // <https://…> als Link
   result = result.replace(/<(https?:\/\/[^\s>]+)>/g, (_, url: string) => keep(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`));
-  // Vorhandene HTML-Tags schützen, damit Unterstriche in Adressen nicht kursiv werden
   result = result.replace(/<\/?[a-zA-Z][^>]*>/g, (tag) => keep(tag));
-  // Nackte Adressen
   result = result.replace(/(^|[\s(])(https?:\/\/[^\s<)\u0000]+[^\s<).,;:!?\u0000])/g, (_, before: string, url: string) =>
     before + keep(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`)
   );
@@ -228,10 +214,8 @@ export function inline(text: string): string {
     .replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?!\*)/g, '$1<em>$2</em>')
     .replace(/(^|[^\w])_(?=[^\s_])([^_]*?[^\s_])_(?!\w)/g, '$1<em>$2</em>')
     .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>')
-    // Harter Umbruch: zwei Leerzeichen oder Backslash am Zeilenende
     .replace(/( {2,}|\\)\n/g, '<br>\n');
 
-  // Gemerktes kann selbst Gemerktes enthalten (z. B. Code im Alt-Text): bis nichts mehr übrig ist
   for (let round = 0; round < 4 && result.includes('\u0000'); round++) {
     result = result.replace(/\u0000(\d+)\u0000/g, (_, index: string) => kept[Number(index)] ?? '');
   }

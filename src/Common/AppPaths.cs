@@ -2,7 +2,6 @@ using System.IO.Abstractions;
 
 namespace AxoClient.Common
 {
-    /// <summary>Alle Pfade des Datenordners an einer Stelle (siehe docs/plan/02-ordnerstruktur.md).</summary>
     public sealed class AppPaths
     {
         public AppPaths(string root, IFileSystem? fileSystem = null)
@@ -11,7 +10,6 @@ namespace AxoClient.Common
             Root = Fs.Path.GetFullPath(root);
         }
 
-        /// <summary>Der übliche Datenordner <c>%AppData%\AxoClient</c>.</summary>
         public AppPaths()
             : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AxoClient"))
         {
@@ -50,10 +48,8 @@ namespace AxoClient.Common
         public string Logs => combine("logs");
         public string Tmp => combine("tmp");
 
-        /// <summary>Gemeinsames Einstellungsprofil aller Instanzen (options.txt, Serverliste, Ressourcenpakete)</summary>
         public string Sync => combine("sync");
 
-        /// <summary>Screenshots, die Freunde geschickt haben (je Bild eine <c>.json</c> mit dem Absender daneben)</summary>
         public string ReceivedScreenshots => combine("screenshots-received");
 
         public string Instance(string id) => combine("instances", id);
@@ -69,7 +65,6 @@ namespace AxoClient.Common
         public string UptimeJson(string id) => combine("servers", id, "uptime.json");
         public string ServerData(string id) => combine("servers", id, "data");
 
-        /// <summary>Legt alle festen Ordner an. Fehlende Ordner sind nie ein Fehler.</summary>
         public void EnsureCreated()
         {
             foreach (var directory in new[]

@@ -3,7 +3,6 @@
   import { t } from '../i18n';
   import Toggle from './Toggle.svelte';
 
-  // Je Benachrichtigungsart einzeln: in der Glocke anzeigen und/oder als Windows-Benachrichtigung
   const groups: { label: string; types: string[] }[] = [
     { label: 'notifications.groups.friends', types: ['friendRequest', 'friendAccepted', 'friendOnline', 'friendOnServer', 'friendOpenWorld', 'invite', 'inbox', 'chatMessage', 'partyInvite', 'partyMove', 'packInvite', 'packUpdate'] },
     { label: 'notifications.groups.content', types: ['modUpdates', 'modpackUpdates', 'performanceDrop', 'launcherUpdate', 'jobFinished', 'capeReview'] },
@@ -20,8 +19,9 @@
   function setToast(type: string, value: boolean) {
     app.saveSettings((x) => {
       x.notifications.toastTypes[type] = value;
-      // Wer eine Windows-Benachrichtigung einschaltet, will sie auch bekommen
-      if (value) x.notifications.windowsToasts = true;
+      if (value) {
+        x.notifications.windowsToasts = true;
+      }
     });
   }
 </script>

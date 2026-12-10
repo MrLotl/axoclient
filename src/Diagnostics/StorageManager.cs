@@ -5,13 +5,10 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Diagnostics
 {
-    /// <summary>Speicher-Übersicht in den Einstellungen: wie viel jeder Bereich belegt, mit Aufräum-Knöpfen.</summary>
-    public sealed class StorageService : IStorageService
+    public sealed class StorageManager : IStorageManager
     {
-        /// <summary>Ab so vielen Tagen ohne Spielen schlägt die Übersicht vor, eine Instanz zu löschen.</summary>
         private const int InactiveDays = 90;
 
-        /// <summary>Spiel-Logs bzw. Crash-Reports älter als so viele Tage gelten als alt.</summary>
         private const int OldLogDays = 14;
         private const int OldCrashDays = 30;
 
@@ -21,7 +18,7 @@ namespace AxoClient.Diagnostics
         private readonly IDirectoryHelper _directoryHelper;
         private readonly IProcessRunner _processes;
 
-        public StorageService(AppPaths paths, IInstanceManager instances, IAppLog appLog, IDirectoryHelper directoryHelper, IProcessRunner processes)
+        public StorageManager(AppPaths paths, IInstanceManager instances, IAppLog appLog, IDirectoryHelper directoryHelper, IProcessRunner processes)
         {
             _paths = paths;
             _instances = instances;
@@ -62,7 +59,6 @@ namespace AxoClient.Diagnostics
                 servers, total, gameLogs, inactive.OrderByDescending(inactiveInstance => inactiveInstance.Size).ToList());
         }
 
-        /// <summary>Alte Spiel-Logs und Crash-Reports aller Instanzen löschen, die gerade nicht laufen.</summary>
         public long CleanGameLogs()
         {
             long freed = 0;
@@ -78,17 +74,12 @@ namespace AxoClient.Diagnostics
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                     {
-                        // gerade offen
                     }
                 }
             }
             return freed;
         }
 
-        /// <summary>
-        /// Gepackte Logs (<c>logs/*.log.gz</c>) älter als zwei Wochen, Crash-Reports und JVM-Absturzberichte älter als 30 Tage.
-        /// Läuft die Instanz, bleibt alles liegen.
-        /// </summary>
         private IReadOnlyList<FileInfo> oldGameLogs(string instanceId)
         {
             if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
@@ -121,7 +112,6 @@ namespace AxoClient.Diagnostics
             return files;
         }
 
-        /// <summary>Welt-Backups älter als <paramref name="keepDays"/> Tage löschen; das jeweils neueste pro Welt bleibt.</summary>
         public long CleanBackups(int keepDays = 30)
         {
             long freed = 0;
@@ -145,7 +135,6 @@ namespace AxoClient.Diagnostics
             return freed;
         }
 
-        /// <summary>Minecraft-Versionen entfernen, die keine Instanz mehr nutzt (Libraries und Assets bleiben).</summary>
         public async Task<long> CleanVersions(CancellationToken cancellationToken)
         {
             if (!Directory.Exists(_paths.Versions))
@@ -177,7 +166,6 @@ namespace AxoClient.Diagnostics
             return freed;
         }
 
-        /// <summary>Java-Runtimes entfernen, die keine Version mehr braucht (beim nächsten Start lädt CmlLib bei Bedarf neu).</summary>
         public long CleanJava()
         {
             long freed = 0;
@@ -190,7 +178,6 @@ namespace AxoClient.Diagnostics
                 }
                 catch (IOException)
                 {
-                    // Gerade benutzt
                 }
             }
             return freed;

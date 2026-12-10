@@ -8,10 +8,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Inhalte für den <see cref="UiServer"/>: die mitgelieferte Oberfläche (eingebettet, nie fremde Seiten),
-    /// <c>/axo/…</c> (gleicher Ursprung) liefert Bilder aus dem Datenordner über IDs (Instanzbilder, Köpfe, Skins, Screenshots …).
-    /// </summary>
     public sealed class SchemeHandler
     {
         private readonly IImageFormats _imageFormats;
@@ -22,8 +18,8 @@ namespace AxoClient.App
         private readonly ILocalServerManager _localServers;
         private readonly ISkinManager _skins;
         private readonly ICapeManager _capes;
-        private readonly ICapeService _capeService;
-        private readonly IPanoramaService _panoramas;
+        private readonly IAxoCapeManager _axoCapes;
+        private readonly IPanoramaManager _panoramas;
         private readonly Assembly _assembly = typeof(SchemeHandler).Assembly;
 
         private readonly Dictionary<string, string> _mime = new(StringComparer.OrdinalIgnoreCase)
@@ -41,8 +37,8 @@ namespace AxoClient.App
         };
 
         public SchemeHandler(IImageFormats imageFormats, IInstanceManager instances, IWorldManager worlds, IScreenshotManager screenshots,
-            IServerListManager serverLists, ILocalServerManager localServers, ISkinManager skins, ICapeManager capes, ICapeService capeService,
-            IPanoramaService panoramas)
+            IServerListManager serverLists, ILocalServerManager localServers, ISkinManager skins, ICapeManager capes, IAxoCapeManager axoCapes,
+            IPanoramaManager panoramas)
         {
             _imageFormats = imageFormats;
             _instances = instances;
@@ -52,14 +48,13 @@ namespace AxoClient.App
             _localServers = localServers;
             _skins = skins;
             _capes = capes;
-            _capeService = capeService;
+            _axoCapes = axoCapes;
             _panoramas = panoramas;
         }
 
         public Stream? App(string url, out string contentType)
         {
             var path = new Uri(url).AbsolutePath.TrimStart('/');
-            // Lokale Bilder laufen über denselben Ursprung wie die Oberfläche (nötig für die 3D-Skin-Ansicht)
             if (path.StartsWith("axo/", StringComparison.Ordinal))
             {
                 return Axo(url, out contentType);
@@ -110,16 +105,11 @@ namespace AxoClient.App
                     "server-banner-local" when parts.Length == 1 => readFile(_localServers.BannerPath(parts[0])),
                     "skin-file" when parts.Length == 1 => readFile(_skins.FilePath(parts[0])),
                     "cape-file" when parts.Length == 1 => readFile(_capes.FilePath(parts[0])),
-                    // Offizielle Axo-Capes vom Dienst, über denselben Ursprung (die 3D-Vorschau braucht das)
-                    "official-cape" when parts.Length == 1 => runSync(() => _capeService.OfficialImage(parts[0], CancellationToken.None)),
-                    "cape-submission" when parts.Length == 1 => runSync(() => _capeService.SubmissionImage(parts[0], CancellationToken.None)),
-                    // Titelbild-Panorama einer Minecraft-Version, direkt aus deren Spieldatei
-                    // (noch nie gestartete Versionen: nur das Panorama-Bild bei Mojang nachladen)
+                    "official-cape" when parts.Length == 1 => runSync(() => _axoCapes.OfficialImage(parts[0], CancellationToken.None)),
+                    "cape-submission" when parts.Length == 1 => runSync(() => _axoCapes.SubmissionImage(parts[0], CancellationToken.None)),
                     "panorama" when parts.Length == 1 => _panoramas.Get(parts[0]) ?? runSync(() => _panoramas.Fetch(parts[0])),
-                    // Weitere Blickrichtungen: /axo/panorama/<Version>/<0–3>
                     "panorama" when parts.Length == 2 && int.TryParse(parts[1], out var face) && face is >= 0 and <= 3 =>
                         _panoramas.Get(parts[0], face) ?? runSync(() => _panoramas.Fetch(parts[0], face)),
-                    // Skin eines Spielers (für Köpfe): erst Cache, sonst Mojang
                     "head" when parts.Length == 1 => runSync(() => _skins.PlayerSkin(parts[0], CancellationToken.None)),
                     _ => null
                 };
@@ -140,10 +130,9 @@ namespace AxoClient.App
 
         private byte[]? readFile(string? path) => path != null && File.Exists(path) ? File.ReadAllBytes(path) : null;
 
-        /// <summary>Der UI-Server ruft das synchron auf einem Hintergrund-Thread auf.</summary>
         private T? runSync<T>(Func<Task<T?>> work)
         {
-#pragma warning disable VSTHRD002 // läuft auf einem Thread des UI-Servers, nie auf dem UI-Thread
+#pragma warning disable VSTHRD002
             return Task.Run(work).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
         }

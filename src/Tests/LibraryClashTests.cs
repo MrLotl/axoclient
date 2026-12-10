@@ -12,10 +12,6 @@ using CmlLib.Core;
 
 namespace AxoClient.Tests
 {
-    /// <summary>
-    /// Zwei Mods bringen verschiedene Jars mit denselben Java-Paketen mit (More Culling: MixinSquared für NeoForge,
-    /// World Portal: MixinSquared für Fabric). NeoForge bricht dann mit "Modules … export package …" ab.
-    /// </summary>
     public class LibraryClashTests
     {
         private const string SharedPackage = "com.bawnorton.mixinsquared.tools";
@@ -35,7 +31,6 @@ namespace AxoClient.Tests
             [
                 mod("worldportal.jar", "World Portal", "worldportal", new() { ["mixinsquared-fabric"] = [SharedPackage] }, now.AddDays(-6)),
                 mod("moreculling.jar", "More Culling", "moreculling", new() { ["mixinsquared"] = [SharedPackage], ["mixinsquared-neoforge"] = ["com.bawnorton.mixinsquared.neoforge"] }, now),
-                // Dieselbe Bibliothek in zwei Mods wählt NeoForge selbst aus: kein Problem
                 mod("kff.jar", "Kotlin for Forge", "kotlinforforge", new() { ["kotlin-stdlib"] = ["kotlin.collections"] }, now),
                 mod("klf.jar", "KotlinLangForge", "klf", new() { ["kotlin-stdlib"] = ["kotlin.collections"] }, now)
             ]
@@ -65,7 +60,6 @@ namespace AxoClient.Tests
             var clash = Assert.Single(results, result => result.Key?.StartsWith("library-clash:") == true);
             Assert.Equal(Severity.Blocker, clash.Severity);
             Assert.Equal("pipeline.compat.libraryClash", clash.Message.Code);
-            // Gleichstand bei den Abhängigen: die zuletzt hinzugefügte Mod abschalten, vorher lief die Instanz ja
             var primary = clash.Actions.First(action => action.Primary);
             Assert.Equal("More Culling", primary.Label.Params?["name"]);
         }

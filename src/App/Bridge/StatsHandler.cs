@@ -6,7 +6,6 @@ using AxoClient.Integrations.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zu Statistik, Leistung und letztem funktionierenden Stand.</summary>
     public class StatsHandler : BridgeHandler
     {
         private readonly IPlaytimeStats _playtime;
@@ -36,7 +35,6 @@ namespace AxoClient.App.Bridge
         {
             router.On("stats.playtime", async cancellationToken => await _playtime.Overview(cancellationToken));
 
-            // Leistungsprofile der Instanz und gemessene Bildrate der letzten Sitzungen
             router.On<IdData>("performance.get", async (request, cancellationToken) =>
             {
                 var id = TextHelper.RequireId(request.Id);

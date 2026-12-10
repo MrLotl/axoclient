@@ -14,7 +14,6 @@
 
   let items = $state<DatapackItem[]>([]);
   let loaded = $state(false);
-  // Suche läuft im großen Hinzufügen-Dialog; solange ist diese Liste ausgeblendet
   let adding = $state(false);
 
   async function load() {
@@ -30,7 +29,9 @@
   onMount(() => {
     load();
     return on<JobInfo>('job.changed', (job) => {
-      if (job.kind === 'datapack.install' && job.subject === instance.id && job.state === 'succeeded') load();
+      if (job.kind === 'datapack.install' && job.subject === instance.id && job.state === 'succeeded') {
+        load();
+      }
     });
   });
 

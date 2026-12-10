@@ -12,27 +12,16 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Integrations
 {
-    /// <summary>
-    /// Lokale WebSocket-Verbindung zur AxoMod, nur auf 127.0.0.1. Der Launcher übergibt Port und ein zufälliges
-    /// Einmal-Token per JVM-Argument (<c>-Daxoclient.ipc</c>, <c>-Daxoclient.token</c>). Freunde, Einladungen und
-    /// Benachrichtigungen laufen über den Launcher; die Mod bekommt nie das Token des Online-Service.
-    /// </summary>
     public sealed class AxoModBridge : IGameLaunchHook, IAsyncDisposable, IAxoModBridge
     {
         private readonly IJsonHelper _jsonHelper;
         private readonly IAppInfo _appInfo;
-        /// <summary>Funktionen, die der Launcher der Mod per "welcome" anbietet.</summary>
         private readonly string[] _baseFeatures = ["emotes", "menu", "social", "capes", "customEmotes", "join", "toasts", "blocks"];
 
-        /// <summary>
-        /// Ob es ein Overlay-Fenster gibt, das die "hud"-Nachrichten der Mod (private Widgets) zeichnet. Setzt die App beim
-        /// Start; nur dann bietet der Launcher "privateOverlay" an.
-        /// </summary>
         public bool PrivateOverlay { get; set; }
 
         private string[] Features => PrivateOverlay ? [.. _baseFeatures, "privateOverlay"] : _baseFeatures;
 
-        /// <summary>Größte Nachricht der Mod (Bilder des privaten Overlays können ein paar hundert KB groß sein).</summary>
         private const int MaxMessageBytes = 1024 * 1024;
 
         private readonly ConcurrentDictionary<string, string> _tokens = new();
@@ -41,7 +30,6 @@ namespace AxoClient.Integrations
         private TcpListener? _listener;
         private CancellationTokenSource? _cts;
 
-        /// <summary>Nachricht von der Mod: (Instanz-ID, Typ, Daten).</summary>
         public event Action<string, string, JsonElement>? MessageReceived;
 
         public AxoModBridge(IJsonHelper jsonHelper, IAppInfo appInfo)
@@ -93,11 +81,9 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>Nachricht an die Mod einer Instanz (oder aller verbundenen Mods).</summary>
         public async Task Send(string? instanceId, string type, object? data)
         {
             var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { type, data }, _jsonHelper.Compact));
-            // Ein WebSocket erlaubt nur eine Sendung zur selben Zeit
             await _sendLock.WaitAsync();
             try
             {
@@ -110,7 +96,6 @@ namespace AxoClient.Integrations
 
                     try
                     {
-                        // Hängt eine Mod, soll sie die anderen nicht aufhalten
                         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                         await socket.SendAsync(bytes, WebSocketMessageType.Text, true, timeout.Token);
                     }
@@ -125,7 +110,6 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>Instanzen, deren Mod gerade verbunden ist.</summary>
         public IReadOnlyList<string> ConnectedInstances => _sockets.Where(socket => socket.Value.State == WebSocketState.Open).Select(socket => socket.Key).ToList();
 
         public bool IsConnected(string instanceId) => _sockets.TryGetValue(instanceId, out var value) && value.State == WebSocketState.Open;
@@ -153,7 +137,6 @@ namespace AxoClient.Integrations
             var stream = client.GetStream();
             try
             {
-                // HTTP-Upgrade lesen (höchstens 8 KB)
                 var request = await readHeaders(stream, cancellationToken);
                 var key = header(request, "Sec-WebSocket-Key");
                 var path = request.Split("\r\n")[0].Split(' ').ElementAtOrDefault(1) ?? "";
@@ -184,7 +167,6 @@ namespace AxoClient.Integrations
                     {
                         break;
                     }
-                    // Teilstücke zusammensetzen; zu große Nachrichten verwerfen
                     if (!tooLarge)
                     {
                         if (message.Length + result.Count > MaxMessageBytes)

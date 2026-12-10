@@ -9,12 +9,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Import
 {
-    /// <summary>
-    /// Übernimmt Teile einer anderen Instanz in eine bestehende – aus AxoClient selbst (Id <c>axo:&lt;id&gt;</c>) oder aus einem
-    /// anderen Launcher (Id aus dem <see cref="ForeignScanner"/>). Nichts Vorhandenes geht verloren: Welten mit gleichem
-    /// Namen bekommen einen neuen Namen, Einstellungen werden vorher als <c>.bak</c> gesichert, Server nur ergänzt.
-    /// Passen Loader oder Version nicht, werden Modrinth-Mods der Quelle in der passenden Version neu installiert.
-    /// </summary>
     public sealed class InstanceTransfer : IInstanceTransfer
     {
         private readonly IForeignScanner _scanner;
@@ -56,7 +50,6 @@ namespace AxoClient.Import
         private sealed record Source(string Name, string GameDir, string? ModsDir, string? ConfigDir, LoaderType? Loader, string? Version,
             string? OwnId, string? ExtraDataDir);
 
-        /// <summary>Andere AxoClient-Instanzen als Quelle (für die Auswahl im Dialog).</summary>
         public async Task<ForeignLauncherView> OwnSources(string exceptId, CancellationToken cancellationToken)
         {
             var list = (await _instances.List(cancellationToken)).Where(instanceSummary => instanceSummary.Id != exceptId).Select(instanceSummary => new ForeignInstanceView(
@@ -180,7 +173,6 @@ namespace AxoClient.Import
                 return;
             }
 
-            // Andere Version oder anderer Loader: nur Mods mit bekannter Modrinth-Herkunft lassen sich passend neu holen
             if (source.OwnId == null)
             {
                 notes.Add(new TextRef("transfer.result.modsMismatch", ("loader", source.Loader?.ToString() ?? "?"), ("version", source.Version ?? "?")));
@@ -259,7 +251,6 @@ namespace AxoClient.Import
             return added;
         }
 
-        /// <summary>Kopiert alle Welten; gibt es den Ordnernamen schon, bekommt die Kopie " (2)", " (3)" … angehängt.</summary>
         private int copyWorlds(string from, string to)
         {
             if (!Directory.Exists(from))
@@ -303,7 +294,6 @@ namespace AxoClient.Import
             return true;
         }
 
-        /// <summary>Kopiert Dateien und Ordner, die im Ziel noch fehlen. Vorhandenes bleibt unangetastet.</summary>
         private int copyMissing(string from, string to, Func<string, bool>? fileFilter = null)
         {
             if (!Directory.Exists(from))

@@ -8,15 +8,10 @@ using XboxAuthNet.Game.Accounts;
 
 namespace AxoClient.Accounts
 {
-    /// <summary>
-    /// Microsoft-Anmeldung über CmlLib. Phase 1 nutzt die Standard-Client-ID von CmlLib (<c>BuildDefault</c>).
-    /// Für den Wechsel auf die eigene Azure-App muss nur <see cref="ClientId"/> gesetzt werden.
-    /// </summary>
     public sealed class MicrosoftAuthProvider : IAuthProvider
     {
         private readonly IAppLog _appLog;
         private readonly IUuidHelper _uuidHelper;
-        /// <summary>Eigene Client-ID nach Freigabe durch Microsoft eintragen. <c>null</c> = CmlLib-Standard.</summary>
         public const string? ClientId = null;
 
         private const string StorageKey = "cmllib.accounts";
@@ -42,7 +37,6 @@ namespace AxoClient.Accounts
             var account = _login.AccountManager.NewAccount();
             try
             {
-                // Das Anmeldefenster von CmlLib braucht einen STA-Thread mit eigener Nachrichtenschleife
                 var session = await runOnStaThread(() => _login.AuthenticateInteractively(account, cancellationToken));
                 return toSession(session);
             }
@@ -134,13 +128,12 @@ namespace AxoClient.Accounts
             {
                 try
                 {
-                    // Eigener Synchronisationskontext, damit das Anmeldefenster auf diesem Thread bleibt
                     var context = new StaSynchronizationContext();
                     SynchronizationContext.SetSynchronizationContext(context);
                     var task = work();
                     _ = task.ContinueWith(_ => context.Complete(), TaskScheduler.Default);
                     context.RunUntilComplete();
-#pragma warning disable VSTHRD002 // Der Task ist hier bereits abgeschlossen
+#pragma warning disable VSTHRD002
                     completionSource.TrySetResult(task.GetAwaiter().GetResult());
 #pragma warning restore VSTHRD002
                 }
@@ -155,7 +148,6 @@ namespace AxoClient.Accounts
             return completionSource.Task;
         }
 
-        /// <summary>Minimale Nachrichtenschleife für den Anmelde-Thread.</summary>
         private sealed class StaSynchronizationContext : SynchronizationContext
         {
             private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback, object?)> _queue = new();

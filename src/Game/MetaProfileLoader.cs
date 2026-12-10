@@ -6,7 +6,6 @@ using CmlLib.Core;
 
 namespace AxoClient.Game
 {
-    /// <summary>Fabric und Quilt schreiben ein Profil-JSON, den Rest lädt CmlLib.</summary>
     public abstract class MetaProfileLoader : ILoaderInstaller
     {
         private readonly IApiClient _api;

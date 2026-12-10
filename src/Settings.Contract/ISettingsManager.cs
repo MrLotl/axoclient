@@ -2,7 +2,7 @@ using AxoClient.DataModel.Settings;
 
 namespace AxoClient.Settings.Contract
 {
-    public interface ISettingsService
+    public interface ISettingsManager
     {
         LauncherSettings Current { get; }
 

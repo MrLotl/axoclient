@@ -6,10 +6,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Push-Verbindung (<c>/v2/push</c>): der Dienst meldet Anfragen, Einladungen, Statusänderungen und Nachrichten sofort.
-    /// Der Launcher muss dann nur noch alle paar Minuten nachfragen.
-    /// </summary>
     public sealed class PushChannel : ServiceChannel, IPushChannel
     {
         private readonly IJsonHelper _jsonHelper;

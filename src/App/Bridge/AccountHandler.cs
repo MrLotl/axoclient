@@ -7,12 +7,11 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Account.</summary>
     public class AccountHandler : BridgeHandler
     {
         private readonly IAccountManager _accounts;
         private readonly IDevAuthProvider _devAuth;
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IOnlineClient _online;
         private readonly IMojangApi _mojang;
         private readonly ISkinManager _skins;
@@ -20,7 +19,7 @@ namespace AxoClient.App.Bridge
         public AccountHandler(
             IAccountManager accounts,
             IDevAuthProvider devAuth,
-            ISocialService social,
+            ISocialManager social,
             IOnlineClient online,
             IMojangApi mojang,
             ISkinManager skins,
@@ -48,7 +47,6 @@ namespace AxoClient.App.Bridge
                     {
                         throw new AxoException("auth.failed");
                     }
-                    // Entwicklungs-Provider: Name kommt aus der UI
                     _devAuth.PendingName = TextHelper.Clean(request.DevName, 16) is { Length: >= 3 } devName ? devName : "Entwickler";
                 }
                 var account = await _accounts.Login(request.Type, cancellationToken);
@@ -74,7 +72,6 @@ namespace AxoClient.App.Bridge
             });
         }
 
-        /// <summary>Nach Anmeldung oder Wechsel: eigenen Skin für den Kopf oben rechts in den Cache legen.</summary>
         private async Task refreshOwnSkin()
         {
             try

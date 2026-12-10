@@ -7,7 +7,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Content
 {
-    /// <summary>Modrinth API v2 (ohne Key, 300 Anfragen pro Minute; Wiederholung bei 429 im <see cref="ApiClient"/>).</summary>
     public sealed class ModrinthProvider : IContentProvider, IModrinthProvider
     {
         private readonly IApiClient _api;
@@ -43,7 +42,6 @@ namespace AxoClient.Content
         public async Task<SearchPage> Search(SearchQuery query, CancellationToken cancellationToken)
         {
             var projectType = ProjectType(query.Kind);
-            // Datapacks sind bei Modrinth meist Projekte vom Typ "mod" mit dem Loader "datapack"
             var facets = new List<string[]> { query.Kind == ProjectKind.DataPack ? ["categories:datapack"] : new[] { $"project_type:{projectType}" } };
             if (query.MinecraftVersion != null)
             {
@@ -59,9 +57,10 @@ namespace AxoClient.Content
                 facets.Add(["categories:fabric", "categories:forge", "categories:neoforge", "categories:quilt"]);
             }
 
-            if (!string.IsNullOrWhiteSpace(query.Category) && _textHelper.IsValidId(query.Category))
+            var categories = query.Categories.Where(category => !string.IsNullOrWhiteSpace(category) && _textHelper.IsValidId(category)).Distinct().Take(20).ToArray();
+            if (categories.Length > 0)
             {
-                facets.Add([$"categories:{query.Category}"]);
+                facets.Add(categories.Select(category => $"categories:{category}").ToArray());
             }
 
             var index = query.Sort switch
@@ -121,7 +120,6 @@ namespace AxoClient.Content
             var gallery = new List<ProjectImage>();
             if (root.TryGetProperty("gallery", out var galleryElement) && galleryElement.ValueKind == JsonValueKind.Array)
             {
-                // Hervorgehobene Bilder zuerst, sonst in der Reihenfolge des Autors
                 foreach (var image in galleryElement.EnumerateArray()
                     .OrderByDescending(image => image.TryGetProperty("featured", out var featured) && featured.ValueKind == JsonValueKind.True)
                     .ThenBy(image => image.TryGetProperty("ordering", out var ordering) && ordering.ValueKind == JsonValueKind.Number ? ordering.GetInt64() : 0)
@@ -157,7 +155,6 @@ namespace AxoClient.Content
             string? license = null;
             if (root.TryGetProperty("license", out var licenseElement) && licenseElement.ValueKind == JsonValueKind.Object)
             {
-                // Oft ohne Namen, nur die SPDX-Kennung; eigene Lizenzen heißen "LicenseRef-Polyform-Shield-1.0.0"
                 var licenseId = readString(licenseElement, "id") ?? "";
                 if (licenseId.StartsWith("LicenseRef-", StringComparison.Ordinal))
                 {
@@ -172,10 +169,6 @@ namespace AxoClient.Content
                 readString(root, "client_side"), readString(root, "server_side"));
         }
 
-        /// <summary>
-        /// Modrinth nennt den Autor nicht im Projekt: bei Organisationen deren Name (nur über API v3),
-        /// sonst aus dem Team der Besitzer bzw. das erste Mitglied.
-        /// </summary>
         private async Task<string> owner(string id, string? organizationId, CancellationToken cancellationToken)
         {
             if (organizationId != null)
@@ -192,7 +185,6 @@ namespace AxoClient.Content
                 }
                 catch (Exception exception) when (exception is AxoException or JsonException)
                 {
-                    // dann eben das Team
                 }
             }
 
@@ -238,10 +230,6 @@ namespace AxoClient.Content
             return result;
         }
 
-        /// <summary>
-        /// <c>server_side</c> je Projekt (<c>required</c>, <c>optional</c>, <c>unsupported</c>, <c>unknown</c>): beim Nachjoinen in eine
-        /// offene Welt zählen reine Client-Mods des Gastgebers nicht als „fehlt“.
-        /// </summary>
         public async Task<IReadOnlyDictionary<string, string>> ServerSides(IEnumerable<string> ids, CancellationToken cancellationToken)
         {
             var result = new Dictionary<string, string>();
@@ -350,7 +338,6 @@ namespace AxoClient.Content
             return result;
         }
 
-        /// <summary>Neueste passende Version für viele Dateien auf einmal (Update-Prüfung).</summary>
         public async Task<IReadOnlyDictionary<string, ContentVersion>> LatestForHashes(IReadOnlyCollection<string> sha1,
             string minecraftVersion, LoaderType? loader, ProjectKind kind, CancellationToken cancellationToken)
         {
@@ -410,7 +397,6 @@ namespace AxoClient.Content
 
         public string[] LoaderCategories(LoaderType loader) => loader switch
         {
-            // Quilt lädt auch Fabric-Mods
             LoaderType.Quilt => ["quilt", "fabric"],
             _ => [_loaderNames.ModrinthId(loader)]
         };

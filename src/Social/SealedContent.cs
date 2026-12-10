@@ -5,7 +5,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>Verschlüsseln und Entschlüsseln mit den geprüften Schlüsseln aus <see cref="ChatKeys"/>.</summary>
     public sealed class SealedContent : ISealedContent
     {
         private readonly ChatKeys _keys;
@@ -43,7 +42,6 @@ namespace AxoClient.Social
             return new SealResult(envelope, withoutKeys);
         }
 
-        /// <summary>Aktive Schlüssel, notfalls frisch geladen; wer nicht abrufbar ist (z. B. nicht mehr befreundet), hat keine.</summary>
         private async Task<IReadOnlyList<DeviceKey>> activeKeys(string uuid, CancellationToken cancellationToken)
         {
             try
@@ -91,7 +89,6 @@ namespace AxoClient.Social
             }
             catch (AxoException exception)
             {
-                // Z. B. ein ehemaliges Gruppenmitglied, dessen Schlüssel man nicht mehr abrufen darf
                 _appLog.Info($"Absender nicht prüfbar: {exception.Message}");
                 return false;
             }

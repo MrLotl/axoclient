@@ -11,19 +11,26 @@
 
   const a = $derived(crash.analysis);
   let phase = $state<'idle' | 'fixing' | 'done'>('idle');
-  // Nach dem Zurückkehren zum funktionierenden Stand: Rückgängig anbieten
   let restored = $state(false);
   const working = $derived(a.workingState ?? null);
   const savedAt = $derived(
     working ? new Date(working.savedAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
   );
   const workingChanges = $derived.by(() => {
-    if (!working) return '';
+    if (!working) {
+      return '';
+    }
     const parts: string[] = [];
     const list = (names: string[]) => names.slice(0, 3).join(', ') + (names.length > 3 ? ' …' : '');
-    if (working.added.length) parts.push(t('crash.working.added', { mods: list(working.added) }));
-    if (working.removed.length) parts.push(t('crash.working.removed', { mods: list(working.removed) }));
-    if (working.changed.length) parts.push(t('crash.working.changed', { mods: list(working.changed) }));
+    if (working.added.length) {
+      parts.push(t('crash.working.added', { mods: list(working.added) }));
+    }
+    if (working.removed.length) {
+      parts.push(t('crash.working.removed', { mods: list(working.removed) }));
+    }
+    if (working.changed.length) {
+      parts.push(t('crash.working.changed', { mods: list(working.changed) }));
+    }
     return parts.join(' · ');
   });
   let showLog = $state(false);
@@ -54,7 +61,6 @@
       call('shell.openUrl', { url: 'https://www.google.com/search?q=Grafiktreiber+aktualisieren' });
       return;
     }
-    // Welten-Tab mit den Backups zum Wiederherstellen
     if (action === 'openWorlds') {
       onclose();
       app.navigate({ page: 'instance', id: crash.instanceId, tab: 'worlds' });
@@ -72,7 +78,6 @@
   }
 
   const needsFile = (action: string) => action === 'disableMod' || action === 'updateMod' || action === 'rollbackMod';
-  // Zurücknehmen nur für Mods anbieten, die gerade aktualisiert wurden
   const targets = (action: string) => {
     const list = a.suspects.length ? a.suspects : a.recentlyAdded;
     return action === 'rollbackMod' ? list.filter((s) => s.canRollback) : list;

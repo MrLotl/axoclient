@@ -5,13 +5,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Liefert die eingebettete Oberfläche und <c>/axo/…</c>-Bilder über <c>http://127.0.0.1:&lt;Port&gt;</c>.
-    /// Ein eigenes Schema (<c>app://</c>) hat in WebView2 unter Photino keinen echten Ursprung: Module, Schriften und
-    /// WebGL-Texturen scheitern dann an CORS. Nur GET/HEAD, nur Loopback, Host-Header wird geprüft (gegen DNS-Rebinding),
-    /// und <c>Cross-Origin-Resource-Policy</c> verhindert, dass fremde Seiten Inhalte einbinden.
-    /// Die Bridge (Befehle) läuft weiterhin ausschließlich über Photino-Nachrichten, nicht über HTTP.
-    /// </summary>
     public sealed class UiServer : IDisposable
     {
         private readonly SchemeHandler _content;
@@ -62,7 +55,6 @@ namespace AxoClient.App
             var stream = client.GetStream();
             try
             {
-                // Keep-Alive: mehrere Anfragen pro Verbindung, bis der Browser schließt oder 30 s Ruhe ist
                 while (!cancellationToken.IsCancellationRequested)
                 {
                     using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -88,7 +80,6 @@ namespace AxoClient.App
             }
         }
 
-        /// <summary>Beantwortet eine Anfrage. Gibt false zurück, wenn die Verbindung danach geschlossen werden soll.</summary>
         private async Task<bool> handle(NetworkStream stream, string head, CancellationToken cancellationToken)
         {
             var lines = head.Split("\r\n");
@@ -120,9 +111,6 @@ namespace AxoClient.App
             using var body = isAxo ? _content.Axo(url, out var type) : _content.App(url, out type);
             var bytes = await readAll(body, cancellationToken);
             var status = isAxo && bytes.Length == 0 ? 404 : 200;
-            // Gebaute Dateien unter /assets/ tragen einen Hash im Namen und ändern sich nie
-            // Panoramas und Bilder mit Versionsangabe (?v=…) bleiben unter derselben Adresse gleich: zwischenspeichern,
-            // sonst lädt und dekodiert die Oberfläche sie bei jedem Seitenwechsel neu (sichtbares Nachladen)
             var immutable = status == 200 && ((!isAxo && target.StartsWith("/assets/", StringComparison.Ordinal))
                 || (isAxo && (target.StartsWith("/axo/panorama/", StringComparison.Ordinal) || target.Contains("?v=", StringComparison.Ordinal))));
             await write(stream, status, type, method == "HEAD" ? [] : bytes, immutable, keepAlive, cancellationToken, bytes.Length);
@@ -170,7 +158,6 @@ namespace AxoClient.App
             await stream.FlushAsync(cancellationToken);
         }
 
-        /// <summary>Liest Anfragezeile und Header bis zur Leerzeile. null, wenn die Verbindung endet.</summary>
         private async Task<string?> readHead(NetworkStream stream, CancellationToken cancellationToken)
         {
             var buffer = new List<byte>(1024);

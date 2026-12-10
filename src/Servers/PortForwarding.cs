@@ -9,10 +9,6 @@ using AxoClient.Servers.Contract;
 
 namespace AxoClient.Servers
 {
-    /// <summary>
-    /// Portfreigabe per UPnP für "Für Freunde im Internet öffnen". Standardmäßig aus, beim Stoppen wird der Port
-    /// wieder geschlossen.
-    /// </summary>
     public sealed class PortForwarding : IPortForwarding
     {
         private readonly ITextHelper _textHelper;
@@ -24,7 +20,6 @@ namespace AxoClient.Servers
             "urn:schemas-upnp-org:service:WANPPPConnection:1"
         ];
 
-        // Router sprechen nur HTTP im lokalen Netz; deshalb ein eigener Client ohne HTTPS-Zwang
         private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(6) };
 
         public PortForwarding(ITextHelper textHelper, IAppLog appLog)
@@ -103,7 +98,6 @@ namespace AxoClient.Servers
                    || (addressBytes[0] == 100 && addressBytes[1] >= 64 && addressBytes[1] <= 127) || (addressBytes[0] == 169 && addressBytes[1] == 254) || addressBytes[0] == 0;
         }
 
-        /// <summary>Nur Router im eigenen Netz ansprechen, nie fremde Adressen aus einer SSDP-Antwort.</summary>
         private bool isLocalUrl(string url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && IPAddress.TryParse(uri.Host, out var address) && IsPrivate(address);
 

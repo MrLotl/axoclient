@@ -4,11 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Liest und schreibt genau eine JSON-Datei. Schreiben ist atomar (erst <c>.tmp</c>, dann umbenennen),
-    /// beim Lesen werden ältere Formatversionen schrittweise migriert. Eine kaputte Datei wird als
-    /// <c>.broken</c> beiseitegelegt, damit der Launcher trotzdem startet.
-    /// </summary>
     public sealed class JsonStore<T> where T : class, IVersionedDocument, new()
     {
         private readonly IFileSystem _fs;
@@ -36,7 +31,6 @@ namespace AxoClient.Common
         public string Path { get; }
         public int CurrentVersion { get; }
 
-        /// <summary>Wurde beim letzten Laden eine kaputte Datei beiseitegelegt?</summary>
         public bool RecoveredFromBrokenFile { get; private set; }
 
         public bool Exists => _fs.File.Exists(Path);
@@ -67,7 +61,6 @@ namespace AxoClient.Common
             }
         }
 
-        /// <summary>Liest, ändert und schreibt unter einer Sperre, damit sich gleichzeitige Änderungen nicht überschreiben.</summary>
         public async Task<T> Update(Action<T> change, CancellationToken cancellationToken = default)
         {
             await _lock.WaitAsync(cancellationToken);
@@ -99,7 +92,6 @@ namespace AxoClient.Common
             }
             catch (IOException)
             {
-                // Datei kurz gesperrt (z. B. Virenscanner): einmal kurz warten und erneut lesen
                 await Task.Delay(150, cancellationToken);
                 text = await _fs.File.ReadAllTextAsync(Path, cancellationToken);
             }

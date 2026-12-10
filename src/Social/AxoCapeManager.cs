@@ -9,8 +9,7 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>Axo-Capes beim Online-Service: offizielle Capes, eigenes aktives Cape, Einreichungen und Admin-Freigabe.</summary>
-    public sealed class CapeService : ICapeService
+    public sealed class AxoCapeManager : IAxoCapeManager
     {
         private readonly IOnlineClient _client;
         private readonly ICapeManager _capes;
@@ -23,10 +22,6 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<OfficialCape>> Official(CancellationToken cancellationToken) =>
             await _client.Send<List<OfficialCape>>(HttpMethod.Get, "/capes", cancellationToken: cancellationToken) ?? [];
 
-        /// <summary>
-        /// Bild eines offiziellen Capes über den Launcher statt direkt vom Dienst: Der Dienst schickt keine CORS-Freigabe,
-        /// ohne die die 3D-Vorschau (WebGL) das Bild nicht als Textur laden darf. Im Speicher zwischengespeichert.
-        /// </summary>
         public async Task<byte[]?> OfficialImage(string id, CancellationToken cancellationToken)
         {
             if (id.Length is 0 or > 32 || !id.All(character => character is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' or '-'))
@@ -55,7 +50,6 @@ namespace AxoClient.Social
             return png;
         }
 
-        /// <summary>Bild einer Einreichung für die Admin-Vorschau, aus demselben Grund über den Launcher wie <see cref="OfficialImage"/>.</summary>
         public async Task<byte[]?> SubmissionImage(string id, CancellationToken cancellationToken)
         {
             if (id.Length is 0 or > 64 || !id.All(character => character is (>= 'a' and <= 'f') or (>= '0' and <= '9')))
@@ -78,10 +72,8 @@ namespace AxoClient.Social
             return png.Length is 0 or > 4_194_304 ? null : png;
         }
 
-        /// <summary>Axo-Cape setzen (offiziell oder eigenes freigegebenes) oder mit <c>null</c> ablegen.</summary>
         public async Task SetActive(AxoCapeChoice? choice, CancellationToken cancellationToken)
         {
-            // Der Dienst antwortet mit der öffentlichen Bild-ID (bei eigenen Capes nicht die ID im Launcher)
             var result = await _client.Send<ActiveCapeResponse>(HttpMethod.Put, "/capes/active", new
             {
                 kind = choice?.Source.ToString().ToLowerInvariant(),
@@ -96,10 +88,9 @@ namespace AxoClient.Social
 
         private sealed record ActiveCapeResponse(string? Cape);
 
-        /// <summary>Axo-Cape eines Kontos geändert: (UUID, öffentliche Bild-ID oder <c>null</c>).</summary>
         public event Action<string, string?>? ActiveChanged;
 
-        public CapeService(
+        public AxoCapeManager(
             IOnlineClient client,
             ICapeManager capes,
             IAccountManager accounts,
@@ -115,7 +106,6 @@ namespace AxoClient.Social
             _uuidHelper = uuidHelper;
         }
 
-        /// <summary>Eigenes Cape zur Veröffentlichung einreichen (ersetzt eine frühere Einreichung).</summary>
         public async Task Submit(string capeId, CancellationToken cancellationToken)
         {
             var view = (await _capes.List(cancellationToken)).FirstOrDefault(capeView => capeView.Id == capeId) ?? throw new AxoException("errors.notFound");
@@ -128,7 +118,6 @@ namespace AxoClient.Social
             using var form = createCapeForm(view.Name, png);
             addFormField(form, new StringContent(capeId), "localId");
             using var _ = await _client.SendRaw(HttpMethod.Post, "/capes/submissions", form, cancellationToken);
-            // Es gibt höchstens eine Einreichung: alle anderen gelten wieder als lokal
             foreach (var other in (await _capes.List(cancellationToken)).Where(capeView => capeView.Status == CapeStatus.Pending && capeView.Id != capeId))
             {
                 await _capes.SetStatus(other.Id, CapeStatus.Local, null, cancellationToken);
@@ -159,7 +148,6 @@ namespace AxoClient.Social
             await _capes.Remove(capeId, cancellationToken);
         }
 
-        /// <summary>Ergebnis einer Freigabe aus einer Benachrichtigung übernehmen.</summary>
         public async Task ApplyReview(string localId, bool approved, string? reason, CancellationToken cancellationToken)
         {
             if (_textHelper.IsValidId(localId))
@@ -167,8 +155,6 @@ namespace AxoClient.Social
                 await _capes.SetStatus(localId, approved ? CapeStatus.Approved : CapeStatus.Rejected, reason, cancellationToken);
             }
         }
-
-        // ---- Admin ----
 
         public async Task<IReadOnlyList<CapeSubmission>> Submissions(CancellationToken cancellationToken) =>
             await _client.Send<List<CapeSubmission>>(HttpMethod.Get, "/admin/submissions", cancellationToken: cancellationToken) ?? [];
@@ -188,7 +174,6 @@ namespace AxoClient.Social
             using var _ = await _client.SendRaw(HttpMethod.Post, "/admin/capes", form, cancellationToken);
         }
 
-        /// <summary>Formular mit Name und Cape-Bild für den Dienst.</summary>
         private MultipartFormDataContent createCapeForm(string name, byte[] png)
         {
             var form = new MultipartFormDataContent();
@@ -199,10 +184,6 @@ namespace AxoClient.Social
             return form;
         }
 
-        /// <summary>
-        /// Feld mit Namen in Anführungszeichen. .NET schreibt sonst name=file ohne Anführungszeichen, und Cloudflare lehnt
-        /// das ganze Formular ab ("Content-Disposition header in FormData part is missing a name").
-        /// </summary>
         private void addFormField(MultipartFormDataContent form, HttpContent content, string name, string? fileName = null)
         {
             content.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")

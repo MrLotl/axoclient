@@ -6,7 +6,6 @@ using AxoClient.Servers.Contract;
 
 namespace AxoClient.Servers
 {
-    /// <summary>Java für lokale Server: vorhandene passende Runtime oder Eclipse Temurin JRE von Adoptium (mit SHA-256).</summary>
     public sealed class ServerJava : IServerJava
     {
         private readonly AppPaths _paths;

@@ -5,7 +5,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Content
 {
-    /// <summary>Sucht Updates für installierte Inhalte (Modrinth per Hash, viele auf einmal).</summary>
     public sealed class UpdateScanner : IUpdateScanner
     {
         private readonly IInstanceManager _instances;
@@ -28,7 +27,6 @@ namespace AxoClient.Content
             {
                 var entries = document.ListOf(type)
                     .Where(entry => entry.Source == ContentSource.Modrinth && entry.Hashes.Sha1 != null)
-                    // Gesperrte Mods (Mod-Schutz) bekommen keine Updates angeboten
                     .Where(entry => type != ContentType.Mod || !instance.ModLock.IsLocked(entry))
                     .ToList();
                 if (entries.Count == 0)

@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Ersatz, falls der eigentliche Rückfrage-Dialog beim Anzeigen abstürzt: ohne Schnickschnack, nur die Antworten
   import { onMount } from 'svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
@@ -8,7 +7,6 @@
 
   let { prompt }: { prompt: LaunchPrompt } = $props();
   const hasBlocker = $derived(prompt.issues.some((i) => i.severity === 'blocker'));
-  // Bei Problemen mit Mods entscheidet der Spieler selbst, auch bei Blockern
   const canStartAnyway = $derived(prompt.issues.every((i) => i.canStartAnyway !== false));
 
   onMount(() => {
@@ -21,7 +19,9 @@
     } catch (e) {
       app.error(e);
     }
-    if (app.prompt?.promptId === prompt.promptId) app.prompt = null;
+    if (app.prompt?.promptId === prompt.promptId) {
+      app.prompt = null;
+    }
   }
 </script>
 
@@ -42,7 +42,6 @@
 <style>
   .backdrop {
     position: fixed;
-    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
     inset: var(--titlebar-h) 0 0 0;
     z-index: 1000;
     display: grid;

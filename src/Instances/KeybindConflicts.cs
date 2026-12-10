@@ -5,10 +5,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>
-    /// Liest und ändert die Tastenbelegung in options.txt. Ein Konflikt: zwei oder mehr Aktionen mit genau demselben Wert.
-    /// Belegungen mit Zusatztaste (NeoForge/Forge schreiben z. B. <c>key.keyboard.r:CONTROL</c>) gelten als eigene Taste.
-    /// </summary>
     public sealed partial class KeybindConflicts : IKeybindConflicts
     {
         private const string Unbound = "key.keyboard.unknown";
@@ -73,17 +69,14 @@ namespace AxoClient.Instances
             File.Move(temp, file, overwrite: true);
         }
 
-        /// <summary>"key_key.jump" → Aktion "key.jump" von Minecraft; "key_key.sodium.toggle" → Mod "sodium".</summary>
         private KeyBindingEntry entryOf(string option)
         {
             var action = option[4..];
             var parts = action.Split('.');
-            // Minecraft selbst hat nur key.hotbar.1–9 mit mehr als einem Punkt
             var owner = parts.Length >= 3 && parts[0] == "key" && parts[1] != "hotbar" ? parts[1] : "minecraft";
             return new KeyBindingEntry(option, action, owner);
         }
 
-        // Tastennamen wie Minecraft sie schreibt, ggf. mit Zusatztaste (NeoForge/Forge)
         [GeneratedRegex(@"^key\.(keyboard|mouse)\.[a-z0-9.]{1,40}(:[A-Z]{1,10})?$")]
         private partial Regex keyName();
     }

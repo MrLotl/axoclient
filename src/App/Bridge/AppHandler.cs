@@ -10,14 +10,13 @@ using AxoClient.Updates.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich App.</summary>
     public class AppHandler : BridgeHandler
     {
         private readonly IDevAuthProvider _devAuth;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IAccountManager _accounts;
         private readonly INotificationManager _notifications;
-        private readonly IUpdateService _launcherUpdates;
+        private readonly IUpdateManager _launcherUpdates;
         private readonly IJobManager _jobs;
         private readonly IGameLauncher _games;
         private readonly IOnlineClient _online;
@@ -34,10 +33,10 @@ namespace AxoClient.App.Bridge
 
         public AppHandler(
             IDevAuthProvider devAuth,
-            ISettingsService settings,
+            ISettingsManager settings,
             IAccountManager accounts,
             INotificationManager notifications,
-            IUpdateService launcherUpdates,
+            IUpdateManager launcherUpdates,
             IJobManager jobs,
             IGameLauncher games,
             IOnlineClient online,
@@ -75,7 +74,6 @@ namespace AxoClient.App.Bridge
             _logRedactor = logRedactor;
         }
 
-        // Quellbild vor dem Zuschnitt; gespeichert wird später nur das kleine zugeschnittene Ergebnis
         private const long MaxPickedImageBytes = 25L * 1024 * 1024;
 
         public override void Register(MessageRouter router, MainWindow window)
@@ -185,7 +183,6 @@ namespace AxoClient.App.Bridge
                     .ToList();
             });
 
-            // Bild zum Zuschneiden: nativ gewählt, damit die Auswahl zum Launcher-Fenster gehört und nicht dahinter aufgeht
             router.On("dialog.openImage", async cancellationToken =>
             {
                 var files = await window.OpenFile("Bild auswählen", [("Bilder (.png, .jpg)", ["*.png", "*.jpg", "*.jpeg"])], false);
@@ -229,10 +226,8 @@ namespace AxoClient.App.Bridge
                 return new { id, name = _files.NameOf(id) };
             });
 
-            // Texte zum Kopieren immer geschwärzt (Tokens, Spielername, UUID, IP)
             router.On<TextData>("text.redact", (request, _) => Task.FromResult<object?>(_logRedactor.RedactForSharing(request.Text)));
 
-            // Zwischenablage, falls der Browser sie im eigenen Schema nicht erlaubt (WinForms braucht einen STA-Thread)
             router.On<TextData>("clipboard.write", (request, _) =>
             {
                 var text = request.Text.Length > 2_000_000 ? request.Text[..2_000_000] : request.Text;

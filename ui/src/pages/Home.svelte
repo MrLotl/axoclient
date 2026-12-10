@@ -1,5 +1,4 @@
 <script lang="ts" module>
-  // Nur einmal pro Launcher-Start winken, nicht bei jedem Seitenwechsel
   let greeted = false;
 </script>
 
@@ -23,10 +22,13 @@
 
   let skinAnimation = $state<'idle' | 'wave'>('idle');
   onMount(() => {
-    if (greeted) return;
+    if (greeted) {
+      return;
+    }
     greeted = true;
-    if (app.settings && !app.settings.appearance.waveOnStart) return;
-    // Kurz warten, bis der Skin geladen ist; Winken dauert ~3 s
+    if (app.settings && !app.settings.appearance.waveOnStart) {
+      return;
+    }
     const start = setTimeout(() => (skinAnimation = 'wave'), 700);
     const stop = setTimeout(() => (skinAnimation = 'idle'), 700 + 3100);
     return () => {
@@ -36,11 +38,8 @@
   });
 
   let profile = $state<MojangProfile | null>(null);
-  // Fensterhöhe minus Titelleiste und Ränder – stimmt schon vor der ersten Messung, der Skin springt nicht
   let leftHeight = $state(typeof window === 'undefined' ? 700 : Math.max(400, window.innerHeight - 92));
 
-  // Regal: zuletzt gespielte Instanzen zuerst
-  // Regal: gleiche Reihenfolge wie auf der Instanzen-Seite (auch die eigene, per Ziehen festgelegte)
   let dragId = $state<string | null>(null);
   let liveOrder = $state<string[] | null>(null);
   const ordered = $derived(orderInstances(app.instances, app.ui));
@@ -52,19 +51,17 @@
   );
   const current = $derived(app.instances.find((i) => i.id === selectedId) ?? null);
   const account = $derived(app.activeAccount);
-  // Ein Freund, dem man gerade nachjoinen kann, steht direkt unter dem Titel
   const joinable = $derived(app.social.friends.find((f) => f.relation === 'friends' && f.state === 'ingame' && f.join) ?? null);
 
-  // 3D-Skin wächst mit dem Fenster, bleibt aber über dem Regal
   const viewerHeight = $derived(Math.round(Math.max(260, Math.min(600, leftHeight * 0.82))));
   const skinWidth = $derived(Math.round(viewerHeight * 0.62));
-  // Platz links neben der Figur, damit der erhobene Arm beim Winken nicht abgeschnitten wird
   const waveReach = $derived(Math.round(viewerHeight * 0.3));
 
-  // Mausrad scrollt das Regal seitwärts
   function onShelfWheel(e: WheelEvent) {
     const el = e.currentTarget as HTMLElement;
-    if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      return;
+    }
     e.preventDefault();
     el.scrollLeft += e.deltaY;
   }
@@ -88,7 +85,9 @@
   });
 
   async function pick(id: string) {
-    if (app.ui) app.ui.lastInstance = id;
+    if (app.ui) {
+      app.ui.lastInstance = id;
+    }
     try {
       await call('instances.get', { id });
     } catch (e) {
@@ -96,14 +95,19 @@
     }
   }
 
-  // Tasten 1–9 wählen eine Instanz aus dem Regal, Enter startet
   function onkeydown(e: KeyboardEvent) {
-    if (app.dialog || app.paletteOpen || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (app.dialog || app.paletteOpen || e.ctrlKey || e.altKey || e.metaKey) {
+      return;
+    }
     const el = document.activeElement as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) {
+      return;
+    }
     if (/^[1-9]$/.test(e.key)) {
       const target = shelf[Number(e.key) - 1];
-      if (target) pick(target.id);
+      if (target) {
+        pick(target.id);
+      }
     }
   }
 
@@ -116,12 +120,18 @@
     }
   }
   function onTileDragOver(e: DragEvent, target: string) {
-    if (!dragId || !liveOrder) return;
+    if (!dragId || !liveOrder) {
+      return;
+    }
     e.preventDefault();
-    if (target === dragId) return;
+    if (target === dragId) {
+      return;
+    }
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const next = moveId(liveOrder, dragId, target, e.clientX > box.left + box.width / 2);
-    if (next.join() !== liveOrder.join()) liveOrder = next;
+    if (next.join() !== liveOrder.join()) {
+      liveOrder = next;
+    }
   }
   function onTileDragEnd() {
     if (dragId && liveOrder && liveOrder.join() !== ordered.map((i) => i.id).join()) {
@@ -393,7 +403,6 @@
   .tile:hover .art {
     transform: translateY(-3px);
   }
-  /* Auswahl ohne Größenänderung: nichts im Regal verrutscht beim Wechseln */
   .tile.on .art {
     box-shadow: 0 0 0 2px var(--text-strong), 0 0 34px color-mix(in srgb, var(--accent-light) 50%, transparent);
   }

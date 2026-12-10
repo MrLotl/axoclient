@@ -7,29 +7,23 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>
-    /// Drei Leistungsprofile je Instanz: Leise (Akku, schwache PCs), Ausgewogen und Maximal. Sie setzen RAM, auf Wunsch
-    /// angepasste Java-Argumente und die wichtigsten Grafikwerte in <c>options.txt</c>, abgestimmt auf RAM, Grafikkarte und
-    /// Anzahl der Mods. Grafikwerte, die es in der <c>options.txt</c> der Version nicht gibt, bleiben unangetastet.
-    /// </summary>
     public sealed class PerformanceProfiles : IPerformanceProfiles
     {
         public const string Quiet = "quiet";
         public const string Balanced = "balanced";
         public const string Max = "max";
 
-        /// <summary>Speicherbereinigung für flüssiges Spielen mit vielen Mods (G1 mit kurzen Pausen).</summary>
         public const string TunedJavaArgs =
             "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC "
             + "-XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20";
 
         private readonly IInstanceManager _instances;
         private readonly ISystemInfo _systemInfo;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly ISyncMerge _syncMerge;
         private readonly IProcessRunner _processes;
 
-        public PerformanceProfiles(IInstanceManager instances, ISystemInfo systemInfo, ISettingsService settings, ISyncMerge syncMerge,
+        public PerformanceProfiles(IInstanceManager instances, ISystemInfo systemInfo, ISettingsManager settings, ISyncMerge syncMerge,
             IProcessRunner processes)
         {
             _instances = instances;
@@ -68,7 +62,6 @@ namespace AxoClient.Instances
             var advice = await Advice(instanceId, cancellationToken);
             var profile = advice.Profiles.First(candidate => candidate.Id == profileId);
             var instance = await _instances.Get(instanceId, cancellationToken);
-            // Eigene Java-Argumente bleiben; nur leere oder die vom Profil gesetzten werden getauscht
             string? javaArgs = null;
             var ownArgs = instance.JavaArgs.Trim();
             if (ownArgs.Length == 0 || ownArgs == TunedJavaArgs)
@@ -89,7 +82,6 @@ namespace AxoClient.Instances
             return advice with { Current = profileId };
         }
 
-        /// <summary>Empfehlung: wenig RAM oder nur Onboard-Grafik leise, starke PCs maximal, sonst ausgewogen.</summary>
         internal string Recommend(long totalMb, bool dedicatedGraphics) =>
             totalMb < 6144 ? Quiet
             : !dedicatedGraphics ? totalMb < 12288 ? Quiet : Balanced
@@ -109,10 +101,6 @@ namespace AxoClient.Instances
             };
         }
 
-        /// <summary>
-        /// Schreibt die Werte in den Text der <c>options.txt</c>. Sichtweite, Simulationsdistanz, Bildrate und V-Sync gibt es in
-        /// allen Versionen; Grafikmodus, Partikel und Schatten nur, wenn die Datei sie schon im erwarteten Format kennt.
-        /// </summary>
         internal string ApplyOptions(string? text, PerformanceProfile profile)
         {
             var lines = (text ?? "").Replace("\r\n", "\n").Split('\n').ToList();
@@ -153,7 +141,6 @@ namespace AxoClient.Instances
             return string.Join('\n', lines) + "\n";
         }
 
-        /// <summary>Grafikkarten von NVIDIA, Radeon RX/Pro und Intel Arc gelten als eigene Grafikkarte, alles andere als Onboard.</summary>
         internal bool IsDedicated(string name) =>
             name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Radeon RX", StringComparison.OrdinalIgnoreCase)
@@ -161,7 +148,6 @@ namespace AxoClient.Instances
             || name.Contains("Intel(R) Arc", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Intel Arc", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>Nur Werte gleicher Art tauschen (Zahl gegen Zahl, true/false gegen true/false), sonst hat die Version ein anderes Format.</summary>
         private bool sameKind(string old, string value)
         {
             var oldIsBool = old is "true" or "false";

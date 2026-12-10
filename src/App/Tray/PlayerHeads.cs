@@ -5,7 +5,6 @@ using AxoClient.Skins.Contract;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>Köpfe von Spielern aus ihren Skins (8 × 8 Bildpunkte), im Speicher zwischengespeichert.</summary>
     public sealed class PlayerHeads
     {
         private readonly ISkinManager _skins;
@@ -52,7 +51,6 @@ namespace AxoClient.App.Tray
             }
         }
 
-        /// <summary>Gesicht und darüber die Hut-Ebene, auch bei hochauflösenden Skins.</summary>
         private Bitmap crop(Bitmap skin)
         {
             var unit = skin.Width / 64;

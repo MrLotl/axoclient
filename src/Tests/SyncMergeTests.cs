@@ -3,7 +3,6 @@ using AxoClient.Instances;
 
 namespace AxoClient.Tests
 {
-    /// <summary>Geteilte Einstellungen: welche Schlüssel wandern, und wie Änderungen aus dem Spiel ins Profil kommen.</summary>
     public class SyncMergeTests
     {
         private readonly SyncMerge _merge = new();
@@ -51,7 +50,6 @@ namespace AxoClient.Tests
         {
             var profile = new Dictionary<string, string> { ["fov"] = "0.5", ["gamma"] = "1.0" };
             var atStart = options("fov:0.5\ngamma:1.0\n");
-            // Inzwischen hat eine andere Instanz gamma auf 0.2 gesetzt; hier wurde nur fov geändert
             profile["gamma"] = "0.2";
             var changed = _merge.CaptureOptions(options("fov:0.9\ngamma:1.0\nkey_key.mod:key.keyboard.k\n"), atStart, profile, _all);
             Assert.True(changed);

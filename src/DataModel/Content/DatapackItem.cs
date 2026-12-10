@@ -1,6 +1,5 @@
 namespace AxoClient.DataModel.Content
 {
-    /// <summary>Ein Datapack einer Welt, wie ihn die UI-Liste anzeigt.</summary>
     public sealed record DatapackItem(
         string File,
         string Name,

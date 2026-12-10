@@ -1,6 +1,5 @@
 namespace AxoClient.App.Tray
 {
-    /// <summary>Gezeichnete Symbole im Menü des Infobereichs.</summary>
     public enum TrayIconKind
     {
         None,

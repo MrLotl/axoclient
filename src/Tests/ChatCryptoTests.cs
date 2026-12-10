@@ -7,7 +7,6 @@ using AxoClient.Social;
 
 namespace AxoClient.Tests
 {
-    /// <summary>Ende-zu-Ende-Verschlüsselung des Chats: wer lesen kann, wer nicht, und dass sich nichts unbemerkt ändern lässt.</summary>
     public class ChatCryptoTests
     {
         private const string Anna = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -29,7 +28,6 @@ namespace AxoClient.Tests
             Assert.Equal($"dm:{Anna}:{Ben}", channel);
 
             var sealedMessage = _crypto.Seal(channel, Anna, "Hallo Ben 👋\nzweite Zeile", 1234, anna, recipients(anna, annaLaptop, ben));
-            // Über den Dienst: einmal als JSON hin und zurück
             var envelope = JsonSerializer.Deserialize<ChatEnvelope>(JsonSerializer.Serialize(sealedMessage))!;
 
             var opened = _crypto.Open(envelope, channel, ben);

@@ -7,17 +7,12 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.Integrations
 {
-    /// <summary>
-    /// Liest aus dem Spiel-Log, wo gerade gespielt wird: Server-Verbindung ("Connecting to host, port") und
-    /// e4mc-Adresse einer geöffneten Welt ("Domain assigned: …"). Meldet Änderungen an Online-Status und Discord.
-    /// </summary>
     public sealed partial class GameActivity : IGameLaunchHook, IGameActivity
     {
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private string? _server;
         private string? _relay;
 
-        /// <summary>Aktuelle Adresse zum Nachjoinen (Server oder e4mc), <c>null</c> = Einzelspieler/Menü.</summary>
         public string? JoinAddress => _server ?? _relay;
         public string? InstanceName { get; private set; }
         public string? Minecraft { get; private set; }
@@ -26,7 +21,7 @@ namespace AxoClient.Integrations
         public event Action<string?>? JoinAddressChanged;
         public event Action? Changed;
 
-        public GameActivity(ISettingsService settings)
+        public GameActivity(ISettingsManager settings)
         {
             _settings = settings;
         }

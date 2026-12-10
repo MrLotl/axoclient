@@ -15,7 +15,6 @@ namespace AxoClient.Game
             _ => type.ToString()
         };
 
-        /// <summary>Bezeichnung wie bei Modrinth (<c>loaders</c>-Filter).</summary>
         public string ModrinthId(LoaderType type) => type switch
         {
             LoaderType.NeoForge => "neoforge",

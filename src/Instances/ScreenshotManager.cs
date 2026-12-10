@@ -5,7 +5,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>Screenshots aller Instanzen: auflisten, umbenennen, löschen.</summary>
     public sealed class ScreenshotManager : IScreenshotManager
     {
         private readonly AppPaths _paths;
@@ -27,7 +26,6 @@ namespace AxoClient.Instances
             _imageFormats = imageFormats;
         }
 
-        /// <summary>Echte Instanz-IDs enden immer auf "-xxxx" (bzw. sind nur vier Hexziffern); "friends" kommt nie vor.</summary>
         public string FriendsId => "friends";
 
         private string getDirectory(string id) => id == FriendsId
@@ -146,7 +144,6 @@ namespace AxoClient.Instances
             }
 
             var directory = Directory.CreateDirectory(_paths.ReceivedScreenshots).FullName;
-            // Gleiche Namen von verschiedenen Freunden nicht überschreiben
             var name = $"{stem}{extension}";
             for (var attempt = 2; File.Exists(Path.Combine(directory, name)); attempt++)
             {

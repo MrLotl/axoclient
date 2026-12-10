@@ -5,7 +5,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Servers
 {
-    /// <summary>Paper und Velocity über die Fill-API (v3) von PaperMC.</summary>
     public abstract class PaperProjectServer : ServerSoftwareBase
     {
         private readonly IApiClient _api;

@@ -18,7 +18,6 @@
   const subscribed = $derived(app.packs.filter((p) => p.pack.role === 'subscribed'));
   const own = $derived(app.packs.filter((p) => p.pack.role === 'owner'));
 
-  // Erst die Vorschau zeigen, der zweite Klick abonniert
   let previewing = $state<string | null>(null);
   let previewReady = $state(false);
 

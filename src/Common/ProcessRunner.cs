@@ -2,7 +2,6 @@ using System.Diagnostics;
 
 namespace AxoClient.Common
 {
-    /// <summary>Startet und verwaltet Java-Prozesse von Instanzen und lokalen Servern.</summary>
     public sealed class ProcessRunner : IProcessRunner
     {
         private readonly ILogRedactor _logRedactor;
@@ -47,7 +46,6 @@ namespace AxoClient.Common
             }
         }
 
-        /// <summary>Auch bereits beendete Prozesse, damit die Konsole das letzte Log noch zeigt.</summary>
         public RunningProcess? GetIncludingExited(string key)
         {
             lock (_lock)

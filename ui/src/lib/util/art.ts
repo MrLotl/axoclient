@@ -1,7 +1,3 @@
-/**
- * Hintergründe für Instanzen: das echte Titelbild-Panorama ihrer Minecraft-Version (aus den Spieldateien),
- * sonst ein ruhiger Farbverlauf. Aus der ID entsteht immer derselbe Verlauf.
- */
 
 function hash(seed: string): number {
   let a = 2166136261;
@@ -9,7 +5,6 @@ function hash(seed: string): number {
   return a >>> 0;
 }
 
-/** Dunkler Farbverlauf als CSS-Wert, gleichbleibend pro Instanz. */
 export function gradient(seed: string): string {
   const h = hash(seed);
   const hue = h % 360;
@@ -20,17 +15,14 @@ export function gradient(seed: string): string {
   );
 }
 
-/** Adresse des Panoramas einer Minecraft-Version (Blickrichtung 0–3), oder null bei unbrauchbarem Versionsnamen. */
 export function panoramaUrl(minecraft: string | null | undefined, view = 0): string | null {
-  if (!minecraft || !/^[A-Za-z0-9._-]{1,64}$/.test(minecraft) || minecraft.includes('..')) return null;
+  if (!minecraft || !/^[A-Za-z0-9._-]{1,64}$/.test(minecraft) || minecraft.includes('..')) {
+    return null;
+  }
   const base = `/axo/panorama/${encodeURIComponent(minecraft)}`;
   return view > 0 && view <= 3 ? `${base}/${view}` : base;
 }
 
-/**
- * Hintergrund für eine Instanz als CSS-Wert: oben das Panorama, darunter der Farbverlauf.
- * Fehlt das Panorama (Version noch nie gestartet), zeigt der Browser einfach den Verlauf.
- */
 export function artLayers(seed: string, minecraft: string | null | undefined, panorama = true, view = 0): string {
   const url = panorama ? panoramaUrl(minecraft, view) : null;
   return url ? `url('${url}'), ${gradient(seed)}` : gradient(seed);
@@ -45,25 +37,26 @@ type BackdropSource = {
   panoramaView?: number;
 };
 
-/**
- * Hintergrund einer Instanz als CSS-Wert, überall gleich (Bühne, Regal, Kacheln):
- * eigenes Hintergrundbild > Panorama der Version (gewählte Blickrichtung) > Farbverlauf.
- */
 export function backdrop(i: BackdropSource, panorama = true): string {
   const seed = i.artSeed ?? i.id;
-  if (i.bannerUrl) return `url('${i.bannerUrl}'), ${gradient(seed)}`;
+  if (i.bannerUrl) {
+    return `url('${i.bannerUrl}'), ${gradient(seed)}`;
+  }
   return artLayers(seed, i.minecraftVersion, panorama && !i.gradientOnly, i.panoramaView ?? 0);
 }
 
 let grainUrl = '';
-/** Feines Filmkorn (160 × 160, wird gekachelt). */
 export function grain(): string {
-  if (grainUrl || typeof document === 'undefined') return grainUrl;
+  if (grainUrl || typeof document === 'undefined') {
+    return grainUrl;
+  }
   const cv = document.createElement('canvas');
   cv.width = 160;
   cv.height = 160;
   const x = cv.getContext('2d');
-  if (!x) return '';
+  if (!x) {
+    return '';
+  }
   let a = hash('grain');
   const rnd = () => {
     a = (Math.imul(a ^ (a >>> 15), 2246822507) + 0x6d2b79f5) >>> 0;

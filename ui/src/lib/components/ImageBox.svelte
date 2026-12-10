@@ -7,14 +7,6 @@
   import { t } from '../i18n';
   import { fadeLoad } from '../util/motion';
 
-  /**
-   * Die eine Bildfläche für Instanz- und Server-Bilder (Icons und Banner).
-   * - Ohne Bild: Anfangsbuchstaben von `name`, sonst `fallbackIcon` oder `placeholder`.
-   * - `editable`: Klick oder Stift beim Hovern wählt ein neues Bild, Ablegen per Drag & Drop geht auch.
-   *   Danach wird im Dialog zugeschnitten und `onchange` bekommt das Ergebnis (null = entfernen).
-   * - `droppable`: nur Drag & Drop, ohne Hover-Stift (für Übersichten).
-   * - `editButton`: 'overlay' legt den Stift übers Bild (Icons), 'corner' setzt ihn oben rechts (Banner).
-   */
   type Size = number | string;
   let {
     url = null,
@@ -65,7 +57,6 @@
   const css = (v: Size) => (typeof v === 'number' ? `${v}px` : v);
   const px = $derived(typeof width === 'number' ? width : 64);
 
-  // Kaputte Bilder (z. B. Server ohne Icon) zeigen den Platzhalter, bis sich die Adresse ändert
   let failedUrl = $state<string | null>(null);
   const shown = $derived(!!url && failedUrl !== url);
   const initials = $derived(
@@ -80,17 +71,23 @@
   let cropping = $state<string | null>(null);
 
   function startCrop(file: Blob | string) {
-    if (cropping) URL.revokeObjectURL(cropping);
+    if (cropping) {
+      URL.revokeObjectURL(cropping);
+    }
     cropping = typeof file === 'string' ? file : URL.createObjectURL(file);
   }
 
   async function choose() {
     const image = await pickImage();
-    if (image) startCrop(image.url);
+    if (image) {
+      startCrop(image.url);
+    }
   }
 
   function cropped(base64: string) {
-    if (cropping) URL.revokeObjectURL(cropping);
+    if (cropping) {
+      URL.revokeObjectURL(cropping);
+    }
     cropping = null;
     const mime = aspect >= 1.5 ? 'image/jpeg' : 'image/png';
     onchange?.(base64, `data:${mime};base64,${base64}`);
@@ -166,7 +163,6 @@
   img.pixelated {
     image-rendering: pixelated;
   }
-  /* Ohne Banner: Instanzbild weich gezeichnet als Hintergrund */
   img.blur {
     position: absolute;
     inset: -40px;
@@ -223,7 +219,6 @@
     opacity: 0;
     transition: opacity 0.15s ease;
   }
-  /* Leere Felder brauchen keinen dunklen Schleier, der Stift reicht */
   .empty > .overlay {
     background: rgba(0, 0, 0, 0.25);
   }

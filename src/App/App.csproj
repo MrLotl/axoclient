@@ -11,7 +11,6 @@
     <UiDir>$(MSBuildProjectDirectory)\..\..\ui</UiDir>
   </PropertyGroup>
 
-  <!-- Veröffentlichung als eine einzige EXE (= AxoClient-Setup.exe): dotnet publish -c Release -r win-x64 -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -61,12 +60,8 @@
     <ProjectReference Include="..\Updates\Updates.csproj" />
   </ItemGroup>
 
-  <!-- Die Svelte-Oberfläche wird von Vite nach wwwroot gebaut und als Ressource eingebettet.
-       So liefert das Fenster nur mitgelieferte Dateien aus (Sicherheit: keine fremden Seiten).
-       Inkrementell: Vite läuft nur, wenn sich etwas unter ui/ geändert hat. -->
   <ItemGroup>
     <UiSource Include="$(UiDir)\src\**\*;$(UiDir)\public\**\*;$(UiDir)\index.html;$(UiDir)\package.json;$(UiDir)\vite.config.ts" />
-    <!-- Damit Visual Studio/Rider den Build nicht als "aktuell" überspringen, wenn sich nur die Oberfläche geändert hat -->
     <UpToDateCheckInput Include="@(UiSource)" />
     <UpToDateCheckInput Include="wwwroot\**\*" />
   </ItemGroup>
@@ -74,7 +69,6 @@
   <Target Name="BuildUi" BeforeTargets="BeforeBuild" Condition="'$(SkipUi)' != 'true'" Inputs="@(UiSource)" Outputs="wwwroot\index.html">
     <Exec Command="npm ci" WorkingDirectory="$(UiDir)" Condition="!Exists('$(UiDir)\node_modules')" />
     <Exec Command="npm run build" WorkingDirectory="$(UiDir)" />
-    <!-- Vite schreibt index.html evtl. mit gleichem Inhalt; Zeitstempel setzen, damit Inputs/Outputs stimmen -->
     <Touch Files="wwwroot\index.html" />
   </Target>
 
@@ -86,9 +80,7 @@
   </Target>
 
   <ItemGroup>
-    <!-- Eingebettet statt daneben kopiert: die veröffentlichte AxoClient.exe ist eine einzige Datei -->
     <EmbeddedResource Include="Assets\axoclient.ico" LogicalName="axoclient.ico" />
-    <!-- Barlow (SIL Open Font License) für selbst gezeichnete Fenster: Menü im Infobereich und Benachrichtigungen -->
     <EmbeddedResource Include="Assets\Barlow-Medium.ttf" LogicalName="fonts/Barlow-Medium.ttf" />
     <EmbeddedResource Include="Assets\Barlow-SemiBold.ttf" LogicalName="fonts/Barlow-SemiBold.ttf" />
   </ItemGroup>

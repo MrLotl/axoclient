@@ -21,7 +21,9 @@
   let input: HTMLInputElement | undefined = $state();
 
   async function take(f: File | undefined) {
-    if (!f) return;
+    if (!f) {
+      return;
+    }
     problem = null;
     if (!/\.png$/i.test(f.name)) {
       problem = t('skins.invalidImage');
@@ -35,21 +37,27 @@
         return;
       }
       file = { base64: await toBase64(f), url, name: f.name };
-      if (!name) name = f.name.replace(/\.png$/i, '');
+      if (!name) {
+        name = f.name.replace(/\.png$/i, '');
+      }
     };
     img.src = url;
   }
 
-  // Auf der Skin-Seite abgelegte Datei direkt übernehmen
   onMount(() => {
-    if (initialFile) take(initialFile);
+    if (initialFile) {
+      take(initialFile);
+    }
   });
 
   async function save() {
     busy = true;
     try {
-      if (skin) await call('skins.update', { id: skin.id, name, model, base64: file?.base64 ?? null });
-      else await call('skins.add', { base64: file!.base64, fileRef: null, name, model });
+      if (skin) {
+        await call('skins.update', { id: skin.id, name, model, base64: file?.base64 ?? null });
+      } else {
+        await call('skins.add', { base64: file!.base64, fileRef: null, name, model });
+      }
       onsaved();
       onclose();
     } catch (e) {

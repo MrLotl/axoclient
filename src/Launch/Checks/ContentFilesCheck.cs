@@ -5,10 +5,6 @@ using AxoClient.DataModel.Launch;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>
-    /// Abgleich mit <c>content.json</c>: fehlende oder beschädigte Dateien mit bekannter Quelle werden still neu geladen,
-    /// lokale Dateien ohne Quelle nur gemeldet. Hashes nur, wenn sich Größe oder Änderungszeit geändert haben.
-    /// </summary>
     public sealed class ContentFilesCheck : LaunchCheck
     {
         private readonly IContentProviders _providers;

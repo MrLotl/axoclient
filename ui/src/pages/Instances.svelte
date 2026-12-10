@@ -23,9 +23,7 @@
   const size = $derived(cardSize.value);
   let sort = $state<InstanceSort>(app.ui?.sort.instances ?? 'recent');
   let filter = $state<string>('all');
-  // Zuletzt gespielte oben: einstellbar unter Einstellungen › Aussehen
   const showRecent = $derived(app.ui?.views.instancesRecent ?? true);
-  // Gesucht wird über die Suche oben rechts; Treffer öffnen die Instanz
   const search = usePageSearch({
     label: () => t('app.nav.instances'),
     items: (q) =>
@@ -47,11 +45,9 @@
   }
   let menu = $state<'new' | 'folder' | null>(null);
 
-  // Geteilte Instanzen: welche Instanz gehört zu welcher (als Host oder Abonnent)
   const sharedOf = $derived(new Map(app.packs.filter((p) => p.instanceId).map((p) => [p.instanceId!, p])));
   const packInvites = $derived(app.packs.filter((p) => p.pack.role === 'invited').length);
 
-  // ---- Ordner ----
   const folders = $derived(app.ui?.folders ?? []);
   const folderOf = $derived(new Map(folders.flatMap((f) => f.instances.map((id) => [id, f.id] as const))));
   let folderName = $state('');
@@ -60,7 +56,9 @@
   let dropFolder = $state<string | null>(null);
 
   async function saveFolders(next: InstanceFolder[]) {
-    if (app.ui) app.ui.folders = next; // sofort anzeigen, C# bestätigt nur
+    if (app.ui) {
+      app.ui.folders = next;
+    }
     try {
       app.ui = await call('folders.save', { folders: next });
     } catch (e) {
@@ -70,7 +68,9 @@
 
   function createFolder(firstInstance: string | null = null) {
     const name = folderName.trim();
-    if (!name) return;
+    if (!name) {
+      return;
+    }
     const id = crypto.randomUUID().replaceAll('-', '');
     const without = folders.map((f) => ({ ...f, instances: f.instances.filter((i) => i !== firstInstance) }));
     saveFolders([...without, { id, name, collapsed: false, instances: firstInstance ? [firstInstance] : [] }]);
@@ -93,7 +93,9 @@
 
   function renameFolder(id: string, name: string) {
     renamingFolder = null;
-    if (name.trim()) saveFolders(folders.map((f) => (f.id === id ? { ...f, name: name.trim() } : f)));
+    if (name.trim()) {
+      saveFolders(folders.map((f) => (f.id === id ? { ...f, name: name.trim() } : f)));
+    }
   }
 
   function oncontextmenu(e: MouseEvent, id: string) {
@@ -101,9 +103,10 @@
     contextMenu = { id, x: Math.min(e.clientX, window.innerWidth - 230), y: Math.min(e.clientY, window.innerHeight - 280) };
   }
 
-  /** Ziehen auf einen Ordnerkopf legt die Instanz in den Ordner (null = ohne Ordner) */
   function onFolderDragOver(e: DragEvent, folderId: string | null) {
-    if (!dragId) return;
+    if (!dragId) {
+      return;
+    }
     e.preventDefault();
     dropFolder = folderId ?? '';
   }
@@ -114,14 +117,13 @@
     dragId = null;
     liveOrder = null;
     dropFolder = null;
-    if (id) moveToFolder(id, folderId);
+    if (id) {
+      moveToFolder(id, folderId);
+    }
   }
 
-
-  // Ziehen zum Sortieren: solange gezogen wird, gilt diese Reihenfolge (die Karten weichen per flip aus)
   let dragId = $state<string | null>(null);
   let liveOrder = $state<string[] | null>(null);
-  // Nur die ungefilterte Liste lässt sich umsortieren, sonst wären Positionen nicht eindeutig
   const canDrag = $derived(filter === 'all' && !query.trim());
 
   const ordered = $derived(orderInstances(app.instances, app.ui, sort));
@@ -138,7 +140,6 @@
     );
   });
 
-  // Die zuletzt gespielten Instanzen stehen als größere Kacheln über der Liste (nur ungefiltert, Kachelansicht)
   const recent = $derived(
     view === 'grid' && canDrag && showRecent && app.instances.length >= 4
       ? app.instances
@@ -147,33 +148,35 @@
           .slice(0, 2)
       : []
   );
-  // Was oben als große Kachel steht, erscheint nicht noch einmal in der Liste darunter
   const recentIds = $derived(new Set(recent.map((i) => i.id)));
   const rest = $derived(recentIds.size ? list.filter((i) => !recentIds.has(i.id)) : list);
 
-  /** Ungefiltert erscheinen die Ordner als eigene Abschnitte, darunter alles ohne Ordner */
   const groups = $derived.by(() => {
     const items = view === 'grid' ? rest : list;
-    if (filter !== 'all' || query.trim() || folders.length === 0) return [{ folder: null as InstanceFolder | null, items }];
+    if (filter !== 'all' || query.trim() || folders.length === 0) {
+      return [{ folder: null as InstanceFolder | null, items }];
+    }
     return [
       ...folders.map((folder) => ({ folder: folder as InstanceFolder | null, items: items.filter((i) => folderOf.get(i.id) === folder.id) })),
       { folder: null, items: items.filter((i) => !folderOf.has(i.id)) }
     ];
   });
 
-  // Kachelbreite bzw. Zeilenhöhe folgen der globalen Kartengröße (Einstellungen › Aussehen; 0 = klein, 1 = groß)
   const tileMin = $derived(Math.round(190 + size * 190));
   const rowHeight = $derived(Math.round(48 + size * 44));
 
-
   function setSort(value: InstanceSort) {
     sort = value;
-    if (app.ui) app.ui.sort.instances = value;
+    if (app.ui) {
+      app.ui.sort.instances = value;
+    }
     app.updateUiState({ sortInstances: value });
   }
 
   function ondragstart(e: DragEvent, id: string) {
-    if (!canDrag) return;
+    if (!canDrag) {
+      return;
+    }
     dragId = id;
     liveOrder = list.map((i) => i.id);
     if (e.dataTransfer) {
@@ -183,18 +186,28 @@
   }
 
   function ondragover(e: DragEvent, target: string) {
-    if (!dragId || !liveOrder) return;
+    if (!dragId || !liveOrder) {
+      return;
+    }
     e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    if (target === dragId) return;
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'move';
+    }
+    if (target === dragId) {
+      return;
+    }
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const after = view === 'grid' ? e.clientX > box.left + box.width / 2 : e.clientY > box.top + box.height / 2;
     const next = moveId(liveOrder, dragId, target, after);
-    if (next.join() !== liveOrder.join()) liveOrder = next;
+    if (next.join() !== liveOrder.join()) {
+      liveOrder = next;
+    }
   }
 
   function finishDrag() {
-    if (!dragId || !liveOrder) return;
+    if (!dragId || !liveOrder) {
+      return;
+    }
     const order = liveOrder;
     const changed = order.join() !== ordered.map((i) => i.id).join();
     if (changed) {
@@ -214,8 +227,12 @@
   }
 
   function badge(i: InstanceSummary) {
-    if (app.jobFor('launch', i.id)) return t('instances.starting');
-    if (i.running || app.running.includes(i.id)) return t('common.running');
+    if (app.jobFor('launch', i.id)) {
+      return t('instances.starting');
+    }
+    if (i.running || app.running.includes(i.id)) {
+      return t('common.running');
+    }
     return i.lastPlayed ? ago(i.lastPlayed) : t('instances.never');
   }
 
@@ -228,12 +245,16 @@
       }
       return;
     }
-    if (app.ui) app.ui.lastInstance = i.id;
+    if (app.ui) {
+      app.ui.lastInstance = i.id;
+    }
     app.launch(i.id);
   }
 
   function open(id: string) {
-    if (!dragId) app.navigate({ page: 'instance', id });
+    if (!dragId) {
+      app.navigate({ page: 'instance', id });
+    }
   }
 
   function importFile() {
@@ -288,8 +309,12 @@
 <svelte:window
   onmousedown={(e) => {
     const target = e.target as HTMLElement;
-    if (menu && !target.closest('.pw')) menu = null;
-    if (contextMenu && !target.closest('.ctx')) contextMenu = null;
+    if (menu && !target.closest('.pw')) {
+      menu = null;
+    }
+    if (contextMenu && !target.closest('.ctx')) {
+      contextMenu = null;
+    }
   }}
   onkeydown={(e) => e.key === 'Escape' && (contextMenu = null)} />
 
@@ -310,7 +335,14 @@
       {#if renamingFolder === folder.id}
         <!-- svelte-ignore a11y_autofocus -->
         <span class="field rename"><input value={folder.name} maxlength="40" autofocus aria-label={t('instances.folders.rename')}
-          onkeydown={(e) => { if (e.key === 'Enter') renameFolder(folder.id, e.currentTarget.value); if (e.key === 'Escape') renamingFolder = null; }}
+          onkeydown={(e) => {
+            if (e.key === 'Enter') {
+              renameFolder(folder.id, e.currentTarget.value);
+            }
+            if (e.key === 'Escape') {
+              renamingFolder = null;
+            }
+          }}
           onblur={(e) => renameFolder(folder.id, e.currentTarget.value)} /></span>
       {:else}
         <button class="fname" title={t('instances.folders.rename')} ondblclick={() => (renamingFolder = folder.id)} onclick={() => toggleFolder(folder.id)}>{folder.name}</button>
@@ -376,7 +408,6 @@
           </form>
         {/if}
       </div>
-      <!-- Ansicht ganz rechts, wie bei Entdecken -->
       <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ instances: v })}
         options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     </div>
@@ -726,7 +757,6 @@
     gap: 14px;
     white-space: nowrap;
   }
-  /* Auswahl, Ansicht und "Neue Instanz" gleich hoch */
   .toolbar :global(.trigger.field),
   .toolbar :global(.btn),
   .toolbar :global(.btn-tool) {
@@ -761,7 +791,6 @@
     padding: 40px 0;
     text-align: center;
   }
-  /* Kacheln, Ordner und Liste scrollen gemeinsam; so behält jede Kachel ihre Höhe */
   .scroll {
     flex-grow: 1;
     min-height: 0;

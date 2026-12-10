@@ -2,7 +2,6 @@ using System.IO.Abstractions;
 
 namespace AxoClient.Common
 {
-    /// <summary>Legt <see cref="JsonStore{T}"/> an und gibt ihnen die gemeinsamen Hilfsklassen mit.</summary>
     public class JsonStoreFactory : IJsonStoreFactory
     {
         private readonly IJsonHelper _jsonHelper;

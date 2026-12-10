@@ -5,8 +5,7 @@ using AxoClient.Diagnostics.Contract;
 
 namespace AxoClient.Diagnostics
 {
-    /// <summary>"Diagnose starten" in den Einstellungen: der Launcher prüft sich selbst.</summary>
-    public sealed class DiagnosticsService : IDiagnosticsService
+    public sealed class DiagnosticsManager : IDiagnosticsManager
     {
         private readonly IEnumerable<IDiagnosticCheck> _checks;
         private readonly ILogRedactor _logRedactor;
@@ -14,7 +13,7 @@ namespace AxoClient.Diagnostics
         private readonly IAppInfo _appInfo;
         private readonly IExceptionHelper _exceptionHelper;
 
-        public DiagnosticsService(
+        public DiagnosticsManager(
             IEnumerable<IDiagnosticCheck> checks,
             ILogRedactor logRedactor,
             ISystemInfo systemInfo,
@@ -49,7 +48,6 @@ namespace AxoClient.Diagnostics
             return results;
         }
 
-        /// <summary>"Bericht kopieren": lesbar und geschwärzt (Tokens, Spielername, UUID, IP-Adressen).</summary>
         public string Report(IReadOnlyList<DiagnosticItem> items, Func<TextRef, string> translate)
         {
             var text = new StringBuilder()

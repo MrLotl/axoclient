@@ -6,7 +6,6 @@ namespace AxoClient.Common
 {
     public class TextHelper : ITextHelper
     {
-        /// <summary>Kürzt fremde Texte, entfernt Steuerzeichen. Für alles, was aus dem Netz oder von Freunden kommt.</summary>
         public string Clean(string? text, int maxLength)
         {
             if (string.IsNullOrEmpty(text))
@@ -34,7 +33,6 @@ namespace AxoClient.Common
             return builder.ToString().Trim();
         }
 
-        /// <summary>Mehrzeiliger fremder Text (Beschreibungen, Changelogs): Zeilenumbrüche bleiben.</summary>
         public string CleanMultiline(string? text, int maxLength)
         {
             if (string.IsNullOrEmpty(text))
@@ -58,7 +56,6 @@ namespace AxoClient.Common
             return builder.ToString().Trim();
         }
 
-        /// <summary>"Survival mit Freunden" → "survival-mit-freunden-7f3a".</summary>
         public string NewId(string name)
         {
             var slug = Slug(name);
@@ -93,7 +90,6 @@ namespace AxoClient.Common
             return builder.ToString().Trim('-');
         }
 
-        /// <summary>Gültige IDs, wie sie von der UI kommen dürfen.</summary>
         public bool IsValidId(string? id) =>
             !string.IsNullOrEmpty(id) && id.Length <= 64 && id.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_')
             && !id.StartsWith('-');

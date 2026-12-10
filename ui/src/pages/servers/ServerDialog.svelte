@@ -19,7 +19,6 @@
     onsaved
   }: { server: ServerView | null; draft?: ServerImportDraft | null; onclose: () => void; onsaved: () => void } = $props();
 
-  // Import: Werte aus dem gewählten Ordner vorbelegen, übernommen wird beim Speichern
   const seed = draft?.info;
 
   let name = $state(server?.name ?? seed?.name ?? '');
@@ -34,7 +33,6 @@
   let versions = $state<{ version: string; stable: boolean }[]>([]);
   let busy = $state(false);
 
-  // Bilder: undefined = unverändert, base64 null = entfernen. Neue Server bekommen sie direkt nach dem Anlegen.
   type PendingImage = { base64: string | null; url: string | null };
   let icon = $state<PendingImage | undefined>(undefined);
   let banner = $state<PendingImage | undefined>(undefined);
@@ -53,14 +51,18 @@
     versions = [];
     try {
       versions = await call('localServers.versions', { software });
-      if (!version || !versions.some((v) => v.version === version)) version = versions.find((v) => v.stable)?.version ?? versions[0]?.version ?? null;
+      if (!version || !versions.some((v) => v.version === version)) {
+        version = versions.find((v) => v.stable)?.version ?? versions[0]?.version ?? null;
+      }
     } catch (e) {
       app.error(e);
     }
   }
 
   onMount(async () => {
-    if (!server && !seed) port = await call<number>('localServers.nextPort').catch(() => 25565);
+    if (!server && !seed) {
+      port = await call<number>('localServers.nextPort').catch(() => 25565);
+    }
   });
 
   $effect(() => {
@@ -76,8 +78,12 @@
     busy = true;
     try {
       const saved = await call<{ id: string }>('localServers.save', { id: server?.id ?? null, name: name.trim(), software, version, port, maxPlayers, memoryMb: memory, openToInternet, eulaAccepted: eula, importRef: draft?.folderRef ?? null });
-      if (icon) await call('localServers.setImage', { id: saved.id, banner: false, base64: icon.base64 });
-      if (banner) await call('localServers.setImage', { id: saved.id, banner: true, base64: banner.base64 });
+      if (icon) {
+        await call('localServers.setImage', { id: saved.id, banner: false, base64: icon.base64 });
+      }
+      if (banner) {
+        await call('localServers.setImage', { id: saved.id, banner: true, base64: banner.base64 });
+      }
       onsaved();
       onclose();
     } catch (e) {
@@ -179,8 +185,6 @@
     flex-direction: column;
     gap: 22px;
   }
-  /* Feste Höhen, damit Icon und Banner unten bündig abschließen:
-     Label (16 + 7) + Icon 144 = Label + Name 42 + Abstand 16 + Label + Banner 63 */
   .head {
     display: flex;
     gap: 20px;

@@ -7,12 +7,6 @@ using Microsoft.Win32;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Die <c>AxoClient-Setup.exe</c> ist der Launcher selbst. Startet man sie irgendwo außerhalb des
-    /// Installationsordners, kopiert sie sich nach <c>%LocalAppData%\Programs\AxoClient\AxoClient.exe</c>, legt
-    /// Verknüpfungen (Startmenü, Desktop) und den Eintrag unter "Apps" an und startet den Launcher. Ein zweites Mal
-    /// ausgeführt überschreibt sie einfach (Reparatur/Update). Keine Admin-Rechte, kein Zusatzwerkzeug.
-    /// </summary>
     public class Installer
     {
         private readonly IAppLog _appLog;
@@ -23,7 +17,6 @@ namespace AxoClient.App
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AxoClient";
         private readonly string _name = $"AxoClient-{Environment.UserName}-{Environment.UserDomainName}".Replace('\\', '_');
 
-
         public Installer(IAppLog appLog, IAppInfo appInfo, IInstallLocation installLocation, NativeMessage nativeMessage, ShortcutFactory shortcuts)
         {
             _shortcuts = shortcuts;
@@ -33,7 +26,6 @@ namespace AxoClient.App
             _nativeMessage = nativeMessage;
         }
 
-        /// <summary>Erledigt Setup-, Deinstallations- und Update-Aufgaben; <c>true</c> heißt: Programm beenden.</summary>
         public bool Handle(string[] arguments, out int exitCode)
         {
             exitCode = 0;
@@ -111,7 +103,6 @@ namespace AxoClient.App
                 run?.DeleteValue("AxoClient", throwOnMissingValue: false);
             }
 
-            // Der Ordner mit der laufenden EXE lässt sich erst löschen, wenn sie beendet ist
             Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping 127.0.0.1 -n 3 > nul & rmdir /s /q \"{_installLocation.Directory}\"")
             {
                 UseShellExecute = false,
@@ -121,7 +112,6 @@ namespace AxoClient.App
             return 0;
         }
 
-        /// <summary>Nach einem Update startet die neue Version mit <c>--after &lt;pid&gt;</c> und wartet auf die alte.</summary>
         private void waitForPreviousVersion(string[] arguments)
         {
             var afterIndex = Array.IndexOf(arguments, "--after");
@@ -137,7 +127,6 @@ namespace AxoClient.App
             }
             catch (ArgumentException)
             {
-                // Schon beendet
             }
         }
 
@@ -152,7 +141,6 @@ namespace AxoClient.App
             return true;
         }
 
-        /// <summary>Eintrag unter "Apps" bzw. "Programme und Features" (pro Benutzer).</summary>
         private void registerUninstall()
         {
             var exePath = _installLocation.ExePath;
@@ -178,10 +166,6 @@ namespace AxoClient.App
             }
         }
 
-        /// <summary>
-        /// Frühere Installationen über Velopack lagen in <c>%LocalAppData%\AxoClient</c> (nur Programmdateien, die Daten
-        /// liegen in %AppData%). Verknüpfungen und der Apps-Eintrag wurden oben schon überschrieben.
-        /// </summary>
         private void removeOldVelopackInstall()
         {
             var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AxoClient");

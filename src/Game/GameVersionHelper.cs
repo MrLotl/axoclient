@@ -3,16 +3,13 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Game
 {
-    /// <summary>Prüft und vergleicht Minecraft- und Loader-Versionen.</summary>
     public partial class GameVersionHelper : IGameVersionHelper
     {
-        /// <summary>Nur harmlose Zeichen: Versionen landen in Pfaden und Argumenten.</summary>
         public bool IsSafeVersion(string? version)
         {
             return version is { Length: > 0 and <= 60 } && safeVersion().IsMatch(version);
         }
 
-        /// <summary>"1.21.4" → (1, 21, 4); Snapshots und alles andere → null.</summary>
         public (int Major, int Minor, int Patch)? Parse(string version)
         {
             var parts = version.Split('.');
@@ -34,7 +31,6 @@ namespace AxoClient.Game
             return firstParsed.Value.CompareTo(secondParsed.Value);
         }
 
-        /// <summary>Java-Hauptversion, die eine Minecraft-Version braucht (unbekannt: 21).</summary>
         public int RequiredJava(string mcVersion)
         {
             var parsed = Parse(mcVersion);
@@ -58,7 +54,6 @@ namespace AxoClient.Game
             return minor == 17 ? 16 : 8;
         }
 
-        /// <summary>Versions-ID im versions-Ordner: 1.20.1 heißt wie Forge („1.20.1-forge-47.1.106“), danach „neoforge-21.4.x“.</summary>
         public string NeoForgeVersionId(string minecraftVersion, string loaderVersion)
         {
             if (minecraftVersion == NeoForgeLoader.LegacyMinecraft)

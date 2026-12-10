@@ -5,17 +5,14 @@ using AxoClient.DataModel.Game;
 
 namespace AxoClient.DataModel.Import
 {
-    /// <summary>Eine Instanz (oder ein Profil) in einem anderen Launcher. Pfade bleiben in C#, die UI kennt nur die Id.</summary>
     public sealed class ForeignInstance
     {
         public required string Launcher { get; init; }
         public required string Name { get; init; }
         public required string GameDir { get; init; }
 
-        /// <summary>Spielordner wird mit anderen Profilen geteilt (z. B. .minecraft): nur ausgewählte Inhalte kopieren.</summary>
         public bool Shared { get; init; }
 
-        /// <summary>Mods liegen im üblichen <c>mods</c>-Ordner des Spielordners.</summary>
         public bool GameDirMods { get; init; } = true;
 
         public string? ExtraModsDir { get; init; }

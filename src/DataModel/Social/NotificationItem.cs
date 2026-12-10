@@ -2,7 +2,6 @@ using AxoClient.Common;
 
 namespace AxoClient.DataModel.Social
 {
-    /// <summary>Ein Eintrag in der Glocke (vom Service oder lokal entstanden).</summary>
     public sealed record NotificationItem(
         string Id,
         string Type,

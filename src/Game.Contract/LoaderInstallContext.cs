@@ -3,7 +3,6 @@ using CmlLib.Core.Installers;
 
 namespace AxoClient.Game.Contract
 {
-    /// <summary>Was ein Loader-Installer zum Arbeiten bekommt.</summary>
     public sealed record LoaderInstallContext(
         MinecraftLauncher Launcher,
         MinecraftPath Path,

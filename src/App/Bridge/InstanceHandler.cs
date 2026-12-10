@@ -14,14 +14,13 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Instance.</summary>
     public class InstanceHandler : BridgeHandler
     {
         private readonly IVersionManager _versions;
         private readonly IAxoModInstaller _axoMod;
         private readonly ILoaderManager _loaders;
         private readonly IInstanceManager _instances;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly AppPaths _paths;
         private readonly IActivityTracker _activity;
         private readonly IPlaceTracker _places;
@@ -46,7 +45,7 @@ namespace AxoClient.App.Bridge
             IAxoModInstaller axoMod,
             ILoaderManager loaders,
             IInstanceManager instances,
-            ISettingsService settings,
+            ISettingsManager settings,
             AppPaths paths,
             IActivityTracker activity,
             IPlaceTracker places,
@@ -125,7 +124,6 @@ namespace AxoClient.App.Bridge
             router.On<IdData>("instances.activity", async (request, cancellationToken) =>
                 await _activity.Load(_paths.PlaytimeJson(TextHelper.RequireId(request.Id))));
 
-            // Wo gespielt wurde: Server und Einzelspieler-Welten, mit Namen aus Welten- und Serverliste
             router.On<IdData>("instances.places", async (request, cancellationToken) =>
             {
                 var log = await _places.Load(request.Id, cancellationToken);
@@ -158,7 +156,6 @@ namespace AxoClient.App.Bridge
                 return (object)new { worlds, mods, rest = Math.Max(0, all - worlds - mods) };
             }, cancellationToken));
 
-            // Probleme einer Instanz ohne Start (Mods-Tab "Reparieren") und "Alles reparieren"
             router.On<IdData>("instances.diagnose", async (request, cancellationToken) => (await _pipeline.Diagnose(request.Id, cancellationToken))
                 .Select((result, index) => new IssueView($"{result.CheckId}-{index}", result.Severity, result.Message, result.Detail,
                     result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(), _pipeline.CanIgnore(result)))
@@ -217,7 +214,6 @@ namespace AxoClient.App.Bridge
                     request.ResetMemory, request.JavaArgs, request.BannerAuto, request.AxoMod, request.SyncSettings), cancellationToken);
             });
 
-            // Nach einem Wechsel von Version oder Loader: Mods passend umstellen bzw. deaktivieren
             router.On<IdData>("instances.adaptMods", async (request, _) =>
             {
                 if (_games.IsRunning(request.Id))
@@ -247,7 +243,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            // Hintergrund: Panorama (Blickrichtung) oder Farbverlauf; ein eigenes Bild setzt instances.setImage (banner)
             router.On<BackdropData>("instances.setBackdrop", async (request, cancellationToken) =>
             {
                 await _instances.SetBackdrop(request.Id, request.GradientOnly, request.PanoramaView, cancellationToken);
@@ -286,11 +281,9 @@ namespace AxoClient.App.Bridge
                 return instance;
             });
 
-            // ---- Welten ----
             router.On<IdData>("worlds.list", async (request, cancellationToken) => await _worlds.List(request.Id, cancellationToken));
             router.On<WorldData>("worlds.backup", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("world.backup",
                 new TextRef("worlds.backingUp"), job => _worlds.Backup(request.Id, request.Folder, job), request.Id))));
-            // Vor einem Wechsel von Version oder Loader: wartet, bis alle Welten gesichert sind
             router.On<IdData>("worlds.backupAll", async (request, _) =>
             {
                 if (_games.IsRunning(request.Id))
@@ -300,7 +293,6 @@ namespace AxoClient.App.Bridge
 
                 return await _jobs.Run("world.backupAll", new TextRef("worlds.backingUpAll"), job => _worlds.BackupAll(request.Id, job), request.Id);
             });
-            // ---- Datapacks (je Welt) ----
             router.On<WorldData>("datapacks.list", async (request, cancellationToken) => await _datapacks.List(request.Id, request.Folder, cancellationToken));
             router.On<DatapackInstallData>("datapacks.install", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("datapack.install",
                 new TextRef("content.installing"),
@@ -359,7 +351,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            // ---- Serverliste der Instanz ----
             router.On<IdData>("serverlist.list", (request, _) => Task.FromResult<object?>(_serverLists.List(request.Id)));
             router.On<ServerAddData>("serverlist.add", async (request, _) =>
             {
@@ -384,7 +375,6 @@ namespace AxoClient.App.Bridge
             router.On<AddressData>("server.ping", async (request, cancellationToken) =>
                 _serverPing.IsValidAddress(request.Address) ? await _serverPing.Ping(request.Address, cancellationToken: cancellationToken) : throw new AxoException("servers.addressInvalid"));
 
-            // ---- Tastenkonflikte ----
             router.On<IdData>("keys.conflicts", (request, _) => Task.FromResult<object?>(_keybinds.Find(request.Id)));
             router.On<KeyResolveData>("keys.resolve", async (request, cancellationToken) =>
             {
@@ -397,7 +387,6 @@ namespace AxoClient.App.Bridge
                 return _keybinds.Find(request.Id);
             });
 
-            // ---- Screenshots ----
             router.On<IdData>("screenshots.list", (request, _) => Task.FromResult<object?>(_screenshots.List(request.Id)));
             router.On("screenshots.all", async cancellationToken => await _screenshots.All(cancellationToken));
             router.On<RenameData>("screenshots.rename", (request, _) =>
@@ -417,7 +406,6 @@ namespace AxoClient.App.Bridge
             });
         }
 
-        /// <summary>Id aus der Diagnose: "&lt;Prüfung&gt;-&lt;Stelle&gt;".</summary>
         private (string CheckId, int Index) splitIssueId(string issueId)
         {
             var cut = issueId.LastIndexOf('-');

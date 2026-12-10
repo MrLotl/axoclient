@@ -4,24 +4,23 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zu Chat, Gruppe, geteilten Instanzen, Geräten und Meldungen.</summary>
     public class CommunityHandler : BridgeHandler
     {
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IChatManager _chat;
         private readonly IPartyManager _party;
         private readonly ISharedInstanceManager _packs;
         private readonly IDeviceManager _devices;
-        private readonly IModerationService _moderation;
+        private readonly IModerationManager _moderation;
         private readonly IReleaseAdmin _releases;
 
         public CommunityHandler(
-            ISocialService social,
+            ISocialManager social,
             IChatManager chat,
             IPartyManager party,
             ISharedInstanceManager packs,
             IDeviceManager devices,
-            IModerationService moderation,
+            IModerationManager moderation,
             IReleaseAdmin releases,
             IAppLog appLog,
             ITextHelper textHelper)
@@ -45,7 +44,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            // ---- Chat (ohne Freund = Gruppe) ----
             router.On("chat.unread", () => _chat.Unread);
             router.On<ChatLoadData>("chat.load", async (request, cancellationToken) => await _chat.Load(request.Friend, request.Before, cancellationToken));
             router.On<ChatSendData>("chat.send", async (request, cancellationToken) => await _chat.Send(request.Friend, request.Text, cancellationToken));
@@ -55,7 +53,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            // ---- Gruppe ----
             router.On("party.state", () => _party.Current);
             router.On<UuidListData>("party.invite", async (request, cancellationToken) =>
             {
@@ -88,7 +85,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            // ---- Geteilte Instanzen ----
             router.On("packs.list", async cancellationToken => await _packs.List(cancellationToken));
             router.On<IdData>("packs.hasChanges", async (request, cancellationToken) => await _packs.HasChanges(TextHelper.RequireId(request.Id), cancellationToken));
             router.On<PublishData>("packs.publish", async (request, cancellationToken) =>
@@ -118,7 +114,6 @@ namespace AxoClient.App.Bridge
                 return await _packs.List(cancellationToken);
             });
 
-            // ---- Geräte ----
             router.On("devices.list", async cancellationToken => await _devices.List(cancellationToken));
             router.On<IdData>("devices.remove", async (request, cancellationToken) =>
             {
@@ -131,7 +126,6 @@ namespace AxoClient.App.Bridge
                 return await _devices.List(cancellationToken);
             });
 
-            // ---- Melden und Moderation (Rollen prüft der Dienst, die UI blendet nur aus) ----
             router.On<ReportData>("moderation.report", async (request, cancellationToken) =>
             {
                 await _moderation.Report(request.Uuid, request.Kind, request.Text, cancellationToken);
@@ -156,7 +150,6 @@ namespace AxoClient.App.Bridge
             });
             router.On("moderation.log", async cancellationToken => await _moderation.Log(cancellationToken));
 
-            // ---- Launcher veröffentlichen (nur Besitzer) ----
             router.On("admin.release.state", async cancellationToken => await _releases.State(cancellationToken));
             router.On<ReleaseData>("admin.release.publish", async (request, cancellationToken) =>
             {
@@ -169,7 +162,6 @@ namespace AxoClient.App.Bridge
                 return await _releases.State(cancellationToken);
             });
 
-            // ---- Zwei-Faktor für Admins ----
             router.On("admin.totp.status", async cancellationToken => await _moderation.TotpStatus(cancellationToken));
             router.On("admin.totp.setup", async cancellationToken => await _moderation.TotpSetup(cancellationToken));
             router.On<TotpCodeData>("admin.totp.verify", async (request, cancellationToken) => await _moderation.TotpVerify(request.Code, cancellationToken));

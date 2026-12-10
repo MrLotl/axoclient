@@ -2,7 +2,6 @@ using AxoClient.Common;
 
 namespace AxoClient.DataModel.Launch
 {
-    /// <summary>Ergebnis einer Prüfung. <see cref="Key"/> dient zum Stummschalten (<c>version-mismatch:appleskin@ab12</c>).</summary>
     public sealed record CheckResult(
         string CheckId,
         Severity Severity,

@@ -1,5 +1,4 @@
 <script lang="ts" module>
-  // Alle Icons als Strich-SVG (aus dem Design übernommen). viewBox 16, außer wo angegeben.
   const paths: Record<string, { d: string; box?: number; fill?: boolean; width?: number }> = {
     home: { box: 20, d: '<path d="M3 9.5L10 3.5l7 6V16a1 1 0 0 1-1 1h-3.5v-5h-5v5H4a1 1 0 0 1-1-1z"/>' },
     instances: { box: 20, d: '<rect x="2.5" y="4.5" width="3" height="12" rx="0.5"/><rect x="6.5" y="3" width="3" height="13.5" rx="0.5"/><rect x="10.5" y="5.5" width="3" height="11" rx="0.5"/><path d="M14.3 6.6l2.4-.6 2.6 10-2.4.6z"/><path d="M1.5 17.5h17"/>' },

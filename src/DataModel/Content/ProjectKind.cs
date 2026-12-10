@@ -7,7 +7,6 @@ namespace AxoClient.DataModel.Content
         ShaderPack,
         Modpack,
 
-        /// <summary>Datapack für eine Welt (bei Modrinth Projekte mit dem Loader "datapack").</summary>
         DataPack
     }
 }

@@ -6,7 +6,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Java-Argumente: doppeltes -Xmx/-Xms → Auto-Fix (RAM-Regler hat Vorrang); ungültig → Blocker.</summary>
     public sealed class JavaArgsCheck : LaunchCheck
     {
         private readonly IInstanceManager _instances;

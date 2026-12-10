@@ -4,7 +4,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App.Shell
 {
-    /// <summary>.lnk-Dateien über das Windows-Skripting-Objekt (WScript.Shell), keine zusätzliche Bibliothek nötig.</summary>
     public sealed class ShortcutFactory
     {
         private readonly IAppLog _appLog;
@@ -14,7 +13,6 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        /// <summary><c>false</c>, wenn Windows die Verknüpfung nicht anlegen konnte (steht im Protokoll).</summary>
         public bool Create(string path, string target, string arguments = "", string? icon = null, string description = "AxoClient")
         {
             var type = Type.GetTypeFromProgID("WScript.Shell");

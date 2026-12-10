@@ -19,20 +19,20 @@
   let sort = $state<SearchSort>(app.ui?.sort.modpacks ?? 'popular');
   let loader = $state<LoaderType | 'all'>('all');
   let mc = $state<string>('all');
-  // Gesucht wird über die Suche oben rechts; die Eingabe sucht hier (kurz verzögert) im Katalog
   const pageSearch = usePageSearch({ label: () => t('modpacks.title') });
   const query = $derived(pageSearch.query);
   let searchedFor = '';
   $effect(() => {
     const text = query;
-    if (text === searchedFor) return;
+    if (text === searchedFor) {
+      return;
+    }
     searchedFor = text;
     clearTimeout(timer);
     timer = setTimeout(() => search(), 300);
   });
   let page = $state(0);
   let result = $state<SearchPage | null>(null);
-  // Jede neue Ergebnisseite kommt wieder gestaffelt herein
   const delay = $derived.by(() => {
     void result;
     return stagger(25, 12);
@@ -43,31 +43,59 @@
   let chosen = $state<string | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const mcOptions = ['all', '1.21.4', '1.21.1', '1.20.1', '1.19.2', '1.18.2', '1.16.5', '1.12.2'];
+  let releases = $state<string[]>([]);
+  const mcOptions = $derived(['all', ...releases]);
+
+  async function loadReleases() {
+    try {
+      const list = await call<{ id: string; type: string }[]>('versions.list', { snapshots: false, old: false });
+      releases = list.filter((v) => v.type === 'release').map((v) => v.id);
+    } catch (e) {
+      app.error(e);
+    }
+  }
+
+  let listEl = $state<HTMLElement>();
+  let latestRequest = 0;
 
   async function search(reset = true) {
-    if (reset) page = 0;
+    if (reset) {
+      page = 0;
+    }
+    clearTimeout(timer);
     loading = true;
+    const request = ++latestRequest;
     try {
-      result = await call<SearchPage>('content.search', {
+      const next = await call<SearchPage>('content.search', {
         source,
         kind: 'modpack',
         text: query,
         minecraft: mc === 'all' ? null : mc,
         loader: loader === 'all' ? null : loader,
-        category: null,
+        categories: [],
         sort: query.trim() && sort === 'popular' ? 'relevance' : sort,
         page,
         pageSize: pageSize.for(source)
       });
+      if (request === latestRequest) {
+        result = next;
+        listEl?.scrollTo({ top: 0 });
+      }
     } catch (e) {
-      app.error(e);
+      if (request === latestRequest) {
+        app.error(e);
+      }
     } finally {
-      loading = false;
+      if (request === latestRequest) {
+        loading = false;
+      }
     }
   }
 
-  onMount(() => search());
+  onMount(() => {
+    search();
+    loadReleases();
+  });
 
   async function openVersions(p: ContentProject) {
     picking = p;
@@ -92,7 +120,6 @@
   }
 
   const installingJob = $derived(app.jobFor('modpack.install'));
-  // Wie bisher höchstens 2400 Treffer durchblättern
   const pages = $derived(result ? Math.ceil(Math.min(result.total, 2400) / pageSize.for(source)) : 0);
 </script>
 
@@ -128,10 +155,11 @@
         { value: 'quilt', label: 'Quilt' }
       ]}
       onchange={() => search()} />
-    <Select bind:value={mc} label={t('versions.minecraft')} width="160px" options={mcOptions.map((v) => ({ value: v, label: v === 'all' ? t('modpacks.allVersions') : v }))} onchange={() => search()} />
+    <Select bind:value={mc} label={t('versions.minecraft')} size="sm" width="160px" options={mcOptions.map((v) => ({ value: v, label: v === 'all' ? t('modpacks.allVersions') : v }))} onchange={() => search()} />
     <Select
       bind:value={sort}
       label={t('content.sort')}
+      size="sm"
       width="190px"
       options={[
         { value: 'popular', label: t('content.sorts.popular') },
@@ -145,9 +173,8 @@
       }} />
   </div>
 
-  <div class={view === 'grid' ? 'grid' : 'list'} class:loading>
+  <div class={view === 'grid' ? 'grid' : 'list'} class:loading bind:this={listEl}>
     {#if result}
-      <!-- Jede neue Trefferliste komplett neu: so gleiten alle Karten gleichmäßig herein, nicht nur die neuen -->
       {#key result}
         {#each result.items as p, i (p.id)}
           <article class={view === 'grid' ? 'card' : 'row-card'} in:fadeSlide|global={{ delay: delay(i), y: -6 }}>
@@ -180,6 +207,7 @@
   </div>
   {#if result && result.total > 0}
     <div class="pager">
+      <span class="pager-start">{t('content.results', { count: result.total })}</span>
       {#if pages > 1}
         <button class="icon-btn" disabled={page === 0} aria-label={t('content.prevPage')} onclick={() => { page--; search(false); }}><Icon name="chevronLeft" /></button>
         <span>{t('content.page', { page: page + 1, pages })}</span>
@@ -244,7 +272,6 @@
     overflow-x: hidden;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    /* Karten haben overflow: hidden – ohne max-content würden die Zeilen bei vielen Treffern zusammengedrückt */
     grid-auto-rows: max-content;
     gap: 16px;
     align-content: start;
@@ -425,7 +452,14 @@
     font-size: 13.5px;
     font-weight: 600;
   }
-  /* Seitengröße rechts, die Seitenpfeile bleiben mittig */
+  .pager-start {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted-2);
+    font-variant-numeric: tabular-nums;
+  }
   .pager-end {
     position: absolute;
     right: 0;

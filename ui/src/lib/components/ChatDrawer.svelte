@@ -10,7 +10,6 @@
   import type { ChatMessage } from '../types';
 
   const MAX = 500;
-  // app.chat: '' = Übersicht, 'party' = Gruppe, sonst die UUID eines Freundes
   const current = $derived(app.chat ?? '');
   const isParty = $derived(current === 'party');
   const friend = $derived(app.social.friends.find((f) => f.uuid === current && f.relation === 'friends'));
@@ -33,12 +32,13 @@
     return app.unreadChats.friends[uuid] ?? 0;
   }
 
-  // Wechselt der Verlauf, lädt er neu; eine verspätete Antwort des alten zählt nicht mehr
   $effect(() => {
     const chat = current;
     messages = [];
     more = false;
-    if (!chat) return;
+    if (!chat) {
+      return;
+    }
     untrack(() => load(chat));
   });
 
@@ -47,12 +47,18 @@
     const height = list?.scrollHeight ?? 0;
     try {
       const page = await call<{ messages: ChatMessage[]; more: boolean }>('chat.load', { friend: chat === 'party' ? null : chat, before });
-      if (chat !== current) return;
+      if (chat !== current) {
+        return;
+      }
       messages = before ? [...page.messages, ...messages] : page.messages;
       more = page.more;
       await tick();
-      if (list) list.scrollTop = before ? list.scrollHeight - height : list.scrollHeight;
-      if (!before) markRead(chat);
+      if (list) {
+        list.scrollTop = before ? list.scrollHeight - height : list.scrollHeight;
+      }
+      if (!before) {
+        markRead(chat);
+      }
     } catch (e) {
       app.error(e);
     } finally {
@@ -67,31 +73,44 @@
   $effect(() =>
     on<{ friend: string | null; party: string | null; message: ChatMessage }>('chat.message', async (event) => {
       const chat = event.friend ?? 'party';
-      if (chat !== current || messages.some((m) => m.id === event.message.id)) return;
+      if (chat !== current || messages.some((m) => m.id === event.message.id)) {
+        return;
+      }
       const atEnd = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
       messages = [...messages, event.message];
-      if (document.hasFocus()) markRead(chat);
+      if (document.hasFocus()) {
+        markRead(chat);
+      }
       await tick();
-      if (atEnd && list) list.scrollTop = list.scrollHeight;
+      if (atEnd && list) {
+        list.scrollTop = list.scrollHeight;
+      }
     })
   );
 
-  // Kommt der Launcher wieder nach vorn, gilt der offene Verlauf als gelesen
   function onfocus() {
-    if (current) markRead(current);
+    if (current) {
+      markRead(current);
+    }
   }
 
   async function send() {
     const value = text.trim();
-    if (!value || sending || !current) return;
+    if (!value || sending || !current) {
+      return;
+    }
     sending = true;
     const chat = current;
     try {
       const message = await call<ChatMessage>('chat.send', { friend: chat === 'party' ? null : chat, text: value });
       text = '';
-      if (chat === current && !messages.some((m) => m.id === message.id)) messages = [...messages, message];
+      if (chat === current && !messages.some((m) => m.id === message.id)) {
+        messages = [...messages, message];
+      }
       await tick();
-      if (list) list.scrollTop = list.scrollHeight;
+      if (list) {
+        list.scrollTop = list.scrollHeight;
+      }
     } catch (e) {
       app.error(e);
     } finally {
@@ -116,7 +135,6 @@
     return date.toLocaleString('de-DE', today ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
-  /** Aufeinanderfolgende Nachrichten derselben Person stehen zusammen. */
   function startsGroup(index: number) {
     const before = messages[index - 1];
     const message = messages[index];

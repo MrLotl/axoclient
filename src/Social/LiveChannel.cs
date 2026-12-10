@@ -7,11 +7,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Echtzeit-Kanal zum Online-Service (<c>/v2/live</c>): solange auf einem Server gespielt wird, eine WebSocket-Verbindung
-    /// in den Raum dieses Servers. Darüber laufen Emotes zwischen AxoClient-Spielern – ohne Mod oder Plugin auf dem Server –
-    /// und die Infos einer offenen Welt (Version, Mods) für Freunde, die nachjoinen wollen.
-    /// </summary>
     public sealed partial class LiveChannel : ServiceChannel, ILiveChannel
     {
         private readonly IJsonHelper _jsonHelper;
@@ -26,21 +21,14 @@ namespace AxoClient.Social
             _jsonHelper = jsonHelper;
         }
 
-        /// <summary>
-        /// Ein anderer Spieler im selben Raum spielt ein Emote (UUID ohne Bindestriche, Emote-ID oder null = Abbruch). Bei eigenen
-        /// Emotes (<c>c_…</c>) kommt die Animation (JSON-Text) und ihr Name darin mit.
-        /// </summary>
         public event Action<RemoteEmote>? EmoteReceived;
 
-        /// <summary>Gastgeber einer offenen Welt im selben Raum: Version, Loader und Mods (für "fehlende Mods").</summary>
         public event Action<string, JsonElement>? WorldReceived;
 
-        /// <summary>Welt-Infos, die beim nächsten Verbinden gleich wieder gesendet werden (eigene offene Welt).</summary>
         private string? _worldMessage;
 
         protected override string ChannelName => "Echtzeit-Kanal";
 
-        /// <summary>Server, auf dem gerade gespielt wird (oder null): wechselt bei Bedarf den Raum.</summary>
         public void SetServer(string? address)
         {
             lock (_lock)
@@ -65,10 +53,6 @@ namespace AxoClient.Social
 
         private string pathOf(string server, bool peek) => $"/live?server={Uri.EscapeDataString(server)}{(peek ? "&peek=1" : "")}";
 
-        /// <summary>
-        /// Eigenes Emote an alle anderen im Raum (null = abbrechen). Eigene Emotes (<c>c_…</c>) schicken ihre Animation mit, damit
-        /// andere sie ohne Import sehen. Ohne Verbindung passiert nichts.
-        /// </summary>
         public async Task SendEmote(string? emote, string? otherAnimation = null, string? animation = null)
         {
             if (emote != null && !emoteId().IsMatch(emote))
@@ -93,7 +77,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Eigene offene Welt bekannt machen (Version, Loader, Mods) oder mit <c>null</c> zurückziehen.</summary>
         public async Task SendWorld(object? worldInfo)
         {
             var message = JsonSerializer.Serialize(new { type = "world", info = worldInfo }, _jsonHelper.Compact);
@@ -104,10 +87,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>
-        /// Schaut kurz in den Raum einer Adresse (ohne selbst etwas zu senden) und liefert die Welt-Infos des Gastgebers.
-        /// Nur <paramref name="host"/> (der Freund, dem man nachjoint) zählt: sonst könnte jeder im Raum falsche Mods vorschlagen.
-        /// </summary>
         public async Task<JsonElement?> PeekWorld(string address, string host, TimeSpan wait, CancellationToken cancellationToken)
         {
             if (!Client.CanUse)
@@ -153,7 +132,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Welt-Infos aus einer Nachricht, wenn sie vom erwarteten Gastgeber stammt.</summary>
         internal JsonElement? worldOf(string text, string host)
         {
             using var document = JsonDocument.Parse(text);
@@ -227,7 +205,6 @@ namespace AxoClient.Social
                     {
                         return;
                     }
-                    // Nur gültiges JSON weiterreichen; geprüft wird beim Empfänger
                     using var check = JsonDocument.Parse(otherAnimation);
                     if (check.RootElement.ValueKind != JsonValueKind.Object)
                     {

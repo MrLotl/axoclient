@@ -12,7 +12,6 @@ namespace AxoClient.Common
 
         string? CurrentFile { get; }
 
-        /// <summary>Löscht Launcher-Logs, die älter als <paramref name="days"/> Tage sind.</summary>
         void Prune(int days = 14);
     }
 }

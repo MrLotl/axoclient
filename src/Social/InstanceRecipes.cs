@@ -11,12 +11,10 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>Rezepte von Instanzen bauen und anwenden (verschickte Instanzen und geteilte Instanzen).</summary>
     public sealed class InstanceRecipes : IInstanceRecipes
     {
         private const int MaxItems = 500;
 
-        /// <summary>e4mc (Modrinth) für "Nachjoinen" legt der Launcher selbst in die Instanz.</summary>
         private const string E4mcProject = "qANg5Jrr";
         private const int MaxServers = 50;
         private readonly IInstanceManager _instances;
@@ -68,7 +66,6 @@ namespace AxoClient.Social
                 Minecraft = instance.Minecraft.Version,
                 Loader = _loaderNames.ModrinthId(instance.Loader.Type),
                 LoaderVersion = instance.Loader.Version,
-                // Lokale Dateien ohne bekannte Quelle und die AxoClient-Mod werden nie mitgeschickt
                 Content = Enum.GetValues<ContentType>().SelectMany(contentType => document.ListOf(contentType).Select(entry => (Type: contentType, Entry: entry)))
                     .Where(contentItem => contentItem.Entry.Enabled && contentItem.Entry.Source is ContentSource.Modrinth or ContentSource.CurseForge && contentItem.Entry.ProjectId != null
                                 && contentItem.Entry.VersionId != null)
@@ -100,7 +97,6 @@ namespace AxoClient.Social
         public async Task Apply(string instanceId, InstanceRecipe recipe, IReadOnlyCollection<string> previousItems, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
-            // Der Mod-Schutz gilt gegenüber dem Spieler, nicht gegenüber dem Host; am Ende kommt der neue Stand
             if (instance.ModLock.Active)
             {
                 instance.ModLock = new ModLock();
@@ -130,7 +126,6 @@ namespace AxoClient.Social
             var missing = wanted.Where(item => !installed.TryGetValue(keyOf(item), out var entry) || entry.VersionId != item.VersionId).ToList();
             await install(instanceId, missing, job);
 
-            // Was der Spieler abgeschaltet hatte, bleibt auch nach dem Update abgeschaltet
             foreach (var item in missing.Where(item => installed.TryGetValue(keyOf(item), out var entry) && !entry.Enabled))
             {
                 var contentType = ParseType(item.Type);
@@ -150,10 +145,6 @@ namespace AxoClient.Social
             await applyModLock(instanceId, recipe, job.Token);
         }
 
-        /// <summary>
-        /// Komplett gesperrt heißt: nur die Mods des Hosts. Eigene Zusatz-Mods des Spielers kommen in den Papierkorb (statt
-        /// mitgesperrt zu werden); die AxoClient-Mod und e4mc (Nachjoinen) gehören zum Launcher und bleiben.
-        /// </summary>
         private async Task removeExtraMods(string instanceId, IReadOnlySet<string> wantedKeys, CancellationToken cancellationToken)
         {
             var extras = (await _content.Sync(instanceId, cancellationToken)).Mods
@@ -253,7 +244,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Mod-Schutz des Absenders übernehmen: gesperrt sind genau die Mods, die bei ihm zum Pack gehörten.</summary>
         private async Task applyModLock(string instanceId, InstanceRecipe recipe, CancellationToken cancellationToken)
         {
             if (recipe.ModLock is not ("pack" or "full"))

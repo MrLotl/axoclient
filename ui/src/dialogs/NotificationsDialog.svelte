@@ -19,12 +19,10 @@
   let busy = $state<Record<string, boolean>>({});
   let done = $state<Record<string, string | null>>({});
   let target = $state<Record<string, string>>({});
-  // Zahnrad oben rechts: welche Benachrichtigungen in der Glocke und als Windows-Benachrichtigung erscheinen
   let showSettings = $state(false);
 
   onMount(() => {
     app.refreshNotifications();
-    // Beim Öffnen gilt alles als gelesen
     const timer = setTimeout(() => call('notifications.read').catch(() => {}), 1200);
     return () => clearTimeout(timer);
   });
@@ -59,7 +57,6 @@
     return typeof u === 'string' ? u : null;
   }
 
-  // Erst die Vorschau zeigen, der zweite Klick nimmt an
   let previewing = $state<Record<string, boolean>>({});
   let previewReady = $state<Record<string, boolean>>({});
 
@@ -97,7 +94,9 @@
     try {
       await call(type, { id: n.data?.['party'] });
       await call('notifications.remove', { id: n.id });
-      if (type === 'party.join') app.dialog = { kind: 'party' };
+      if (type === 'party.join') {
+        app.dialog = { kind: 'party' };
+      }
     } catch (e) {
       app.error(e);
     }
@@ -105,7 +104,9 @@
 
   async function friendAction(type: string, n: NotificationItem) {
     const uuid = uuidOf(n);
-    if (!uuid) return;
+    if (!uuid) {
+      return;
+    }
     try {
       await call(type, { uuid });
       await app.refreshSocial();

@@ -7,10 +7,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Game
 {
-    /// <summary>
-    /// Liefert die passende AxoMod-Jar aus den mitgelieferten Dateien (<c>axomod-versions.json</c>). Die Mod kommt mit
-    /// jedem Launcher-Update mit, wird nie geteilt und nie in .mrpack-Exporte aufgenommen.
-    /// </summary>
     public sealed class AxoModInstaller : IAxoModInstaller
     {
         private readonly Assembly _assembly;
@@ -53,7 +49,6 @@ namespace AxoClient.Game
 
         public AxoModEntry? Find(string minecraftVersion, LoaderType loader)
         {
-            // Quilt nutzt den Fabric-Build
             var effective = loader == LoaderType.Quilt ? LoaderType.Fabric : loader;
             return _manifest.Entries.FirstOrDefault(zipEntry => zipEntry.Minecraft.Contains(minecraftVersion) && zipEntry.Loaders.Contains(effective)
                                                          && _assembly.GetManifestResourceInfo(ResourcePrefix + zipEntry.File) != null);
@@ -81,10 +76,6 @@ namespace AxoClient.Game
             return bytes;
         }
 
-        /// <summary>
-        /// Ob die Jar unter <paramref name="path"/> genau die mitgelieferte ist (SHA-256). Verglichen wird der Inhalt, nicht
-        /// die Launcher-Version: ein neuer Mod-Build ohne neue Launcher-Version (z. B. 1.0.0-dev) wird so trotzdem ersetzt.
-        /// </summary>
         public bool IsCurrent(AxoModEntry entry, string path)
         {
             if (!File.Exists(path))
@@ -98,7 +89,7 @@ namespace AxoClient.Game
                 using var embedded = _assembly.GetManifestResourceStream(ResourcePrefix + entry.File);
                 if (embedded == null)
                 {
-                    return true; // nichts zum Vergleichen da: die vorhandene Jar behalten
+                    return true;
                 }
 
                 expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(embedded));
@@ -107,7 +98,6 @@ namespace AxoClient.Game
             return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(expected, StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Legt die richtige Jar in <c>mods/</c> und entfernt alte AxoMod-Jars.</summary>
         public async Task<ContentEntry?> Sync(string modsDirectory, string minecraftVersion, LoaderType loader, bool enabled,
             CancellationToken cancellationToken)
         {

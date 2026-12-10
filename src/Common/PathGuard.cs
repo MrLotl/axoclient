@@ -1,9 +1,5 @@
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Prüft jeden Pfad aus fremden Quellen (Archive, .mrpack, Pakete von Freunden) gegen den Zielordner.
-    /// <c>../</c>, absolute Pfade, Laufwerksbuchstaben und reservierte Namen werden abgelehnt.
-    /// </summary>
     public class PathGuard : IPathGuard
     {
         private readonly ITextHelper _textHelper;
@@ -18,7 +14,6 @@ namespace AxoClient.Common
             _textHelper = textHelper;
         }
 
-        /// <summary>Gibt den vollen Pfad zurück oder <c>null</c>, wenn <paramref name="relative"/> nicht sicher ist.</summary>
         public string? SafeCombine(string baseDirectory, string? relative)
         {
             if (string.IsNullOrWhiteSpace(relative) || relative.Length > 260)
@@ -45,7 +40,6 @@ namespace AxoClient.Common
             return ResolveInside(baseDirectory, normalized);
         }
 
-        /// <summary>Wie <see cref="SafeCombine"/>, wirft aber einen übersetzbaren Fehler.</summary>
         public string Combine(string baseDirectory, string? relative) =>
             SafeCombine(baseDirectory, relative) ?? throw new AxoException("errors.unsafePath",
                 new() { ["path"] = _textHelper.Clean(relative, 120) });
@@ -77,7 +71,6 @@ namespace AxoClient.Common
             }
         }
 
-        /// <summary>Ein einzelner, harmloser Dateiname (keine Ordner).</summary>
         public bool IsSafeFileName(string? name) =>
             !string.IsNullOrWhiteSpace(name) && name.Length <= 200 && !name.Contains('/') && !name.Contains('\\')
             && SafeCombine(Path.GetTempPath(), name) != null;

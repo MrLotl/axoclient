@@ -2,10 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Ein übersetzbarer Text: C# schickt nie fertige deutsche Sätze an die UI, sondern einen Code mit
-    /// Parametern, z. B. <c>pipeline.ram.tooLow</c> mit <c>{ mb: 2048 }</c>. Die UI übersetzt über de.json.
-    /// </summary>
     [method: JsonConstructor]
     public sealed record TextRef(string Code, Dictionary<string, object?>? Params = null)
     {

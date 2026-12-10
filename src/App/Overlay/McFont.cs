@@ -3,31 +3,22 @@ using System.Text.Json;
 
 namespace AxoClient.App.Overlay
 {
-    /// <summary>
-    /// Die Minecraft-Schrift aus der Minecraft-Jar der Instanz: die Bitmap-Zeichensätze aus
-    /// <c>assets/minecraft/font/default.json</c> (samt Verweisen), genau wie Minecraft sie zeichnet. So sehen private
-    /// Widgets im Overlay-Fenster aus wie im Spiel. Zeichen, die es dort nicht gibt (Unifont), werden als Kästchen gezeigt.
-    /// </summary>
     public sealed class McFont
     {
-        /// <summary>Ein Zeichen: Pixel (zeilenweise, Deckkraft 0–255), Größe in Bildpunkten, Maßstab, Oberkante, Vorschub.</summary>
         public sealed record Glyph(byte[] Alpha, int Width, int Height, float Scale, float Top, float Advance);
 
         private readonly Dictionary<int, Glyph> _glyphs = new();
         private readonly Dictionary<int, float> _spaces = new();
 
-        /// <summary>Liest die Zeichensätze aus der Minecraft-Jar.</summary>
         public McFont(ZipArchive zip)
         {
             loadDefinition(zip, "minecraft:default", 0);
         }
 
-        /// <summary>Keine Zeichen gefunden?</summary>
         public bool IsEmpty => _glyphs.Count == 0;
 
         public Glyph? Get(int codepoint) => _glyphs.GetValueOrDefault(codepoint);
 
-        /// <summary>Vorschub eines Zeichens in Schrift-Pixeln (wie <c>Font.width</c> in Minecraft).</summary>
         public float Advance(int codepoint)
         {
             if (_spaces.TryGetValue(codepoint, out var space))
@@ -68,7 +59,6 @@ namespace AxoClient.App.Overlay
             foreach (var provider in providers.EnumerateArray())
             {
                 var type = provider.TryGetProperty("type", out var typeElement) ? typeElement.GetString() : null;
-                // "uniform" ist die Unicode-Schrift (Einstellung "Unicode-Schrift erzwingen") – die nutzt das Spiel normal nicht
                 if (provider.TryGetProperty("filter", out var filter) && filter.TryGetProperty("uniform", out var uniform)
                     && uniform.ValueKind == JsonValueKind.True)
                 {
@@ -183,7 +173,6 @@ namespace AxoClient.App.Overlay
                             }
                         }
                     }
-                    // Wie Minecraft: Breite = rechteste gesetzte Spalte, Vorschub = Breite × Maßstab (gerundet) + 1
                     _glyphs[codepoint] = new Glyph(glyph, cellW, cellH, scale, 7 - ascent, (int)(0.5F + width * scale) + 1);
                 }
             }

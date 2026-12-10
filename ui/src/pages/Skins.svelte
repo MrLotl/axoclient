@@ -74,7 +74,9 @@
         onconfirm: async () => {
           try {
             skins = await call<SkinView[]>('skins.remove', { id: s.id });
-            if (preview?.id === s.id) preview = null;
+            if (preview?.id === s.id) {
+              preview = null;
+            }
           } catch (e) {
             app.error(e);
           }
@@ -237,7 +239,6 @@
     flex-direction: column;
     gap: 10px;
   }
-  /* Löschen: kleines X oben rechts, nur beim Hovern */
   .remove {
     position: absolute;
     z-index: 1;
@@ -316,7 +317,6 @@
     align-items: center;
     gap: 6px;
   }
-  /* Feste Aufteilung: Verwenden/Aktiv/Spinner verändern die Breite nicht, die Icons bleiben stehen */
   .actions .btn {
     flex: 1 1 0;
     min-width: 0;

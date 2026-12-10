@@ -10,13 +10,9 @@ using DiscordRPC.Message;
 
 namespace AxoClient.Integrations
 {
-    /// <summary>
-    /// Discord-Status: im Launcher (je nach Einstellung) und während des Spielens mit Instanz, Server
-    /// (außer im Streamer-Modus) und "Beitreten" über Discord.
-    /// </summary>
     public sealed class DiscordIntegration : IDisposable, IDiscordIntegration
     {
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IGameActivity _activity;
         private readonly IAppLog _appLog;
         private readonly IServerPing _serverPing;
@@ -29,7 +25,7 @@ namespace AxoClient.Integrations
         private DiscordRpcClient? _client;
         private bool _started;
 
-        public DiscordIntegration(ISettingsService settings, IGameActivity activity, IAppLog appLog, IServerPing serverPing)
+        public DiscordIntegration(ISettingsManager settings, IGameActivity activity, IAppLog appLog, IServerPing serverPing)
         {
             _settings = settings;
             _activity = activity;
@@ -39,17 +35,14 @@ namespace AxoClient.Integrations
             settings.Changed += _ => update();
         }
 
-        /// <summary>Jemand hat in Discord auf "Beitreten" geklickt: Adresse und MC-Version.</summary>
         public event Action<string, string?>? JoinRequested;
 
-        /// <summary>Nach dem Laden der Einstellungen: Status im Launcher setzen, falls gewünscht.</summary>
         public void Start()
         {
             lock (_lock)
             {
                 _started = true;
             }
-            // Verbindung zu Discord im Hintergrund, damit der Launcher-Start nicht wartet
             _ = Task.Run(update);
         }
 

@@ -1,6 +1,5 @@
 namespace AxoClient.DataModel.Launch
 {
-    /// <summary>Bricht den Start bewusst ab (z. B. "Zum laufenden Spiel wechseln").</summary>
     public sealed class LaunchAbortedException : Exception
     {
         public LaunchAbortedException(string reason)

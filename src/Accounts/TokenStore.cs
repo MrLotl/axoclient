@@ -7,10 +7,6 @@ using AxoClient.Common;
 
 namespace AxoClient.Accounts
 {
-    /// <summary>
-    /// Alle Tokens (Microsoft-/Xbox-Sitzungen, Online-Service) liegen per DPAPI verschlüsselt in <c>tokens.dat</c>.
-    /// Nur der angemeldete Windows-Benutzer kann sie entschlüsseln, nie im Klartext in einer JSON-Datei.
-    /// </summary>
     public sealed class TokenStore : ITokenStore
     {
         private readonly IFileSystem _fs;
@@ -30,7 +26,6 @@ namespace AxoClient.Accounts
             Unprotect = data => ProtectedData.Unprotect(data, _entropy, DataProtectionScope.CurrentUser);
         }
 
-        /// <summary>Für Tests ohne DPAPI.</summary>
         internal Func<byte[], byte[]> Protect { get; set; }
 
         internal Func<byte[], byte[]> Unprotect { get; set; }
@@ -98,7 +93,6 @@ namespace AxoClient.Accounts
             }
             catch (Exception exception) when (exception is CryptographicException or System.Text.Json.JsonException or IOException)
             {
-                // Anderer Windows-Benutzer oder beschädigt: alle müssen sich einmal neu anmelden
                 _appLog.Warn("Gespeicherte Anmeldungen konnten nicht gelesen werden", exception);
             }
             return _data ??= new JsonObject();

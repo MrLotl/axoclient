@@ -10,10 +10,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>
-    /// Kompatibilität der Mods (nur nach Änderungen an der Instanz oder wenn "Mods bei jedem Start prüfen" an ist):
-    /// falscher Loader, falsche MC-Version, fehlende Abhängigkeiten, breaks/conflicts, Loader zu alt, Shader ohne Shader-Mod.
-    /// </summary>
     public sealed class CompatibilityCheck : LaunchCheck
     {
         private readonly IContentManager _content;
@@ -26,7 +22,6 @@ namespace AxoClient.Launch.Checks
         private readonly IModCompatibility _modCompatibility;
         private readonly ILoaderManager? _loaders;
         private readonly IInstanceManager? _instances;
-        /// <summary>IDs, die der Loader selbst mitbringt oder die über Fabric API laufen.</summary>
         private readonly HashSet<string> _builtin = new(StringComparer.OrdinalIgnoreCase)
         {
             "minecraft", "java", "fabricloader", "fabric-loader", "quilt_loader", "forge", "neoforge", "fml", "mixinextras"
@@ -83,7 +78,6 @@ namespace AxoClient.Launch.Checks
                 provided.UnionWith(mod.Meta.Provides);
             }
             var installedProjects = context.Content.Mods.Where(mod => mod.ProjectId != null).Select(mod => mod.ProjectId!).ToHashSet();
-            // Was deaktivierte Mods bereitstellen würden: fehlt so eine Abhängigkeit, nicht still neu installieren
             var disabledProviders = new Dictionary<string, ContentEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var mod in context.Content.Mods.Where(mod => !mod.Enabled && mod.Meta != null && mod.Source != ContentSource.AxoClient))
             {
@@ -94,7 +88,6 @@ namespace AxoClient.Launch.Checks
             }
 
             var hasFabricApi = provided.Contains("fabric-api") || provided.Contains("fabric");
-            // Fehlende Abhängigkeiten erst sammeln und dann gemeinsam bei Modrinth nachschlagen (jede nur einmal)
             var missing = new List<(ContentEntry Mod, string Dependency)>();
 
             foreach (var mod in mods)
@@ -102,7 +95,6 @@ namespace AxoClient.Launch.Checks
                 var meta = mod.Meta;
                 var key = $"{mod.Meta?.ModId ?? mod.File}@{(mod.Hashes.Sha1 ?? "")[..Math.Min(8, mod.Hashes.Sha1?.Length ?? 0)]}";
 
-                // Falscher Loader (Quilt lädt auch Fabric-Mods)
                 if (meta is { Loaders.Count: > 0 } && loader != LoaderType.Vanilla && !_modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
                 {
                     results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.wrongLoader", ("name", mod.Name),
@@ -111,7 +103,6 @@ namespace AxoClient.Launch.Checks
                     continue;
                 }
 
-                // Falsche MC-Version
                 if (meta?.MinecraftRange is { } range && !_versionRange.SatisfiesLoosely(minecraftVersion, range))
                 {
                     var actions = new List<CheckAction>();
@@ -127,7 +118,6 @@ namespace AxoClient.Launch.Checks
                         ("range", _textHelper.Clean(range, 40)), ("version", minecraftVersion)), actions, Key: $"version-mismatch:{key}"));
                 }
 
-                // Loader zu alt (Forge-Versionen tauchen auch als "1.20.1-47.2.0" auf)
                 if (meta?.LoaderRange is { } loaderRange && instance.Loader.Version is { } loaderVersion
                                                           && !_versionRange.Satisfies(stripMinecraftPrefix(loaderVersion, minecraftVersion), loaderRange))
                 {
@@ -137,7 +127,6 @@ namespace AxoClient.Launch.Checks
                         Key: $"loader-old:{key}"));
                 }
 
-                // Unverträglich (breaks) und Konflikte – nur, wenn die installierte Version unter die Bedingung fällt
                 foreach (var other in meta?.Breaks.Where(id => hits(mods, provided, id, meta.BreakRanges, meta.Format)) ?? [])
                 {
                     results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.breaks", ("name", mod.Name), ("other", nameOf(mods, other))),
@@ -150,7 +139,6 @@ namespace AxoClient.Launch.Checks
                         pairActions(mods, mod, other), Key: $"conflict:{key}:{other}"));
                 }
 
-                // Fehlende Abhängigkeiten aus den Metadaten
                 foreach (var dependency in meta?.Depends ?? [])
                 {
                     if (_builtin.Contains(dependency) || provided.Contains(dependency) || (hasFabricApi && dependency.StartsWith("fabric-", StringComparison.Ordinal)))
@@ -160,7 +148,6 @@ namespace AxoClient.Launch.Checks
 
                     if (disabledProviders.TryGetValue(dependency, out var off))
                     {
-                        // Deaktiviert: nichts nachinstallieren. Vorschlag: die Abhängigkeit wieder aktivieren, sonst die Mod abschalten
                         results.Add(new CheckResult(Id, Severity.Blocker,
                             new TextRef("pipeline.compat.dependencyDisabled", ("name", mod.Name), ("dependency", off.Name)),
                             [
@@ -173,8 +160,6 @@ namespace AxoClient.Launch.Checks
                     missing.Add((mod, dependency));
                 }
 
-                // Fehlende Abhängigkeiten laut Modrinth (Projekt-IDs) – nur, wenn die Jar selbst nichts verrät. Die Angaben
-                // auf Modrinth gelten oft für eine andere Loader-Variante oder sind schon in der Jar enthalten.
                 if (meta == null)
                 {
                     foreach (var projectId in mod.Dependencies.Where(dependency => !installedProjects.Contains(dependency)))
@@ -184,7 +169,6 @@ namespace AxoClient.Launch.Checks
                 }
             }
 
-            // Forge/NeoForge laden mitgelieferte Jars als Java-Module: zwei verschiedene Jars mit denselben Paketen brechen den Start ab
             if (loader is LoaderType.Forge or LoaderType.NeoForge)
             {
                 results.AddRange(libraryClashes(mods));
@@ -197,14 +181,11 @@ namespace AxoClient.Launch.Checks
                 {
                     results.Add(found.GetValueOrDefault(dependency) is { } projectId
                         ? installDependency(mod, dependency, "modrinth", projectId)
-                        // Warnung statt Blocker: die Erkennung kann sich irren (z. B. ungewöhnlich verpackte Mods), dann soll
-                        // man trotzdem starten oder die Meldung stummschalten können
                         : new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.dependencyUnavailable", ("name", mod.Name), ("dependency", dependency)),
                             [DisableAction(_content, ContentType.Mod, mod.File)], Key: $"dependency-missing:{mod.File}:{dependency}"));
                 }
             }
 
-            // Shader ohne Shader-Mod
             if (context.Content.Shaderpacks.Any(shaderpack => shaderpack.Enabled) && !provided.Overlaps(["iris", "oculus", "optifine", "optifabric"]))
             {
                 var shaderMod = loader is LoaderType.Fabric or LoaderType.Quilt or LoaderType.NeoForge ? "iris"
@@ -220,11 +201,6 @@ namespace AxoClient.Launch.Checks
             return results.Count == 0 ? [Ok()] : results.DistinctBy(result => result.Message.ToString()).ToList();
         }
 
-        /// <summary>
-        /// Sucht fehlende Abhängigkeiten bei Modrinth (viele Mod-IDs entsprechen dem Slug): parallel, jede ID nur einmal und
-        /// mit kurzem Zeitlimit. Sonst dauert die Prüfung bei großen Packs oder gedrosseltem Modrinth Minuten und der Start
-        /// scheint bei 60 % zu hängen. Ergebnis: Mod-ID → Projekt-ID (fehlt = nicht gefunden).
-        /// </summary>
         private async Task<Dictionary<string, string>> lookupDependencies(LaunchContext context, IEnumerable<string> dependencyIds,
             CancellationToken cancellationToken)
         {
@@ -247,7 +223,6 @@ namespace AxoClient.Launch.Checks
                 }
                 catch (Exception exception) when (exception is AxoException or HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 {
-                    // Nicht gefunden, nicht erreichbar oder zu langsam: gilt als nicht verfügbar
                 }
                 finally
                 {
@@ -257,10 +232,6 @@ namespace AxoClient.Launch.Checks
             return new Dictionary<string, string>(found, StringComparer.OrdinalIgnoreCase);
         }
 
-        /// <summary>
-        /// Fehlende Abhängigkeit: fragen statt still installieren. Die Erkennung kann sich irren (dann würde eine fremde Mod
-        /// installiert), und eine stille Installation lief beim Start ohne eigene Anzeige – der Start schien bei 60 % zu hängen.
-        /// </summary>
         private CheckResult installDependency(ContentEntry mod, string label, string source, string projectId) =>
             new(Id, Severity.Warning, new TextRef("pipeline.compat.dependencyMissing", ("name", mod.Name), ("dependency", label)),
                 [
@@ -269,10 +240,6 @@ namespace AxoClient.Launch.Checks
                     DisableAction(_content, ContentType.Mod, mod.File)
                 ], Key: $"dependency-missing:{mod.File}:{label}");
 
-        /// <summary>
-        /// Neueste Loader-Version, die alle Mods zufriedenstellt, eintragen und speichern. Vorher wurde nur im Speicher
-        /// "leer" gesetzt: beim Reparieren passierte nichts, und beim Start kam die empfohlene – oft wieder zu alte – Version.
-        /// </summary>
         private async Task updateLoader(LaunchContext context, JobContext job)
         {
             var loader = context.Instance.Loader.Type;
@@ -293,14 +260,9 @@ namespace AxoClient.Launch.Checks
             _appLog.Info($"Loader für {context.Instance.Id}: {context.Instance.Loader.Version} → {pick.Version}");
             context.Instance = await _instances.Update(context.Instance.Id, new InstanceUpdate(Loader: loader, LoaderVersion: pick.Version),
                 job.Token);
-            // Neue Version muss vor dem Start installiert werden
             context.VersionName = null;
         }
 
-        /// <summary>
-        /// Jars mit Metadaten für mehrere Loader (z. B. Collective: Fabric und NeoForge) wurden evtl. mit den Angaben eines
-        /// anderen Loaders eingelesen. Für die Prüfung die Angaben zum Loader der Instanz nehmen (nur im Speicher).
-        /// </summary>
         private void useLoaderVariants(LaunchContext context, LoaderType loader, string minecraftVersion)
         {
             if (loader == LoaderType.Vanilla)
@@ -335,11 +297,6 @@ namespace AxoClient.Launch.Checks
             _ => id
         };
 
-        /// <summary>
-        /// Ob eine breaks/conflicts-Angabe auf eine installierte Mod zutrifft. Ohne Bedingung zählt jede Version; mit
-        /// Bedingung nur eine bekannte Version, die sie erfüllt. Ältere Metadaten ohne Bedingungen zählen nie, sonst
-        /// würde z. B. „Sodium bricht Iris &lt; 1.8“ jede Iris-Version sperren.
-        /// </summary>
         private bool hits(List<ContentEntry> mods, HashSet<string> provided, string modId, Dictionary<string, string> ranges, int format)
         {
             if (format < ModMetadata.CurrentFormat || !provided.Contains(modId))
@@ -357,17 +314,12 @@ namespace AxoClient.Launch.Checks
             return versions.Any(version => _versionRange.Satisfies(version, range, unknown: false));
         }
 
-        /// <summary>
-        /// Zwei Mods vertragen sich nicht: beide lassen sich deaktivieren. Vorgeschlagen wird die, an der weniger andere
-        /// Mods hängen – meist die andere (z. B. ScalableLux statt Sable, an dem Create-Addons hängen).
-        /// </summary>
         private IReadOnlyList<CheckAction> pairActions(List<ContentEntry> mods, ContentEntry mod, string otherId)
         {
             var other = mods.FirstOrDefault(candidate => candidate != mod && idsOf(candidate).Contains(otherId, StringComparer.OrdinalIgnoreCase));
             return other == null ? [DisableAction(_content, ContentType.Mod, mod.File)] : pairActions(mods, mod, other);
         }
 
-        /// <summary>Bei Gleichstand die zuletzt hinzugefügte Mod – vorher lief die Instanz ja ohne sie.</summary>
         private IReadOnlyList<CheckAction> pairActions(List<ContentEntry> mods, ContentEntry mod, ContentEntry other)
         {
             var otherDependents = dependentsOf(mods, other);
@@ -378,10 +330,6 @@ namespace AxoClient.Launch.Checks
             return otherFirst ? [disableOther, disableThis] : [disableThis, disableOther];
         }
 
-        /// <summary>
-        /// Zwei Mods bringen verschiedene Jars mit, die dieselben Java-Pakete enthalten (z. B. MixinSquared für NeoForge und
-        /// für Fabric). Gleiche Jars wählt NeoForge selbst aus; verschiedene enden in "Modules … export package …".
-        /// </summary>
         private IEnumerable<CheckResult> libraryClashes(List<ContentEntry> mods)
         {
             var owners = new Dictionary<string, List<(ContentEntry Mod, string Library)>>(StringComparer.Ordinal);
@@ -433,7 +381,6 @@ namespace AxoClient.Launch.Checks
         private IEnumerable<string> idsOf(ContentEntry mod) =>
             mod.Meta is { } meta ? (meta.ModId is { } own ? meta.Provides.Prepend(own) : meta.Provides) : [];
 
-        /// <summary>Wie viele aktive Mods diese Mod brauchen.</summary>
         private int dependentsOf(List<ContentEntry> mods, ContentEntry target)
         {
             var ids = idsOf(target).ToHashSet(StringComparer.OrdinalIgnoreCase);

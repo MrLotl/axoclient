@@ -5,7 +5,6 @@ using AxoClient.Servers.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Server.</summary>
     public class ServerHandler : BridgeHandler
     {
         private readonly ILocalServerManager _localServers;
@@ -48,7 +47,6 @@ namespace AxoClient.App.Bridge
                     : await _localServers.Update(saveRequest.Id, request, cancellationToken);
             });
 
-            // Vorhandenen Server-Ordner wählen und auswerten; übernommen wird erst beim Speichern im Server-Dialog
             router.On("localServers.inspectFolder", async _ =>
             {
                 var folder = await window.OpenFolder("Server-Ordner wählen");

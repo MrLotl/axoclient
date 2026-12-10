@@ -11,7 +11,6 @@ using AxoClient.Servers.Contract;
 
 namespace AxoClient.Servers
 {
-    /// <summary>Lokale Server: anlegen, bearbeiten, starten/stoppen, Konsole, Spielerliste und Absturzanalyse.</summary>
     public sealed partial class LocalServerManager : ILocalServerManager
     {
         private readonly AppPaths _paths;
@@ -179,10 +178,6 @@ namespace AxoClient.Servers
             return banner == null ? null : $"/axo/server-banner-local/{id}?v={File.GetLastWriteTimeUtc(banner).Ticks % 1_000_000_007}";
         }
 
-        /// <summary>
-        /// Servericon (<c>server-icon.png</c> im Serverordner, muss für Minecraft genau 64 × 64 PNG sein) oder Banner
-        /// (nur für den Launcher). <paramref name="data"/> null entfernt das Bild.
-        /// </summary>
         public async Task SetImage(string id, bool banner, byte[]? data, CancellationToken cancellationToken = default)
         {
             await Get(id, cancellationToken);
@@ -228,7 +223,6 @@ namespace AxoClient.Servers
             return server;
         }
 
-        /// <summary>Neuen Server anlegen und den Inhalt eines vorhandenen Server-Ordners hineinkopieren.</summary>
         public async Task<LocalServer> Import(ServerRequest request, string folder, JobContext job)
         {
             var server = await Create(request, job.Token);
@@ -276,7 +270,6 @@ namespace AxoClient.Servers
             return server;
         }
 
-        /// <summary>Nächster freier Port ab 25565 (für "Server erstellen").</summary>
         public async Task<int> NextFreePort(CancellationToken cancellationToken = default)
         {
             var used = (await List(cancellationToken)).Select(serverView => serverView.Port).ToHashSet();
@@ -404,7 +397,6 @@ namespace AxoClient.Servers
             var data = _paths.ServerData(server.Id);
             if (software.IsProxy)
             {
-                // Velocity schreibt velocity.toml beim ersten Start selbst; danach nur den Port setzen
                 var toml = Path.Combine(data, "velocity.toml");
                 if (File.Exists(toml))
                 {
@@ -509,7 +501,6 @@ namespace AxoClient.Servers
             _events.Publish("servers.changed");
         }
 
-        /// <summary>Maßnahmen aus dem Server-Absturz-Dialog.</summary>
         public async Task RunCrashAction(string id, string action, string? file)
         {
             var server = await Get(id);

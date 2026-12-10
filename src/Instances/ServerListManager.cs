@@ -4,7 +4,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>Die Serverliste des Spiels (<c>servers.dat</c>), direkt gelesen und geschrieben.</summary>
     public sealed class ServerListManager : IServerListManager
     {
         private readonly AppPaths _paths;
@@ -36,7 +35,6 @@ namespace AxoClient.Instances
             return list.Select((tag, index) => toEntry(instanceId, index, (NbtCompound)tag)).ToList();
         }
 
-        /// <summary>Normalisierte Adressen aller Server einer Instanz ("Freund spielt auf deinem Server").</summary>
         public IReadOnlySet<string> NormalizedAddresses(string instanceId) =>
             List(instanceId).Select(server => _serverPing.Normalize(server.Address)).ToHashSet();
 
@@ -48,7 +46,6 @@ namespace AxoClient.Instances
                 nbtCompound.TryGetValue("acceptTextures", out var acceptTextures) && acceptTextures is sbyte flagValue && flagValue != 0);
         }
 
-        /// <summary>Servericon als PNG (Base64 im NBT).</summary>
         public byte[]? Icon(string instanceId, int index)
         {
             var list = readList(instanceId);

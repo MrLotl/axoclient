@@ -46,15 +46,12 @@
 {:else if app.dialog?.kind === 'missingMods'}
   <MissingModsDialog {...app.dialog.data} onclose={close} />
 {:else if app.dialog?.kind === 'import'}
-  <ImportDialog file={app.dialog.data?.file ?? null} foreign={app.dialog.data?.foreign ?? null} target={app.dialog.data?.target ?? null} onclose={close} />
+  <ImportDialog file={app.dialog.data?.file ?? null} foreign={app.dialog.data?.foreign ?? null}
+    target={app.dialog.data?.target ?? null} onimported={app.dialog.data?.onimported} onclose={close} />
 {/if}
 
-<!-- Diese beiden kommen von der C#-Seite und überlagern alles -->
 {#if app.prompt}
-  <!-- Jede Rückfrage bekommt einen eigenen Dialog: kommt die nächste, während der alte noch ausblendet,
-       würde Svelte sonst den ausblendenden (nicht mehr klickbaren) Dialog weiterverwenden -->
   {#key app.prompt.promptId}
-    <!-- Stürzt der Dialog beim Anzeigen ab, bleibt der Start nicht stumm hängen: einfacher Ersatz mit denselben Antworten -->
     <svelte:boundary onerror={(e) => console.error('Rückfrage-Dialog', e)}>
       <LaunchPromptDialog prompt={app.prompt} />
       {#snippet failed()}

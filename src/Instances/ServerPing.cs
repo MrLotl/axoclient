@@ -8,7 +8,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>Server List Ping (Minecraft-Protokoll), wie die Serverliste im Spiel.</summary>
     public partial class ServerPing : IServerPing
     {
         private readonly ITextHelper _textHelper;
@@ -78,7 +77,6 @@ namespace AxoClient.Instances
                 root.TryGetProperty("version", out var version) && version.TryGetProperty("name", out var name) ? _textHelper.Clean(name.GetString(), 60) : null);
         }
 
-        /// <summary>"Play.Example.net" und "play.example.net:25565" gelten als gleich.</summary>
         public string Normalize(string address)
         {
             var (host, port) = ParseAddress(address);

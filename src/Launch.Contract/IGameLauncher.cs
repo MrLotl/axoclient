@@ -15,12 +15,10 @@ namespace AxoClient.Launch.Contract
 
         bool IsRunning(string instanceId);
 
-        /// <summary>Startet eine Instanz als Job. Fortschritt und Dialoge laufen über die Bridge.</summary>
         Task Launch(string instanceId, QuickPlay? quickPlay = null);
 
         Task Stop(string instanceId);
 
-        /// <summary>Letzte Log-Zeilen einer Instanz (laufend oder gerade beendet), für Konsole und Absturz-Dialog.</summary>
         IReadOnlyList<LogLine> LogOf(string instanceId, int max = 5000);
     }
 }

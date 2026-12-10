@@ -7,7 +7,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Tests
 {
-    /// <summary>Regeln für weitere häufige Absturzursachen, jeweils mit Maßnahme.</summary>
     public class CrashRuleTests
     {
         private CrashAnalysis analyze(string log, ContentDocument? content = null) =>

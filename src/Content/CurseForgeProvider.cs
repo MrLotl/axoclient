@@ -6,10 +6,6 @@ using AxoClient.DataModel.Game;
 
 namespace AxoClient.Content
 {
-    /// <summary>
-    /// CurseForge über den Worker-Proxy (<c>/v1/cf/…</c>), der Key liegt nur als Secret im Worker und nie in der .exe.
-    /// Bis der Key freigeschaltet ist, gilt die Quelle als "Bald verfügbar".
-    /// </summary>
     public sealed class CurseForgeProvider : IContentProvider
     {
         private readonly IApiClient _api;
@@ -104,7 +100,6 @@ namespace AxoClient.Content
             var mod = json.RootElement.GetProperty("data");
             var project = parseProject(mod);
 
-            // Die lange Beschreibung liegt bei CurseForge als HTML hinter einem eigenen Aufruf
             var body = project.Description;
             var bodyIsHtml = false;
             try
@@ -118,7 +113,6 @@ namespace AxoClient.Content
             }
             catch (Exception exception) when (exception is AxoException or JsonException)
             {
-                // Ohne lange Beschreibung bleibt die Kurzbeschreibung
             }
 
             var gallery = new List<ProjectImage>();
@@ -190,7 +184,6 @@ namespace AxoClient.Content
 
         public async Task<ContentVersion?> GetVersion(string versionId, CancellationToken cancellationToken)
         {
-            // CurseForge-Versionen werden als "<modId>:<fileId>" gespeichert
             var parts = versionId.Split(':');
             if (parts.Length != 2)
             {
@@ -265,7 +258,6 @@ namespace AxoClient.Content
             var gameVersions = fileElement.TryGetProperty("gameVersions", out var gameVersionsElement) ? gameVersionsElement.EnumerateArray().Select(gameVersionElement => gameVersionElement.GetString()!).ToList() : [];
             var loaders = gameVersions.Where(gameVersion => gameVersion is "Forge" or "Fabric" or "Quilt" or "NeoForge" or "Iris" or "OptiFine")
                 .Select(gameVersion => gameVersion.ToLowerInvariant()).ToList();
-            // Mods ohne Freigabe für Drittanbieter haben keine Download-URL: der Launcher zeigt dann einen Dialog
             var url = fileElement.TryGetProperty("downloadUrl", out var downloadUrl) && downloadUrl.ValueKind == JsonValueKind.String ? downloadUrl.GetString()! : "";
             var otherDependencies = fileElement.TryGetProperty("dependencies", out var dependencies)
                 ? dependencies.EnumerateArray().Select(dependencyElement => new ContentDependency(dependencyElement.GetProperty("modId").GetInt32().ToString(), null,
@@ -289,7 +281,6 @@ namespace AxoClient.Content
         private string requireNumeric(string id) =>
             id.Length is > 0 and < 12 && id.All(char.IsAsciiDigit) ? id : throw new AxoException("errors.invalidId");
 
-        /// <summary>CurseForge-Fingerprint: Murmur2 (Seed 1) über die Datei ohne Leerraum-Bytes.</summary>
         public uint Fingerprint(ReadOnlySpan<byte> data)
         {
             var filtered = new List<byte>(data.Length);

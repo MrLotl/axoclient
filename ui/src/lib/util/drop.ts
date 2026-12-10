@@ -1,15 +1,9 @@
-/**
- * Svelte-Action für Ablageflächen. Markiert das Element mit `drop-target` (gestrichelter Rahmen,
- * siehe app.css) und beim Darüberziehen zusätzlich mit `drag-over`. Abgelegte Dateien gehen,
- * nach `accept` gefiltert, an `ondrop`.
- */
 export type DropOptions = {
-  ondrop: (files: File[]) => void;
+  ondrop: (files: File[], directories: FileSystemDirectoryEntry[]) => void;
   accept?: (file: File) => boolean;
+  directories?: boolean;
   disabled?: boolean;
-  /** Ohne gestrichelten Rahmen (z. B. wenn ein eigenes Overlay den Zustand zeigt). */
   unmarked?: boolean;
-  /** Meldet, ob gerade Dateien über dem Element schweben. */
   onactive?: (active: boolean) => void;
 };
 
@@ -30,30 +24,66 @@ export function dropFiles(node: HTMLElement, options: DropOptions) {
     opts.onactive?.(false);
   };
   const enter = (e: DragEvent) => {
-    if (opts.disabled || !hasFiles(e)) return;
+    if (opts.disabled || !hasFiles(e)) {
+      return;
+    }
     e.preventDefault();
-    // Verschachtelte Ablageflächen (Icon im Banner) sollen nur selbst leuchten
     e.stopPropagation();
-    if (depth++ === 0) opts.onactive?.(true);
-    if (!opts.unmarked) node.classList.add('drag-over');
+    if (depth++ === 0) {
+      opts.onactive?.(true);
+    }
+    if (!opts.unmarked) {
+      node.classList.add('drag-over');
+    }
   };
   const over = (e: DragEvent) => {
-    if (opts.disabled || !hasFiles(e)) return;
+    if (opts.disabled || !hasFiles(e)) {
+      return;
+    }
     e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = 'copy';
+    }
   };
   const leave = (e: DragEvent) => {
-    if (opts.disabled || !hasFiles(e)) return;
+    if (opts.disabled || !hasFiles(e)) {
+      return;
+    }
     e.stopPropagation();
-    if (--depth <= 0) reset();
+    if (--depth <= 0) {
+      reset();
+    }
   };
   const drop = (e: DragEvent) => {
-    if (opts.disabled || !hasFiles(e)) return;
+    if (opts.disabled || !hasFiles(e)) {
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     reset();
-    const files = [...(e.dataTransfer?.files ?? [])].filter((f) => !opts.accept || opts.accept(f));
-    if (files.length) opts.ondrop(files);
+    const directories: FileSystemDirectoryEntry[] = [];
+    let files = [...(e.dataTransfer?.files ?? [])];
+    if (opts.directories) {
+      const regularFiles: File[] = [];
+      for (const item of e.dataTransfer?.items ?? []) {
+        const entry = item.webkitGetAsEntry?.();
+        if (entry?.isDirectory) {
+          directories.push(entry as FileSystemDirectoryEntry);
+        } else if (item.kind === 'file') {
+          const file = item.getAsFile();
+          if (file) {
+            regularFiles.push(file);
+          }
+        }
+      }
+      if (directories.length) {
+        files = regularFiles;
+      }
+    }
+    files = files.filter((file) => !opts.accept || opts.accept(file));
+    if (files.length || directories.length) {
+      opts.ondrop(files, directories);
+    }
   };
 
   node.addEventListener('dragenter', enter);
@@ -64,7 +94,9 @@ export function dropFiles(node: HTMLElement, options: DropOptions) {
     update(next: DropOptions) {
       opts = next;
       mark();
-      if (opts.disabled) reset();
+      if (opts.disabled) {
+        reset();
+      }
     },
     destroy() {
       node.classList.remove('drop-target', 'drag-over');
@@ -76,15 +108,13 @@ export function dropFiles(node: HTMLElement, options: DropOptions) {
   };
 }
 
-/**
- * Setzt `files-dragging` auf <body>, solange Dateien über das Fenster gezogen werden.
- * So können auch unauffällige Ablageflächen (z. B. Server-Icons) dann sichtbar werden.
- */
 export function trackFileDrag(): () => void {
   let depth = 0;
   const body = document.body;
   const enter = (e: DragEvent) => {
-    if (!hasFiles(e)) return;
+    if (!hasFiles(e)) {
+      return;
+    }
     depth++;
     body.classList.add('files-dragging');
   };
@@ -98,7 +128,6 @@ export function trackFileDrag(): () => void {
     depth = 0;
     body.classList.remove('files-dragging');
   };
-  // Capture, weil Ablageflächen dragenter/dragleave nicht weiterreichen
   document.addEventListener('dragenter', enter, true);
   document.addEventListener('dragleave', leave, true);
   document.addEventListener('drop', end, true);

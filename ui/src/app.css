@@ -1,12 +1,8 @@
-/* AxoClient – globales Aussehen im Stil „Bühne“ (Kino): Spielwelt im Hintergrund, schmale Großbuchstaben für Titel,
-   dunkle Glasflächen mit kleinen Rundungen. Alle Farben, Rundungen und Abstände kommen aus Variablen.
-   Die Akzentfarbe wird zur Laufzeit aus den Einstellungen gesetzt (--accent-from). */
 
 :root {
   --accent-from: #db2777;
   --accent-to: #7c3aed;
   --accent-angle: 135deg;
-  /* Bühne: flacher Akzent statt Verlauf. Hell für Text und Linien, satt für Flächen mit weißer Schrift. */
   --accent: var(--accent-from);
   --accent-light: color-mix(in srgb, var(--accent-from) 55%, #ffffff);
   --accent-soft: color-mix(in srgb, var(--accent-from) 16%, transparent);
@@ -17,7 +13,6 @@
   --focus: color-mix(in srgb, var(--accent-from) 45%, #ffffff);
 
   --bg: #0a0b0d;
-  /* Höhe der Titelleiste: Overlays beginnen darunter */
   --titlebar-h: 64px;
   --surface: #0f1012;
   --glass: rgba(16, 17, 20, 0.88);
@@ -77,7 +72,6 @@ a { color: var(--muted); }
 a:hover { color: var(--text-2); }
 .head { image-rendering: pixelated; }
 
-/* Tastatur-Fokus */
 button:focus { outline: none; }
 button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--focus) !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px color-mix(in srgb, var(--focus) 18%, transparent);
@@ -85,12 +79,10 @@ button:focus-visible, a:focus-visible, select:focus-visible, [tabindex]:focus-vi
 input[type="range"]:focus-visible { outline: 2px solid var(--focus) !important; outline-offset: 4px !important; }
 .sr { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 
-/* Buttons */
 .btn { height: 38px; padding: 0 16px; border: 0; border-radius: var(--radius-m); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; white-space: nowrap; flex-shrink: 0; text-decoration: none; }
 .btn.sm { height: 32px; padding: 0 12px; font-size: 12.5px; border-radius: var(--radius-m); }
 .btn.lg { height: 46px; padding: 0 22px; font-size: 15px; border-radius: var(--radius-m); }
 .btn:disabled { opacity: 0.45; cursor: default; }
-/* Leichtes Eindrücken beim Klicken */
 .btn, .icon-btn, .btn-tool { transition-property: background-color, color, filter, opacity, box-shadow, transform; transition-duration: var(--dur-fast); transition-timing-function: ease; }
 .btn:not(:disabled):active, .icon-btn:not(:disabled):active { transform: scale(0.97); }
 .btn-ghost { background: rgba(255,255,255,0.1); color: var(--text-strong); }
@@ -99,7 +91,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus) !important; 
 .btn-flat:not(:disabled):hover { background: var(--hover); color: var(--text-strong); }
 .btn-second { background: rgba(255,255,255,0.12); color: var(--text-strong); font-weight: 600; }
 .btn-second:not(:disabled):hover { background: rgba(255,255,255,0.19); }
-/* Nur für die wichtigste Aktion eines Bereichs (Spielen, Speichern/Bestätigen im Dialog). Alles andere bleibt neutral. */
 .btn-grad { background: var(--text-strong); color: #0d0d0f; font-weight: 700; }
 .btn-grad:not(:disabled):hover { background: #e6e6e3; }
 .btn-accent { background: var(--accent); color: #ffffff; font-weight: 700; }
@@ -117,7 +108,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus) !important; 
 .icon-btn.trash:not(:disabled):hover { background: var(--red-soft); color: var(--red); }
 .icon-btn:disabled { opacity: 0.4; cursor: default; }
 
-/* Eingabefelder */
 .field { height: 42px; padding: 0 12px; border-radius: var(--radius-m); background: var(--field); box-shadow: inset 0 0 0 1px transparent; display: flex; align-items: center; gap: 10px; transition: box-shadow .12s ease; }
 .field:focus-within { background: rgba(255,255,255,0.09); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--focus) 75%, transparent) !important; }
 .field.invalid { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--red) 70%, transparent); }
@@ -129,33 +119,31 @@ input[type="range"]:focus-visible { outline: 2px solid var(--focus) !important; 
 .hint { font-size: 12px; color: var(--muted-2); line-height: 1.45; }
 .error-text { font-size: 12px; color: var(--red); }
 
-/* Karten und Abschnitte */
 .panel { border-radius: var(--radius-l); background: var(--panel); }
 .glass-panel { border-radius: var(--radius-l); background: var(--glass); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 .section-label { font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--muted-2); text-transform: uppercase; letter-spacing: 0.1em; }
-/* Bühne-Typografie */
 .display { font-family: var(--display); font-weight: 700; text-transform: uppercase; line-height: 0.95; color: var(--text-strong); letter-spacing: 0.005em; }
 .eyebrow { font-family: var(--display); font-weight: 600; font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); white-space: nowrap; }
 .page-title { font-family: var(--display); font-weight: 700; font-size: 40px; line-height: 1; text-transform: uppercase; color: var(--text-strong); letter-spacing: 0.01em; }
 .chip { height: 22px; padding: 0 8px; border-radius: var(--radius-s); background: rgba(255,255,255,0.09); color: var(--muted); font-size: 11px; font-weight: 600; line-height: 22px; display: inline-flex; align-items: center; white-space: nowrap; }
 .chip.accent { background: var(--accent); color: #fff; }
 .count-pill { height: 22px; padding: 0 8px; border-radius: var(--radius-s); background: rgba(255,255,255,0.08); color: var(--muted); font-family: var(--mono); font-size: 11.5px; font-weight: 500; line-height: 22px; }
+.stat-pill { flex-shrink: 0; min-width: 0; max-width: 100%; height: 36px; padding: 0 14px; border-radius: var(--radius-m); background: rgba(255,255,255,0.05); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stat-pill .dim { color: var(--muted); font-weight: 500; }
+.stat-pill .sep { flex-shrink: 0; width: 1px; height: 14px; background: var(--line-2); }
 .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grow { flex-grow: 1; }
 .row { display: flex; align-items: center; gap: 8px; }
 .col { display: flex; flex-direction: column; }
 
-/* Ablageflächen (siehe lib/util/drop.ts): gestrichelt, damit Drag & Drop sofort erkennbar ist */
 .drop-target { transition: outline-color .12s ease, box-shadow .12s ease; }
 .drop-target.dashed { outline: 1.5px dashed var(--line-2); outline-offset: -1.5px; }
 .drop-target.dashed:hover { outline-color: rgba(255,255,255,0.26); }
 body.files-dragging .drop-target { outline: 1.5px dashed color-mix(in srgb, var(--accent-text) 55%, transparent); outline-offset: -2px; }
 .drop-target.drag-over { outline: 2px dashed var(--accent-text) !important; outline-offset: -2px; box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--accent-from) 12%, transparent) !important; }
 
-/* Glas-Chip auf Bildern (Instanz-Kopf) */
 .glass { height: 24px; padding: 0 9px; border-radius: var(--radius-s); background: rgba(10, 11, 13, 0.6); backdrop-filter: blur(6px); color: #f2f2f2; font-size: 12px; font-weight: 600; line-height: 24px; }
 
-/* Menüs */
 .menu { padding: 6px; border-radius: var(--radius-xl); background: var(--glass-strong); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(0,0,0,0.55), inset 0 0 0 1px var(--line-2); display: flex; flex-direction: column; gap: 2px; }
 .menu-item { min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--radius-m); background: transparent; color: var(--text); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; transition: background-color .12s ease; }
 .menu-item:hover, .menu-item.active { background: var(--hover); }
@@ -172,15 +160,12 @@ body.files-dragging .drop-target { outline: 1.5px dashed color-mix(in srgb, var(
 @keyframes axo-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @keyframes axo-indeterminate { 0% { transform: translateX(-100%); } 100% { transform: translateX(330%); } }
 .spinner { display: inline-block; width: 18px; height: 18px; border-radius: 9px; border: 2.5px solid rgba(255,255,255,0.3); border-top-color: #ffffff; animation: axo-spin .8s linear infinite; flex-shrink: 0; }
-/* Platzhalter während des Ladens */
 .skeleton { border-radius: var(--radius-m); background: linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.05) 35%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 65%, rgba(255,255,255,0.05) 100%); background-size: 200% 100%; animation: axo-shimmer 1.4s ease-in-out infinite; }
-/* Bilder blenden ein, sobald sie geladen sind (use:fadeLoad) */
 @keyframes img-in { from { opacity: 0; } }
 img.fade-load:not(.loaded) { visibility: hidden; }
 img.fade-load.loaded { animation: img-in var(--dur-slow) ease-out; }
 .spinner.dark { border-color: rgba(255,255,255,0.12); border-top-color: var(--accent-text); }
 
-/* Bühne: Ken-Burns-Zoom und Überblenden des Hintergrunds */
 @keyframes stage-kb { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.09) translate(-1.5%, -1%); } }
 @keyframes stage-fade { from { opacity: 0; } to { opacity: 1; } }
 

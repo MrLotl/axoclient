@@ -5,11 +5,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Content
 {
-    /// <summary>
-    /// Datapacks gehören zu einer Welt (<c>saves/&lt;welt&gt;/datapacks</c>), nicht zur Instanz. Minecraft lädt dort
-    /// jede <c>.zip</c> und jeden Ordner mit <c>pack.mcmeta</c>; deaktiviert heißt hier <c>.zip.disabled</c>.
-    /// Neu gefundene Packs schaltet Minecraft beim nächsten Laden der Welt selbst ein.
-    /// </summary>
     public sealed class DatapackManager : IDatapackManager
     {
         private readonly AppPaths _paths;
@@ -24,7 +19,6 @@ namespace AxoClient.Content
         private readonly IJsonStoreFactory _jsonStoreFactory;
         private const string Disabled = ".disabled";
 
-        // Eine Store-Instanz je Instanz, damit ihre Sperre gleichzeitige Änderungen ordnet
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, JsonStore<DatapackDocument>> _stores = new();
 
         public DatapackManager(
@@ -101,7 +95,6 @@ namespace AxoClient.Content
             return items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        /// <summary>Passende Version (Datapack-Loader, Minecraft-Version der Instanz) laden; ersetzt eine ältere desselben Projekts.</summary>
         public async Task<string> Install(string instanceId, string world, InstallRequest request, JobContext job)
         {
             var directory = getFolder(instanceId, world);
@@ -122,7 +115,6 @@ namespace AxoClient.Content
             {
                 throw new AxoException("content.noCompatibleVersion", new() { ["version"] = instance.Minecraft.Version });
             }
-            // Manche Projekte haben neben der Zip auch eine Mod-Jar: für die Welt zählt nur die Zip
             var file = version.Files.FirstOrDefault(candidateFile => candidateFile.Primary && isZip(candidateFile.FileName)) ?? version.Files.FirstOrDefault(candidateFile => isZip(candidateFile.FileName))
                        ?? throw new AxoException("datapacks.noZip");
             if (string.IsNullOrEmpty(file.Url))
@@ -144,7 +136,6 @@ namespace AxoClient.Content
             await store(instanceId).Update(document =>
             {
                 var entries = document.Worlds.TryGetValue(world, out var value) ? value : document.Worlds[world] = [];
-                // Ältere Version desselben Projekts entfernen, sonst lädt Minecraft beide
                 foreach (var old in entries.Where(entry => entry.ProjectId == version.ProjectId && !entry.File.Equals(file.FileName, StringComparison.OrdinalIgnoreCase)).ToList())
                 {
                     tryDelete(Path.Combine(directory, old.File));
@@ -197,7 +188,6 @@ namespace AxoClient.Content
             return Task.CompletedTask;
         }
 
-        /// <summary>In den Papierkorb, wie bei Mods.</summary>
         public async Task Remove(string instanceId, string world, string file, CancellationToken cancellationToken = default)
         {
             var directory = getFolder(instanceId, world);

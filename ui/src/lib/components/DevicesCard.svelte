@@ -10,7 +10,9 @@
   let busy = $state(false);
 
   $effect(() => {
-    if (app.social.available && devices === null) run(() => call('devices.list'));
+    if (app.social.available && devices === null) {
+      run(() => call('devices.list'));
+    }
   });
 
   async function run(work: () => Promise<DeviceEntry[]>) {

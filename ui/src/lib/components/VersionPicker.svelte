@@ -24,7 +24,9 @@
   async function loadVersions() {
     try {
       versions = await call('versions.list', { snapshots, old });
-      if (!minecraft && versions.length) minecraft = versions.find((v) => v.type === 'release')?.id ?? versions[0].id;
+      if (!minecraft && versions.length) {
+        minecraft = versions.find((v) => v.type === 'release')?.id ?? versions[0].id;
+      }
     } catch (e) {
       app.error(e);
     }
@@ -43,14 +45,21 @@
     loadingLoader = true;
     try {
       const list = await call<typeof loaderVersions>('loaders.versions', { loader, minecraft });
-      if (token !== loaderToken) return;
+      if (token !== loaderToken) {
+        return;
+      }
       loaderVersions = list;
-      if (!loaderVersion || !loaderVersions.some((v) => v.version === loaderVersion))
+      if (!loaderVersion || !loaderVersions.some((v) => v.version === loaderVersion)) {
         loaderVersion = (loaderVersions.find((v) => v.recommended) ?? loaderVersions[0])?.version ?? null;
+      }
     } catch {
-      if (token === loaderToken) loaderVersions = [];
+      if (token === loaderToken) {
+        loaderVersions = [];
+      }
     } finally {
-      if (token === loaderToken) loadingLoader = false;
+      if (token === loaderToken) {
+        loadingLoader = false;
+      }
     }
   }
 

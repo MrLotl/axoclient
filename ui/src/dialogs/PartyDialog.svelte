@@ -12,9 +12,7 @@
   let { onclose }: { onclose: () => void } = $props();
 
   let selected = $state<string[]>([]);
-  // Ohne Gruppe geht es gleich ums Einladen
   let inviting = $state(app.party === null);
-  // Aktuelle Instanz: die laufende, sonst die zuletzt gespielte; ihre Serverliste bietet die Ziele an
   const instanceId = $derived(app.running[0] ?? app.ui?.lastInstance ?? null);
   const instance = $derived(app.instances.find((i) => i.id === instanceId) ?? null);
   let servers = $state<ServerEntry[]>([]);
@@ -22,7 +20,9 @@
 
   $effect(() => {
     const id = instanceId;
-    if (!id) return;
+    if (!id) {
+      return;
+    }
     call<ServerEntry[]>('serverlist.list', { id })
       .then((list) => {
         servers = list;
@@ -64,7 +64,9 @@
       () => {
         app.toast(t('party.moved'), 'success');
         onclose();
-        if (address) app.joinAddress(address);
+        if (address) {
+          app.joinAddress(address);
+        }
       }
     );
   }

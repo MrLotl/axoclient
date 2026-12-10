@@ -7,8 +7,6 @@
   import { t, tr } from '../../lib/i18n';
   import type { BundleModOption, ModBundleId, ModBundlePreview } from '../../lib/types';
 
-  // Mod-Bündel (Leistung oder Empfohlen): nur Client-Mods, passend zur Instanz geprüft, mit einem Klick installiert
-  // Steht als eigener Tab im Mods-Tab der Instanz und als Fenster im Leistungsbereich
   let { instance, bundle, fill = false, onfailed = undefined }: { instance: { id: string }; bundle: ModBundleId; fill?: boolean; onfailed?: () => void } = $props();
 
   const groupsOf: Record<ModBundleId, string[]> = {
@@ -23,7 +21,6 @@
   let started = $state<string[] | null>(null);
   let result = $state<{ installed: string[]; failed: string[] } | null>(null);
 
-  // Auch abgeschlossene Jobs bleiben kurz in der Liste: daran erkennen, wann es fertig ist
   const job = $derived(Object.values(app.jobs).find((j) => j.kind === 'modBundles.install' && j.subject === instance.id));
   const running = $derived(job?.state === 'running');
 
@@ -33,14 +30,16 @@
     try {
       preview = await call<ModBundlePreview>('modBundles.preview', { id: instance.id, bundle });
       selected = [];
-      for (const m of preview.mods) if (m.preselected && selectable(m)) select(m.key, true);
+      for (const m of preview.mods)
+        if (m.preselected && selectable(m)) {
+          select(m.key, true);
+        }
     } catch (e) {
       app.error(e);
       onfailed?.();
     }
   }
 
-  // Fertig: neu laden und zeigen, was jetzt da ist
   $effect(() => {
     if (started && job && job.state !== 'running') {
       const chosen = started;
@@ -51,7 +50,9 @@
 
   async function finish(chosen: string[], succeeded: boolean) {
     await load();
-    if (!succeeded || !preview) return;
+    if (!succeeded || !preview) {
+      return;
+    }
     const now = new Map(preview.mods.map((m) => [m.key, m]));
     const names = (keys: string[]) => keys.map((k) => now.get(k)?.name ?? k);
     result = {
@@ -64,7 +65,6 @@
     return m.state === 'available' || m.state === 'disabled';
   }
 
-  /** Beim Anhaken fliegt heraus, was sich mit dieser Mod nicht verträgt (z. B. Voxy bei Distant Horizons) */
   function select(key: string, on: boolean) {
     const option = preview?.mods.find((m) => m.key === key);
     selected = on ? [...selected.filter((k) => !option?.excludes.includes(k)), key] : selected.filter((k) => k !== key);
@@ -72,8 +72,9 @@
 
   function setGroup(group: string, on: boolean) {
     for (const m of (preview?.mods ?? []).filter((m) => m.group === group && selectable(m))) {
-      // Von zwei Mods, die sich ausschließen, nur die erste
-      if (on && m.excludes.some((k) => selected.includes(k))) continue;
+      if (on && m.excludes.some((k) => selected.includes(k))) {
+        continue;
+      }
       select(m.key, on);
     }
   }
@@ -90,12 +91,15 @@
   }
 
   function stateText(m: BundleModOption) {
-    if (m.state === 'unavailable') return t('modBundles.states.unavailable', { version: preview?.minecraftVersion ?? '' });
-    if (m.state === 'conflict') return t('modBundles.states.conflict', { name: m.conflict ?? '?' });
+    if (m.state === 'unavailable') {
+      return t('modBundles.states.unavailable', { version: preview?.minecraftVersion ?? '' });
+    }
+    if (m.state === 'conflict') {
+      return t('modBundles.states.conflict', { name: m.conflict ?? '?' });
+    }
     return t(`modBundles.states.${m.state}`);
   }
 
-  /** Andere Mod im Bündel, die gerade gewählt ist und diese ausschließt */
   function excludedBy(m: BundleModOption) {
     const other = m.excludes.find((k) => selected.includes(k));
     return other ? preview?.mods.find((x) => x.key === other) : undefined;

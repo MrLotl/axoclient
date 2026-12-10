@@ -9,11 +9,10 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Content.</summary>
     public class ContentHandler : BridgeHandler
     {
         private readonly IContentManager _content;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IContentProviders _providers;
         private readonly IInstanceManager _instances;
         private readonly IJobManager _jobs;
@@ -26,7 +25,7 @@ namespace AxoClient.App.Bridge
 
         public ContentHandler(
             IContentManager content,
-            ISettingsService settings,
+            ISettingsManager settings,
             IContentProviders providers,
             IInstanceManager instances,
             IJobManager jobs,
@@ -70,13 +69,12 @@ namespace AxoClient.App.Bridge
                         state.ContentSource.AddMods = request.Source;
                     }
                 });
-                return await _providers.Get(request.Source).Search(new SearchQuery(request.Kind, request.Text, request.Minecraft, request.Loader, request.Category, request.Sort,
+                return await _providers.Get(request.Source).Search(new SearchQuery(request.Kind, request.Text, request.Minecraft, request.Loader, request.Categories ?? [], request.Sort,
                     request.Page, request.PageSize), cancellationToken);
             });
 
             router.On<ProjectData>("content.project", async (request, cancellationToken) => await _providers.Get(request.Source).GetProject(request.Id, cancellationToken));
 
-            // Profilseite eines Projekts (Beschreibung, Galerie, Links) für die Anzeige im Launcher
             router.On<ProjectData>("content.details", async (request, cancellationToken) => await _providers.Get(request.Source).GetDetails(request.Id, cancellationToken));
 
             router.On<ProjectVersionsData>("content.projectVersions", async (request, cancellationToken) =>
@@ -96,13 +94,11 @@ namespace AxoClient.App.Bridge
                 new TextRef("content.installing"),
                 job => _content.Install(request.InstanceId, request.Type, new InstallRequest(request.Source, request.ProjectId, request.VersionId), job), request.InstanceId))));
 
-            // Mod-Bündel (Leistung, Empfohlen): reine Client-Mods mit einem Klick
             router.On<ModBundleData>("modBundles.preview", async (request, cancellationToken) =>
                 await _modBundles.Preview(request.Id, request.Bundle, cancellationToken));
 
             router.On<ModBundleInstallData>("modBundles.install", (request, _) =>
             {
-                // Unbekanntes Bündel gleich ablehnen, nicht erst im Job
                 _modBundles.Catalog(request.Bundle);
                 return Task.FromResult<object?>(StartJob(_jobs.Run("modBundles.install", new TextRef($"modBundles.{request.Bundle}.job"),
                     job => _modBundles.Install(request.Id, request.Bundle, request.Keys, job), request.Id)));
@@ -114,7 +110,12 @@ namespace AxoClient.App.Bridge
                 return await _content.List(request.Id, request.Type, cancellationToken);
             });
 
-            // Letztes Update zurücknehmen: die vorige Datei liegt in previous/
+            router.On<EnableManyData>("content.setEnabledMany", async (request, cancellationToken) =>
+            {
+                await _content.SetEnabledMany(request.Id, request.Type, request.Files.Take(500).ToList(), request.Enabled, cancellationToken);
+                return await _content.List(request.Id, request.Type, cancellationToken);
+            });
+
             router.On<RollbackData>("content.rollback", async (request, cancellationToken) =>
             {
                 if (_games.IsRunning(request.Id))
@@ -159,7 +160,6 @@ namespace AxoClient.App.Bridge
             router.On<IdData>("content.repair", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("content.repair",
                 new TextRef("content.repairing"), job => _crashActions.Run(request.Id, "repairInstance", null, job), request.Id))));
 
-            // ---- Modpacks ----
             router.On<ProjectData>("modpacks.versions", async (request, cancellationToken) => await _modpacks.Versions(request.Source, request.Id, cancellationToken));
 
             router.On<ModpackInstallData>("modpacks.install", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("modpack.install",

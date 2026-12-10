@@ -2,8 +2,6 @@
   import { untrack } from 'svelte';
   import { pop, DUR } from '../util/motion';
 
-  // Eigener Farbwähler im Stil des Launchers (statt des Windows-Dialogs): Fläche für Sättigung/Helligkeit, Farbton-Leiste,
-  // Hex-Feld und ein paar Vorschläge. Gespeichert wird erst beim Loslassen, nicht bei jeder Mausbewegung.
   let { value, label, onchange }: { value: string; label: string; onchange: (hex: string) => void } = $props();
 
   type Hsv = { h: number; s: number; v: number };
@@ -12,7 +10,6 @@
 
   let open = $state(false);
   let root = $state<HTMLElement | null>(null);
-  // Klappt nach links auf, wenn rechts kein Platz ist (z. B. ganz rechts in einer Einstellungszeile)
   let alignRight = $state(false);
   const POP_WIDTH = 236;
   const EDGE_GAP = 12;
@@ -24,7 +21,6 @@
     open = !open;
   }
 
-  /** Rechter Rand des sichtbaren Bereichs: Fenster oder das nächste Elternelement, das Überstehendes abschneidet */
   function visibleRight(node: HTMLElement): number {
     let right = window.innerWidth;
     for (let parent = node.parentElement; parent; parent = parent.parentElement) {
@@ -36,7 +32,6 @@
     }
     return right;
   }
-  // Startwert setzt der Effekt unten aus `value`
   let hsv = $state<Hsv>({ h: 0, s: 0, v: 1 });
   let hexText = $state('');
   let area = $state<HTMLElement | null>(null);
@@ -45,7 +40,6 @@
 
   const current = $derived(toHex(hsv));
 
-  // Nur ein von außen geänderter Wert (z. B. anderer Verlauf gewählt) setzt die Auswahl neu, nicht das eigene Ziehen
   $effect(() => {
     const incoming = value;
     untrack(() => {
@@ -58,7 +52,9 @@
 
   function toHsv(hex: string): Hsv {
     const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-    if (!match) return { h: 0, s: 0, v: 1 };
+    if (!match) {
+      return { h: 0, s: 0, v: 1 };
+    }
     const number = parseInt(match[1], 16);
     const r = ((number >> 16) & 255) / 255;
     const g = ((number >> 8) & 255) / 255;
@@ -67,9 +63,13 @@
     const delta = max - Math.min(r, g, b);
     let h = 0;
     if (delta > 0) {
-      if (max === r) h = ((g - b) / delta) % 6;
-      else if (max === g) h = (b - r) / delta + 2;
-      else h = (r - g) / delta + 4;
+      if (max === r) {
+        h = ((g - b) / delta) % 6;
+      } else if (max === g) {
+        h = (b - r) / delta + 2;
+      } else {
+        h = (r - g) / delta + 4;
+      }
       h = (h * 60 + 360) % 360;
     }
     return { h, s: max === 0 ? 0 : delta / max, v: max };
@@ -106,13 +106,17 @@
   }
 
   function end() {
-    if (dragging === null) return;
+    if (dragging === null) {
+      return;
+    }
     dragging = null;
     commit(toHex(hsv));
   }
 
   function commit(hex: string) {
-    if (hex.toLowerCase() !== value.toLowerCase()) onchange(hex);
+    if (hex.toLowerCase() !== value.toLowerCase()) {
+      onchange(hex);
+    }
   }
 
   function typed() {
@@ -144,7 +148,9 @@
             ArrowDown: () => ({ ...hsv, v: clamp(hsv.v - step) })
           };
     const next = keys[e.key];
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     e.preventDefault();
     hsv = next();
     hexText = toHex(hsv);

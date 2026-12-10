@@ -11,7 +11,6 @@
   import { copyText } from '../util/clipboard';
   import type { AdminLogEntry, BanEntry, CapeSubmission, PlayerReport, ReleaseState, TotpSetup, TotpStatus } from '../types';
 
-  // Rollen prüft immer der Dienst; hier wird nur ausgeblendet, was nicht geht
   const isOwner = $derived(app.social.me?.role === 'owner');
   let tab = $state('capes');
   let submissions = $state<CapeSubmission[] | null>(null);
@@ -33,7 +32,6 @@
       : [])
   ]);
 
-  // Zwei-Faktor: ohne gültigen Code sperrt der Dienst alle Admin-Aktionen
   let totp = $state<TotpStatus | null>(null);
   let setup = $state<TotpSetup | null>(null);
   let code = $state('');
@@ -50,7 +48,9 @@
   async function loadTotp() {
     try {
       totp = await call<TotpStatus>('admin.totp.status');
-      if (unlocked) load(tab);
+      if (unlocked) {
+        load(tab);
+      }
     } catch (e) {
       app.error(e);
     }
@@ -63,9 +63,11 @@
     try {
       await work();
     } catch (e) {
-      // Freigabe abgelaufen: zurück zur Code-Eingabe
-      if (isTotpError(e) && totp) totp = { ...totp, elevatedUntil: null };
-      else app.error(e);
+      if (isTotpError(e) && totp) {
+        totp = { ...totp, elevatedUntil: null };
+      } else {
+        app.error(e);
+      }
     } finally {
       busy = false;
     }
@@ -73,7 +75,6 @@
 
   const startSetup = () => run(async () => (setup = await call<TotpSetup>('admin.totp.setup')));
 
-  // Sechs Ziffernfelder über einem unsichtbaren Eingabefeld: Einfügen und Autofill funktionieren wie gewohnt
   let codeInput: HTMLInputElement | undefined = $state();
   let codeFocused = $state(false);
   const digits = $derived(code.split(''));
@@ -82,16 +83,19 @@
     const input = e.currentTarget as HTMLInputElement;
     code = input.value.replace(/\D/g, '').slice(0, 6);
     input.value = code;
-    if (code.length === 6) verify();
+    if (code.length === 6) {
+      verify();
+    }
   }
 
   function verify() {
-    if (busy || code.length !== 6) return;
+    if (busy || code.length !== 6) {
+      return;
+    }
     run(async () => {
       try {
         totp = await call<TotpStatus>('admin.totp.verify', { code });
       } catch (e) {
-        // Falscher Code: Felder leeren, damit man direkt neu tippen kann
         code = '';
         codeInput?.focus();
         throw e;
@@ -105,7 +109,9 @@
   const lock = () => run(async () => (totp = await call<TotpStatus>('admin.totp.end')));
 
   function copySecret() {
-    if (!setup) return;
+    if (!setup) {
+      return;
+    }
     copyText(setup.secret).then(() => app.toast(t('admin.totp.copied'), 'success'), (e) => app.error(e));
   }
 
@@ -115,11 +121,9 @@
       app.toast(t('admin.totp.resetDone', { name }), 'success');
     });
 
-  // ---- Releases: Workflow auf GitHub starten, Beta übernehmen ----
   let release = $state<ReleaseState | null>(null);
   let step = $state<'patch' | 'minor' | 'major'>('patch');
   let customVersion = $state('');
-  // Zweiter Klick bestätigt (Kanal bzw. "promote"), nach 4 Sekunden verfällt die Rückfrage
   let confirming = $state<string | null>(null);
   let confirmTimer: ReturnType<typeof setTimeout> | undefined;
   const version = $derived(customVersion.trim() || release?.next?.[step] || '');
@@ -150,35 +154,43 @@
       app.toast(t('admin.release.promoted', { version: promoted }), 'success');
     });
 
-  // Solange ein Lauf noch baut, den Stand alle 15 Sekunden auffrischen
   $effect(() => {
-    if (tab !== 'releases' || !running) return;
+    if (tab !== 'releases' || !running) {
+      return;
+    }
     const timer = setInterval(() => call<ReleaseState>('admin.release.state').then((r) => (release = r)).catch(() => {}), 15_000);
     return () => clearInterval(timer);
   });
 
-  /** Geheimnis in Vierergruppen, damit man es leichter abtippt */
   const grouped = (secret: string) => secret.match(/.{1,4}/g)?.join(' ') ?? secret;
 
   function load(which: string) {
     tab = which;
     run(async () => {
-      if (which === 'capes') submissions = await call('admin.submissions');
-      else if (which === 'reports') reports = await call('moderation.reports');
-      else if (which === 'bans') bans = await call('moderation.bans');
-      else if (which === 'log') log = await call('moderation.log');
-      else if (which === 'releases') release = await call<ReleaseState>('admin.release.state');
-      else admins = await call('admin.admins');
+      if (which === 'capes') {
+        submissions = await call('admin.submissions');
+      } else if (which === 'reports') {
+        reports = await call('moderation.reports');
+      } else if (which === 'bans') {
+        bans = await call('moderation.bans');
+      } else if (which === 'log') {
+        log = await call('moderation.log');
+      } else if (which === 'releases') {
+        release = await call<ReleaseState>('admin.release.state');
+      } else {
+        admins = await call('admin.admins');
+      }
     });
   }
 
   const review = (id: string, approve: boolean) =>
     run(async () => {
       submissions = await call('admin.review', { id, approve, reason: approve ? null : reasons[id]?.trim() || null });
-      if (reviewing?.id === id) reviewing = null;
+      if (reviewing?.id === id) {
+        reviewing = null;
+      }
     });
 
-  // Der Dialog bindet den Ablehnungsgrund: Svelte verbietet bind auf einen undefinierten Wert, wenn die Prop einen Standard hat
   function openReview(item: CapeSubmission) {
     reasons[item.id] ??= '';
     reviewing = item;
@@ -413,7 +425,6 @@
 {/if}
 
 <style>
-  /* Zwei-Faktor: zentrierte Glasfläche wie die Bereiche der Einstellungen */
   .gate {
     padding: 24px 0 40px;
     display: flex;
@@ -658,7 +669,6 @@
   .thumbs:focus-visible .zoom {
     opacity: 1;
   }
-  /* Rückseite des Capes wie in der Cape-Auswahl: Ausschnitt 10×16 bei (1,1) der 64×32-Textur */
   .cape-back {
     display: block;
     flex-shrink: 0;
@@ -670,7 +680,6 @@
     background-position: 1.85% 6.25%;
     image-rendering: pixelated;
   }
-  /* Ganze Textur, damit auch Innenseite und Elytra geprüft werden können */
   .cape {
     flex-shrink: 0;
     width: 112px;

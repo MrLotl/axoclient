@@ -10,7 +10,6 @@
   import type { PlaytimeOverview } from '../lib/types';
   import { fadeSlide } from '../lib/util/motion';
 
-  // Spielzeit aller Instanzen: Kennzahlen, Jahres-Heatmap, Jahresrückblick, Instanzen, Wochentage und Orte
   let data = $state<PlaytimeOverview | null>(null);
   let failed = $state(false);
 
@@ -68,7 +67,9 @@
   const summaryOf = (id: string) => app.instances.find((i) => i.id === id);
 
   function openInstance(id: string) {
-    if (summaryOf(id)) app.navigate({ page: 'instance', id });
+    if (summaryOf(id)) {
+      app.navigate({ page: 'instance', id });
+    }
   }
 </script>
 

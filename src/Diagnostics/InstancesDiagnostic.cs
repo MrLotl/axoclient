@@ -7,7 +7,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Diagnostics
 {
-    /// <summary>Alle Prüfungen der Start-Pipeline für jede Instanz, ohne zu starten.</summary>
     public sealed class InstancesDiagnostic : IDiagnosticCheck
     {
         private readonly IInstanceManager _instances;

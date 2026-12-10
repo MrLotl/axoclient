@@ -21,7 +21,7 @@ namespace AxoClient.App
         private readonly SingleInstance _single;
         private readonly IAppLog _appLog;
         private readonly IJsonHelper _jsonHelper;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IGameLauncher _games;
         private readonly ILocalServerManager _localServers;
         private readonly UiServer _server;
@@ -40,7 +40,7 @@ namespace AxoClient.App
         private bool _exitRequested;
 
         public MainWindow(AppHost host, SingleInstance single, IAppLog appLog, IJsonHelper jsonHelper, IExceptionHelper exceptionHelper,
-            AppPaths paths, IEventHub events, ISettingsService settings, IGameLauncher games, INotificationManager notifications,
+            AppPaths paths, IEventHub events, ISettingsManager settings, IGameLauncher games, INotificationManager notifications,
             IDiscordIntegration discord, ILocalServerManager localServers, UiServer server, WindowChrome windowChrome, GameWindow gameWindow,
             ToastTexts toastTexts, TrayIcon trayIcon, TrayMenuBuilder trayMenu, JumpList jumpList, TaskbarProgress taskbarProgress,
             PrivateOverlay privateOverlay, IEnumerable<BridgeHandler> handlers)
@@ -87,7 +87,6 @@ namespace AxoClient.App
                 _window.SetIconFile(icon);
             }
 
-            // Privater Modus der Mod: eigenes Fenster über dem Spiel, das Windows aus Aufnahmen heraushält
             if (privateOverlay.Supported)
             {
                 privateOverlay.Start();
@@ -102,20 +101,17 @@ namespace AxoClient.App
 
             single.Activated += arguments =>
             {
-                // Sprungliste oder Verknüpfung: nur starten, ohne das Fenster nach vorn zu holen
                 if (!launchFrom(arguments))
                 {
                     Invoke(BringToFront);
                 }
             };
-            // Das Axo-Menü im Spiel holt den Launcher nach vorn (z. B. "Fehlende Mods installieren")
             events.Published += (type, _) =>
             {
                 if (type == "app.focus")
                 {
                     Invoke(BringToFront);
                 }
-                // Rückfrage vor dem Start (z. B. aus dem Menü im Infobereich gestartet): sie muss zu sehen sein
                 if (type == "launch.prompt" && windowChrome.IsHiddenOrMinimized(_window.WindowHandle))
                 {
                     Invoke(BringToFront);
@@ -141,7 +137,6 @@ namespace AxoClient.App
                 _router.Emit("app.navigate", new { target, id });
             });
             trayIcon.JoinRequested += address => _router.Emit("discord.join", new { address });
-            // Klick auf eine Windows-Benachrichtigung: Launcher nach vorn holen und dort zum Ziel springen
             trayIcon.ToastClicked += item => Invoke(() =>
             {
                 BringToFront();
@@ -152,7 +147,6 @@ namespace AxoClient.App
 
         public IntPtr Handle => _window.WindowHandle;
 
-        /// <summary><c>--launch &lt;Instanz&gt;</c> aus der Sprungliste oder einer Verknüpfung.</summary>
         private bool launchFrom(string[] arguments)
         {
             var index = Array.IndexOf(arguments, "--launch");
@@ -165,7 +159,6 @@ namespace AxoClient.App
             return true;
         }
 
-        /// <param name="arguments">Beim Windows-Autostart (<c>--minimized</c>) nur im Infobereich starten, ohne Fenster.</param>
         public void Run(string[] arguments)
         {
             var startHidden = arguments.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
@@ -250,7 +243,6 @@ namespace AxoClient.App
             }
             catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException or ApplicationException)
             {
-                // Fenster wird gerade geschlossen
             }
         }
 
@@ -269,7 +261,6 @@ namespace AxoClient.App
 
         public void ToggleMaximize() => Invoke(() => _window.SetMaximized(!_window.Maximized));
 
-        /// <summary>Schließen-Knopf: im Hintergrund weiterlaufen (Infobereich) oder wirklich beenden, je nach Einstellung.</summary>
         public void Close() => Invoke(() =>
         {
             if (_settings.Current.RunInBackground)
@@ -282,7 +273,6 @@ namespace AxoClient.App
             }
         });
 
-        /// <summary>Den Launcher wirklich beenden (z. B. "Beenden" im Infobereich).</summary>
         public void Exit() => Invoke(exitNow);
 
         private void exitNow()
@@ -397,7 +387,6 @@ namespace AxoClient.App
 
             if (_settings.Current.AfterLaunch == AfterLaunch.Close && _hiddenForGame)
             {
-                // Im Hintergrundbetrieb bleibt der Launcher nach dem Spiel ausgeblendet im Infobereich
                 _hiddenForGame = false;
                 if (!_settings.Current.RunInBackground)
                 {
@@ -411,7 +400,6 @@ namespace AxoClient.App
             }
         }
 
-        /// <summary>Alt+F4 oder "Fenster schließen" in der Taskleiste. Rückgabe true bricht das Schließen ab (Photino).</summary>
         private bool onClosing()
         {
             if (!_exitRequested && _settings.Current.RunInBackground)
@@ -426,7 +414,6 @@ namespace AxoClient.App
 
         public string Serialize(object? value) => JsonSerializer.Serialize(value, _jsonHelper.Compact);
 
-        /// <summary>Photino will eine Datei: das eingebettete Symbol einmal in den Cache schreiben.</summary>
         private string? windowIcon(string cacheDirectory)
         {
             try
@@ -454,10 +441,8 @@ namespace AxoClient.App
         }
     }
 
-    /// <summary>Kurze deutsche Texte für Windows-Benachrichtigungen.</summary>
     public class ToastTexts
     {
-        /// <summary>Bei Nachrichten steht oben, von wem sie sind, sonst AxoClient.</summary>
         public string Title(NotificationItem item) =>
             item.Type != "chatMessage" || item.Text.Params?.GetValueOrDefault("name")?.ToString() is not { Length: > 0 } name ? "AxoClient"
             : item.Text.Code == "notifications.partyMessage" ? $"{name} (Gruppe)" : name;

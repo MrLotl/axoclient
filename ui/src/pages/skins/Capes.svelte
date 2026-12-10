@@ -22,8 +22,6 @@
   let serviceOk = $state(true);
   let editor = $state<null | { cape: CapeView | null } | 'upload'>(null);
   let elytra = $state<'cape' | 'elytra'>('cape');
-  // Wie bei Skins: Anklicken zeigt das Cape nur in der Vorschau, erst "Verwenden" setzt es.
-  // Mojang sperrt das Cape-Wechseln bei zu vielen Anfragen kurz, deshalb nie direkt beim Klicken.
   type Choice = { kind: 'mojang' | 'official' | 'custom' | 'noMojang' | 'noAxo'; id: string | null; name: string; url: string | null };
   let selected = $state<Choice | null>(null);
   let applying = $state(false);
@@ -59,7 +57,6 @@
     return selected?.kind === kind && selected.id === id;
   }
 
-  /** Ist die Auswahl schon das, was getragen wird? Dann gibt es nichts zu verwenden. */
   const selectedIsCurrent = $derived(
     !selected
       ? true
@@ -74,7 +71,6 @@
               : activeOwn?.id === selected.id
   );
 
-  // Vorschau: Auswahl, sonst das getragene Cape (Axo geht vor Mojang, so sehen es andere AxoClient-Spieler)
   const previewUrl = $derived(
     !selected
       ? (activeAxoUrl ?? mojangActive?.url ?? null)
@@ -86,7 +82,9 @@
   );
 
   async function applySelected() {
-    if (!selected || applying) return;
+    if (!selected || applying) {
+      return;
+    }
     const choice = selected;
     applying = true;
     try {
@@ -96,7 +94,9 @@
           : choice.kind === 'noAxo'
             ? await setAxo(null, null)
             : await setAxo(choice.kind, choice.id);
-      if (ok) selected = null;
+      if (ok) {
+        selected = null;
+      }
     } finally {
       applying = false;
     }
@@ -360,7 +360,6 @@
     background: var(--accent-soft);
     box-shadow: inset 0 0 0 1.5px var(--accent-ring);
   }
-  /* Ausgewählt zur Vorschau (noch nicht verwendet): heller Rahmen; getragen: Akzentfläche */
   .cape.selected,
   .own-card.selected {
     box-shadow: inset 0 0 0 2px var(--text-strong);

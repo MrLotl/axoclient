@@ -3,7 +3,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>Reine Abgleich-Logik für geteilte Einstellungen: welche Schlüssel wohin gehören und wie Änderungen zusammenfinden.</summary>
     public sealed class SyncMerge : ISyncMerge
     {
         private readonly HashSet<string> _video =
@@ -106,7 +105,6 @@ namespace AxoClient.Instances
                     continue;
                 }
 
-                // Im Spiel geändert, oder ein Schlüssel, den das Profil noch nicht kennt (erstes Mal, neue Mod)
                 var changedInGame = atStart != null && (!atStart.TryGetValue(key, out var before) || before != value);
                 if ((changedInGame || !profile.ContainsKey(key)) && (!profile.TryGetValue(key, out var current) || current != value))
                 {
@@ -140,17 +138,14 @@ namespace AxoClient.Instances
             foreach (var server in profile)
             {
                 var key = normalize(server.Address);
-                // Im Spiel gelöscht
                 if (before.ContainsKey(key) && !now.ContainsKey(key))
                 {
                     continue;
                 }
 
-                // Im Spiel umbenannt
                 result.Add(now.TryGetValue(key, out var name) && before.TryGetValue(key, out var oldName) && name != oldName ? (name, server.Address) : server);
             }
             var inResult = result.Select(server => normalize(server.Address)).ToHashSet();
-            // Im Spiel hinzugefügt, an der Stelle, die sie in der Instanz haben (ans Ende, wenn unklar)
             result.AddRange(instance.Where(server => !before.ContainsKey(normalize(server.Address)) && inResult.Add(normalize(server.Address))));
             return result;
         }

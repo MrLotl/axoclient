@@ -7,12 +7,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>
-    /// Geteilte Einstellungen. Das Profil liegt in <c>sync/</c>: <c>options.txt</c> (nur geteilte Schlüssel und die
-    /// Datenversion), <c>servers.json</c> und <c>resourcepacks/</c>. Je laufender Instanz merkt sich <c>sync/snapshots/</c>
-    /// den Stand beim Start; nach dem Spielen wird nur übernommen, was sich seitdem geändert hat. So überschreiben sich zwei
-    /// Instanzen nicht gegenseitig mit alten Werten.
-    /// </summary>
     public sealed class SettingsSync : ISettingsSync
     {
         private readonly AppPaths _paths;
@@ -116,7 +110,6 @@ namespace AxoClient.Instances
         public Task Seed(string instanceId, SyncSettings settings, CancellationToken cancellationToken) =>
             capture(instanceId, _paths.GameDirectory(_textHelper.RequireId(instanceId)), settings, seed: true, cancellationToken);
 
-        /// <summary>Änderungen der Instanz ins Profil. Beim ausdrücklichen Übernehmen (seed) zählt alles als geändert.</summary>
         private async Task capture(string instanceId, string gameDir, SyncSettings settings, bool seed, CancellationToken cancellationToken)
         {
             await _lock.WaitAsync(cancellationToken);
@@ -133,7 +126,6 @@ namespace AxoClient.Instances
                     var instance = sharedOptions(text, settings);
                     if (_merge.CaptureOptions(instance, snapshot?.Options, profile, settings) || seed)
                     {
-                        // Datenversion der Instanz, aus der zuletzt etwas kam: so liest Minecraft eine neu angelegte Datei richtig
                         var version = _merge.ParseOptions(text).FirstOrDefault(entry => entry.Key == "version").Value;
                         var lines = (version != null ? new[] { "version:" + version } : [])
                             .Concat(profile.Select(entry => entry.Key + ":" + entry.Value));
@@ -153,7 +145,6 @@ namespace AxoClient.Instances
 
                 if (settings.ResourcePacks)
                 {
-                    // Neue Pakete wandern ins Profil; gelöschte bleiben dort (andere Instanzen nutzen sie vielleicht)
                     var source = Path.Combine(gameDir, "resourcepacks");
                     var before = snapshot?.Packs?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
                     copyMissing(source, profilePacks, name => seed || !before.Contains(name));
@@ -221,7 +212,6 @@ namespace AxoClient.Instances
         private List<string> filesIn(string directory) =>
             Directory.Exists(directory) ? Directory.EnumerateFiles(directory).Select(Path.GetFileName).OfType<string>().ToList() : [];
 
-        /// <summary>Ressourcenpakete (Dateien, keine Ordner) kopieren, die im Ziel fehlen.</summary>
         private void copyMissing(string from, string to, Func<string, bool>? include = null)
         {
             if (!Directory.Exists(from))

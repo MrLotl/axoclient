@@ -1,9 +1,7 @@
 namespace AxoClient.Common
 {
-    /// <summary>Hilfsmethoden rund um Ordner auf der Platte.</summary>
     public class DirectoryHelper : IDirectoryHelper
     {
-        /// <summary>Größe eines Ordners samt Unterordnern in Bytes; 0, wenn er fehlt oder nicht lesbar ist.</summary>
         public long Size(string directory)
         {
             try

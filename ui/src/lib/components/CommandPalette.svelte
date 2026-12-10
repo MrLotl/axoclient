@@ -10,12 +10,8 @@
   import type { ServerEntry, ServerView } from '../types';
   import { fadeSlide, pop, DUR } from '../util/motion';
 
-  // Schnellsuche (Strg + K): Instanzen starten, Freunden nachjoinen, Seiten und Aktionen öffnen.
-  // Hat die offene Ansicht eine eigene Suche (app.pageSearch), filtert die Eingabe zuerst diese Ansicht
-  // (live, auch nach dem Schließen); ihre Treffer stehen oben, die übrige Suche darunter.
   type Item = {
     group: string;
-    /** Überschrift schon übersetzt (statt i18n-Schlüssel in group) */
     groupText?: string;
     label: string;
     sub?: string;
@@ -23,11 +19,8 @@
     img?: string;
     head?: string;
     icon?: string;
-    /** Name für das Instanzbild (eigenes Symbol, sonst Anfangsbuchstaben wie überall) */
     box?: string;
-    /** Gehört zur Ansicht: deren Filter bleibt beim Ausführen stehen */
     here?: boolean;
-    /** Erscheint erst beim Tippen (z. B. Unterseiten jeder Instanz), damit die leere Liste kurz bleibt */
     searchOnly?: boolean;
     run: () => void;
   };
@@ -38,8 +31,6 @@
 
   const scope = $derived(app.pageSearch);
 
-  // Nachladbare Treffer der Ansicht (z. B. noch nicht installierte Mods): erscheinen nach kurzer Pause,
-  // bis dahin Platzhalterkarten, damit die übrige Suche sofort da ist
   let remoteItems = $state<Item[]>([]);
   let remoteLoading = $state(false);
   let remoteTimer: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +65,9 @@
       } catch {
         found = [];
       }
-      if (token !== remoteToken) return;
+      if (token !== remoteToken) {
+        return;
+      }
       remoteItems = found;
       remoteLoading = false;
     }, 320);
@@ -83,7 +76,9 @@
 
   const hereItems = $derived.by<Item[]>(() => {
     const q = query.trim();
-    if (!scope || !q) return [];
+    if (!scope || !q) {
+      return [];
+    }
     const groupText = t('palette.groups.here', { scope: scope.label });
     const list: Item[] = [
       { group: 'here', groupText, label: t('palette.filterIn', { query: q, scope: scope.label }), act: 'palette.acts.filter', icon: 'search', here: true, run: () => {} }
@@ -96,7 +91,6 @@
 
   const go = (route: Route) => () => app.navigate(route);
 
-  // Beim Öffnen nachladen: lokale Server und gespeicherte Server der zuletzt gespielten Instanzen
   let localServers = $state<ServerView[]>([]);
   let savedServers = $state<{ instanceId: string; instanceName: string; name: string; address: string; iconUrl: string | null }[]>([]);
 
@@ -117,11 +111,12 @@
         }
       })
     );
-    // Dieselbe Adresse nur einmal, in der zuletzt gespielten Instanz
     const seen = new Set<string>();
     savedServers = lists.flat().filter((s) => {
       const address = s.address.trim().toLowerCase();
-      if (seen.has(address)) return false;
+      if (seen.has(address)) {
+        return false;
+      }
       seen.add(address);
       return true;
     });
@@ -147,12 +142,13 @@
         box: i.name,
         icon: 'instances',
         run: () => {
-          if (app.ui) app.ui.lastInstance = i.id;
+          if (app.ui) {
+            app.ui.lastInstance = i.id;
+          }
           app.launch(i.id);
         }
       });
     }
-    // Unterseiten jeder Instanz: "Survival Mods", "Survival Leistung" …
     const subPages: [string, string, string][] = [
       ['mods', 'palette.items.instanceMods', 'puzzle'],
       ['worlds', 'palette.items.instanceWorlds', 'map'],
@@ -162,7 +158,9 @@
     ];
     for (const i of app.instances) {
       for (const [tab, label, icon] of subPages) {
-        if (tab === 'mods' && i.loader === 'vanilla') continue;
+        if (tab === 'mods' && i.loader === 'vanilla') {
+          continue;
+        }
         list.push({
           group: 'palette.groups.instancePages',
           label: t(label, { name: i.name }),
@@ -205,7 +203,9 @@
       });
     }
     for (const f of app.social.friends) {
-      if (f.relation !== 'friends' || !f.join) continue;
+      if (f.relation !== 'friends' || !f.join) {
+        continue;
+      }
       const address = f.join;
       list.push({ group: 'palette.groups.friends', label: f.name, sub: address, act: 'palette.acts.join', head: f.uuid, run: () => app.joinAddress(address) });
     }
@@ -234,8 +234,9 @@
 
   const filtered = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items.filter((i) => !i.searchOnly);
-    // Alle Wörter müssen vorkommen, egal in welcher Reihenfolge ("survival mods" findet "Mods von Survival")
+    if (!q) {
+      return items.filter((i) => !i.searchOnly);
+    }
     const words = q.split(/\s+/);
     const global = items.filter((i) => {
       const text = (i.label + ' ' + (i.sub ?? '') + ' ' + t(i.group)).toLowerCase();
@@ -244,21 +245,20 @@
     return [...hereItems, ...remoteItems, ...global];
   });
 
-  // Platzhalterkarten stehen hinter den Treffern der Ansicht, vor der übrigen Suche
   const skeletonAt = $derived(remoteLoading ? hereItems.length : -1);
 
   function groupOf(item: Item) {
     return item.groupText ?? t(item.group);
   }
 
-  // Auswahl bleibt im gültigen Bereich, wenn die Liste kürzer wird
   $effect(() => {
-    if (selected >= filtered.length) selected = Math.max(0, filtered.length - 1);
+    if (selected >= filtered.length) {
+      selected = Math.max(0, filtered.length - 1);
+    }
   });
 
   $effect(() => {
     if (app.paletteOpen) {
-      // Läuft schon ein Filter der Ansicht, steht er wieder im Feld
       query = app.pageSearch?.query ?? '';
       selected = 0;
       void loadServers();
@@ -271,25 +271,34 @@
   }
 
   function run(item: Item | undefined) {
-    if (!item) return;
-    // Wer woanders hin will, soll beim Zurückkommen keine gefilterte Ansicht vorfinden
-    if (!item.here) scope?.clear();
+    if (!item) {
+      return;
+    }
+    if (!item.here) {
+      scope?.clear();
+    }
     close();
     item.run();
   }
 
   function onInput() {
     selected = 0;
-    if (scope) scope.query = query;
+    if (scope) {
+      scope.query = query;
+    }
   }
 
   function onGlobalKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      if (app.ready && app.route.page !== 'welcome' && app.route.page !== 'welcomeBack') app.paletteOpen = !app.paletteOpen;
+      if (app.ready && app.route.page !== 'welcome' && app.route.page !== 'welcomeBack') {
+        app.paletteOpen = !app.paletteOpen;
+      }
       return;
     }
-    if (!app.paletteOpen) return;
+    if (!app.paletteOpen) {
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
@@ -332,7 +341,11 @@
 
 {#if app.paletteOpen}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="back" onclick={(e) => { if (e.target === e.currentTarget) close(); }} transition:fadeSlide={{ y: 0, duration: DUR.fast }}>
+  <div class="back" onclick={(e) => {
+    if (e.target === e.currentTarget) {
+      close();
+    }
+  }} transition:fadeSlide={{ y: 0, duration: DUR.fast }}>
     <div class="box" role="dialog" aria-modal="true" aria-label={t('palette.title')} in:pop={{ scale: 0.97, y: -8, duration: DUR.med }}>
       <label class="in">
         <Icon name="search" size={18} stroke={1.7} />
@@ -400,7 +413,6 @@
 <style>
   .back {
     position: fixed;
-    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
     inset: var(--titlebar-h) 0 0 0;
     z-index: 200;
     display: flex;
@@ -520,7 +532,6 @@
   .row.sel {
     background: rgba(255, 255, 255, 0.08);
   }
-  /* Quadratisch wie das Instanz- bzw. Mod-Symbol überall sonst, nicht als breites Titelbild */
   .thumbwrap {
     width: 48px;
     display: grid;

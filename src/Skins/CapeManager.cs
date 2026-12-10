@@ -7,7 +7,6 @@ using AxoClient.Skins.Contract;
 
 namespace AxoClient.Skins
 {
-    /// <summary>Eigene Capes: lokal erstellen (Editor oder Datei), optional zur Veröffentlichung einreichen.</summary>
     public sealed class CapeManager : ICapeManager
     {
         private readonly AppPaths _paths;
@@ -72,7 +71,6 @@ namespace AxoClient.Skins
                 File = newId + ".png",
                 Resolution = $"{10 * scale}x{16 * scale}",
                 Source = source,
-                // Geändert = wieder nur lokal, eine alte Freigabe gilt nicht für das neue Bild
                 Status = CapeStatus.Local,
                 CreatedAt = old?.CreatedAt ?? DateTimeOffset.UtcNow
             };

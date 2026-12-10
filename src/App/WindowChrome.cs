@@ -2,10 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Rahmenloses Fenster: Ziehen über die eigene Titelleiste und Größe ändern an den Rändern per Win32
-    /// (<c>WM_NCLBUTTONDOWN</c>), damit sich das Fenster wie ein normales Windows-Fenster verhält (Aero Snap usw.).
-    /// </summary>
     public partial class WindowChrome
     {
         private const int WmNcLButtonDown = 0xA1;
@@ -41,10 +37,6 @@ namespace AxoClient.App
         [LibraryImport("user32.dll")]
         private static partial IntPtr GetForegroundWindow();
 
-        /// <summary>
-        /// Startgröße und -position: Photino verlangt bei rahmenlosen Fenstern feste Werte (kein OS-Standard).
-        /// Logische Größe × Systemskalierung, höchstens 90 % des Arbeitsbereichs, mittig auf dem Hauptbildschirm.
-        /// </summary>
         public (int X, int Y, int Width, int Height) StartBounds(int width, int height)
         {
             var scale = Math.Max(1, GetDpiForSystem()) / 96.0;
@@ -100,7 +92,6 @@ namespace AxoClient.App
 
         private delegate IntPtr SubclassProc(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam, UIntPtr id, UIntPtr data);
 
-        // Muss leben, solange das Fenster existiert (sonst sammelt der GC den Delegaten ein)
         private SubclassProc? _subclass;
 
         [LibraryImport("comctl32.dll")]
@@ -117,17 +108,6 @@ namespace AxoClient.App
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
-        /// <summary>
-        /// Rahmenloses Fenster, das sich wie ein normales Windows-Fenster verhält:
-        /// <list type="bullet">
-        /// <item>Rahmen- und Maximieren-Stil (WS_THICKFRAME, WS_MAXIMIZEBOX …), sonst greift Aero Snap nicht
-        /// (an den oberen Rand ziehen = maximieren, an die Seite = halbe Breite).</item>
-        /// <item><c>WM_NCCALCSIZE</c> gibt den ganzen Bereich der Oberfläche, damit der Systemrahmen nicht sichtbar wird.</item>
-        /// <item>Rahmenlose Fenster maximiert Windows über den ganzen Bildschirm – die Taskleiste verschwindet.
-        /// Bei <c>WM_GETMINMAXINFO</c> wird die maximierte Größe auf den Arbeitsbereich des Monitors begrenzt.
-        /// Das greift für jeden Weg: Button, Doppelklick auf die Titelleiste und Aero Snap.</item>
-        /// </list>
-        /// </summary>
         public void KeepTaskbarVisible(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero || _subclass != null)
@@ -137,7 +117,6 @@ namespace AxoClient.App
 
             _subclass = (windowHandle, message, wParam, lParam, _, _) =>
             {
-                // Kein sichtbarer Systemrahmen: die Oberfläche füllt das ganze Fenster
                 if (message == WmNcCalcSize && wParam != IntPtr.Zero)
                 {
                     return IntPtr.Zero;
@@ -164,10 +143,7 @@ namespace AxoClient.App
             };
             SetWindowSubclass(hwnd, Marshal.GetFunctionPointerForDelegate(_subclass), 1, 0);
 
-            // Stile für Aero Snap ergänzen und Windows den Rahmen neu berechnen lassen
             var style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
-            // WS_CAPTION: ohne diesen Stil animiert Windows Maximieren/Wiederherstellen nicht (das Fenster springt).
-            // Sichtbar wird davon nichts, weil WM_NCCALCSIZE die ganze Fläche der Oberfläche gibt.
             var wanted = style | WsThickFrame | WsMinimizeBox | WsMaximizeBox | WsSysMenu | WsCaption;
             if (wanted != style)
             {
@@ -178,7 +154,6 @@ namespace AxoClient.App
 
         public void Drag(IntPtr hwnd) => nonClient(hwnd, HtCaption);
 
-        /// <summary>Kante: left, right, top, bottom, topleft, topright, bottomleft, bottomright.</summary>
         public void Resize(IntPtr hwnd, string edge)
         {
             var hit = edge switch
@@ -229,7 +204,6 @@ namespace AxoClient.App
 
         public bool IsHiddenOrMinimized(IntPtr hwnd) => hwnd != IntPtr.Zero && (IsIconic(hwnd) || !IsWindowVisible(hwnd));
 
-        /// <summary>Ausgeblendet, minimiert oder von einem anderen Fenster verdeckt (nicht im Vordergrund).</summary>
         public bool IsInBackground(IntPtr hwnd) => hwnd != IntPtr.Zero && (IsHiddenOrMinimized(hwnd) || GetForegroundWindow() != hwnd);
     }
 }

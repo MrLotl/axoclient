@@ -13,7 +13,6 @@
   import { fadeSlide, fadeOut, fadeLoad, pop, stagger, reducedMotion, DUR } from '../lib/util/motion';
   import { portal } from '../lib/util/portal';
 
-  // Screenshots aller Instanzen an einem Ort; app.route.id filtert auf eine Instanz
   const delay = stagger(25, 12);
   let shots = $state<ScreenshotInfo[]>([]);
   let loaded = $state(false);
@@ -35,15 +34,12 @@
 
   onMount(() => {
     load();
-    // Nach dem Spielen sind meist neue dazugekommen
     return on('game.exited', load);
   });
 
-  // Von Freunden geschickte Screenshots liegen unter der Kennung "friends"
   const FRIENDS = 'friends';
   const sourceName = (s: ScreenshotInfo) => (s.instanceId === FRIENDS ? t('screenshots.fromFriends') : s.instanceName);
 
-  /** Instanzen mit Screenshots, für den Filter; geschickte Screenshots zuletzt */
   const instances = $derived(
     [...new Map(shots.map((s) => [s.instanceId, sourceName(s)])).entries()].sort((a, b) =>
       a[0] === FRIENDS ? 1 : b[0] === FRIENDS ? -1 : a[1].localeCompare(b[1])
@@ -56,28 +52,36 @@
         (!query || s.file.toLowerCase().includes(query) || s.instanceName.toLowerCase().includes(query) || (s.fromName ?? '').toLowerCase().includes(query))
     )
   );
-  /** Nach Tagen gruppiert, die neuesten zuerst */
   const days = $derived.by(() => {
     const groups: { day: string; items: ScreenshotInfo[] }[] = [];
     for (const s of shown) {
       const day = new Date(s.takenAt).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
       const last = groups.at(-1);
-      if (last?.day === day) last.items.push(s);
-      else groups.push({ day, items: [s] });
+      if (last?.day === day) {
+        last.items.push(s);
+      } else {
+        groups.push({ day, items: [s] });
+      }
     }
     return groups;
   });
   const index = $derived(preview ? shown.findIndex((s) => s.file === preview!.file && s.instanceId === preview!.instanceId) : -1);
 
   function step(delta: number) {
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     const next = shown[(index + delta + shown.length) % shown.length];
-    if (next) preview = next;
+    if (next) {
+      preview = next;
+    }
     renaming = false;
   }
 
   async function rename() {
-    if (!preview || !newName.trim()) return;
+    if (!preview || !newName.trim()) {
+      return;
+    }
     const instanceId = preview.instanceId;
     try {
       await call('screenshots.rename', { id: instanceId, file: preview.file, name: newName.trim() });
@@ -112,10 +116,18 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (!preview || renaming) return;
-    if (e.key === 'Escape') preview = null;
-    if (e.key === 'ArrowRight') step(1);
-    if (e.key === 'ArrowLeft') step(-1);
+    if (!preview || renaming) {
+      return;
+    }
+    if (e.key === 'Escape') {
+      preview = null;
+    }
+    if (e.key === 'ArrowRight') {
+      step(1);
+    }
+    if (e.key === 'ArrowLeft') {
+      step(-1);
+    }
   }} />
 
 <div class="page">
@@ -126,6 +138,7 @@
     <Select
       value={instanceFilter}
       label={t('screenshots.filter')}
+      size="sm"
       width="220px"
       options={[{ value: '', label: t('screenshots.allInstances') }, ...instances.map(([id, name]) => ({ value: id, label: name }))]}
       onchange={(value) => (instanceFilter = value ?? '')} />
@@ -298,7 +311,6 @@
   }
   .lightbox {
     position: fixed;
-    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
     inset: var(--titlebar-h) 0 0 0;
     z-index: 55;
     background: rgba(8, 8, 8, 0.9);

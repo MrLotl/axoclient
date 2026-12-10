@@ -1,22 +1,13 @@
 import { call } from '../bridge/bridge';
 
-/**
- * Vorschaubild eines Emotes: der eigene Skin in der markantesten Pose, als scharfes Pixelbild. Dieselbe Rechnung wie
- * im Spiel (mod/src/emote26/java/de/axoclient/mod/emote/SkinRender.java), damit die Vorschau überall gleich aussieht.
- *
- * Koordinaten wie im Bedrock-Format der Emotes: y nach oben, der Spieler schaut nach +z (zur Kamera), Winkel in Grad,
- * Drehreihenfolge erst z, dann y, dann x. Kopf und Arme hängen am Oberkörper, der sich um die Hüfte dreht; verschiebt sich der Körper, wandern die Beine mit.
- */
-
 type Vec = [number, number, number];
-type Mat = number[]; // 3 × 4, zeilenweise
+type Mat = number[];
 
 export interface Pose {
   rotation: Record<string, Vec>;
   position: Record<string, Vec>;
 }
 
-/** Skin als ARGB-Zeilen (wie im Spiel). */
 export type Skin = number[][];
 
 const PARTS = ['head', 'body', 'right_arm', 'left_arm', 'right_leg', 'left_leg'] as const;
@@ -34,15 +25,17 @@ function part(bone: string): string | null {
   }
 }
 
-// ---------- Pose aus der Animation ----------
-
 class Track {
   times: number[] = [];
   values: Vec[] = [];
 
   at(t: number): Vec {
-    if (!this.times.length) return [0, 0, 0];
-    if (t <= this.times[0]) return [...this.values[0]] as Vec;
+    if (!this.times.length) {
+      return [0, 0, 0];
+    }
+    if (t <= this.times[0]) {
+      return [...this.values[0]] as Vec;
+    }
     for (let i = 1; i < this.times.length; i++)
       if (t <= this.times[i]) {
         const a = this.times[i - 1], b = this.times[i];
@@ -56,16 +49,20 @@ class Track {
 
 function vector(v: unknown): Vec {
   const out: Vec = [0, 0, 0];
-  if (!Array.isArray(v)) return out;
+  if (!Array.isArray(v)) {
+    return out;
+  }
   for (let i = 0; i < 3 && i < v.length; i++) {
     const n = typeof v[i] === 'number' ? v[i] : typeof v[i] === 'string' ? Number(v[i]) : NaN;
-    out[i] = Number.isFinite(n) ? n : 0; // Ausdrücke (Molang) kennt die Vorschau nicht
+    out[i] = Number.isFinite(n) ? n : 0;
   }
   return out;
 }
 
 function track(channel: unknown, times: Set<number>): Track | null {
-  if (channel == null) return null;
+  if (channel == null) {
+    return null;
+  }
   const tr = new Track();
   if (Array.isArray(channel)) {
     tr.times.push(0);
@@ -73,7 +70,9 @@ function track(channel: unknown, times: Set<number>): Track | null {
     times.add(0);
     return tr;
   }
-  if (typeof channel !== 'object') return null;
+  if (typeof channel !== 'object') {
+    return null;
+  }
   const keys = channel as Record<string, unknown>;
   if ('vector' in keys) {
     tr.times.push(0);
@@ -84,12 +83,16 @@ function track(channel: unknown, times: Set<number>): Track | null {
   const sorted: [number, Vec][] = [];
   for (const [key, raw] of Object.entries(keys)) {
     const t = Number.parseFloat(key);
-    if (!Number.isFinite(t)) continue;
+    if (!Number.isFinite(t)) {
+      continue;
+    }
     let v: unknown = raw;
     if (v && typeof v === 'object' && !Array.isArray(v)) {
       const o = v as Record<string, unknown>;
       v = 'vector' in o ? o.vector : 'post' in o ? o.post : 'pre' in o ? o.pre : null;
-      if (v && typeof v === 'object' && !Array.isArray(v) && 'vector' in (v as object)) v = (v as Record<string, unknown>).vector;
+      if (v && typeof v === 'object' && !Array.isArray(v) && 'vector' in (v as object)) {
+        v = (v as Record<string, unknown>).vector;
+      }
     }
     sorted.push([t, vector(v)]);
   }
@@ -102,24 +105,33 @@ function track(channel: unknown, times: Set<number>): Track | null {
   return tr.times.length ? tr : null;
 }
 
-/** Die markanteste Pose (Schlüsselbild mit der stärksten Auslenkung); unbekannte Formate ergeben die Grundhaltung. */
 export function pose(json: string, animation: string | null): Pose {
   const result: Pose = { rotation: {}, position: {} };
   try {
     const root = JSON.parse(json);
     const anims = root && typeof root.animations === 'object' ? (root.animations as Record<string, any>) : null;
-    if (!anims || !Object.keys(anims).length) return result;
+    if (!anims || !Object.keys(anims).length) {
+      return result;
+    }
     const picked = animation != null && animation in anims ? anims[animation] : anims[Object.keys(anims)[0]];
-    if (!picked || typeof picked !== 'object' || !picked.bones || typeof picked.bones !== 'object') return result;
+    if (!picked || typeof picked !== 'object' || !picked.bones || typeof picked.bones !== 'object') {
+      return result;
+    }
     const rot: Record<string, Track> = {}, pos: Record<string, Track> = {};
     const times = new Set<number>();
     for (const [bone, channels] of Object.entries(picked.bones as Record<string, any>)) {
       const p = part(bone);
-      if (!p || !channels || typeof channels !== 'object') continue;
+      if (!p || !channels || typeof channels !== 'object') {
+        continue;
+      }
       const r = track(channels.rotation, times);
       const q = track(channels.position, times);
-      if (r) rot[p] = r;
-      if (q) pos[p] = q;
+      if (r) {
+        rot[p] = r;
+      }
+      if (q) {
+        pos[p] = q;
+      }
     }
     let best = 0, bestScore = -1;
     for (const t of [...times].sort((a, b) => a - b)) {
@@ -134,12 +146,9 @@ export function pose(json: string, animation: string | null): Pose {
     for (const [k, r] of Object.entries(rot)) result.rotation[k] = r.at(best);
     for (const [k, q] of Object.entries(pos)) result.position[k] = q.at(best);
   } catch {
-    // unlesbar: Grundhaltung
   }
   return result;
 }
-
-// ---------- Zeichnen ----------
 
 interface Box { part: string; x: number; y: number; z: number; w: number; h: number; d: number; u: number; v: number; grow: number; mirror: boolean }
 
@@ -156,21 +165,26 @@ function model(slim: boolean, legacy: boolean): Box[] {
     b('left_leg', 0, 0, -2, 4, 12, 4, legacy ? 0 : 16, legacy ? 16 : 48, 0, legacy),
     b('head', -4, 24, -4, 8, 8, 8, 32, 0, 0.5)
   ];
-  if (!legacy)
+  if (!legacy) {
     boxes.push(
-      b('body', -4, 12, -2, 8, 12, 4, 16, 32, 0.25),
-      b('right_arm', -4 - aw, 12, -2, aw, 12, 4, 40, 32, 0.25),
-      b('left_arm', 4, 12, -2, aw, 12, 4, 48, 48, 0.25),
-      b('right_leg', -4, 0, -2, 4, 12, 4, 0, 32, 0.25),
-      b('left_leg', 0, 0, -2, 4, 12, 4, 0, 48, 0.25)
-    );
+        b('body', -4, 12, -2, 8, 12, 4, 16, 32, 0.25),
+        b('right_arm', -4 - aw, 12, -2, aw, 12, 4, 40, 32, 0.25),
+        b('left_arm', 4, 12, -2, aw, 12, 4, 48, 48, 0.25),
+        b('right_leg', -4, 0, -2, 4, 12, 4, 0, 32, 0.25),
+        b('left_leg', 0, 0, -2, 4, 12, 4, 0, 48, 0.25)
+      );
+  }
   return boxes;
 }
 
-/** Schmale Arme (Alex): rechts neben dem rechten Arm (x 54–55) ist die Textur leer. */
 function isSlim(skin: Skin): boolean {
-  if (skin.length < 64) return false;
-  for (let y = 20; y < 32; y++) if (skin[y][54] >>> 24 !== 0 || skin[y][55] >>> 24 !== 0) return false;
+  if (skin.length < 64) {
+    return false;
+  }
+  for (let y = 20; y < 32; y++)
+    if (skin[y][54] >>> 24 !== 0 || skin[y][55] >>> 24 !== 0) {
+      return false;
+    }
   return true;
 }
 
@@ -189,7 +203,6 @@ function pivot(p: string, slim: boolean): Vec {
 
 const f = Math.fround;
 
-/** Matrix für "um p drehen (z, y, x), dann um t verschieben". */
 function transform(rotDeg: Vec, p: Vec, t: Vec): Mat {
   const rx = (rotDeg[0] * Math.PI) / 180, ry = (rotDeg[1] * Math.PI) / 180, rz = (rotDeg[2] * Math.PI) / 180;
   const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
@@ -208,7 +221,6 @@ function transform(rotDeg: Vec, p: Vec, t: Vec): Mat {
   return out;
 }
 
-/** a · b (erst b, dann a). */
 function combine(a: Mat, b: Mat): Mat {
   const out: Mat = new Array(12);
   for (let r = 0; r < 3; r++) {
@@ -222,12 +234,10 @@ function apply(m: Mat, x: number, y: number, z: number): Vec {
   return [m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7], m[8] * x + m[9] * y + m[10] * z + m[11]];
 }
 
-/** Zeichnet den Skin in der Pose als size × size-Bild (ARGB, zeilenweise), schräg von vorn, Pixel scharf. */
 export function render(skin: Skin, p: Pose, size: number): Int32Array {
   const legacy = skin.length < 64;
   const slim = !legacy && isSlim(skin);
   const local: Record<string, Mat> = {};
-  // Eine Verschiebung des Körpers (Sitzen, Springen) bewegt wie im Spiel die ganze Figur, also auch die Beine
   const bodyPos = p.position.body ?? [0, 0, 0];
   for (const name of PARTS) {
     const own = p.position[name] ?? [0, 0, 0];
@@ -242,9 +252,10 @@ export function render(skin: Skin, p: Pose, size: number): Int32Array {
   const colors: number[] = [];
   for (const box of model(slim, legacy)) addBox(box, combine(view, world[box.part]), skin, quads, colors);
   const out = new Int32Array(size * size);
-  if (!quads.length) return out;
+  if (!quads.length) {
+    return out;
+  }
 
-  // Fester Ausschnitt für alle Posen (gleich große Figuren): 38 Pixel hoch, Platz für hochgestreckte Arme
   const scale = f((size - 2) / 38);
   const ox = size / 2, oy = f(size / 2 + f(16.5 * scale));
   const depth = new Float64Array(size * size).fill(-Infinity);
@@ -266,12 +277,12 @@ function addBox(b: Box, m: Mat, skin: Skin, quads: number[][], colors: number[])
   const g = b.grow;
   const x0 = b.x - g, y0 = b.y - g, z0 = b.z - g, x1 = b.x + b.w + g, y1 = b.y + b.h + g, z1 = b.z + b.d + g;
   const { w, h, d, u, v } = b;
-  addFace(b, m, skin, quads, colors, u + d, v + d, w, h, [x0, y1, z1], [x1 - x0, 0, 0], [0, y0 - y1, 0]); // vorn
-  addFace(b, m, skin, quads, colors, u + 2 * d + w, v + d, w, h, [x1, y1, z0], [x0 - x1, 0, 0], [0, y0 - y1, 0]); // hinten
-  addFace(b, m, skin, quads, colors, u, v + d, d, h, [x0, y1, z0], [0, 0, z1 - z0], [0, y0 - y1, 0]); // rechte Seite (−x)
-  addFace(b, m, skin, quads, colors, u + d + w, v + d, d, h, [x1, y1, z1], [0, 0, z0 - z1], [0, y0 - y1, 0]); // linke Seite (+x)
-  addFace(b, m, skin, quads, colors, u + d, v, w, d, [x0, y1, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0]); // oben
-  addFace(b, m, skin, quads, colors, u + d + w, v, w, d, [x0, y0, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1]); // unten
+  addFace(b, m, skin, quads, colors, u + d, v + d, w, h, [x0, y1, z1], [x1 - x0, 0, 0], [0, y0 - y1, 0]);
+  addFace(b, m, skin, quads, colors, u + 2 * d + w, v + d, w, h, [x1, y1, z0], [x0 - x1, 0, 0], [0, y0 - y1, 0]);
+  addFace(b, m, skin, quads, colors, u, v + d, d, h, [x0, y1, z0], [0, 0, z1 - z0], [0, y0 - y1, 0]);
+  addFace(b, m, skin, quads, colors, u + d + w, v + d, d, h, [x1, y1, z1], [0, 0, z0 - z1], [0, y0 - y1, 0]);
+  addFace(b, m, skin, quads, colors, u + d, v, w, d, [x0, y1, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0]);
+  addFace(b, m, skin, quads, colors, u + d + w, v, w, d, [x0, y0, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1]);
 }
 
 function addFace(b: Box, m: Mat, skin: Skin, quads: number[][], colors: number[], tu: number, tv: number, tw: number, th: number,
@@ -283,18 +294,23 @@ function addFace(b: Box, m: Mat, skin: Skin, quads: number[][], colors: number[]
   const dn: Vec = [d1[0] - o[0], d1[1] - o[1], d1[2] - o[2]];
   let nx = a[1] * dn[2] - a[2] * dn[1], ny = a[2] * dn[0] - a[0] * dn[2], nz = a[0] * dn[1] - a[1] * dn[0];
   const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
-  if (len < 1e-6) return;
+  if (len < 1e-6) {
+    return;
+  }
   nx /= len;
   ny /= len;
   nz /= len;
-  // Licht von vorn oben
   const light = 0.55 + 0.45 * Math.max(0, nx * 0.25 + ny * 0.55 + nz * 0.8);
   for (let j = 0; j < th; j++)
     for (let i = 0; i < tw; i++) {
       const sx = b.mirror ? tu + tw - 1 - i : tu + i, sy = tv + j;
-      if (sy >= skin.length || sx >= skin[sy].length) continue;
+      if (sy >= skin.length || sx >= skin[sy].length) {
+        continue;
+      }
       let c = skin[sy][sx];
-      if (b.grow > 0 && c >>> 24 < 128) continue; // zweite Ebene: nur gesetzte Pixel
+      if (b.grow > 0 && c >>> 24 < 128) {
+        continue;
+      }
       c = (c | 0xff000000) >>> 0;
       const corners = [[i / tw, j / th], [(i + 1) / tw, j / th], [(i + 1) / tw, (j + 1) / th], [i / tw, (j + 1) / th]];
       const q = new Array(12);
@@ -311,13 +327,14 @@ function addFace(b: Box, m: Mat, skin: Skin, quads: number[][], colors: number[]
     }
 }
 
-/** Dreieck mit Tiefentest (größeres z = näher an der Kamera), Pixelmitten-Regel. */
 function triangle(out: Int32Array, depth: Float64Array, size: number, s: number[], i0: number, i1: number, i2: number, color: number) {
   const ax = s[i0 * 3], ay = s[i0 * 3 + 1], az = s[i0 * 3 + 2];
   const bx = s[i1 * 3], by = s[i1 * 3 + 1], bz = s[i1 * 3 + 2];
   const cx = s[i2 * 3], cy = s[i2 * 3 + 1], cz = s[i2 * 3 + 2];
   const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  if (Math.abs(area) < 1e-6) return;
+  if (Math.abs(area) < 1e-6) {
+    return;
+  }
   const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
   const maxX = Math.min(size - 1, Math.ceil(Math.max(ax, bx, cx)));
   const minY = Math.max(0, Math.floor(Math.min(ay, by, cy)));
@@ -328,7 +345,9 @@ function triangle(out: Int32Array, depth: Float64Array, size: number, s: number[
       const w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
       const w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
       const w2 = 1 - w0 - w1;
-      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) {
+        continue;
+      }
       const z = w0 * az + w1 * bz + w2 * cz;
       const at = y * size + x;
       if (z > depth[at]) {
@@ -337,8 +356,6 @@ function triangle(out: Int32Array, depth: Float64Array, size: number, s: number[
       }
     }
 }
-
-// ---------- Im Launcher: Bild laden, rechnen, als Bild-URL zurückgeben ----------
 
 const skins = new Map<string, Promise<Skin | null>>();
 const anims = new Map<string, Promise<{ json: string; animation: string | null } | null>>();
@@ -355,7 +372,9 @@ function loadSkin(url: string): Promise<Skin | null> {
           canvas.width = img.naturalWidth;
           canvas.height = img.naturalHeight;
           const ctx = canvas.getContext('2d');
-          if (!ctx || canvas.width !== 64 || (canvas.height !== 64 && canvas.height !== 32)) return resolve(null);
+          if (!ctx || canvas.width !== 64 || (canvas.height !== 64 && canvas.height !== 32)) {
+            return resolve(null);
+          }
           ctx.drawImage(img, 0, 0);
           const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
           const skin: Skin = [];
@@ -389,19 +408,22 @@ function loadAnimation(id: string) {
   return known;
 }
 
-/** Bild-URL (PNG) der Vorschau in size × size Bildpunkten, oder null (kein Skin, keine Daten). */
 export function emotePreview(skinUrl: string, id: string, size: number): Promise<string | null> {
   const key = `${skinUrl}|${id}|${size}`;
   let known = images.get(key);
   if (!known) {
     known = (async () => {
       const [skin, anim] = await Promise.all([loadSkin(skinUrl), loadAnimation(id)]);
-      if (!skin || !anim) return null;
+      if (!skin || !anim) {
+        return null;
+      }
       const pixels = render(skin, pose(anim.json, anim.animation), size);
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = size;
       const ctx = canvas.getContext('2d');
-      if (!ctx) return null;
+      if (!ctx) {
+        return null;
+      }
       const image = ctx.createImageData(size, size);
       for (let i = 0; i < pixels.length; i++) {
         const c = pixels[i];
@@ -418,7 +440,6 @@ export function emotePreview(skinUrl: string, id: string, size: number): Promise
   return known;
 }
 
-/** Nach einem Skin- oder Emote-Wechsel neu rechnen. */
 export function clearEmotePreviews() {
   skins.clear();
   anims.clear();

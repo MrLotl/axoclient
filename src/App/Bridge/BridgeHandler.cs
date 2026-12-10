@@ -3,7 +3,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Basis aller Handler: meldet Nachrichtentypen beim <see cref="MessageRouter"/> an und bietet gemeinsame Hilfen.</summary>
     public abstract class BridgeHandler
     {
         protected BridgeHandler(IAppLog appLog, ITextHelper textHelper)
@@ -15,10 +14,8 @@ namespace AxoClient.App.Bridge
         protected IAppLog AppLog { get; }
         protected ITextHelper TextHelper { get; }
 
-        /// <summary>Meldet alle Nachrichtentypen dieses Bereichs an (feste Liste).</summary>
         public abstract void Register(MessageRouter router, MainWindow window);
 
-        /// <summary>Langer Vorgang als Job: die UI bekommt sofort die Job-ID, Fortschritt kommt per Ereignis.</summary>
         protected object StartJob(Task task)
         {
             _ = task.ContinueWith(finishedTask =>
@@ -47,7 +44,6 @@ namespace AxoClient.App.Bridge
             }
         }
 
-        /// <summary>Externe Links nur im normalen Browser und nur als HTTPS.</summary>
         protected void OpenUrl(string url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)

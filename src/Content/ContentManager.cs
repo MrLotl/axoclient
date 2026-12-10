@@ -9,10 +9,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Content
 {
-    /// <summary>
-    /// Mods, Ressourcepacks und Shader einer Instanz über <see cref="ContentType"/>. Hält Ordner und
-    /// <c>content.json</c> im Einklang und lädt Abhängigkeiten automatisch mit.
-    /// </summary>
     public sealed class ContentManager : IContentManager
     {
         private readonly IInstanceManager _instances;
@@ -86,10 +82,6 @@ namespace AxoClient.Content
                 .ToList();
         }
 
-        /// <summary>
-        /// Gleicht Ordner und content.json ab: unbekannte Dateien werden als <c>local</c> eingetragen, Einträge ohne
-        /// Datei entfernt. Hashes werden nur neu berechnet, wenn sich Größe oder Änderungszeit geändert haben.
-        /// </summary>
         public async Task<ContentDocument> Sync(string instanceId, CancellationToken cancellationToken = default)
         {
             var gate = lockFor(instanceId);
@@ -145,7 +137,6 @@ namespace AxoClient.Content
                         entry.Enabled = enabled;
                         changed = true;
                     }
-                    // Metadaten eines älteren Lesers (ohne Versionsbedingungen) einmal neu lesen
                     if (entry.Size != file.Length || entry.Modified != file.LastWriteTimeUtc
                         || type == ContentType.Mod && (entry.Meta?.Format ?? entry.MetaFormat) < ModMetadata.CurrentFormat)
                     {
@@ -179,7 +170,6 @@ namespace AxoClient.Content
                 list.Add(entry);
                 changed = true;
             }
-            // Entpackte Ressourcepacks und Shader als Ordner
             foreach (var (name, folderInfo) in onDiskDirectories)
             {
                 list.Add(new ContentEntry { File = name, Name = name, Source = ContentSource.Local, AddedAt = folderInfo.CreationTimeUtc });
@@ -188,10 +178,6 @@ namespace AxoClient.Content
             return changed;
         }
 
-        /// <summary>
-        /// "x.jar" und "x.jar.disabled" liegen beide im Ordner (z. B. nach einem Pack-Update): Minecraft lädt dann die aktive
-        /// trotz Deaktivierung. Die neuere Datei bleibt im Zustand, den content.json kennt (sonst aktiv), die andere fällt weg.
-        /// </summary>
         private FileInfo resolveDouble(string directory, string baseName, List<FileInfo> files, List<ContentEntry> list)
         {
             var known = list.FirstOrDefault(entry => entry.File.Equals(baseName, StringComparison.OrdinalIgnoreCase));
@@ -258,7 +244,6 @@ namespace AxoClient.Content
         public string BaseName(string name) =>
             name.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) ? name[..^".disabled".Length] : name;
 
-        /// <summary>Unbekannte lokale Dateien bei Modrinth erkennen, damit sie Name, Icon und Updates bekommen.</summary>
         public async Task IdentifyLocal(string instanceId, CancellationToken cancellationToken = default)
         {
             var document = await Sync(instanceId, cancellationToken);
@@ -301,7 +286,6 @@ namespace AxoClient.Content
             }, cancellationToken);
         }
 
-        /// <summary>Installiert eine Version samt Pflicht-Abhängigkeiten. Gibt die installierten Dateinamen zurück.</summary>
         public async Task<IReadOnlyList<string>> Install(string instanceId, ContentType type, InstallRequest request,
             JobContext job, bool ignoreModLock = false)
         {
@@ -309,7 +293,6 @@ namespace AxoClient.Content
             if (type == ContentType.Mod && !ignoreModLock)
             {
                 instance.ModLock.ThrowIfCannotAdd();
-                // Pack-Mods nicht durch eine andere Version ersetzen
                 var existing = (await Sync(instanceId, job.Token)).Mods.FirstOrDefault(mod => mod.ProjectId == request.ProjectId);
                 if (existing != null)
                 {
@@ -325,7 +308,6 @@ namespace AxoClient.Content
             var installedProjects = Enum.GetValues<ContentType>().SelectMany(document.ListOf)
                 .Where(entry => entry.ProjectId != null).Select(entry => entry.ProjectId!).ToHashSet();
 
-            // Abhängigkeiten auflösen (Breitensuche, höchstens 40 Projekte)
             var plan = new List<(ContentVersion Version, ContentType Type, bool IsDependency)>();
             var queue = new Queue<(string ProjectId, string? VersionId, ContentType Type, bool Dep)>();
             queue.Enqueue((request.ProjectId, request.VersionId, type, false));
@@ -406,8 +388,6 @@ namespace AxoClient.Content
                 foreach (var (entry, itemType) in entries)
                 {
                     var list = content.ListOf(itemType);
-                    // Alte Datei desselben Projekts ersetzen (Update/Version ändern). Sie wandert nach previous/, damit sich
-                    // das Update rückgängig machen lässt.
                     foreach (var old in list.Where(existing => existing.ProjectId == entry.ProjectId && existing.File != entry.File).ToList())
                     {
                         entry.Previous = keepAsPrevious(instanceId, itemType, old) ? old : null;
@@ -434,7 +414,6 @@ namespace AxoClient.Content
             return entries.Select(entry => entry.Entry.File).ToList();
         }
 
-        /// <summary>Lokale Datei hinzufügen (Drag &amp; Drop). Gilt als "Lokal · eigene Mod".</summary>
         public async Task<string> AddLocalFile(string instanceId, ContentType type, string sourcePath, CancellationToken cancellationToken = default)
         {
             var name = Path.GetFileName(sourcePath);
@@ -465,39 +444,49 @@ namespace AxoClient.Content
 
         public async Task SetEnabled(string instanceId, ContentType type, string file, bool enabled, CancellationToken cancellationToken = default)
         {
+            await SetEnabledMany(instanceId, type, [file], enabled, cancellationToken);
+        }
+
+        public async Task SetEnabledMany(string instanceId, ContentType type, IReadOnlyCollection<string> files, bool enabled, CancellationToken cancellationToken = default)
+        {
             var modLock = (await _instances.Get(instanceId, cancellationToken)).ModLock;
             await Change(instanceId, document =>
             {
-                var entry = find(document, type, file);
-                if (entry.Source == ContentSource.AxoClient)
+                var entries = files.Distinct(StringComparer.OrdinalIgnoreCase).Select(file => find(document, type, file)).ToList();
+                foreach (var entry in entries)
                 {
-                    throw new AxoException("content.locked");
+                    if (entry.Source == ContentSource.AxoClient)
+                    {
+                        throw new AxoException("content.locked");
+                    }
+
+                    if (type == ContentType.Mod)
+                    {
+                        modLock.ThrowIfLocked(entry);
+                    }
                 }
 
-                if (type == ContentType.Mod)
-                {
-                    modLock.ThrowIfLocked(entry);
-                }
-                // Nach dem tatsächlichen Stand auf der Platte richten, nicht nur nach content.json: sonst passiert nichts,
-                // wenn beide auseinanderlaufen, oder es liegen "x.jar" und "x.jar.disabled" nebeneinander und die aktive lädt weiter.
                 var directory = Folder(instanceId, type);
-                var on = Path.Combine(directory, entry.File);
-                var off = on + ".disabled";
-                var to = enabled ? on : off;
-                var from = File.Exists(enabled ? off : on) ? (enabled ? off : on) : null;
-                if (from != null)
+                foreach (var entry in entries)
                 {
-                    try
+                    var on = Path.Combine(directory, entry.File);
+                    var off = on + ".disabled";
+                    var to = enabled ? on : off;
+                    var from = File.Exists(enabled ? off : on) ? (enabled ? off : on) : null;
+                    if (from != null)
                     {
-                        File.Move(from, to, overwrite: true);
+                        try
+                        {
+                            File.Move(from, to, overwrite: true);
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                        {
+                            throw new AxoException("content.fileInUse", new() { ["name"] = entry.Name }, exception);
+                        }
                     }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                    {
-                        // Meist hält das laufende Spiel die Datei fest
-                        throw new AxoException("content.fileInUse", new() { ["name"] = entry.Name }, exception);
-                    }
+
+                    entry.Enabled = enabled;
                 }
-                entry.Enabled = enabled;
             }, cancellationToken);
         }
 
@@ -507,7 +496,6 @@ namespace AxoClient.Content
             await Change(instanceId, document =>
             {
                 var list = document.ListOf(type);
-                // Erst alles prüfen, dann löschen: bei gemischter Auswahl nichts halb erledigen
                 foreach (var file in files)
                 {
                     var entry = find(document, type, file);
@@ -546,7 +534,6 @@ namespace AxoClient.Content
             }, cancellationToken);
         }
 
-        /// <summary>Mod-Schutz umstellen. <paramref name="adoptCurrent"/>: alle jetzigen Mods zählen ab sofort zum Pack.</summary>
         public async Task<ModLock> SetModLock(string instanceId, ModLockLevel level, bool adoptCurrent, CancellationToken cancellationToken = default)
         {
             var document = await Sync(instanceId, cancellationToken);
@@ -557,7 +544,6 @@ namespace AxoClient.Content
             return instance.ModLock;
         }
 
-        /// <summary>Verfügbare Versionen für "Version ändern".</summary>
         public async Task<IReadOnlyList<ContentVersion>> VersionsFor(string instanceId, ContentType type, string file,
             bool allMinecraftVersions, CancellationToken cancellationToken = default)
         {
@@ -573,11 +559,6 @@ namespace AxoClient.Content
                 allMinecraftVersions ? null : instance.Minecraft.Version, instance.Loader.Type, ToKind(type), cancellationToken);
         }
 
-        /// <summary>
-        /// Nach einem Wechsel von Minecraft-Version oder Loader: Mods von Modrinth/CurseForge auf eine passende Version
-        /// umstellen, Mods ohne passende Version deaktivieren (nicht löschen). Lokale Mods werden nur deaktiviert, wenn ihre
-        /// Metadaten klar sagen, dass sie nicht passen. Gesperrte Pack-Mods und bereits deaktivierte Mods bleiben, wie sie sind.
-        /// </summary>
         public async Task<ModAdaptResult> AdaptMods(string instanceId, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
@@ -605,7 +586,7 @@ namespace AxoClient.Content
                         var versions = await _providers.Get(source).GetVersions(mod.ProjectId, minecraftVersion, loader, ProjectKind.Mod, job.Token);
                         if (versions.Any(version => version.Id == mod.VersionId))
                         {
-                            continue; // Die installierte Version passt schon
+                            continue;
                         }
 
                         var best = versions.FirstOrDefault(version => version.Channel == "release") ?? versions.FirstOrDefault();
@@ -627,7 +608,6 @@ namespace AxoClient.Content
                 }
                 catch (Exception exception) when (exception is AxoException or HttpRequestException)
                 {
-                    // Offline, Datei gerade in Benutzung o. Ä.: Mod bleibt unverändert, die Startprüfung meldet sie ggf.
                     _appLog.Warn($"Mod nicht angepasst: {mod.Name}", exception);
                     result.Failed++;
                 }
@@ -686,7 +666,6 @@ namespace AxoClient.Content
         private string previousDirectory(string instanceId, ContentType type) =>
             Path.Combine(Path.GetDirectoryName(_instances.GameDirectory(instanceId))!, "previous", _contentFolders.Of(type));
 
-        /// <summary>Alte Datei nach <c>previous/</c> verschieben (eine Stufe: die davor verschwindet). False, wenn das nicht ging.</summary>
         private bool keepAsPrevious(string instanceId, ContentType type, ContentEntry old)
         {
             var from = Path.Combine(Folder(instanceId, type), old.DiskName);
@@ -715,7 +694,6 @@ namespace AxoClient.Content
             }
         }
 
-        /// <summary>Letztes Update bzw. letzten Versionswechsel eines Inhalts zurücknehmen.</summary>
         public async Task Rollback(string instanceId, ContentType type, string file, CancellationToken cancellationToken = default)
         {
             var modLock = (await _instances.Get(instanceId, cancellationToken)).ModLock;
@@ -755,7 +733,6 @@ namespace AxoClient.Content
                 previous.Previous = null;
                 var list = document.ListOf(type);
                 list[list.IndexOf(entry)] = previous;
-                // Mit der alten Version neu prüfen lassen
                 document.CheckedAt = null;
             }, cancellationToken);
         }

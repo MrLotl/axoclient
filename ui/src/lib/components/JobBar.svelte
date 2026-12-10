@@ -7,19 +7,16 @@
   import { flip } from 'svelte/animate';
   import { fadeSlide, DUR, reducedMotion } from '../util/motion';
 
-  // Start-Jobs zeigt der Spielen-Knopf selbst, das Launcher-Update der offene Update-Dialog; hier alle anderen langen Vorgänge
   const jobs = $derived(
     app.activeJobs.filter((j) => j.kind !== 'launch' && !(j.kind === 'launcher.update' && app.dialog?.kind === 'update'))
   );
 
-  // Unten rechts wie die Toasts: die rücken um die Höhe der Jobleiste nach oben
   let height = $state(0);
   $effect(() => {
     document.documentElement.style.setProperty('--jobs-height', jobs.length ? `${height + 8}px` : '0px');
   });
 </script>
 
-<!-- Immer da (leer ohne Jobs), damit auch der letzte Job noch ausblenden kann -->
 <div class="jobs" aria-live="polite" bind:clientHeight={height}>
     {#each jobs.slice(0, 3) as job (job.id)}
       <div
@@ -46,7 +43,6 @@
     position: absolute;
     right: 20px;
     bottom: 20px;
-    /* Über Dialogen und ihrem Blur, wie die Toasts */
     z-index: 89;
     width: 320px;
     display: flex;

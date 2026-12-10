@@ -28,7 +28,6 @@
     role?: 'dialog' | 'alertdialog';
     tone?: 'accent' | 'danger' | 'plain';
     padded?: boolean;
-    /** Füllt das ganze Fenster unter der Titelleiste (wie eine Seite), z. B. beim Mods-Installieren. */
     fullscreen?: boolean;
     header?: Snippet;
     children: Snippet;
@@ -36,13 +35,11 @@
   } = $props();
 
   let box: HTMLDivElement | undefined = $state();
-  // Während des Ausblendens keine Klicks oder Tasten mehr annehmen
   let closing = $state(false);
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const id = `dlg-${Math.random().toString(36).slice(2, 8)}`;
 
   $effect(() => {
-    // Fokus in den Dialog, beim Schließen zurück
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => {
       const target = box?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select, button.btn-grad') ?? box;
@@ -51,20 +48,24 @@
     return () => previous?.focus?.();
   });
 
-  // Vollbild an/aus: weich von der alten auf die neue Größe (Lage und Größe vorher merken, danach animieren)
   let before: DOMRect | null = null;
   let lastFull = untrack(() => fullscreen);
   $effect.pre(() => {
-    if (fullscreen !== lastFull) before = box?.getBoundingClientRect() ?? null;
+    if (fullscreen !== lastFull) {
+      before = box?.getBoundingClientRect() ?? null;
+    }
   });
   $effect(() => {
-    if (fullscreen === lastFull) return;
+    if (fullscreen === lastFull) {
+      return;
+    }
     lastFull = fullscreen;
     const from = before;
     before = null;
-    if (!box || !from || reduce) return;
+    if (!box || !from || reduce) {
+      return;
+    }
     const to = box.getBoundingClientRect();
-    // Wo der Dialog mit der alten Größe stünde: im Vollbild fest oben links, sonst mittig (wandert mit der Größe mit)
     const startLeft = fullscreen ? to.left : to.left + (to.width - from.width) / 2;
     const startTop = fullscreen ? to.top : to.top + (to.height - from.height) / 2;
     box.animate(
@@ -77,14 +78,18 @@
   });
 
   function onkeydown(e: KeyboardEvent) {
-    if (closing) return;
+    if (closing) {
+      return;
+    }
     if (e.key === 'Escape' && onclose) {
       e.stopPropagation();
       onclose();
     }
     if (e.key === 'Tab' && box) {
       const items = Array.from(box.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, select, a[href], [tabindex]:not([tabindex="-1"])'));
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        return;
+      }
       const first = items[0];
       const last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) {
@@ -98,7 +103,6 @@
   }
 </script>
 
-<!-- Der Wrapper bleibt an Ort und Stelle, der Dialog selbst hängt an <body> und liegt so immer ganz oben -->
 <div class="anchor">
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
@@ -154,7 +158,6 @@
   }
   .backdrop {
     position: fixed;
-    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
     inset: var(--titlebar-h) 0 0 0;
     z-index: 50;
     background: rgba(10, 10, 10, 0.62);
@@ -232,7 +235,6 @@
     flex-direction: column;
     gap: 16px;
   }
-  /* Vollbild: unter der Titelleiste bis an die Ränder, Inhalt füllt die Höhe */
   .dialog.full {
     position: fixed;
     top: calc(var(--titlebar-h) + 12px);

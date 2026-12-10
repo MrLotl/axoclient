@@ -7,12 +7,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Symbol im Infobereich der Taskleiste: hält den Launcher im Hintergrund erreichbar (eigenes Menü) und zeigt
-    /// Benachrichtigungen im Stil von AxoClient. Bei Ungelesenem bekommt das Symbol einen Punkt. Läuft auf einem eigenen
-    /// STA-Thread mit WinForms-Nachrichtenschleife, unabhängig vom Photino-Fenster. Alle Ereignisse kommen auf diesem
-    /// Thread an; der Empfänger muss selbst ins Fenster wechseln.
-    /// </summary>
     public sealed class TrayIcon : IDisposable
     {
         private readonly TrayMenuBuilder _menu;
@@ -60,19 +54,14 @@ namespace AxoClient.App
             menu.Join = address => JoinRequested?.Invoke(address);
         }
 
-        /// <summary>Linksklick auf das Symbol oder "Öffnen" im Menü.</summary>
         public event Action? OpenRequested;
 
-        /// <summary>"Beenden" im Menü.</summary>
         public event Action? ExitRequested;
 
-        /// <summary>Zu einer Stelle in der Oberfläche springen (Ziel, Kennung).</summary>
         public event Action<string, string?>? NavigateRequested;
 
-        /// <summary>Einem Freund nachjoinen.</summary>
         public event Action<string>? JoinRequested;
 
-        /// <summary>Klick auf eine Benachrichtigung.</summary>
         public event Action<NotificationItem>? ToastClicked;
 
         public void Start()
@@ -119,12 +108,10 @@ namespace AxoClient.App
 
             try
             {
-                // Synchron, damit das Symbol sicher verschwindet, bevor der Prozess endet (sonst bleibt ein Geist-Symbol)
                 dispatcher.Invoke(System.Windows.Forms.Application.ExitThread);
             }
             catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
             {
-                // Schleife ist schon beendet
             }
         }
 
@@ -173,7 +160,7 @@ namespace AxoClient.App
             try
             {
                 _dispatcher = new System.Windows.Forms.Control();
-                _ = _dispatcher.Handle; // Fenster-Handle jetzt anlegen, damit BeginInvoke auf diesem Thread landet
+                _ = _dispatcher.Handle;
                 _fonts = new TrayFonts();
                 _menuWindow = new TrayMenuWindow(_fonts, _theme, _icons);
                 _plainIcon = loadIcon();
@@ -220,7 +207,6 @@ namespace AxoClient.App
                     _toasts.Clear();
                     _menuWindow?.Open(items, cursor);
                 });
-                // Köpfe, die erst geladen werden mussten, gleich nachreichen
                 await Task.Delay(TimeSpan.FromMilliseconds(700));
                 var refreshed = await Task.Run(() => _menu.Build(CancellationToken.None));
                 runOnTrayThread(() => _menuWindow?.UpdateItems(refreshed));
@@ -239,7 +225,6 @@ namespace AxoClient.App
                 : new Icon(stream, System.Windows.Forms.SystemInformation.SmallIconSize);
         }
 
-        /// <summary>Dasselbe Symbol mit rotem Punkt oben rechts (Ungelesenes).</summary>
         private Icon withDot(Icon icon)
         {
             using var bitmap = icon.ToBitmap();

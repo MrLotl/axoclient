@@ -10,12 +10,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Import
 {
-    /// <summary>
-    /// Findet Instanzen anderer Launcher an ihren Standard-Speicherorten: Modrinth App, CurseForge, Prism, offizieller
-    /// Launcher, Lunar, NoRisk, Badlion, Feather, LabyMod und der alte AxoClient. Außerdem lose Ordner und entpackte ZIP-Exporte
-    /// (Prism/MultiMC, CurseForge-Modpacks, AxoClient-Ordner). Es wird nur gelesen, nie etwas verändert.
-    /// Das letzte Ergebnis bleibt im Speicher, damit die UI Instanzen nur per Id auswählt – Pfade verlassen C# nie.
-    /// </summary>
     public sealed partial class ForeignScanner : IForeignScanner
     {
         private readonly IPathGuard _pathGuard;
@@ -32,7 +26,6 @@ namespace AxoClient.Import
             _worlds = worlds;
         }
 
-        /// <summary>Mod-Datei (auch deaktiviert)?</summary>
         public bool IsModFile(string file)
         {
             return file.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase);
@@ -88,7 +81,6 @@ namespace AxoClient.Import
                 .ToList();
         }
 
-        /// <summary>Ordner (z. B. ein entpackter Export eines anderen Launchers) als Instanz lesen.</summary>
         public ForeignInstance FromFolder(string root, string fallbackName)
         {
             var instance = readFolder(root, fallbackName);
@@ -139,8 +131,6 @@ namespace AxoClient.Import
                 fromLog(instance);
             }
         }
-
-        // ---------- Modrinth App ----------
 
         private IEnumerable<ForeignInstance> modrinth()
         {
@@ -205,8 +195,6 @@ namespace AxoClient.Import
             }
         }
 
-        // ---------- CurseForge ----------
-
         private string[] CurseForgeRoots =>
         [
             Path.Combine(Home, "curseforge", "minecraft", "Instances"),
@@ -246,8 +234,6 @@ namespace AxoClient.Import
                 }
             }
         }
-
-        // ---------- Prism / MultiMC ----------
 
         private IEnumerable<ForeignInstance> multiMcStyle(string launcher, string root)
         {
@@ -309,8 +295,6 @@ namespace AxoClient.Import
             return instance;
         }
 
-        // ---------- Ordner / entpackte ZIP-Exporte ----------
-
         private ForeignInstance readFolder(string root, string fallbackName)
         {
             if (File.Exists(Path.Combine(root, "instance.cfg")) || File.Exists(Path.Combine(root, "mmc-pack.json")))
@@ -341,8 +325,6 @@ namespace AxoClient.Import
             var gameDirectory = new[] { ".minecraft", "minecraft" }.Select(folderName => Path.Combine(root, folderName)).FirstOrDefault(Directory.Exists) ?? root;
             return new ForeignInstance { Launcher = "file", Name = fallbackName, GameDir = gameDirectory };
         }
-
-        // ---------- Offizieller Launcher ----------
 
         private IEnumerable<ForeignInstance> official()
         {
@@ -419,14 +401,8 @@ namespace AxoClient.Import
             }
         }
 
-        // ---------- Alter AxoClient (WPF-Launcher) ----------
-
         private string[] OldAxoRoots => [Path.Combine(AppData, ".axoclient"), Path.Combine(AppData, ".mclauncher")];
 
-        /// <summary>
-        /// Zwei Formate: früher alle Instanzen in <c>settings.json</c> (bzw. <c>launcher-settings.json</c>) unter
-        /// "Installations", später je Instanz <c>instances/*/instance.json</c> mit Spielordner <c>.minecraft</c>.
-        /// </summary>
         private IEnumerable<ForeignInstance> oldAxoClient()
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -447,7 +423,6 @@ namespace AxoClient.Import
                     }
                 }
 
-                // Ältere Fassung; launcher-settings.json bleibt nach der Umstellung veraltet liegen, darum nur ohne Neueres
                 if (found.Count == 0
                     && (readJson(Path.Combine(root, "settings.json")) ?? readJson(Path.Combine(root, "launcher-settings.json"))) is { } settings
                     && settings.TryGetProperty("Installations", out var list) && list.ValueKind == JsonValueKind.Array)
@@ -479,7 +454,6 @@ namespace AxoClient.Import
                 Launcher = "axoclient-old",
                 Name = name,
                 GameDir = gameDirectory,
-                // Die erste Instanz nutzte den Launcher-Ordner selbst als Spielordner: nur Spielerdaten übernehmen
                 Shared = string.Equals(fullPath(gameDirectory), fullPath(root), StringComparison.OrdinalIgnoreCase),
                 Loader = parseLoader(loader),
                 MinecraftVersion = version,
@@ -497,8 +471,6 @@ namespace AxoClient.Import
                 return path;
             }
         }
-
-        // ---------- Lunar Client ----------
 
         private IEnumerable<ForeignInstance> lunar()
         {
@@ -565,8 +537,6 @@ namespace AxoClient.Import
                 Hint = new TextRef(mods != null ? "import.hint.clientWithMods" : "import.hint.clientBuiltIn", ("launcher", client))
             };
         }
-
-        // ---------- NoRiskClient ----------
 
         private sealed record NoRiskProfile(string Id, string? Name, string Path, string? Version, string? Loader,
             string? LoaderVersion, string? Group, bool SharedFolder, bool Standard, List<ForeignModrinthMod> Mods);
@@ -703,8 +673,6 @@ namespace AxoClient.Import
             var parts = (version ?? "").Split('.');
             return parts.Length >= 2 && parts[0] == "1" && int.TryParse(parts[1], out var minor) && minor < 13;
         }
-
-        // ---------- Clients auf .minecraft (Badlion, Feather, LabyMod) ----------
 
         private IEnumerable<ForeignInstance> dotMinecraftClient(string id, string launcher, string marker)
         {
@@ -873,9 +841,6 @@ namespace AxoClient.Import
             };
         }
 
-        // ---------- Hilfen ----------
-
-        /// <summary>Fehlen Version oder Loader, verrät sie oft der Anfang von <c>logs/latest.log</c>.</summary>
         private void fromLog(ForeignInstance instance)
         {
             var log = Path.Combine(instance.GameDir, "logs", "latest.log");

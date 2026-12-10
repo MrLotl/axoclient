@@ -7,10 +7,6 @@
   import { ago } from '../util/format';
   import type { CapeSubmission } from '../types';
 
-  /**
-   * Eingereichtes Cape prüfen: in 3D am Skin des Einreichers (als Cape oder Elytra) und die Datei selbst,
-   * vergrößert auf Karomuster, damit auch transparente Stellen und die Innenseite zu sehen sind.
-   */
   let {
     submission,
     busy = false,
@@ -28,7 +24,6 @@
   let mode = $state<'cape' | 'elytra'>('cape');
   let size = $state<{ w: number; h: number } | null>(null);
 
-  // Über den Launcher geladen: Bilder direkt vom Dienst darf die 3D-Vorschau (WebGL) nicht als Textur verwenden
   const image = $derived(`/axo/cape-submission/${encodeURIComponent(submission.id)}`);
   const skin = $derived(`/axo/head/${submission.ownerUuid.replaceAll('-', '')}`);
 
@@ -96,7 +91,6 @@
     font-size: 13px;
     font-weight: 700;
   }
-  /* Karomuster zeigt, welche Pixel transparent sind */
   .checker {
     border-radius: 10px;
     overflow: hidden;

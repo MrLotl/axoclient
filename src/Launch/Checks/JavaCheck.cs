@@ -5,13 +5,12 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Eigener Java-Pfad passt nicht zur MC-Version → Warnung "Automatisch wählen lassen".</summary>
     public sealed class JavaCheck : LaunchCheck
     {
         private readonly IJavaManager _java;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
 
-        public JavaCheck(IJavaManager java, ISettingsService settings)
+        public JavaCheck(IJavaManager java, ISettingsManager settings)
         {
             _java = java;
             _settings = settings;

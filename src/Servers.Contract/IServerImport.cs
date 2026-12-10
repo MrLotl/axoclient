@@ -7,7 +7,6 @@ namespace AxoClient.Servers.Contract
     {
         ServerImportInfo Inspect(string directory);
 
-        /// <summary>Kopiert den Serverinhalt in den Datenordner des neuen Servers. Gibt die Zahl nicht kopierbarer Dateien zurück.</summary>
         int CopyInto(string from, string to, JobContext job);
     }
 }

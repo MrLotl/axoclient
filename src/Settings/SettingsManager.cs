@@ -4,8 +4,7 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.Settings
 {
-    /// <summary>Hält launcher.json und state.json im Speicher und speichert Änderungen.</summary>
-    public sealed class SettingsService : ISettingsService
+    public sealed class SettingsManager : ISettingsManager
     {
         private readonly IEventHub _events;
         private readonly IJsonHelper _jsonHelper;
@@ -19,7 +18,7 @@ namespace AxoClient.Settings
 
         public event Action<LauncherSettings>? Changed;
 
-        public SettingsService(
+        public SettingsManager(
             AppPaths paths,
             IEventHub events,
             IJsonHelper jsonHelper,

@@ -8,15 +8,9 @@ using AxoClient.Updates.Contract;
 
 namespace AxoClient.Updates
 {
-    /// <summary>
-    /// Selbst-Update über GitHub Releases, ohne Zusatzwerkzeug: das Release enthält eine einzige
-    /// <c>AxoClient-Setup.exe</c> (der Launcher selbst). Sie wird mit SHA-256-Prüfung geladen und gegen die
-    /// installierte <c>AxoClient.exe</c> getauscht. Kanal <c>stable</c> = neuestes normales Release,
-    /// <c>beta</c> = auch Vorabversionen. Nie während eine Instanz oder ein lokaler Server läuft.
-    /// </summary>
-    public sealed class UpdateService : IUpdateService
+    public sealed class UpdateManager : IUpdateManager
     {
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IEventHub _events;
         private readonly IApiClient _api;
         private readonly IDownloadManager _downloads;
@@ -34,8 +28,8 @@ namespace AxoClient.Updates
         private bool _downloaded;
         private CancellationTokenSource? _loop;
 
-        public UpdateService(
-            ISettingsService settings,
+        public UpdateManager(
+            ISettingsManager settings,
             IEventHub events,
             IApiClient api,
             IDownloadManager downloads,
@@ -77,7 +71,6 @@ namespace AxoClient.Updates
             restart();
         }
 
-        /// <summary>Die andere Version wartet, bis diese beendet ist (sonst hält sie nur das alte Fenster nach vorn).</summary>
         private void restart()
         {
             Process.Start(new ProcessStartInfo(_installLocation.ExePath) { UseShellExecute = false, ArgumentList = { "--after", Environment.ProcessId.ToString() } });
@@ -136,7 +129,6 @@ namespace AxoClient.Updates
                 .MaxBy(release => release.Version);
 
             var current = ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0);
-            // Eine Version, von der man zurückgekehrt ist, nicht gleich wieder anbieten
             var newerRelease = newest != null && newest.Version > current && newest.Version.ToString(3) != _settings.Current.Updates.SkippedVersion ? newest : null;
             var isNew = newerRelease != null && newerRelease.Version != _pending?.Version;
             _pending = newerRelease;
@@ -172,7 +164,6 @@ namespace AxoClient.Updates
             _events.Publish("update.available", Available);
         }
 
-        /// <summary>Installieren und neu starten. Läuft etwas, wird nicht installiert.</summary>
         public async Task ApplyAndRestart(JobContext job)
         {
             if (_busy())
@@ -194,7 +185,6 @@ namespace AxoClient.Updates
             restart();
         }
 
-        /// <summary>Beim Beenden: heruntergeladenes Update einsetzen, der nächste Start ist dann die neue Version (Automatik).</summary>
         public void ApplyOnExitIfReady()
         {
             if (_pending == null || !_downloaded || !_settings.Current.Updates.Auto || !File.Exists(DownloadPath))
@@ -212,10 +202,6 @@ namespace AxoClient.Updates
             }
         }
 
-        /// <summary>
-        /// GitHubs Release-Liste führt neue Releases manchmal erst verzögert (das Release selbst ist schon abrufbar). Deshalb
-        /// die neuesten Tags prüfen und ihre Releases direkt laden, wenn sie neuer sind als alles in der Liste.
-        /// </summary>
         private async Task<List<GithubRelease>> withRecentTags(List<GithubRelease> listed, CancellationToken cancellationToken)
         {
             var known = listed.Select(release => release.TagName).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -241,7 +227,6 @@ namespace AxoClient.Updates
                 }
                 catch (Exception exception) when (exception is HttpRequestException or AxoException or System.Text.Json.JsonException)
                 {
-                    // Tag ohne Release (z. B. während der Workflow noch baut)
                     _appLog.Info($"Kein Release zu {tag.Name}: {exception.Message}");
                 }
             }
@@ -263,7 +248,6 @@ namespace AxoClient.Updates
                 return null;
             }
 
-            // Ohne Prüfsumme von GitHub wird nichts installiert
             if (asset.Sha256 == null)
             {
                 _appLog.Warn($"Update {githubRelease.TagName} hat keine Prüfsumme und wird übersprungen");
@@ -273,7 +257,6 @@ namespace AxoClient.Updates
             return new Release(version, githubRelease.Body, asset);
         }
 
-        /// <summary>"v1.2.3", "1.2.3-dev" → 1.2.3.</summary>
         internal Version? ParseVersion(string? text)
         {
             var core = (text ?? "").TrimStart('v', 'V').Split('-', '+')[0];
@@ -296,7 +279,6 @@ namespace AxoClient.Updates
             [property: JsonPropertyName("browser_download_url")] string BrowserDownloadUrl,
             [property: JsonPropertyName("digest")] string? Digest)
         {
-            /// <summary>GitHub liefert "sha256:…" zu jeder Datei.</summary>
             public string? Sha256 => Digest?.StartsWith("sha256:", StringComparison.Ordinal) == true ? Digest[7..] : null;
         }
     }

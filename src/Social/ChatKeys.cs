@@ -8,15 +8,9 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Chat-Schlüssel. Die eigenen entstehen beim ersten Gebrauch je Konto und liegen per DPAPI im Token-Speicher. Beim
-    /// Dienst hinterlegt werden nur die öffentlichen, unterschrieben mit dem Spieler-Zertifikat von Mojang.
-    /// Schlüssel anderer prüft der Launcher selbst gegen Mojangs Schlüssel, bevor er für sie verschlüsselt oder ihren
-    /// Unterschriften glaubt. So kann der Dienst nicht mitlesen, auch wenn er es wollte.
-    /// </summary>
     public sealed class ChatKeys : IChatKeys, IDisposable
     {
-        private static readonly TimeSpan _cacheTime = TimeSpan.FromMinutes(2);
+        private readonly TimeSpan _cacheTime = TimeSpan.FromMinutes(2);
         private readonly IOnlineClient _client;
         private readonly IAccountManager _accounts;
         private readonly ITokenStore _tokens;
@@ -40,10 +34,8 @@ namespace AxoClient.Social
             _appLog = appLog;
         }
 
-        /// <summary>Kompakte UUID des aktiven Kontos.</summary>
         public string Me => _uuidHelper.RequireUuid(_accounts.Active?.Uuid ?? throw new AxoException("service.notSignedIn"));
 
-        /// <summary>Eigene Schlüssel des aktiven Kontos; beim ersten Aufruf erzeugt und gespeichert.</summary>
         public ChatDeviceKeys Own
         {
             get
@@ -72,7 +64,6 @@ namespace AxoClient.Social
                     }
                     if (keys == null)
                     {
-                        // Neue Schlüssel: Nachrichten, die für die alten verschlüsselt waren, sind auf diesem Gerät nicht mehr lesbar
                         keys = _crypto.CreateKeys();
                         var (newAgreement, newSigning) = _crypto.ExportKeys(keys);
                         _tokens.Set(storeKey, new JsonObject { ["agreement"] = newAgreement, ["signing"] = newSigning });
@@ -116,7 +107,6 @@ namespace AxoClient.Social
                     certificate = new { key = certificate.PublicKey, signature = certificate.PublicKeySignature, expiresAt = certificate.ExpiresAt },
                     signature = Convert.ToBase64String(signature)
                 }, cancellationToken);
-                // Ein 401 beim Hochladen hat das Token erneuert; das zählt dann beim nächsten Mal
                 _uploadedFor = Me + ":" + await _client.Token(cancellationToken);
                 lock (_lock)
                 {

@@ -5,7 +5,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>Spricht mit dem Dienst; das GitHub-Token liegt dort als Secret, nie auf diesem PC.</summary>
     public sealed partial class ReleaseAdmin : IReleaseAdmin
     {
         private readonly IOnlineClient _client;

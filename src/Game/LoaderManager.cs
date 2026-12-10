@@ -25,7 +25,6 @@ namespace AxoClient.Game
         public Task<IReadOnlyList<LoaderVersionInfo>> ListVersions(LoaderType type, string minecraftVersion, CancellationToken cancellationToken) =>
             For(type)?.ListVersions(minecraftVersion, cancellationToken) ?? Task.FromResult<IReadOnlyList<LoaderVersionInfo>>([]);
 
-        /// <summary>Gewählte oder empfohlene Loader-Version.</summary>
         public async Task<string?> ResolveVersion(LoaderType type, string minecraftVersion, string? wanted, CancellationToken cancellationToken)
         {
             if (type == LoaderType.Vanilla)

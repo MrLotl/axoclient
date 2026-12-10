@@ -3,7 +3,6 @@ using AxoClient.Accounts.Contract;
 
 namespace AxoClient.Accounts
 {
-    /// <summary>Bindet CmlLibs Account-Speicher an den verschlüsselten <see cref="TokenStore"/>.</summary>
     internal sealed class TokenStoreJsonStorage : XboxAuthNet.Game.Accounts.JsonStorage.IJsonStorage
     {
         private readonly ITokenStore _store;

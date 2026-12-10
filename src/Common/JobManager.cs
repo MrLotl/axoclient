@@ -2,10 +2,6 @@ using System.Collections.Concurrent;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Lange Vorgänge (Downloads, Installation, Export, Backup, Diagnose) laufen als Job: mit Fortschritt,
-    /// Abbrechen und Ergebnis. Die Oberfläche blockiert nie.
-    /// </summary>
     public sealed class JobManager : IJobManager
     {
         private readonly IEventHub _events;
@@ -82,7 +78,6 @@ namespace AxoClient.Common
             {
                 publish(job);
                 job.Cts.Dispose();
-                // Fertige Jobs kurz behalten, damit die UI das Ergebnis noch abholen kann
                 _ = Task.Delay(TimeSpan.FromMinutes(2)).ContinueWith(_ => _jobs.TryRemove(job.Id, out var _),
                     TaskScheduler.Default);
             }

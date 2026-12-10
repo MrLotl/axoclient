@@ -5,7 +5,6 @@ using AxoClient.Content;
 
 namespace AxoClient.Tests
 {
-    /// <summary>Prüfung von Mod-Jars: typische Stealer-Merkmale werden gefunden, gewöhnliche Mods bleiben unauffällig.</summary>
     public class ModScannerTests : IDisposable
     {
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "axo-scan-" + Guid.NewGuid().ToString("N"));
@@ -19,7 +18,6 @@ namespace AxoClient.Tests
 
         public void Dispose() => Directory.Delete(_directory, true);
 
-        /// <summary>Jar mit Einträgen; Inhalte wie in einer Klasse (ASCII im Konstantenpool).</summary>
         private string jar(params (string Name, byte[] Data)[] entries)
         {
             var path = Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".jar");
@@ -76,7 +74,6 @@ namespace AxoClient.Tests
             var path = jar(("x.class", classWith("https://discordapp.com/api/webhooks/1/2")));
             Assert.Single(await _scanner.Scan(path, "abc", CancellationToken.None));
             File.Delete(path);
-            // Datei weg, Ergebnis kommt aus dem Zwischenspeicher
             Assert.Single(await _scanner.Scan(path, "abc", CancellationToken.None));
             Assert.True(File.Exists(Path.Combine(_directory, "cache", "modscan.json")));
         }

@@ -3,10 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Fensterart "Maximiert": Minecraft selbst kennt nur Fenster und Vollbild. Deshalb wartet der Launcher, bis das
-    /// Spielfenster sichtbar ist, und maximiert es dann wie über die Schaltfläche in der Titelleiste.
-    /// </summary>
     public partial class GameWindow
     {
         private const int SwMaximize = 3;
@@ -23,7 +19,6 @@ namespace AxoClient.App
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool IsZoomed(IntPtr hWnd);
 
-        /// <summary>Maximiert das Fenster des Prozesses, sobald es da ist (höchstens drei Minuten lang gesucht).</summary>
         public void MaximizeWhenShown(int processId) => _ = Task.Run(() => maximize(processId));
 
         private async Task maximize(int processId)
@@ -47,7 +42,6 @@ namespace AxoClient.App
                     {
                         ShowWindow(handle, SwMaximize);
                     }
-                    // Minecraft setzt die Größe beim Laden manchmal noch einmal zurück: kurz weiter aufpassen
                     if (++maximized >= 8)
                     {
                         return;
@@ -56,7 +50,6 @@ namespace AxoClient.App
             }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                // Spiel schon wieder beendet
             }
         }
     }

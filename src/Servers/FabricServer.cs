@@ -5,7 +5,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Servers
 {
-    /// <summary>Fabric-Server über den offiziellen Server-Launcher von Fabric (eine Jar).</summary>
     public sealed class FabricServer : ServerSoftwareBase
     {
         private readonly IApiClient _api;
@@ -32,7 +31,6 @@ namespace AxoClient.Servers
             var loader = loaders.RootElement.EnumerateArray().First(loaderElement => loaderElement.GetProperty("stable").GetBoolean()).GetProperty("version").GetString();
             using var installers = JsonDocument.Parse(await _api.GetString(Meta + "installer", TimeSpan.FromHours(6), cancellationToken));
             var installer = installers.RootElement.EnumerateArray().First(installerElement => installerElement.GetProperty("stable").GetBoolean()).GetProperty("version").GetString();
-            // Fabric liefert für die Server-Jar keinen Hash; HTTPS von meta.fabricmc.net ist die Absicherung
             return new DownloadRequest($"{Meta}loader/{Uri.EscapeDataString(version)}/{loader}/{installer}/server/jar", targetPath);
         }
     }

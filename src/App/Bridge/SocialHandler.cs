@@ -5,16 +5,15 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Social.</summary>
     public class SocialHandler : BridgeHandler
     {
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IInboxManager _inbox;
         private readonly IRecipePreviews _previews;
         private readonly INotificationManager _notifications;
 
         public SocialHandler(
-            ISocialService social,
+            ISocialManager social,
             IInboxManager inbox,
             IRecipePreviews previews,
             INotificationManager notifications,
@@ -30,7 +29,7 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            ISocialService social = _social;
+            ISocialManager social = _social;
 
             router.On("social.state", () => new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available, hidden = social.Hidden });
             router.On("social.sync", async cancellationToken =>
@@ -70,7 +69,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            // ---- Postfach ----
             router.On<SendInstanceData>("inbox.sendInstance", async (request, cancellationToken) =>
             {
                 await _inbox.SendInstance(request.InstanceId, request.Recipients, request.Servers, request.Options, request.ModLock, cancellationToken);
@@ -105,7 +103,6 @@ namespace AxoClient.App.Bridge
                 return social.Inbox;
             });
 
-            // ---- Benachrichtigungen ----
             router.On("notifications.list", () => new { items = _notifications.All, unread = _notifications.UnreadCount });
             router.On("notifications.read", async cancellationToken =>
             {

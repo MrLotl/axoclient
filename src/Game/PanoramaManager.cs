@@ -9,15 +9,7 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Game
 {
-    /// <summary>
-    /// Liest das Titelbild-Panorama einer Minecraft-Version aus deren Spieldateien. Neuere Versionen liefern es
-    /// über den Asset-Index (<c>game/assets/objects</c>), ältere stecken es in die Versions-Jar. Die Bilder werden
-    /// nicht mit dem Launcher ausgeliefert, sondern nur aus den Dateien angezeigt, die Mojang für die Instanz
-    /// ohnehin geladen hat.
-    /// <para>Wurde eine Version noch nie gestartet, holt <see cref="Fetch"/> nur das eine Panorama-Bild von Mojangs
-    /// Download-Server (Versionsdatei → Asset-Index → Bild, mit SHA1-Prüfung) und legt es im Launcher-Cache ab.</para>
-    /// </summary>
-    public sealed class PanoramaService : IPanoramaService
+    public sealed class PanoramaManager : IPanoramaManager
     {
         private readonly AppPaths _paths;
         private readonly IImageFormats _imageFormats;
@@ -34,19 +26,16 @@ namespace AxoClient.Game
 
         private sealed record AssetObject(string Hash, long Size);
 
-        // Laufende Downloads teilen (mehrere Bilder fragen gleichzeitig), Fehlschläge eine Weile merken (z. B. offline)
         private readonly ConcurrentDictionary<string, Task<byte[]?>> _inflight = new();
         private readonly ConcurrentDictionary<string, DateTimeOffset> _failed = new();
         private const string AssetName = "minecraft/textures/gui/title/background/panorama_";
         private const long MaxBytes = 8 * 1024 * 1024;
 
-        /// <summary>Kleinere PNGs sind Platzhalter (neuere Jars enthalten nur noch ein winziges Ersatzbild).</summary>
         private const long MinBytes = 2048;
 
-        // Nur Treffer merken: fehlen die Dateien noch, können sie nach dem ersten Start der Instanz da sein
         private readonly ConcurrentDictionary<string, byte[]> _cache = new();
 
-        public PanoramaService(
+        public PanoramaManager(
             AppPaths paths,
             IImageFormats imageFormats,
             IApiClient? api = null,
@@ -58,7 +47,6 @@ namespace AxoClient.Game
             _versions = versions;
         }
 
-        /// <summary>PNG einer Würfelseite (0 = Blick nach vorn), oder <c>null</c>, wenn es keine gibt.</summary>
         public byte[]? Get(string version, int face = 0)
         {
             if (!IsValidVersion(version) || face is < 0 or > 5)
@@ -81,10 +69,6 @@ namespace AxoClient.Game
             return bytes;
         }
 
-        /// <summary>
-        /// Wie <see cref="Get"/>, lädt aber das Panorama nach, wenn die Version noch nie gestartet wurde.
-        /// Ohne Internet oder bei unbekannten Versionen <c>null</c>.
-        /// </summary>
         public async Task<byte[]?> Fetch(string version, int face = 0, CancellationToken cancellationToken = default)
         {
             if (Get(version, face) is { } local)
@@ -150,7 +134,6 @@ namespace AxoClient.Game
                 using var response = await _api.Send(() => new HttpRequestMessage(HttpMethod.Get, ResourcesHost + hash[..2] + "/" + hash), cancellationToken);
                 await _api.EnsureSuccess(response, cancellationToken);
                 var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-                // Nur genau das Bild, das Mojang im Index nennt
                 if (bytes.Length > MaxBytes || !Convert.ToHexStringLower(SHA1.HashData(bytes)).Equals(hash, StringComparison.OrdinalIgnoreCase)
                     || !_imageFormats.IsPng(bytes))
                 {
@@ -282,7 +265,6 @@ namespace AxoClient.Game
             }
         }
 
-        /// <summary>Versionsnamen wie „1.21.4“, „24w14a“ oder „1.20.1-pre2“; nichts, was aus dem Ordner führt.</summary>
         public bool IsValidVersion(string version) =>
             version.Length is > 0 and <= 64
             && !version.Contains("..", StringComparison.Ordinal)

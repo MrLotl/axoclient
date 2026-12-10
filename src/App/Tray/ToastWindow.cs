@@ -4,10 +4,6 @@ using System.Drawing.Text;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>
-    /// Eine Benachrichtigung unten rechts im Stil von AxoClient, mit Knöpfen. Nimmt nie den Fokus weg, bleibt unter der Maus
-    /// stehen und verschwindet sonst von selbst.
-    /// </summary>
     public sealed class ToastWindow : LayeredForm
     {
         private const float ToastWidth = 340;
@@ -55,13 +51,10 @@ namespace AxoClient.App.Tray
             _timer.Tick += (_, _) => tick();
         }
 
-        /// <summary>Wirklich geschlossen.</summary>
         public event Action<ToastWindow>? Gone;
 
-        /// <summary>Höhe ohne Schatten.</summary>
         public int ToastHeight => Height - 2 * Px(Shadow);
 
-        /// <summary>Platz im Stapel: Abstand vom unteren Rand ohne Schatten.</summary>
         public void Place(Rectangle area, int bottomOffset)
         {
             _target = new Point(area.Right - Width + Px(Shadow) - Px(14), area.Bottom - bottomOffset - Height + Px(Shadow));
@@ -160,7 +153,6 @@ namespace AxoClient.App.Tray
 
             if (_lift > 0)
             {
-                // Sanft hochgleiten (ease-out)
                 var progress = Math.Clamp((now - _shownAt).TotalMilliseconds / 220, 0, 1);
                 _lift = (float)(Px(18) * Math.Pow(1 - progress, 3));
                 present();
@@ -196,7 +188,6 @@ namespace AxoClient.App.Tray
             using var measure = Graphics.FromHwnd(IntPtr.Zero);
             using var textFont = _fonts.Create(Px(13), strong: false);
             var textWidth = Px(ToastWidth - 2 * Inset - 40 - 12);
-            // Höchstens drei ganze Zeilen
             var lineHeight = textFont.GetHeight(measure);
             var lines = Math.Clamp((int)Math.Round(measure.MeasureString(_text, textFont, textWidth).Height / lineHeight), 1, MaxLines);
             _textHeight = (int)Math.Ceiling(lineHeight * lines + Px(3));
@@ -216,7 +207,6 @@ namespace AxoClient.App.Tray
             var frame = new RectangleF(Px(Shadow) + 0.5f, Px(Shadow) + 0.5f, Px(ToastWidth) - 1, Height - 2 * Px(Shadow) - 1);
             _theme.DrawWindow(graphics, frame, Px(10), Px(Shadow));
 
-            // Akzentstreifen links
             var state = graphics.Save();
             using (var clip = _theme.Rounded(frame, Px(10)))
             {

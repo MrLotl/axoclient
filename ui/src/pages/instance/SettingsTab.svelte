@@ -3,7 +3,6 @@
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
-  import FormSection from '../../lib/components/FormSection.svelte';
   import VersionPicker from '../../lib/components/VersionPicker.svelte';
   import MemorySlider from '../../lib/components/MemorySlider.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
@@ -22,22 +21,20 @@
   let ownMemory = $state(original.memoryMb !== null);
   let memory = $state(original.memoryMb ?? details.effectiveMemoryMb);
   let javaArgs = $state(original.javaArgs);
-  // Ohne Unterstützung für die Version ist der Schalter aus und gesperrt – egal, was gespeichert ist
   let axoMod = $state(original.axoMod && details.axoModSupported);
   let syncSettings = $state(original.syncSettings ?? true);
-  // Unterstützung hängt an Version und Loader: nach einem Wechsel neu bewerten
   const axoSupported = $derived(
     minecraft === original.minecraft.version && loader === original.loader.type
       ? details.axoModSupported
       : !!minecraft && (loader === 'fabric' || loader === 'quilt') && app.axoModVersions.includes(minecraft)
   );
   $effect(() => {
-    if (!axoSupported) axoMod = false;
+    if (!axoSupported) {
+      axoMod = false;
+    }
   });
   let saving = $state(false);
-  // Beim Wechsel von Version oder Loader die Mods gleich mit umstellen
   let adaptMods = $state(true);
-  // Und die Welten vorher sichern: Minecraft wandelt sie beim ersten Öffnen in der neuen Version um
   let backupWorlds = $state(true);
   const setupChanged = $derived(minecraft !== original.minecraft.version || loader !== original.loader.type);
   const canAdapt = $derived(loader !== 'vanilla' && original.loader.type !== 'vanilla' && (details.instance.modLock?.level ?? 'off') !== 'full');
@@ -50,9 +47,12 @@
         return;
       }
       app.toast(t('instance.settings.adaptDone', { updated: r.updated, disabled: r.disabled.length }), 'success');
-      if (r.disabled.length > 0)
+      if (r.disabled.length > 0) {
         app.toast(t('instance.settings.adaptDisabledNames', { names: r.disabled.slice(0, 5).join(', ') + (r.disabled.length > 5 ? ' …' : '') }));
-      if (r.failed > 0) app.toast(t('instance.settings.adaptFailed', { count: r.failed }), 'error');
+      }
+      if (r.failed > 0) {
+        app.toast(t('instance.settings.adaptFailed', { count: r.failed }), 'error');
+      }
     } catch (e) {
       app.error(e);
     }
@@ -74,10 +74,11 @@
     saving = true;
     const adaptAfter = setupChanged && canAdapt && adaptMods;
     try {
-      // Erst sichern, dann wechseln: scheitert das Backup, bleibt alles beim Alten
       if (setupChanged && backupWorlds && details.worlds > 0) {
         const count = await call<number>('worlds.backupAll', { id: original.id });
-        if (count > 0) app.toast(t('instance.settings.backedUp', { count }), 'success');
+        if (count > 0) {
+          app.toast(t('instance.settings.backedUp', { count }), 'success');
+        }
       }
       await call('instances.update', {
         id: original.id,
@@ -100,11 +101,11 @@
     } finally {
       saving = false;
     }
-    // Läuft als Job mit eigener Fortschrittsanzeige; die Seite muss darauf nicht warten
-    if (adaptAfter) void adapt();
+    if (adaptAfter) {
+      void adapt();
+    }
   }
 
-  // Mod-Schutz wirkt sofort (nicht über die Speichern-Leiste), weil er die Mod-Liste direkt betrifft
   let lockLevel = $state<ModLockLevel>(original.modLock?.level ?? 'off');
   let lockBusy = $state(false);
   const lockLevels: ModLockLevel[] = ['off', 'pack', 'full'];
@@ -114,8 +115,9 @@
     try {
       await call('instances.setModLock', { id: original.id, level, adoptCurrent });
       lockLevel = level;
-      if (adoptCurrent) app.toast(t('modLock.adopted'), 'success');
-      // Nur die Daten auffrischen: kein Neuaufbau des Tabs, kein Sprung beim Scrollen
+      if (adoptCurrent) {
+        app.toast(t('modLock.adopted'), 'success');
+      }
       (onrefresh ?? onsaved)();
     } catch (e) {
       app.error(e);
@@ -130,7 +132,9 @@
         purpose: format,
         name: `${original.name}.${format === 'mrpack' ? 'mrpack' : 'zip'}`
       });
-      if (!target) return;
+      if (!target) {
+        return;
+      }
       await call('instances.export', { id: original.id, format, fileRef: target.id });
       app.toast(t('instance.settings.exportStarted', { file: target.name }), 'success');
     } catch (e) {
@@ -174,111 +178,143 @@
   }
 </script>
 
+{#snippet groupHead(title: string, hint: string = '')}
+  <header class="group-head">
+    <h2>{title}</h2>
+    {#if hint}<p>{hint}</p>{/if}
+  </header>
+{/snippet}
+
 <div class="settings">
   <div class="scroll">
-  <!-- Zwei Zeilen mit je zwei Bereichen; nebeneinanderliegende Bereiche sind gleich hoch -->
-  <div class="cols">
-      <FormSection title={t('instance.settings.general')} subtitle={t('instance.settings.generalHint')}>
-        <label class="label">
-          <span>{t('instance.settings.name')}</span>
-          <span class="field"><input bind:value={name} maxlength="60" /></span>
-        </label>
-        <VersionPicker bind:loader bind:minecraft bind:loaderVersion />
-        <div class="axo-check" title={axoSupported ? t('instance.settings.axoHint') : t('versions.axoUnsupported')}>
-          <Checkbox bind:checked={axoMod} label={t('instance.settings.axoMod')} disabled={!axoSupported} />
-          <span class="hint">{axoSupported ? t('instance.settings.axoHint') : t('versions.axoUnsupported')}</span>
-        </div>
-        {#if app.settings?.sync.enabled}
-          <div class="axo-check">
-            <Checkbox bind:checked={syncSettings} label={t('instance.settings.sync')} />
-            <span class="hint">{t('instance.settings.syncHint')}</span>
-          </div>
-        {/if}
-        {#if setupChanged}
-          <div class="adapt" transition:expand>
-            {#if details.worlds > 0}
-              <Checkbox bind:checked={backupWorlds} label={t('instance.settings.backupWorlds', { count: details.worlds })} />
-              {#if backupWorlds}<p class="note calm"><Icon name="info" size={14} />{t('instance.settings.backupWorldsHint')}</p>{/if}
-            {/if}
-            {#if canAdapt}
-              <Checkbox bind:checked={adaptMods} label={t('instance.settings.adaptMods')} />
-            {/if}
-            <p class="note" class:calm={canAdapt && adaptMods}><Icon name={canAdapt && adaptMods ? 'info' : 'warning'} size={14} />{canAdapt && adaptMods ? t('instance.settings.adaptModsHint') : t('instance.settings.versionChangeNote')}</p>
-          </div>
-        {/if}
-      </FormSection>
-
-      <FormSection title={t('instance.settings.performance')} subtitle={t('instance.settings.performanceHint')}>
-        <!-- Zwei abgesetzte Blöcke mit viel Luft, damit die hohe Karte nicht gequetscht wirkt -->
-        <div class="perf">
-          <div class="perf-block">
-            <div class="row between">
-              <span class="text">{t('instance.settings.ownMemory')}</span>
-              <Toggle bind:checked={ownMemory} label={t('instance.settings.ownMemory')} />
-            </div>
-            {#if ownMemory}
-              <div transition:expand><MemorySlider bind:value={memory} mods={details.summary.modCount} /></div>
-            {:else}
-              <p class="hint" transition:expand>{t('instance.settings.memoryDefault', { gb: (details.effectiveMemoryMb / 1024).toLocaleString('de-DE') })}</p>
-            {/if}
-          </div>
-          <label class="label perf-block">
-            <span>{t('instance.settings.javaArgs')}</span>
-            <span class="field mono"><input bind:value={javaArgs} placeholder="-XX:+UseG1GC" spellcheck="false" /></span>
-            <span class="hint">{t('instance.settings.javaArgsHint')}</span>
+    <div class="layout">
+      <div class="stack">
+        <section class="group">
+          {@render groupHead(t('instance.settings.general'), t('instance.settings.generalHint'))}
+          <label class="item column">
+            <span class="name">{t('instance.settings.name')}</span>
+            <span class="field"><input bind:value={name} maxlength="60" /></span>
           </label>
-        </div>
-      </FormSection>
-
-      <div class="wide">
-        <FormSection title={t('performance.title')} subtitle={t('performance.subtitle')}>
-          <PerformancePanel instanceId={original.id} blocked={dirty} onapplied={onsaved} />
-        </FormSection>
+          <div class="item column">
+            <VersionPicker bind:loader bind:minecraft bind:loaderVersion />
+          </div>
+          {#if setupChanged}
+            <div class="item column adapt" transition:expand>
+              {#if details.worlds > 0}
+                <Checkbox bind:checked={backupWorlds} label={t('instance.settings.backupWorlds', { count: details.worlds })} />
+                {#if backupWorlds}<p class="note calm"><Icon name="info" size={14} />{t('instance.settings.backupWorldsHint')}</p>{/if}
+              {/if}
+              {#if canAdapt}
+                <Checkbox bind:checked={adaptMods} label={t('instance.settings.adaptMods')} />
+              {/if}
+              <p class="note" class:calm={canAdapt && adaptMods}><Icon name={canAdapt && adaptMods ? 'info' : 'warning'} size={14} />{canAdapt && adaptMods ? t('instance.settings.adaptModsHint') : t('instance.settings.versionChangeNote')}</p>
+            </div>
+          {/if}
+          <div class="item" class:off={!axoSupported}>
+            <div class="text">
+              <span class="name">{t('instance.settings.axoMod')}</span>
+              <span class="desc">{axoSupported ? t('instance.settings.axoHint') : t('versions.axoUnsupported')}</span>
+            </div>
+            <Toggle bind:checked={axoMod} label={t('instance.settings.axoMod')} disabled={!axoSupported} />
+          </div>
+          {#if app.settings?.sync.enabled}
+            <div class="item">
+              <div class="text">
+                <span class="name">{t('instance.settings.sync')}</span>
+                <span class="desc">{t('instance.settings.syncHint')}</span>
+              </div>
+              <Toggle bind:checked={syncSettings} label={t('instance.settings.sync')} />
+            </div>
+          {/if}
+        </section>
       </div>
 
-      <FormSection title={t('modLock.title')} subtitle={t('modLock.subtitle')}>
-        <div class="locks" role="radiogroup" aria-label={t('modLock.title')}>
-          {#each lockLevels as level (level)}
-            <button class="lock-opt" class:on={lockLevel === level} role="radio" aria-checked={lockLevel === level} disabled={lockBusy} onclick={() => level !== lockLevel && setLock(level)}>
-              <span class="lock-icon"><Icon name={level === 'off' ? 'puzzle' : level === 'pack' ? 'shield' : 'lock'} size={15} /></span>
-              <span class="col grow" style="gap: 2px; text-align: left; min-width: 0">
-                <strong>{t(`modLock.levels.${level}.name`)}</strong>
-                <span class="hint">{t(`modLock.levels.${level}.text`)}</span>
-              </span>
-            </button>
-          {/each}
-        </div>
-        {#if lockLevel === 'pack'}
-          <div class="row between" transition:expand>
-            <span class="hint">{t('modLock.packCount', { count: details.instance.modLock?.packMods.length ?? 0 })}</span>
-            <button class="btn btn-flat sm" disabled={lockBusy} onclick={() => setLock('pack', true)}>{t('modLock.adopt')}</button>
+      <div class="stack">
+        <section class="group">
+          {@render groupHead(t('instance.settings.performance'), t('instance.settings.performanceHint'))}
+          <div class="item">
+            <div class="text">
+              <span class="name">{t('instance.settings.ownMemory')}</span>
+              {#if !ownMemory}<span class="desc">{t('instance.settings.memoryDefault', { gb: (details.effectiveMemoryMb / 1024).toLocaleString('de-DE') })}</span>{/if}
+            </div>
+            <Toggle bind:checked={ownMemory} label={t('instance.settings.ownMemory')} />
           </div>
-        {/if}
-        {#if lockLevel !== 'off'}<p class="hint" transition:expand>{t('modLock.shareNote')}</p>{/if}
-      </FormSection>
+          {#if ownMemory}
+            <div class="item column slider" transition:expand><MemorySlider bind:value={memory} mods={details.summary.modCount} /></div>
+          {/if}
+          <label class="item column">
+            <span class="text">
+              <span class="name">{t('instance.settings.javaArgs')}</span>
+              <span class="desc">{t('instance.settings.javaArgsHint')}</span>
+            </span>
+            <span class="field mono"><input bind:value={javaArgs} placeholder="-XX:+UseG1GC" spellcheck="false" /></span>
+          </label>
+        </section>
 
-      <FormSection title={t('instance.settings.manage')} subtitle={t('instance.settings.manageHint')}>
-        <div class="manage">
-          <div class="group">
-            <span class="sub">{t('instance.settings.manageExport')}</span>
+        <section class="group">
+          {@render groupHead(t('modLock.title'), t('modLock.subtitle'))}
+          <div class="locks" role="radiogroup" aria-label={t('modLock.title')}>
+            {#each lockLevels as level (level)}
+              <button class="lock-opt" class:on={lockLevel === level} role="radio" aria-checked={lockLevel === level} disabled={lockBusy} onclick={() => level !== lockLevel && setLock(level)}>
+                <span class="lock-icon"><Icon name={level === 'off' ? 'puzzle' : level === 'pack' ? 'shield' : 'lock'} size={15} /></span>
+                <span class="text">
+                  <span class="name small">{t(`modLock.levels.${level}.name`)}</span>
+                  <span class="desc">{t(`modLock.levels.${level}.text`)}</span>
+                </span>
+                <span class="radio" aria-hidden="true"></span>
+              </button>
+            {/each}
+          </div>
+          {#if lockLevel === 'pack'}
+            <div class="item compact" transition:expand>
+              <span class="desc grow">{t('modLock.packCount', { count: details.instance.modLock?.packMods.length ?? 0 })}</span>
+              <button class="btn btn-second sm" disabled={lockBusy} onclick={() => setLock('pack', true)}>{t('modLock.adopt')}</button>
+            </div>
+          {/if}
+          {#if lockLevel !== 'off'}<p class="desc foot" transition:expand>{t('modLock.shareNote')}</p>{/if}
+        </section>
+      </div>
+
+      <section class="group wide">
+        {@render groupHead(t('performance.title'), t('performance.subtitle'))}
+        <div class="panel"><PerformancePanel instanceId={original.id} blocked={dirty} onapplied={onsaved} /></div>
+      </section>
+
+      <section class="group wide">
+        {@render groupHead(t('instance.settings.manage'), t('instance.settings.manageHint'))}
+        <div class="item">
+          <div class="text">
+            <span class="name">{t('instance.settings.manageExport')}</span>
+            <span class="desc">{t('instance.settings.manageExportHint')}</span>
+          </div>
+          <div class="actions">
             <button class="btn btn-second" onclick={() => exportAs('mrpack')}><Icon name="download" />{t('instance.settings.exportMrpack')}</button>
             <button class="btn btn-second" onclick={() => exportAs('backup')}><Icon name="archive" />{t('instance.settings.exportBackup')}</button>
           </div>
-          <div class="group">
-            <span class="sub">{t('instance.settings.manageInstance')}</span>
+        </div>
+        <div class="item">
+          <div class="text">
+            <span class="name">{t('instance.settings.manageInstance')}</span>
+            <span class="desc">{t('instance.settings.manageInstanceHint')}</span>
+          </div>
+          <div class="actions">
             <button class="btn btn-second" onclick={() => (app.dialog = { kind: 'import', data: { target: { id: original.id, name: original.name, loader: original.loader.type, minecraftVersion: original.minecraft.version } } })}>
               <Icon name="import" />{t('transfer.button')}
             </button>
             <button class="btn btn-second" onclick={copy}><Icon name="copy" />{t('instance.settings.copy')}</button>
           </div>
-          <div class="group danger">
-            <span class="sub">{t('instance.settings.manageDanger')}</span>
-            <button class="btn btn-danger" onclick={remove}><Icon name="trash" />{t('instance.settings.delete')}</button>
-            <span class="hint">{t('instance.settings.deleteHint')}</span>
+        </div>
+        <div class="item">
+          <div class="text">
+            <span class="name danger-text">{t('instance.settings.manageDanger')}</span>
+            <span class="desc">{t('instance.settings.deleteHint')}</span>
+          </div>
+          <div class="actions">
+            <button class="btn btn-danger outline" onclick={remove}><Icon name="trash" />{t('instance.settings.delete')}</button>
           </div>
         </div>
-      </FormSection>
-  </div>
+      </section>
+    </div>
   </div>
 
   <div class="savebar" class:visible={dirty}>
@@ -287,7 +323,6 @@
     <button class="btn btn-grad" disabled={saving || !name.trim()} onclick={save}>{t('common.save')}</button>
   </div>
 </div>
-
 
 <style>
   .settings {
@@ -303,63 +338,126 @@
     overflow-y: auto;
     padding-bottom: 84px;
   }
-  .cols {
+  .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px;
-    /* Bereiche einer Zeile werden auf die gleiche Höhe gezogen */
     align-items: stretch;
+  }
+  .stack {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .stack > .group:last-child {
+    flex-grow: 1;
   }
   .wide {
     grid-column: 1 / -1;
+  }
+  @media (max-width: 1000px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .group {
+    padding: 16px 20px 6px;
+    border-radius: var(--radius-l);
+    background: var(--glass);
+    border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
-  .wide > :global(.section) {
-    flex-grow: 1;
-  }
-  .axo-check {
+  .group-head {
+    padding-bottom: 6px;
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
-  .axo-check .hint {
-    padding-left: 28px;
+  .group-head h2 {
+    font-family: var(--display);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-strong);
   }
-  @media (max-width: 1000px) {
-    .cols {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .group-head p {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted-2);
   }
-  .sub {
-    font-size: 12px;
-    font-weight: 600;
+  .item {
+    min-height: 58px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .group-head + .item {
+    border-top: 0;
+  }
+  .item.column {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .item.compact {
+    min-height: 44px;
+    padding: 8px 0;
+  }
+  .item.slider {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .item.off .name {
     color: var(--muted);
   }
-  .between {
-    justify-content: space-between;
-  }
-  .perf {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    padding-top: 4px;
-  }
-  .perf-block {
-    padding: 18px;
-    border-radius: 10px;
-    background: var(--panel-2);
-    box-shadow: inset 0 0 0 1px var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .perf-block .hint {
-    line-height: 1.55;
-  }
   .text {
+    flex-grow: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .name.small {
     font-size: 13.5px;
-    color: var(--text-2);
+  }
+  .desc {
+    font-size: 12.5px;
+    color: var(--muted-2);
+    line-height: 1.45;
+  }
+  .foot {
+    padding: 4px 0 12px;
+  }
+  .danger-text {
+    color: var(--red);
+  }
+  .actions {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .btn-danger.outline {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 40%, transparent);
+  }
+  .panel {
+    padding: 6px 0 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
   .mono input {
     font-family: var(--mono);
@@ -376,44 +474,40 @@
     color: var(--muted);
   }
   .adapt {
+    gap: 8px;
+  }
+  .locks {
+    padding: 4px 0 14px;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .locks {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
   .lock-opt {
-    padding: 10px 12px;
+    padding: 12px 14px;
     border: 0;
-    border-radius: 10px;
-    background: var(--panel-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    border-radius: var(--radius-m);
+    background: rgba(255, 255, 255, 0.03);
+    box-shadow: inset 0 0 0 1px var(--line);
     color: var(--text);
     display: flex;
     align-items: center;
     gap: 12px;
+    text-align: left;
     cursor: pointer;
     transition: background-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .lock-opt:not(.on):hover {
-    background: var(--panel-3);
+  .lock-opt:not(.on):not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.06);
   }
   .lock-opt.on {
     background: var(--accent-soft);
     box-shadow: inset 0 0 0 1.5px var(--accent-ring);
   }
-  .lock-opt strong {
-    font-size: 13.5px;
-    font-weight: 600;
-  }
   .lock-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    background: var(--panel-4);
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-s);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--muted);
     display: flex;
     align-items: center;
@@ -424,29 +518,17 @@
     background: var(--accent-soft-strong);
     color: var(--accent-text);
   }
-  .manage {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 20px;
+  .radio {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--line-2);
+    flex-shrink: 0;
+    transition: box-shadow 0.15s ease;
   }
-  .group {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .lock-opt.on .radio {
+    box-shadow: inset 0 0 0 5px var(--accent-text);
   }
-  .group.danger {
-    grid-column: 1 / -1;
-    padding-top: 14px;
-    border-top: 1px solid var(--line-2);
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-  }
-  .manage .btn {
-    justify-content: flex-start;
-  }
-  /* Immer ganz unten im Tab, egal wie lang der Inhalt ist oder wie weit gescrollt wurde */
   .savebar {
     position: absolute;
     left: 0;

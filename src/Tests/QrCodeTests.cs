@@ -2,17 +2,16 @@ using AxoClient.Common;
 
 namespace AxoClient.Tests
 {
-    /// <summary>QR-Encoder: Größe je Version, Suchmuster und Reed-Solomon-Rechnung.</summary>
     public class QrCodeTests
     {
         private readonly QrCodeHelper _qr = new();
 
         [Theory]
-        [InlineData(1, 21)]      // Version 1: bis 14 Byte
+        [InlineData(1, 21)]
         [InlineData(14, 21)]
         [InlineData(15, 25)]
-        [InlineData(110, 45)]    // typischer otpauth-Link: Version 7
-        [InlineData(213, 57)]    // Version 10, das Maximum
+        [InlineData(110, 45)]
+        [InlineData(213, 57)]
         public void GroesseRichtetSichNachDerTextlaenge(int length, int size) =>
             Assert.Equal(size, _qr.Encode(new string('x', length)).GetLength(0));
 
@@ -36,7 +35,7 @@ namespace AxoClient.Tests
         public void GaloisFeldMultiplikation()
         {
             Assert.Equal(0x02, _qr.multiply(0x01, 0x02));
-            Assert.Equal(0x1D, _qr.multiply(0x80, 0x02)); // x^8 = x^4 + x^3 + x^2 + 1
+            Assert.Equal(0x1D, _qr.multiply(0x80, 0x02));
             Assert.Equal(0x00, _qr.multiply(0x53, 0x00));
         }
 

@@ -7,10 +7,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Baut aus einem entschlüsselten Rezept eine Vorschau. Namen und Bilder kommen von Modrinth bzw. CurseForge; ist eine
-    /// Quelle nicht erreichbar, steht dort die ID und der Eintrag gilt als unbekannt.
-    /// </summary>
     public sealed class RecipePreviews : IRecipePreviews
     {
         private readonly IInboxManager _inbox;

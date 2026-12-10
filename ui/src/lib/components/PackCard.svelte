@@ -8,7 +8,6 @@
   import { ago } from '../util/format';
   import type { SharedPackView } from '../types';
 
-  /** Eine geteilte Instanz: als Host veröffentlichen und einladen, als Abonnent Stand und Ende des Abos. */
   let { view, onclose }: { view: SharedPackView; onclose: () => void } = $props();
 
   let busy = $state(false);
@@ -22,7 +21,9 @@
   const current = $derived(view.installed >= pack.revision);
 
   $effect(() => {
-    if (!owner || !view.instanceId) return;
+    if (!owner || !view.instanceId) {
+      return;
+    }
     void pack.revision;
     call<boolean>('packs.hasChanges', { id: view.instanceId }).then((value) => (changed = value)).catch(() => {});
   });

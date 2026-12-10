@@ -1,7 +1,6 @@
 <script lang="ts">
   import { artLayers } from '../lib/util/art';
   import { onDestroy } from 'svelte';
-  // Farbverlauf einmal beim Öffnen festlegen: ändert sich nicht beim Tippen und bleibt nach dem Erstellen gleich
   const artSeed = crypto.randomUUID().replaceAll('-', '').slice(0, 16);
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
@@ -46,7 +45,6 @@
     { id: 'modpack', icon: 'download', title: 'create.modpack', text: 'create.modpackText' }
   ];
 
-  // Vorschau des Hintergrunds direkt auf der Bühne (Panorama der gewählten Version, sonst Farbverlauf)
   $effect(() => {
     app.stageOverride = start === 'empty' ? artLayers(artSeed, minecraft, app.settings?.appearance.versionPanorama ?? true) : null;
   });
@@ -55,7 +53,9 @@
   async function chooseFile() {
     try {
       const files = await call<FileRef[]>('dialog.openFile', { purpose: 'import' });
-      if (files[0]) importRef = files[0];
+      if (files[0]) {
+        importRef = files[0];
+      }
     } catch (e) {
       app.error(e);
     }
@@ -74,7 +74,6 @@
     busy = true;
     try {
       if (start === 'import' && importRef) {
-        // .mrpack und Backups direkt; Exporte anderer Launcher zur Kontrolle im Import-Dialog
         const r = await call<{ kind: 'instance'; instance: Instance } | { kind: 'foreign'; foreign: ForeignInstanceView }>('import.file', { fileRef: importRef.id });
         if (r.kind === 'foreign') {
           app.dialog = { kind: 'import', data: { foreign: r.foreign } };
@@ -96,7 +95,9 @@
           iconRef: null,
           artSeed
         });
-        if (icon) await call('instances.setImage', { id: created.id, banner: false, base64: icon.base64, fileRef: null });
+        if (icon) {
+          await call('instances.setImage', { id: created.id, banner: false, base64: icon.base64, fileRef: null });
+        }
       }
       await app.refreshInstances();
     } catch (e) {
@@ -120,7 +121,6 @@
     </div>
   {:else}
     <div class="column">
-      <!-- Kopf wie bei einer Instanz: Bild und Name stehen auf der Bühne, dahinter die Welt der gewählten Version -->
       <header class="preview" aria-label={t('create.preview')}>
         {#if start === 'empty'}
           <span class="picon">
@@ -148,7 +148,6 @@
         </div>
       </header>
 
-      <!-- Ausgangspunkt als kompakte Leiste; die Erklärung steht darunter -->
       <div class="starts" role="tablist" aria-label={t('create.start')}>
         {#each starts as s (s.id)}
           <button
@@ -229,7 +228,6 @@
     overflow-y: auto;
     padding: 12px 28px 28px;
   }
-  /* Eine schmale Spalte statt über die ganze Breite gezogener Kästen */
   .column {
     max-width: 760px;
     margin: 0 auto;

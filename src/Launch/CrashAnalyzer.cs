@@ -7,10 +7,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Launch
 {
-    /// <summary>
-    /// Sucht per Regeln aus <c>crash-rules.json</c> die wahrscheinliche Ursache. Eine Ursache wird nur genannt, wenn eine
-    /// Regel sicher passt; sonst "Ursache unbekannt" mit den zuletzt hinzugefügten Mods als mögliche Auslöser.
-    /// </summary>
     public sealed partial class CrashAnalyzer : ICrashAnalyzer
     {
         private readonly IJsonHelper _jsonHelper;
@@ -47,7 +43,6 @@ namespace AxoClient.Launch
                 ["hserr"] = trim(input.HsErr),
                 ["log"] = trim(input.LogTail)
             };
-            // Nur aktive Mods: deaktivierte können den Absturz nicht ausgelöst haben
             var mods = content?.Mods.Where(entry => entry.Enabled && entry.Source != ContentSource.AxoClient).ToList() ?? [];
 
             foreach (var (rule, patterns) in _rules.Where(rule => rule.Rule.Server == server))
@@ -86,17 +81,14 @@ namespace AxoClient.Launch
                         _ => []
                     };
                     var file = match.Groups["file"] is { Success: true } fileGroup ? fileGroup.Value : null;
-                    // Nennt die Regel eine Mod-Datei, ist genau diese Mod gemeint
                     if (suspects.Count == 0 && file != null && mods.FirstOrDefault(mod => mod.File.Equals(file, StringComparison.OrdinalIgnoreCase)) is { } byFile)
                     {
                         suspects = [new CrashSuspect(byFile.File, byFile.Name)];
                     }
-                    // Forge/NeoForge nennen verdächtige Mods selbst
                     if (suspects.Count == 0)
                     {
                         suspects = FindForgeSuspects(sources["crash"], mods);
                     }
-                    // Zwei Mods beißen sich: beide nennen, statt nur "verträgt sich nicht"
                     var cause = rule.FindMod switch
                     {
                         "mixin" when suspects.Count >= 2 => new TextRef("crash.cause.mixinConflict", ("mod", suspects[0].Name), ("other", suspects[1].Name)),
@@ -119,11 +111,9 @@ namespace AxoClient.Launch
         private List<CrashSuspect> markRollback(List<CrashSuspect> suspects, List<ContentEntry> mods) =>
             suspects.Select(suspect => suspect with { CanRollback = mods.Any(mod => mod.File == suspect.File && mod.Previous != null) }).ToList();
 
-        /// <summary>Wurde eine beteiligte Mod gerade aktualisiert, ist das Zurücknehmen die naheliegendste Maßnahme.</summary>
         private IReadOnlyList<string> withRollback(IReadOnlyList<string> actions, List<CrashSuspect> suspects) =>
             suspects.Any(suspect => suspect.CanRollback) && !actions.Contains("rollbackMod") ? ["rollbackMod", .. actions] : actions;
 
-        /// <summary>Paketnamen im Stacktrace den Mods zuordnen (Pakete merkt sich der Launcher beim Installieren).</summary>
         internal List<CrashSuspect> FindByStacktrace(string text, List<ContentEntry> mods)
         {
             var frames = Regex.Matches(text, @"at ([a-zA-Z_][\w$]*(?:\.[a-zA-Z_][\w$]*){2,})\.").Select(match => match.Groups[1].Value)
@@ -149,11 +139,6 @@ namespace AxoClient.Launch
             return hits;
         }
 
-        /// <summary>
-        /// Mixin-Fehler: nur die eigentlichen Fehlerzeilen auswerten. Beim normalen Laden nennt das Log die Mixin-Konfiguration
-        /// jeder Mod; wer das ganze Log durchsucht, verdächtigt am Ende alle. Reihenfolge: die Mod, deren Mixin scheitert,
-        /// danach die Mod(s), mit denen sie sich beißt ("merged by", "already redirected by", "@Redirect conflict").
-        /// </summary>
         internal List<CrashSuspect> FindByMixin(string text, List<ContentEntry> mods)
         {
             var errorLines = text.Split('\n')
@@ -192,7 +177,6 @@ namespace AxoClient.Launch
             {
                 Add(ById(id));
             }
-            // Gescheiterte Konfiguration ("Mixin [sodium.mixins.json:…] … FAILED")
             foreach (var line in errorLines)
             {
                 foreach (Match match in Regex.Matches(line, @"Mixin \[([A-Za-z0-9_.\-]+\.mixins?\.json)"))
@@ -200,7 +184,6 @@ namespace AxoClient.Launch
                     Add(ByConfig(match.Groups[1].Value));
                 }
             }
-            // Konfliktpartner
             foreach (var line in errorLines)
             {
                 foreach (Match match in Regex.Matches(line, @"(?:merged by|already redirected by|conflicts? with) ([a-zA-Z_][\w$]*(?:\.[\w$]+){2,})"))
@@ -224,17 +207,12 @@ namespace AxoClient.Launch
         [GeneratedRegex(@"FATAL|/ERROR|Mixin apply for mod|MixinApplyError|InvalidInjectionException|InvalidMixinException|@Redirect conflict|Caused by|cannot inject|merged by")]
         private partial Regex mixinErrorLine();
 
-        /// <summary>Fabric: "Mod 'X' (x) 1.0 requires …" bzw. "- Mod 'X' (x) … is incompatible".</summary>
         internal List<CrashSuspect> FindByResolution(string text, List<ContentEntry> mods)
         {
             var ids = Regex.Matches(text, @"Mod '[^']+' \(([a-z0-9_\-]+)\)").Select(match => match.Groups[1].Value).ToHashSet();
             return mods.Where(mod => mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)).Select(mod => new CrashSuspect(mod.File, mod.Name)).ToList();
         }
 
-        /// <summary>
-        /// Forge/NeoForge, fehlende Abhängigkeit: die Mod, die etwas verlangt ("Requested by: 'x'" bzw. "Mod X requires …"),
-        /// nicht die fehlende – die ist ja gerade nicht installiert.
-        /// </summary>
         internal List<CrashSuspect> FindByForgeDependency(string text, List<ContentEntry> mods)
         {
             var ids = Regex.Matches(text, @"Requested by: '([a-z0-9_\-]+)'").Select(match => match.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -243,10 +221,6 @@ namespace AxoClient.Launch
                 .Select(mod => new CrashSuspect(mod.File, mod.Name)).Take(3).ToList();
         }
 
-        /// <summary>
-        /// NeoForge: "Modules A and B export package p to module c" – zwei Mods bringen verschiedene Jars mit demselben
-        /// Paket mit. Zuerst die zuletzt hinzugefügte Mod, vorher lief die Instanz ja ohne sie.
-        /// </summary>
         internal List<CrashSuspect> FindByLibrary(string? package, List<ContentEntry> mods)
         {
             if (package == null)
@@ -261,7 +235,6 @@ namespace AxoClient.Launch
                 .ToList();
         }
 
-        /// <summary>Forge/NeoForge: "Suspected Mods: X (x), Y (y)".</summary>
         internal List<CrashSuspect> FindForgeSuspects(string crash, List<ContentEntry> mods)
         {
             var line = Regex.Match(crash, @"Suspected Mods?:\s*(.+)");
@@ -277,7 +250,6 @@ namespace AxoClient.Launch
         private string trim(string? text) =>
             string.IsNullOrEmpty(text) ? "" : text.Length > MaxText ? text[^MaxText..] : text;
 
-        /// <summary>Liest neue Crash-Reports und hs_err-Dateien seit dem Start.</summary>
         public (string? CrashText, string? CrashFile, string? HsErr) CollectFiles(string gameDirectory, DateTimeOffset since)
         {
             string? crashText = null, crashFile = null, hsErr = null;

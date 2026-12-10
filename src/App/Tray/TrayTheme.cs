@@ -4,12 +4,11 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>Farben und Grundformen der selbst gezeichneten Fenster, passend zur Oberfläche (app.css).</summary>
     public sealed class TrayTheme
     {
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
 
-        public TrayTheme(ISettingsService settings)
+        public TrayTheme(ISettingsManager settings)
         {
             _settings = settings;
         }
@@ -28,7 +27,6 @@ namespace AxoClient.App.Tray
         public Color Accent => parse(_settings.Current.Appearance.Accent.From, Color.FromArgb(219, 39, 119));
         public Color AccentEnd => parse(_settings.Current.Appearance.Accent.To, Color.FromArgb(124, 58, 237));
 
-        /// <summary>Wie <c>--accent-light</c>: 55 % Akzent, 45 % Weiß, lesbar auf Dunkel.</summary>
         public Color AccentLight => mix(Accent, Color.White, 0.55f);
 
         public Color AccentSoft => Color.FromArgb(42, Accent);
@@ -52,7 +50,6 @@ namespace AxoClient.App.Tray
             graphics.FillPath(brush, path);
         }
 
-        /// <summary>Weicher Schatten, Fläche und Rand eines Fensters; <paramref name="bounds"/> ohne Schatten.</summary>
         public void DrawWindow(Graphics graphics, RectangleF bounds, float radius, float shadow)
         {
             const int Steps = 12;
@@ -64,7 +61,6 @@ namespace AxoClient.App.Tray
                 Fill(graphics, area, radius + grow, Color.FromArgb(9, 0, 0, 0));
             }
 
-            // Unter der leicht durchsichtigen Fläche darf kein Schatten liegen, sonst wird sie fleckig
             using var path = Rounded(bounds, radius);
             graphics.CompositingMode = CompositingMode.SourceCopy;
             using (var brush = new SolidBrush(Background))

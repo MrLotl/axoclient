@@ -3,7 +3,6 @@ using Microsoft.Win32;
 
 namespace AxoClient.Common
 {
-    /// <summary>Arbeitsspeicher und Speicherplatz des PCs (für Start-Pipeline, Diagnose und RAM-Empfehlung).</summary>
     public partial class SystemInfo : ISystemInfo
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -24,7 +23,6 @@ namespace AxoClient.Common
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 
-        /// <summary>(Gesamt, frei) in MB. Fällt auf GC-Werte zurück, falls die Abfrage scheitert.</summary>
         public (long TotalMb, long FreeMb) Memory()
         {
             var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
@@ -50,9 +48,6 @@ namespace AxoClient.Common
             }
         }
 
-        /// <summary>
-        /// Empfohlener RAM für eine Instanz: Vanilla 2 GB, mit Mods mehr, nie mehr als die Hälfte des PCs.
-        /// </summary>
         public int RecommendedMemoryMb(int modCount, long totalMb)
         {
             var wanted = modCount switch
@@ -67,7 +62,6 @@ namespace AxoClient.Common
             return Math.Min(wanted, cap) / 512 * 512;
         }
 
-        /// <summary>Minimum, unter dem es mit dieser Mod-Anzahl ruckelt oder abstürzt.</summary>
         public int MinimumMemoryMb(int modCount) => modCount switch
         {
             0 => 1024,
@@ -78,7 +72,6 @@ namespace AxoClient.Common
 
         public string WindowsVersion => Environment.OSVersion.VersionString;
 
-        /// <summary>Grafikkarten und Treiberversion aus der Registry (ohne WMI).</summary>
         public IReadOnlyList<(string Name, string Driver)> GraphicsCards()
         {
             var cards = new List<(string Name, string Driver)>();
@@ -101,7 +94,6 @@ namespace AxoClient.Common
             }
             catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
             {
-                // Ohne Leserechte: keine Angabe
             }
 
             return cards;

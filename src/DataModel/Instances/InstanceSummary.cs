@@ -2,7 +2,6 @@ using AxoClient.DataModel.Game;
 
 namespace AxoClient.DataModel.Instances
 {
-    /// <summary>Was die Instanzliste der UI braucht.</summary>
     public sealed record InstanceSummary(
         string Id,
         string Name,

@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>Stapelt Benachrichtigungen unten rechts; höchstens drei gleichzeitig, die älteste geht zuerst. Nur auf dem Tray-Thread benutzen.</summary>
     public sealed class ToastStack
     {
         private const int MaxVisible = 3;
@@ -54,7 +53,6 @@ namespace AxoClient.App.Tray
             }
         }
 
-        /// <summary>Nicht über Vollbildspiele, Präsentationen oder den Sperrbildschirm.</summary>
         private bool allowed() => SHQueryUserNotificationState(out var state) != 0 || state is not (1 or 3 or 4);
 
         [DllImport("shell32.dll")]

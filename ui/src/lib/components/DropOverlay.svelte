@@ -4,10 +4,6 @@
   import { dropFiles } from '../util/drop';
   import { pop, fadeOut } from '../util/motion';
 
-  /**
-   * Datei-Drop für eine ganze Seite oder einen Tab: hängt sich an das Elternelement
-   * (das `position: relative` braucht) und zeigt beim Darüberziehen ein gestricheltes Overlay.
-   */
   let { icon = 'upload', hint, inset = 12, accept, ondrop }: { icon?: string; hint: string; inset?: number; accept?: (file: File) => boolean; ondrop: (files: File[]) => void } = $props();
 
   let anchor: HTMLElement | undefined = $state();
@@ -15,7 +11,9 @@
 
   onMount(() => {
     const parent = anchor?.parentElement;
-    if (!parent) return;
+    if (!parent) {
+      return;
+    }
     const action = dropFiles(parent, { unmarked: true, accept: (f) => !accept || accept(f), ondrop: (f) => ondrop(f), onactive: (v) => (active = v) });
     return () => action.destroy();
   });

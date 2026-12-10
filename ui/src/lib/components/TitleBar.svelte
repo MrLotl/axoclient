@@ -7,20 +7,16 @@
   import { pop, bounce, fadeOnly, DUR } from '../util/motion';
   import { intro } from '../stores/intro.svelte';
 
-  // skeleton: Platzhalter-Gerüst im Ladebildschirm, bis Einstellungen und Konto da sind
   let { minimal = false, skeleton = false }: { minimal?: boolean; skeleton?: boolean } = $props();
   let accountOpen = $state(false);
   let busy = $state(false);
 
   const account = $derived(app.activeAccount);
 
-  // Start: Im Ladebildschirm steht ein Platzhalter-Gerüst (wie bei ladenden Karten). Sobald die Oberfläche da ist,
-  // blenden Logo, Schimmer und Farblinie direkt in der gewählten Darstellung ein, ohne Zwischenstufe. Nur einmal pro Start.
   $effect(() => {
     if (intro.titlebarLit || skeleton || !app.ready || !app.settings) {
       return;
     }
-    // Zwei Bilder warten, damit der Ausgangszustand einmal gezeichnet ist und die Übergänge wirklich laufen
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => (intro.titlebarLit = true));
     });
@@ -29,14 +25,11 @@
   const lit = $derived(intro.titlebarLit);
   const glow = $derived(lit && app.settings?.appearance.headerGlow !== false);
   const line = $derived(lit && app.settings?.appearance.headerAccent !== false);
-  // Logo: weiß, im Verlauf oder in einer eigenen Farbe. Jede Variante ist eine eigene Ebene, gewechselt wird per Überblenden
-  // (ein Filter-Übergang von Weiß zu Farbe läuft über ein graues Zwischenbild). Vor dem Aufleuchten ist keine sichtbar.
   const logoStyle = $derived<'none' | 'white' | 'color' | 'tint'>(
     !lit ? 'none' : app.settings?.appearance.whiteLogo ? 'white' : app.settings?.appearance.tintLogo ? 'tint' : 'color'
   );
   const logoTint = $derived(app.settings?.appearance.logoTint ?? '#a78bfa');
 
-  // Hauptnavigation sitzt auf der Bühne direkt in der Titelleiste
   const items: { page: Page; label: string; also?: Page[] }[] = [
     { page: 'home', label: 'app.nav.home' },
     { page: 'instances', label: 'app.nav.instances', also: ['instance', 'instanceCreate', 'modpacks'] },
@@ -51,7 +44,6 @@
     return app.route.page === item.page || (item.also?.includes(app.route.page) ?? false);
   }
 
-  // Schmale Fenster: was nicht in die Leiste passt, wandert ins Menü "Mehr". Die Fensterknöpfe schrumpfen nie.
   let navEl = $state<HTMLElement | null>(null);
   let measureEl = $state<HTMLElement | null>(null);
   let fitting = $state(items.length);
@@ -59,7 +51,9 @@
   const hidden = $derived(items.slice(fitting));
 
   function fit() {
-    if (!navEl || !measureEl) return;
+    if (!navEl || !measureEl) {
+      return;
+    }
     const available = navEl.clientWidth;
     const gap = parseFloat(getComputedStyle(navEl).columnGap) || 0;
     const widths = [...measureEl.children].map((child) => (child as HTMLElement).offsetWidth);
@@ -68,11 +62,12 @@
       fitting = items.length;
       return;
     }
-    // Platz für den Knopf "Mehr" freihalten
     let used = 36;
     let count = 0;
     for (const width of widths) {
-      if (used + gap + width > available) break;
+      if (used + gap + width > available) {
+        break;
+      }
       used += gap + width;
       count++;
     }
@@ -80,15 +75,18 @@
   }
 
   $effect(() => {
-    if (!navEl) return;
+    if (!navEl) {
+      return;
+    }
     const observer = new ResizeObserver(() => fit());
     observer.observe(navEl);
-    if (measureEl) observer.observe(measureEl);
+    if (measureEl) {
+      observer.observe(measureEl);
+    }
     fit();
     return () => observer.disconnect();
   });
 
-  // Suchfeld: Beschriftung je nach Seite. Die Breite folgt dem Text weich, statt zu springen.
   const searchText = $derived(
     app.pageSearch?.active
       ? t('palette.filtered', { query: app.pageSearch.query.trim() })
@@ -101,18 +99,20 @@
 
   $effect(() => {
     const element = searchTextEl;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     const observer = new ResizeObserver(() => (searchWidth = element.offsetWidth));
     observer.observe(element);
     return () => observer.disconnect();
   });
 
-  // Wer gerade online ist (Launcher oder Spiel), als kleiner Stapel neben der Suche
   const online = $derived(app.social.friends.filter((f) => f.relation === 'friends' && f.state !== 'offline'));
 
-  // Leere Fläche der Titelleiste zieht das Fenster, Doppelklick maximiert
   function onmousedown(e: MouseEvent) {
-    if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, [role=menu]')) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, [role=menu]')) {
+      return;
+    }
     if (e.detail === 2) {
       call('window.toggleMaximize');
       return;
@@ -145,10 +145,14 @@
 
   async function logout() {
     accountOpen = false;
-    if (!account) return;
+    if (!account) {
+      return;
+    }
     try {
       app.accounts = await call('accounts.remove', { uuid: account.uuid });
-      if (app.accounts.length === 0) app.route = { page: 'welcomeBack' };
+      if (app.accounts.length === 0) {
+        app.route = { page: 'welcomeBack' };
+      }
     } catch (e) {
       app.error(e);
     }
@@ -166,8 +170,12 @@
   onkeydown={onWindowKey}
   onmousedown={(e) => {
     const target = e.target as HTMLElement;
-    if (accountOpen && !target.closest('.account-area')) accountOpen = false;
-    if (moreOpen && !target.closest('.more-area')) moreOpen = false;
+    if (accountOpen && !target.closest('.account-area')) {
+      accountOpen = false;
+    }
+    if (moreOpen && !target.closest('.more-area')) {
+      moreOpen = false;
+    }
   }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -188,7 +196,6 @@
     {/if}
   </div>
   {#if skeleton}
-    <!-- Platzhalter für Navigation, Suche und Konto, bis der Launcher bereit ist -->
     <div class="sk-nav" aria-hidden="true">
       {#each [64, 84, 58, 50, 96, 74] as width, i (i)}<span class="skeleton sk-bar" style="width: {width}px; animation-delay: {i * 60}ms"></span>{/each}
     </div>
@@ -199,7 +206,6 @@
 
   {#if !minimal}
     <nav class="nav" aria-label={t('app.nav.main')} bind:this={navEl}>
-      <!-- Unsichtbare Messzeile: wie breit wäre jeder Punkt? -->
       <span class="measure" aria-hidden="true" bind:this={measureEl}>
         {#each items as item (item.page)}<span class="nav-btn">{t(item.label)}{#if item.page === 'console' && app.running.length > 0}<i class="live"></i>{/if}</span>{/each}
       </span>
@@ -244,7 +250,6 @@
 
   <div class="actions">
     {#if !minimal}
-      <!-- In Ansichten mit eigener Liste (Instanzen, Mods …) sucht das Feld zuerst dort -->
       <button
         class="search"
         class:filtering={app.pageSearch?.active}
@@ -344,9 +349,6 @@
 </header>
 
 <style>
-  /* Eigene Leiste über dem Launcher: dunkler Grund mit einem Hauch Akzent von links (Logo) und rechts,
-     unten eine Akzentlinie, die zu den Rändern ausläuft. Liegt über allen Overlays (die beginnen darunter),
-     damit Menüs der Leiste auch bei offenem Dialog nach unten aufklappen können. */
   .titlebar {
     position: relative;
     z-index: 95;
@@ -360,7 +362,6 @@
     padding: 0 10px 0 28px;
     white-space: nowrap;
   }
-  /* Akzentschimmer als eigene Ebene, damit er weich ein- und ausblenden kann (Verläufe selbst lassen sich nicht überblenden) */
   .titlebar::before {
     content: '';
     position: absolute;
@@ -376,7 +377,6 @@
   .titlebar.glow::before {
     opacity: 1;
   }
-  /* Ohne Akzent bleibt unten nur eine feine graue Trennung */
   .titlebar::after {
     content: '';
     position: absolute;
@@ -387,7 +387,6 @@
     pointer-events: none;
     background: rgba(255, 255, 255, 0.06);
   }
-  /* Die Farblinie zieht sich beim Aufleuchten von der Mitte nach außen */
   .accent-line {
     position: absolute;
     left: 0;
@@ -413,7 +412,6 @@
     gap: 10px;
     flex-shrink: 0;
   }
-  /* Platzhalter-Gerüst im Ladebildschirm: gleiche Maße wie die echte Leiste, damit beim Übergang nichts springt */
   .sk-logo {
     width: 30px;
     height: 30px;
@@ -446,7 +444,6 @@
     flex-shrink: 0;
     border-radius: 8px;
   }
-  /* Drei übereinanderliegende Logos (weiß, Verlauf, eigene Farbe); sichtbar ist nur eins, gewechselt wird per Überblenden */
   .logo {
     position: relative;
     width: 30px;
@@ -466,16 +463,13 @@
   .logo-layer.on {
     opacity: 1;
   }
-  /* Rein weiß: aus jeder Farbe des Logos wird Weiß, die Form bleibt. Beim Start immer erst weiß */
   .logo-layer.white {
     filter: brightness(0) invert(1);
   }
-  /* Eigene Farbe: die Form des Logos als Maske, gefüllt mit der gewählten Farbe */
   .logo-layer.tint {
     -webkit-mask: url('/img/logo.svg') center / contain no-repeat;
     mask: url('/img/logo.svg') center / contain no-repeat;
   }
-  /* Beim Aufleuchten nacheinander: Logo, dann Schimmer, zuletzt die Linie */
   .titlebar.glow::before {
     transition-delay: 0.15s;
   }
@@ -544,7 +538,6 @@
   .more-menu .menu-item {
     justify-content: space-between;
   }
-  /* Navigation: schlichte Reiter, die aktive Seite bekommt eine ruhige, flache Fläche */
   .nav-btn {
     position: relative;
     height: 34px;
@@ -787,7 +780,6 @@
     background: #c4372b;
     color: #fff;
   }
-  /* Schmale Fenster: erst Beschriftungen, dann den Freunde-Stapel einklappen, damit nichts umbricht */
   @media (max-width: 1360px) {
     .search-label,
     .stack-count {

@@ -11,7 +11,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Content
 {
-    /// <summary>Modpacks im Modrinth-Format: installieren, aktualisieren und eigene Instanzen exportieren.</summary>
     public sealed class ModpackManager : IModpackManager
     {
         private readonly AppPaths _paths;
@@ -27,7 +26,6 @@ namespace AxoClient.Content
         private readonly IContentFolders _contentFolders;
         private readonly IImageFormats _imageFormats;
         private readonly IGameVersionHelper _gameVersionHelper;
-        /// <summary>Erlaubte Download-Hosts laut Modrinth-Spezifikation (Sicherheit).</summary>
         private readonly HashSet<string> _allowedHosts = new(StringComparer.OrdinalIgnoreCase)
         {
             "cdn.modrinth.com", "github.com", "raw.githubusercontent.com", "gitlab.com", "objects.githubusercontent.com"
@@ -69,7 +67,6 @@ namespace AxoClient.Content
             _gameVersionHelper = gameVersionHelper;
         }
 
-        /// <summary>Modpack von Modrinth als neue Instanz installieren.</summary>
         public async Task<Instance> InstallFromSource(string source, string projectId, string? versionId, JobContext job)
         {
             if (source != "modrinth")
@@ -113,7 +110,6 @@ namespace AxoClient.Content
             }
         }
 
-        /// <summary>Eine <c>.mrpack</c>-Datei als neue Instanz einlesen.</summary>
         public async Task<Instance> ImportMrpack(string packPath, JobContext job, string? nameOverride = null)
         {
             using var zip = ZipFile.OpenRead(packPath);
@@ -180,7 +176,6 @@ namespace AxoClient.Content
                 await source.CopyToAsync(dest, job.Token);
             }
 
-            // Herkunft der Dateien in content.json eintragen
             await _content.Sync(instanceId, job.Token);
             var bySha1 = index.Files.Where(file => file.Hashes.ContainsKey("sha1"))
                 .ToDictionary(file => file.Hashes["sha1"], file => file, StringComparer.OrdinalIgnoreCase);
@@ -209,11 +204,9 @@ namespace AxoClient.Content
             job.Report(1);
         }
 
-        /// <summary>Welten, Screenshots und options.txt des Nutzers nicht überschreiben.</summary>
         private bool isUserData(string relative) =>
             relative.StartsWith("saves/") || relative.StartsWith("screenshots/") || relative == "options.txt" || relative == "servers.dat";
 
-        /// <summary>Instanz auf eine neue Modpack-Version heben. Eigene Mods und Welten bleiben.</summary>
         public async Task Update(string instanceId, string versionId, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
@@ -231,7 +224,6 @@ namespace AxoClient.Content
             var file = version.Files.FirstOrDefault(candidateFile => candidateFile.FileName.EndsWith(".mrpack")) ?? throw new AxoException("content.noFile");
             var packPath = Path.Combine(_paths.Tmp, $"{Guid.NewGuid():N}.mrpack");
             await _downloads.Download(new DownloadRequest(file.Url, packPath, file.Sha1, file.Sha512), job.Range(0, 0.1), job.Token);
-            // Mod-Schutz gilt für Nutzer, nicht für das Pack-Update selbst: kurz lösen, danach mit den neuen Pack-Mods wieder setzen
             var lockLevel = instance.ModLock.Level;
             var ownMods = (await _content.Sync(instanceId, job.Token)).Mods.Where(mod => !instance.ModLock.IsLocked(mod)).Select(instance.ModLock.KeyOf).ToHashSet();
             if (lockLevel != ModLockLevel.Off)
@@ -245,7 +237,6 @@ namespace AxoClient.Content
                 var index = ReadIndex(zip);
                 var (minecraftVersion, loader, loaderVersion) = ParseDependencies(index.Dependencies);
 
-                // Mods der alten Pack-Version entfernen, eigene behalten
                 var document = await _content.Sync(instanceId, job.Token);
                 var oldPackFiles = document.Mods.Where(mod => mod.Source == ContentSource.Modrinth).Select(mod => mod.File).ToList();
                 if (oldPackFiles.Count > 0)
@@ -277,10 +268,6 @@ namespace AxoClient.Content
             }
         }
 
-        /// <summary>
-        /// Instanz als <c>.mrpack</c> teilen: Inhalte von Modrinth als Verweis, alles andere (außer der AxoClient-Mod)
-        /// als Overrides, dazu <c>config/</c> und <c>options.txt</c>. Keine Welten.
-        /// </summary>
         public async Task ExportMrpack(string instanceId, string targetPath, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
@@ -450,7 +437,6 @@ namespace AxoClient.Content
             }
         }
 
-        /// <summary>Für die Modpack-Seite: verfügbare Versionen eines Packs.</summary>
         public Task<IReadOnlyList<ContentVersion>> Versions(string source, string projectId, CancellationToken cancellationToken) =>
             _providers.Get(source).GetVersions(projectId, null, null, ProjectKind.Modpack, cancellationToken);
     }

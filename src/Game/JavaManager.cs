@@ -7,10 +7,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Game
 {
-    /// <summary>
-    /// Java-Runtimes: Mojangs Runtimes lädt CmlLib automatisch nach <c>java/</c>. Hier geht es um das Finden,
-    /// Prüfen (<c>java -version</c>) und die Frage, welche Hauptversion eine MC-Version braucht.
-    /// </summary>
     public sealed partial class JavaManager : IJavaManager
     {
         private readonly AppPaths _paths;
@@ -23,7 +19,6 @@ namespace AxoClient.Game
             _gameVersionHelper = gameVersionHelper;
         }
 
-        /// <summary>Welche Java-Hauptversion braucht diese MC-Version? Erst aus dem Versions-JSON, sonst geschätzt.</summary>
         public int RequiredMajor(string versionId) => readRequiredMajor(versionId, 0) ?? _gameVersionHelper.RequiredJava(versionId);
 
         private int? readRequiredMajor(string versionId, int depth)
@@ -59,7 +54,6 @@ namespace AxoClient.Game
             return null;
         }
 
-        /// <summary>Alle gefundenen Runtimes: mitgelieferte zuerst, dann installierte.</summary>
         public async Task<IReadOnlyList<JavaRuntime>> FindAll(CancellationToken cancellationToken = default)
         {
             var candidates = new List<(string Path, string Source)>();
@@ -118,7 +112,6 @@ namespace AxoClient.Game
             return found;
         }
 
-        /// <summary>Startet <c>java -version</c> und liest die Hauptversion. <c>null</c> = nicht startbar.</summary>
         public async Task<int?> ReadMajor(string javawPath, CancellationToken cancellationToken = default)
         {
             var exePath = Path.Combine(Path.GetDirectoryName(javawPath) ?? "", "java.exe");
@@ -171,7 +164,6 @@ namespace AxoClient.Game
             return first == 1 && match.Groups[2].Success ? int.Parse(match.Groups[2].Value) : first;
         }
 
-        /// <summary>Passt ein eigener Java-Pfad zur MC-Version? (Start-Pipeline: Warnung)</summary>
         public bool IsCompatible(int javaMajor, int required) =>
             required <= 8 ? javaMajor == 8 : javaMajor >= required;
 

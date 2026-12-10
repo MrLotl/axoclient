@@ -4,7 +4,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Läuft schon: Warnung (immer, nicht stummschaltbar), weil dieselbe Welt beschädigt werden kann.</summary>
     public sealed class AlreadyRunningCheck : LaunchCheck
     {
         private readonly IProcessRunner _processes;

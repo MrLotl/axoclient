@@ -3,7 +3,6 @@ using System.Drawing.Drawing2D;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>Zeichnet die Symbole als Linien in einem 16er-Raster, scharf in jeder Skalierung.</summary>
     public sealed class TrayIconPainter
     {
         public void Draw(Graphics graphics, TrayIconKind kind, RectangleF bounds, Color color)

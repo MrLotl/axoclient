@@ -6,7 +6,6 @@ using AxoClient.DataModel.Content;
 
 namespace AxoClient.Content
 {
-    /// <summary>Liest Mod-ID, Abhängigkeiten, Konflikte und Pakete aus einer Mod-Jar (Fabric, Quilt, Forge, NeoForge).</summary>
     public class ModMetadataReader : IModMetadataReader
     {
         private const long MaxMetaBytes = 1024 * 1024;
@@ -18,10 +17,6 @@ namespace AxoClient.Content
             "mixinextras"
         };
 
-        /// <param name="preferLoader">
-        /// Enthält die Jar Metadaten für mehrere Loader (z. B. Collective: Fabric und NeoForge), werden die für diesen Loader
-        /// gelesen ("fabric", "quilt", "forge", "neoforge"). <see cref="ModMetadata.Loaders"/> nennt immer alle.
-        /// </param>
         public ModMetadataResult? Read(string jarPath, string? preferLoader = null)
         {
             try
@@ -37,7 +32,6 @@ namespace AxoClient.Content
 
         public ModMetadataResult? Read(ZipArchive zip, string? preferLoader = null)
         {
-            // Alle Metadaten der Jar, in der üblichen Reihenfolge
             var variants = new List<(string Loader, Func<ModMetadataResult?> Parse)>();
             if (entry(zip, "fabric.mod.json") is { } fabric)
             {
@@ -64,7 +58,6 @@ namespace AxoClient.Content
                 variants.Add(("forge", () => readMcmodInfo(legacy)));
             }
 
-            // Quilt lädt auch Fabric-Mods; Forge und NeoForge lesen notfalls die toml des anderen (gleicher Aufbau)
             string[] wanted = preferLoader switch
             {
                 "quilt" => ["quilt", "fabric"],
@@ -88,8 +81,6 @@ namespace AxoClient.Content
             var (nestedIds, libraries) = readNested(zip, 0);
             if (result == null)
             {
-                // Reine Container-Jar (z. B. Kotlin for Forge): keine eigenen Metadaten, die Mods stecken in META-INF/jarjar.
-                // Ohne diese IDs gälte z. B. "kotlinforforge" als fehlend, obwohl es installiert ist.
                 var nestedOnly = nestedIds.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 if (nestedOnly.Count == 0)
                 {
@@ -114,10 +105,6 @@ namespace AxoClient.Content
             return result;
         }
 
-        /// <summary>
-        /// Loader, bei denen sich die Jar nur über Java-Services anmeldet (z. B. Preloading Tricks: Forge-Mod-Locator ohne
-        /// eigene mods.toml). Ohne das gälte so eine Bibliothek in einer Forge-Instanz als falscher Loader.
-        /// </summary>
         private IEnumerable<string> serviceLoaders(ZipArchive zip)
         {
             const string services = "META-INF/services/";
@@ -214,7 +201,6 @@ namespace AxoClient.Content
             var mod = tables.FirstOrDefault(table => table.Name == "mods");
             var modId = mod?.Get("modId");
             var meta = new ModMetadata { ModId = modId, Loaders = [loaderName] };
-            // Eine Jar kann mehrere Mods enthalten ([[mods]] mehrfach): die übrigen stellt sie ebenfalls bereit
             var ownIds = tables.Where(table => table.Name == "mods").Select(table => table.Get("modId")).OfType<string>()
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             meta.Provides.AddRange(ownIds.Where(id => !string.Equals(id, modId, StringComparison.OrdinalIgnoreCase)));
@@ -225,7 +211,6 @@ namespace AxoClient.Content
                 {
                     continue;
                 }
-                // Nur auf dem Server nötig: für den Client keine Abhängigkeit
                 if (string.Equals(dependency.Get("side"), "SERVER", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
@@ -233,7 +218,6 @@ namespace AxoClient.Content
 
                 var type = dependency.Get("type")?.ToLowerInvariant();
                 var mandatory = dependency.Get("mandatory") == "true" || type == "required";
-                // Stecken mehrere Mods in der Jar, gilt der Bereich der Haupt-Mod (sonst zählt, was zuletzt kam)
                 var primary = modId != null && dependency.Name.Equals($"dependencies.{modId}", StringComparison.OrdinalIgnoreCase);
                 if (id == "minecraft")
                 {
@@ -294,10 +278,6 @@ namespace AxoClient.Content
             }, readString(first, "name"), readString(first, "version"), null);
         }
 
-        /// <summary>
-        /// Mitgelieferte Jars (Fabric: META-INF/jars, Forge/NeoForge: META-INF/jarjar): ihre Mod-IDs und, auch aus tiefer
-        /// verschachtelten Jars, ihre Java-Pakete je Bibliothek.
-        /// </summary>
         private (List<string> Ids, Dictionary<string, List<string>> Libraries) readNested(ZipArchive zip, int depth)
         {
             var ids = new List<string>();
@@ -316,7 +296,6 @@ namespace AxoClient.Content
 
                     buffer.Position = 0;
                     using var nested = new ZipArchive(buffer, ZipArchiveMode.Read);
-                    // Nur Jars, die Forge/NeoForge selbst laden (als Module). Fabric-Jars einer Mehr-Loader-Mod lädt NeoForge nicht.
                     var loadedByForge = moduleJars.Contains(entry.FullName);
                     var ownPackages = loadedByForge ? fullPackages(nested) : [];
                     if (ownPackages.Count > 0)
@@ -331,7 +310,6 @@ namespace AxoClient.Content
                         ids.AddRange(inner.Meta.Provides);
                     }
 
-                    // Reine Bibliotheken liest Read nicht; deren verschachtelte Jars hier weiter durchgehen
                     var deeper = !loadedByForge ? []
                         : inner?.Meta.Libraries ?? (depth < 3 ? readNested(nested, depth + 1).Libraries : []);
                     foreach (var (name, packages) in deeper)
@@ -346,10 +324,6 @@ namespace AxoClient.Content
             return (ids, libraries);
         }
 
-        /// <summary>
-        /// Jars, die Forge/NeoForge aus dieser Jar laden: alle in META-INF/jarjar und die, auf die META-INF/jarjar/metadata.json
-        /// zeigt (die dürfen auch woanders liegen, z. B. in META-INF/jars).
-        /// </summary>
         private HashSet<string> forgeNestedPaths(ZipArchive zip)
         {
             var paths = zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith("META-INF/jarjar/") && zipEntry.Name.EndsWith(".jar"))
@@ -379,7 +353,6 @@ namespace AxoClient.Content
             return paths;
         }
 
-        /// <summary>Name einer mitgelieferten Jar ohne Version, z. B. "mixinsquared-fabric" für "mixinsquared-fabric-0.3.3.jar".</summary>
         private string libraryName(string fileName)
         {
             var name = Path.GetFileNameWithoutExtension(fileName);
@@ -387,7 +360,6 @@ namespace AxoClient.Content
             return (versionStart.Success ? name[..versionStart.Index] : name).ToLowerInvariant();
         }
 
-        /// <summary>Vollständige Java-Pakete der Jar (nur Pakete mit Klassen); module-info und META-INF zählen nicht.</summary>
         private List<string> fullPackages(ZipArchive zip) =>
             zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/")
                                           && zipEntry.FullName.Contains('/'))
@@ -396,7 +368,6 @@ namespace AxoClient.Content
                 .Take(80)
                 .ToList();
 
-        /// <summary>Java-Pakete der Jar, auf drei Ebenen gekürzt (z. B. "me.jellysquid.mods").</summary>
         private List<string> packages(ZipArchive zip) =>
             zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/"))
                 .Select(zipEntry => zipEntry.FullName.Split('/'))
@@ -428,7 +399,6 @@ namespace AxoClient.Content
                 : null
                 : null;
 
-        /// <summary>Gerade genug TOML für mods.toml: Tabellen-Arrays, Schlüssel = Wert (Strings, Booleans, Zahlen).</summary>
         public class MiniToml
         {
             public sealed class Table

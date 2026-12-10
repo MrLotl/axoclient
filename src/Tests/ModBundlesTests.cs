@@ -11,7 +11,6 @@ namespace AxoClient.Tests
         private ContentVersion version(string projectId) =>
             new("modrinth", projectId + "-v", projectId, "1.0", "1.0", "release", DateTimeOffset.UtcNow, ["1.21.4"], ["fabric"], [], []);
 
-        /// <summary>Für jede Mod des Bündels eine Version, außer für die genannten Schlüssel.</summary>
         private Dictionary<string, ContentVersion?> versionsExcept(string bundle, params string[] missing) =>
             _bundles.Catalog(bundle).ToDictionary(definition => definition.Key,
                 definition => missing.Contains(definition.Key) ? null : version(definition.ProjectIds[0]));
@@ -115,7 +114,6 @@ namespace AxoClient.Tests
                 }
             }
 
-            // C2ME und VMP müssen auf den Server, gehören also in kein Client-Bündel
             var all = _bundles.Catalog(ModBundles.Performance).Concat(_bundles.Catalog(ModBundles.Recommended)).SelectMany(definition => definition.ProjectIds);
             Assert.DoesNotContain("VSNURh3q", all);
             Assert.DoesNotContain("wnEe9KBa", all);

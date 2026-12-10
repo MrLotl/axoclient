@@ -5,7 +5,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>RAM: mehr als der PC hat → Blocker; mehr als gerade frei oder zu wenig für die Mods → Warnung.</summary>
     public sealed class MemoryCheck : LaunchCheck
     {
         private readonly IInstanceManager _instances;

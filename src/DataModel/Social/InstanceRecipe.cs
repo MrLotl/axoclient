@@ -1,6 +1,5 @@
 namespace AxoClient.DataModel.Social
 {
-    /// <summary>Was ein Freund in einem Paket mitschicken darf. Nie Pfade, nie Java-Argumente.</summary>
     public sealed class InstanceRecipe
     {
         public string Name { get; set; } = "";
@@ -11,7 +10,6 @@ namespace AxoClient.DataModel.Social
         public List<RecipeServer> Servers { get; set; } = [];
         public string? Options { get; set; }
 
-        /// <summary>Mod-Schutz des Absenders: <c>pack</c> oder <c>full</c> (fehlt = frei). Welche Mods zum Pack gehören, steht an den Inhalten.</summary>
         public string? ModLock { get; set; }
     }
 }

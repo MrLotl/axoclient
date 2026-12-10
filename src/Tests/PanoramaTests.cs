@@ -28,11 +28,11 @@ namespace AxoClient.Tests
             return stream.ToArray();
         }
 
-        private (IPanoramaService Service, MockFileSystem Fs, AppPaths Paths) setup()
+        private (IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths) setup()
         {
             var fileSystem = new MockFileSystem();
             var paths = new AppPaths(Root, fileSystem);
-            return (new TestServices(Root, fileSystem).Get<IPanoramaService>(), fileSystem, paths);
+            return (new TestServices(Root, fileSystem).Get<IPanoramaManager>(), fileSystem, paths);
         }
 
         [Fact]
@@ -54,7 +54,6 @@ namespace AxoClient.Tests
             fileSystem.AddFile(fileSystem.Path.Combine(paths.Assets, "indexes", "17.json"), new MockFileData(
                 """{ "objects": { "minecraft/textures/gui/title/background/panorama_0.png": { "hash": "f5e0a5cfbc2e7b1e89094d7882dde106b030ec26", "size": 4008 } } }"""));
             fileSystem.AddFile(fileSystem.Path.Combine(paths.Assets, "objects", hash[..2], hash), new MockFileData(_png));
-            // Die Jar enthält nur den winzigen Platzhalter, der darf nicht gewinnen
             fileSystem.AddFile(fileSystem.Path.Combine(paths.Versions, "1.21.1", "1.21.1.jar"), new MockFileData(createJar(("assets/minecraft/textures/gui/title/background/panorama_0.png", _placeholder))));
 
             Assert.Equal(_png, service.Get("1.21.1"));
@@ -116,7 +115,6 @@ namespace AxoClient.Tests
         [InlineData("1.20.1-pre2")]
         public void AcceptsNormalVersionNames(string version) => Assert.True(setup().Service.IsValidVersion(version));
 
-        /// <summary>Nachgebauter Mojang-Server: Versionsliste, Versionsdatei, Asset-Index und Bild.</summary>
         private sealed class FakeMojang : HttpMessageHandler
         {
             private readonly byte[] _image;
@@ -162,13 +160,13 @@ namespace AxoClient.Tests
             }
         }
 
-        private (IPanoramaService Service, MockFileSystem Fs, AppPaths Paths) online(FakeMojang mojang, MockFileSystem? fileSystem = null)
+        private (IPanoramaManager Service, MockFileSystem Fs, AppPaths Paths) online(FakeMojang mojang, MockFileSystem? fileSystem = null)
         {
             fileSystem ??= new MockFileSystem();
             var paths = new AppPaths(Root, fileSystem);
             var services = new TestServices(Root, fileSystem, mojang);
             ((ApiClient)services.Get<IApiClient>()).NoRetryDelay = true;
-            return (services.Get<IPanoramaService>(), fileSystem, paths);
+            return (services.Get<IPanoramaManager>(), fileSystem, paths);
         }
 
         [Fact]
@@ -180,8 +178,7 @@ namespace AxoClient.Tests
             Assert.Null(service.Get("26.3"));
             Assert.Equal(_png, await service.Fetch("26.3"));
 
-            // liegt jetzt im Cache: ein neuer Dienst (z. B. nach einem Neustart) findet es ohne Internet
-            IPanoramaService offline = new TestServices(Root, fileSystem).Get<IPanoramaService>();
+            IPanoramaManager offline = new TestServices(Root, fileSystem).Get<IPanoramaManager>();
             Assert.Equal(_png, offline.Get("26.3"));
             Assert.True(fileSystem.File.Exists(fileSystem.Path.Combine(paths.Cache, "panoramas", "26.3_0.png")));
         }

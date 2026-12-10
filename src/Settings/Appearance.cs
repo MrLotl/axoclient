@@ -5,10 +5,8 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.Settings
 {
-    /// <summary>Vorlagen für den Akzent-Verlauf und die Kontrastprüfung bei eigenen Farben.</summary>
     public partial class Appearance : IAppearance
     {
-        /// <summary>Mitgelieferte Akzent-Verläufe.</summary>
         public IReadOnlyDictionary<string, AccentGradient> Presets { get; } = new Dictionary<string, AccentGradient>
         {
             ["axo"] = new("#db2777", "#7c3aed", 135),
@@ -22,10 +20,6 @@ namespace AxoClient.Settings
 
         public bool IsColor(string? value) => value != null && hexColor().IsMatch(value);
 
-        /// <summary>
-        /// Bereinigt die Darstellungs-Einstellungen: ungültige eigene Verläufe fliegen raus, der aktive Verlauf
-        /// passt immer zur gewählten Vorlage. Das alte Format (<c>custom</c> ohne Id) wird zu einem eigenen Verlauf.
-        /// </summary>
         public void Validate(AppearanceSettings appearanceSettings)
         {
             appearanceSettings.CustomGradients = (appearanceSettings.CustomGradients ?? [])
@@ -76,11 +70,9 @@ namespace AxoClient.Settings
             appearanceSettings.Accent = Presets["axo"];
         }
 
-        /// <summary>Kleinster Kontrast zwischen weißem Button-Text und den beiden Verlaufsfarben (WCAG).</summary>
         public double MinContrastWithWhite(AccentGradient accent) =>
             Math.Min(ContrastWithWhite(accent.From), ContrastWithWhite(accent.To));
 
-        /// <summary>Weißer Text braucht mindestens 4,5 : 1.</summary>
         public bool HasEnoughContrast(AccentGradient accent) => MinContrastWithWhite(accent) >= 4.5;
 
         public double ContrastWithWhite(string hex)

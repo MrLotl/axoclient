@@ -4,10 +4,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Nur ein Launcher pro Windows-Benutzer: benannter Mutex. Ein zweiter Start schickt seine Argumente über eine
-    /// Named Pipe an den ersten und beendet sich; der erste holt sein Fenster nach vorn.
-    /// </summary>
     public sealed class SingleInstance : IDisposable
     {
         private readonly IAppLog _appLog;
@@ -20,10 +16,8 @@ namespace AxoClient.App
             _appLog = appLog;
         }
 
-        /// <summary>Wird ausgelöst, wenn ein zweiter Start sich meldet (mit seinen Argumenten).</summary>
         public event Action<string[]>? Activated;
 
-        /// <summary>Erster Launcher dieses Benutzers? Sonst bekommt der erste die Argumente und dieser beendet sich.</summary>
         public bool TryAcquire(string[] arguments)
         {
             var mutex = new Mutex(initiallyOwned: true, $"Local\\{_name}", out var created);
@@ -99,7 +93,6 @@ namespace AxoClient.App
         }
     }
 
-    /// <summary>Einfache Windows-Meldungen, bevor das Fenster steht.</summary>
     public class NativeMessage
     {
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -107,10 +100,8 @@ namespace AxoClient.App
 
         public void Show(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x10);
 
-        /// <summary>Hinweis mit "Wiederholen"/"Abbrechen"; <c>true</c> bei Wiederholen.</summary>
         public bool RetryCancel(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x05 | 0x30) == 4;
 
-        /// <summary>Frage mit "Ja"/"Nein"; <c>true</c> bei Ja.</summary>
         public bool YesNo(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x04 | 0x20) == 6;
     }
 }

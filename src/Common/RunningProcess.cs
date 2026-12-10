@@ -2,10 +2,6 @@ using System.Diagnostics;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Ein laufender Java-Prozess (Instanz oder lokaler Server). Sammelt Log-Zeilen in einem Ringpuffer und
-    /// liefert sie live an die Konsole.
-    /// </summary>
     public sealed class RunningProcess : IAsyncDisposable
     {
         private readonly ILogRedactor _logRedactor;
@@ -42,7 +38,6 @@ namespace AxoClient.Common
             }
         }
 
-        /// <summary>Für die Absturzanalyse: die letzten Zeilen als Text.</summary>
         public string Tail(int count = 400)
         {
             lock (_lock)
@@ -85,7 +80,6 @@ namespace AxoClient.Common
             await _process.StandardInput.FlushAsync();
         }
 
-        /// <summary>Beendet den Prozess. Für Server zuerst sanft per Befehl, dann hart.</summary>
         public async Task Stop(string? gracefulCommand = null, TimeSpan? grace = null)
         {
             if (HasExited)
@@ -138,7 +132,6 @@ namespace AxoClient.Common
 
         internal LogLevel DetectLevel(string text, bool stdErr)
         {
-            // Typisches Minecraft-Format: [12:00:00] [Render thread/WARN]: ...
             if (text.Contains("/ERROR]") || text.Contains("/FATAL]") || text.Contains(" ERROR ") || text.StartsWith("Exception")
                 || text.StartsWith("\tat ") || text.StartsWith("Caused by:"))
             {

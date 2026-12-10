@@ -4,7 +4,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Tastenkonflikte halten den Start nicht auf; nach dem Start erscheint ein Hinweis, wo man sie löst.</summary>
     public sealed class KeyConflictsCheck : LaunchCheck
     {
         private readonly IKeybindConflicts _conflicts;

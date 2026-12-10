@@ -49,7 +49,6 @@
     }
   });
 
-  // Wo gespielt wurde (Server und Einzelspieler-Welten), unabhängig von der Serverliste
   type Place = { kind: 'world' | 'server'; id: string; name: string; iconUrl: string | null; seconds: number; lastPlayed: string | null; exists: boolean };
   let places = $state<Place[]>([]);
   let placeFilter = $state<'all' | 'world' | 'server'>('all');
@@ -86,7 +85,6 @@
     return { bars: result, total, diff: total - previous };
   });
 
-  // Jahres-Heatmap: 53 Wochen, Montag oben
   const weeks = $derived.by(() => {
     const start = new Date(today);
     start.setDate(start.getDate() - 7 * 52 - ((today.getDay() + 6) % 7));
@@ -153,13 +151,17 @@
   });
 
   const hoverText = $derived.by(() => {
-    if (!hover) return mode === 'month' ? t('instance.overview.monthTotal', { value: fmt(month.total) }) : '';
+    if (!hover) {
+      return mode === 'month' ? t('instance.overview.monthTotal', { value: fmt(month.total) }) : '';
+    }
     const d = new Date(hover);
     return `${dateLabel(d)}: ${fmt(Math.round((days[hover] ?? 0) / 60))}`;
   });
 
   const lastPlayed = $derived.by(() => {
-    if (!activity?.lastPlayed) return t('common.never');
+    if (!activity?.lastPlayed) {
+      return t('common.never');
+    }
     const d = new Date(activity.lastPlayed);
     const isToday = key(d) === key(today);
     return isToday
@@ -170,11 +172,9 @@
   const totalSize = $derived(size ? size.worlds + size.mods + size.rest : 0);
   const maxWeek = $derived(Math.max(60, ...week.bars.map((b) => b.minutes)));
 
-  // Heatmap und Kalender wachsen mit dem Platz: Zellgröße aus Breite und Höhe des Diagrammbereichs
   let chartW = $state(0);
   const heat = $derived.by(() => {
     const byWidth = (chartW - 28) / 53 / 1.2;
-    // Nur nach der Breite: das Feld wächst nicht mehr bis zum Seitenende
     const cell = Math.max(6, Math.min(18, Math.floor(byWidth)));
     return { cell, gap: Math.max(2, Math.round(cell * 0.2)) };
   });
@@ -315,7 +315,6 @@
     </div>
   </section>
 
-  <!-- So hoch wie die Aktivität daneben, längere Listen scrollen -->
   <div class="places-slot">
   <section class="places panel" aria-label={t('instance.overview.places')}>
     <div class="act-head">
@@ -442,7 +441,6 @@
     display: flex;
     gap: 2px;
   }
-  /* Aktivität und Orte nebeneinander, je halbe Breite */
   .lower {
     flex-shrink: 0;
     display: grid;
@@ -703,7 +701,6 @@
     height: 13px;
     border-radius: 3px;
   }
-  /* Kennzahlen bei halber Breite unter dem Diagramm */
   .side {
     flex-shrink: 0;
     padding-top: 12px;

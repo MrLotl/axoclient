@@ -6,7 +6,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Jars in <c>mods/</c>, die nicht in content.json stehen → Auto-Fix: als <c>local</c> eintragen.</summary>
     public sealed class UnknownFilesCheck : LaunchCheck
     {
         private readonly IContentManager _content;

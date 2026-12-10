@@ -6,7 +6,6 @@ namespace AxoClient.Game.Contract
     {
         string Display(LoaderType type);
 
-        /// <summary>Bezeichnung wie bei Modrinth (<c>loaders</c>-Filter).</summary>
         string ModrinthId(LoaderType type);
 
         bool SupportsMods(LoaderType type);

@@ -6,17 +6,11 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Content
 {
-    /// <summary>
-    /// Merkt sich nach jeder Sitzung ohne Absturz die Mods (samt aktiv/deaktiviert) und den Config-Ordner einer Instanz. Nach
-    /// einem Absturz geht es mit einem Klick dorthin zurück; der Stand davor bleibt als "Rückgängig" erhalten. Jars werden nach
-    /// SHA-1 nur einmal abgelegt, auch wenn beide Stände sie enthalten.
-    /// </summary>
     public sealed class WorkingStates : IWorkingStates
     {
         private const string StateSlot = "state";
         private const string UndoSlot = "undo";
 
-        /// <summary>Einzelne Config-Dateien darüber (Caches, Karten) werden nicht gesichert.</summary>
         private const long MaxConfigFileBytes = 8L * 1024 * 1024;
         private const long MaxConfigBytes = 64L * 1024 * 1024;
 
@@ -114,7 +108,6 @@ namespace AxoClient.Content
             }
         }
 
-        /// <summary>(neu, entfernt, geändert) gegenüber dem gemerkten Stand, jeweils mit Namen. Geändert: andere Datei oder an/aus.</summary>
         internal (List<string> Added, List<string> Removed, List<string> Changed) Compare(IReadOnlyList<ContentEntry> current, IReadOnlyList<ContentEntry> saved)
         {
             var then = saved.GroupBy(entry => entry.File, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
@@ -124,7 +117,6 @@ namespace AxoClient.Content
             var changed = now.Values.Where(entry => then.TryGetValue(entry.File, out var old)
                                                     && (old.Enabled != entry.Enabled || old.Hashes.Sha1 != null && entry.Hashes.Sha1 != null && old.Hashes.Sha1 != entry.Hashes.Sha1))
                 .Select(entry => entry.Name).ToList();
-            // Update mit neuem Dateinamen: gleiche Mod (Projekt) einmal als geändert statt neu und entfernt
             foreach (var entry in now.Values.Where(entry => entry.ProjectId != null && !then.ContainsKey(entry.File)).ToList())
             {
                 var old = then.Values.FirstOrDefault(candidate => candidate.ProjectId == entry.ProjectId && !now.ContainsKey(candidate.File));
@@ -154,7 +146,6 @@ namespace AxoClient.Content
                 ? await _jsonStoreFactory.Create<WorkingState>(_paths.Fs, stateFile(instanceId, slot)).Load(cancellationToken)
                 : null;
 
-        /// <summary>Jetzigen Stand in einen Platz schreiben: fehlende Jars ablegen, Config zippen, Liste speichern.</summary>
         private async Task capture(string instanceId, string slot, CancellationToken cancellationToken)
         {
             var document = await _content.Sync(instanceId, cancellationToken);
@@ -195,7 +186,6 @@ namespace AxoClient.Content
                 .Save(new WorkingState { SavedAt = DateTimeOffset.Now, Mods = mods, HasConfig = hasConfig }, cancellationToken);
         }
 
-        /// <summary>Config-Ordner der Instanz als ZIP; große Einzeldateien bleiben draußen.</summary>
         private bool writeConfig(string instanceId, string slot)
         {
             var configDirectory = Path.Combine(_instances.GameDirectory(instanceId), "config");
@@ -233,7 +223,6 @@ namespace AxoClient.Content
             return true;
         }
 
-        /// <summary>Mods-Ordner, Config und content.json auf einen gemerkten Stand bringen.</summary>
         private async Task apply(string instanceId, WorkingState state, string slot, CancellationToken cancellationToken)
         {
             var folder = _content.Folder(instanceId, ContentType.Mod);
@@ -305,7 +294,6 @@ namespace AxoClient.Content
             await _content.Sync(instanceId, cancellationToken);
         }
 
-        /// <summary>Abgelegte Jars löschen, auf die kein Stand mehr verweist.</summary>
         private async Task collectGarbage(string instanceId, CancellationToken cancellationToken)
         {
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -328,7 +316,6 @@ namespace AxoClient.Content
                     }
                     catch (IOException)
                     {
-                        // beim nächsten Mal
                     }
                 }
             }

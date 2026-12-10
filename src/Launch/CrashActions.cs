@@ -10,17 +10,14 @@ using AxoClient.Settings.Contract;
 
 namespace AxoClient.Launch
 {
-    /// <summary>
-    /// Maßnahmen aus dem Absturz-Dialog. Dieselben Bausteine wie in der Start-Pipeline (Mod deaktivieren, neu laden, RAM setzen).
-    /// </summary>
     public sealed class CrashActions : ICrashActions
     {
         private readonly IInstanceManager _instances;
         private readonly IContentManager _content;
         private readonly IMinecraftInstaller _installer;
         private readonly IUpdateScanner _updates;
-        private readonly ISettingsService _settings;
-        private readonly IStorageService _storage;
+        private readonly ISettingsManager _settings;
+        private readonly IStorageManager _storage;
         private readonly IPathGuard _pathGuard;
         private readonly ISystemInfo _systemInfo;
         private readonly IWorkingStates _workingStates;
@@ -30,8 +27,8 @@ namespace AxoClient.Launch
             IContentManager content,
             IMinecraftInstaller installer,
             IUpdateScanner updates,
-            ISettingsService settings,
-            IStorageService storage,
+            ISettingsManager settings,
+            IStorageManager storage,
             IPathGuard pathGuard,
             ISystemInfo systemInfo,
             IWorkingStates workingStates)
@@ -76,7 +73,6 @@ namespace AxoClient.Launch
                     await repair(instanceId, job);
                     break;
                 case "checkMods":
-                    // Beim nächsten Start alle Kompatibilitätsprüfungen erzwingen
                     await _content.Change(instanceId, document => document.CheckedAt = null, job.Token);
                     break;
                 case "disableMod":
@@ -104,7 +100,6 @@ namespace AxoClient.Launch
                         {
                             await _content.SetEnabled(instanceId, ContentType.ShaderPack, shader.File, false, job.Token);
                         }
-                        // Iris merkt sich den aktiven Shader selbst: dort ebenfalls ausschalten
                         var iris = Path.Combine(_instances.GameDirectory(instanceId), "config", "iris.properties");
                         if (File.Exists(iris))
                         {
@@ -136,7 +131,6 @@ namespace AxoClient.Launch
                     break;
                 case "cleanCache":
                     {
-                        // Nur, was der Launcher jederzeit neu holen kann: Caches und alte Logs. Welten und Backups bleiben.
                         _storage.CleanCache();
                         _storage.CleanLogs();
                         var root = Path.GetPathRoot(Path.GetFullPath(_instances.GameDirectory(instanceId)));
@@ -157,7 +151,6 @@ namespace AxoClient.Launch
             var instance = await _instances.Get(instanceId, job.Token);
             var path = _installer.PathFor(_instances.GameDirectory(instanceId));
             await _installer.Install(path, instance.Minecraft.Version, instance.Loader.Type, instance.Loader.Version, job);
-            // Inhalte: beim nächsten Start alles gegen die Hashes prüfen
             await _content.Change(instanceId, document =>
             {
                 foreach (var entry in Enum.GetValues<ContentType>().SelectMany(document.ListOf))

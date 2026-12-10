@@ -3,26 +3,28 @@
   import { fadeOnly } from '../util/motion';
   import { backdrop, grain, gradient, panoramaUrl } from '../util/art';
 
-  // Die Bühne zeigt die Welt der gerade gewählten Instanz hinter der ganzen Oberfläche.
-  // Auf der Startseite offen, auf allen anderen Seiten stark abgedunkelt.
-  // home: Welt offen · instance: oben sichtbar, unten dunkel (Kopf der Instanz liegt darauf) · page: stark abgedunkelt
   let { mode = 'page' }: { mode?: 'home' | 'instance' | 'page' } = $props();
 
   const current = $derived.by(() => {
-    if (app.route.page === 'instance' && app.route.id) return app.instances.find((i) => i.id === app.route.id) ?? null;
+    if (app.route.page === 'instance' && app.route.id) {
+      return app.instances.find((i) => i.id === app.route.id) ?? null;
+    }
     const last = app.ui?.lastInstance;
     return (last ? app.instances.find((i) => i.id === last) : null) ?? app.instances[0] ?? null;
   });
 
   const panorama = $derived(app.settings?.appearance.versionPanorama ?? true);
 
-  // Panoramas aller Versionen einmal im Hintergrund laden und dekodieren (bleibt im Bildspeicher)
   const decoded = new Set<string>();
   $effect(() => {
-    if (!panorama) return;
+    if (!panorama) {
+      return;
+    }
     for (const i of app.instances) {
       const url = i.bannerUrl || i.gradientOnly ? null : panoramaUrl(i.minecraftVersion, i.panoramaView ?? 0);
-      if (!url || decoded.has(url)) continue;
+      if (!url || decoded.has(url)) {
+        continue;
+      }
       decoded.add(url);
       const img = new Image();
       img.src = url;
@@ -31,12 +33,10 @@
   });
   const motion = $derived(app.settings?.appearance.stageMotion ?? true);
 
-  // Vorschau (z. B. beim Erstellen) > eigenes Hintergrundbild > Panorama der Version > Farbverlauf
   const bg = $derived(app.stageOverride ?? (current ? backdrop(current, panorama) : gradient('axoclient')));
 </script>
 
 <div class="stage {mode}" class:still={!motion} aria-hidden="true">
-  <!-- Alter und neuer Hintergrund blenden ineinander, statt kurz schwarz zu werden -->
   {#key bg}
     <div class="bg" style="background-image: {bg}" in:fadeOnly={{ duration: 600 }} out:fadeOnly={{ duration: 600 }}></div>
   {/key}
@@ -74,7 +74,6 @@
   .page .shade {
     background: linear-gradient(180deg, rgba(8, 9, 11, 0.78) 0%, rgba(8, 9, 11, 0.93) 34%, rgba(8, 9, 11, 0.97) 100%);
   }
-  /* Instanz: die Welt steht oben hinter Titel und Knöpfen, darunter wird es für die Inhalte dunkel */
   .instance .shade {
     background:
       linear-gradient(90deg, rgba(8, 9, 11, 0.6) 0%, rgba(8, 9, 11, 0.15) 55%, transparent 100%),

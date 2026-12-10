@@ -3,14 +3,8 @@ using System.Text;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Kleiner QR-Encoder nach ISO/IEC 18004: Byte-Modus (UTF-8), Fehlerkorrektur M, Version 1 bis 10 (bis 213 Byte).
-    /// Reicht für otpauth-Links und kurze Adressen. Aufbau wie üblich: Funktionsmuster, Daten mit Reed-Solomon
-    /// (GF(256), Polynom 0x11D), verschränkte Blöcke, Maske mit der geringsten Strafpunktzahl, Format- und Versionsbits.
-    /// </summary>
     public sealed class QrCodeHelper : IQrCodeHelper
     {
-        // Je Version (Index 1–10), Fehlerkorrektur M: Codewörter gesamt, Fehlerkorrektur-Codewörter je Block, Blöcke
         private readonly int[] _totalCodewords = [0, 26, 44, 70, 100, 134, 172, 196, 242, 292, 346];
         private readonly int[] _eccPerBlock = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
         private readonly int[] _blocks = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
@@ -51,7 +45,7 @@ namespace AxoClient.Common
                     bestPenalty = penalty;
                     bestMask = mask;
                 }
-                code.ApplyMask(mask); // XOR noch einmal: wieder ohne Maske
+                code.ApplyMask(mask);
             }
             code.ApplyMask(bestMask);
             drawFormatBits(code, bestMask);
@@ -83,7 +77,6 @@ namespace AxoClient.Common
 
         private int dataCapacity(int version) => _totalCodewords[version] - _eccPerBlock[version] * _blocks[version];
 
-        /// <summary>Modus "Byte", Länge, Daten, Abschluss, auffüllen mit 0xEC/0x11.</summary>
         private byte[] dataCodewords(int version, byte[] bytes)
         {
             var bits = new List<bool>();
@@ -121,7 +114,6 @@ namespace AxoClient.Common
             return result;
         }
 
-        /// <summary>Daten auf Blöcke verteilen, je Block Reed-Solomon anhängen, dann spaltenweise verschränken.</summary>
         private byte[] addEccAndInterleave(int version, byte[] data)
         {
             var blockCount = _blocks[version];
@@ -137,7 +129,6 @@ namespace AxoClient.Common
                 var block = data[offset..(offset + length)];
                 offset += length;
                 var ecc = reedSolomonRemainder(block, divisor);
-                // Kurze Blöcke bekommen einen Platzhalter, damit alle gleich lang verschränkt werden können
                 blocks.Add([.. block, .. i < shortBlocks ? new byte[] { 0 } : [], .. ecc]);
             }
 
@@ -191,7 +182,6 @@ namespace AxoClient.Common
             return result;
         }
 
-        /// <summary>Multiplikation in GF(2^8) mit dem Polynom x^8 + x^4 + x^3 + x^2 + 1.</summary>
         internal byte multiply(byte x, byte y)
         {
             var z = 0;
@@ -222,7 +212,6 @@ namespace AxoClient.Common
             {
                 for (var j = 0; j < positions.Length; j++)
                 {
-                    // Nicht dort, wo die drei Suchmuster liegen
                     if ((i == 0 && j == 0) || (i == 0 && j == last) || (i == last && j == 0))
                     {
                         continue;
@@ -238,7 +227,6 @@ namespace AxoClient.Common
                 }
             }
 
-            // Platz für die Formatbits reservieren; die richtigen kommen mit der Maske
             drawFormatBits(code, 0);
             if (code.Version >= 7)
             {
@@ -275,7 +263,6 @@ namespace AxoClient.Common
             }
         }
 
-        /// <summary>Fehlerkorrektur M (Bits 00) und Maske, BCH-geschützt, zweimal im Code.</summary>
         private void drawFormatBits(Matrix code, int mask)
         {
             var data = (0b00 << 3) | mask;
@@ -310,7 +297,6 @@ namespace AxoClient.Common
             code.SetFunction(8, size - 8, true);
         }
 
-        /// <summary>Die Modulmatrix samt Merker, welche Module zu Funktionsmustern gehören (die Maske lässt sie aus).</summary>
         private sealed class Matrix
         {
             private readonly bool[,] _function;
@@ -333,7 +319,6 @@ namespace AxoClient.Common
                 _function[y, x] = true;
             }
 
-            /// <summary>Im Zickzack von rechts unten, je zwei Spalten, die Spalte des Taktmusters ausgelassen.</summary>
             public void Place(byte[] data)
             {
                 var index = 0;
@@ -386,7 +371,6 @@ namespace AxoClient.Common
                 }
             }
 
-            /// <summary>Strafpunkte nach der Norm: lange Reihen gleicher Farbe, 2×2-Flächen, suchmusterähnliche Folgen, Hell/Dunkel-Verhältnis.</summary>
             public int Penalty()
             {
                 var penalty = 0;

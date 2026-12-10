@@ -4,10 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>
-    /// Rahmenloses Fenster, dessen Bild Deckkraft je Bildpunkt hat (runde Ecken, Schatten). Grundlage für das Menü im
-    /// Infobereich und die Benachrichtigungen.
-    /// </summary>
     public abstract class LayeredForm : System.Windows.Forms.Form
     {
         private const int WsExLayered = 0x00080000;
@@ -26,7 +22,6 @@ namespace AxoClient.App.Tray
             Text = "AxoClient";
         }
 
-        /// <summary>1 = 100 % Skalierung.</summary>
         protected float Scaling { get; private set; } = 1;
 
         protected override bool ShowWithoutActivation => !_activate;
@@ -41,7 +36,6 @@ namespace AxoClient.App.Tray
             }
         }
 
-        /// <summary>Skalierung des Bildschirms an dieser Stelle übernehmen.</summary>
         protected void AdoptScaling(Point point)
         {
             var monitor = MonitorFromPoint(new NativePoint { X = point.X, Y = point.Y }, 2);
@@ -50,7 +44,6 @@ namespace AxoClient.App.Tray
 
         protected int Px(float value) => (int)Math.Round(value * Scaling);
 
-        /// <summary>Bild ins Fenster übernehmen; Größe und Lage des Fensters folgen dem Bild.</summary>
         protected void Present(Bitmap bitmap, Point location, byte opacity = 255)
         {
             var screen = GetDC(IntPtr.Zero);

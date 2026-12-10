@@ -1,66 +1,139 @@
 <script lang="ts">
-  import { app } from '../lib/stores/app.svelte';
+  import { tick } from 'svelte';
   import { call } from '../lib/bridge/bridge';
-  import { t } from '../lib/i18n';
+  import DropZone from '../lib/components/DropZone.svelte';
   import Icon from '../lib/components/Icon.svelte';
-  import MemorySlider from '../lib/components/MemorySlider.svelte';
-  import type { AccountView, ForeignLauncherView, Instance } from '../lib/types';
+  import Select from '../lib/components/Select.svelte';
+  import { t } from '../lib/i18n';
+  import { app } from '../lib/stores/app.svelte';
+  import type { AccountView, FileRef, Instance, LoaderType } from '../lib/types';
+  import { isImportArchive, uploadImportDrop } from '../lib/util/importDrop';
 
-  let step = $state<'welcome' | 'login' | 'setup' | 'import' | 'done'>(app.accounts.length ? 'setup' : 'welcome');
-  let found = $state<{ instances: number; launchers: string[] } | null>(null);
+  type FirstInstance = Pick<Instance, 'id' | 'name'>;
+  type Version = { id: string; type: string };
 
-  function openImport() {
-    step = 'done';
-    app.dialog = { kind: 'import' };
-  }
-  let memory = $state(Math.min(6144, Math.max(2048, Math.floor((app.totalRamMb / 2) / 1024) * 1024)));
-  let devName = $state('');
-  let firstInstance = $state<Instance | null>(null);
+  let step = $state<'choose' | 'create' | 'ready'>('choose');
+  let name = $state(t('welcome.firstInstance'));
+  let versions = $state<Version[]>([]);
+  let minecraft = $state<string | null>(null);
+  let loader = $state<LoaderType | null>('vanilla');
+  let first = $state<FirstInstance | null>(null);
+  let loadingVersions = $state(false);
   let busy = $state(false);
+  let dropping = $state(false);
+  let nameInput: HTMLInputElement | undefined = $state();
+  let createButton: HTMLButtonElement | undefined = $state();
+  let devName = $state('');
 
-  const account = $derived(app.activeAccount);
+  const loaders: LoaderType[] = ['vanilla', 'fabric', 'forge', 'neoforge', 'quilt'];
+  const versionOptions = $derived(versions.map((version, index) => ({
+    value: version.id,
+    label: index === 0 ? t('welcome.stableVersion', { version: version.id }) : version.id
+  })));
 
-  async function login(type: 'microsoft' | 'dev') {
-    step = 'login';
+  async function loadVersions() {
+    if (loadingVersions || versions.length) {
+      return;
+    }
+    loadingVersions = true;
     try {
-      const r = await call<{ accounts: AccountView[] }>('accounts.login', { type, devName: type === 'dev' ? devName : null });
-      app.accounts = r.accounts;
-      step = 'setup';
-      app.refreshSocial();
+      const available = await call<Version[]>('versions.list', { snapshots: false, old: false });
+      versions = available.filter((version) => version.type === 'release');
+      minecraft = versions[0]?.id ?? null;
     } catch (e) {
       app.error(e);
-      step = 'welcome';
+    } finally {
+      loadingVersions = false;
     }
   }
 
-  async function finish() {
+  async function showCreate() {
+    step = 'create';
+    await tick();
+    nameInput?.focus();
+    await loadVersions();
+  }
+
+  async function back() {
+    step = 'choose';
+    await tick();
+    createButton?.focus();
+  }
+
+  async function remember(instance: FirstInstance) {
+    first = instance;
+    step = 'ready';
+    try {
+      await app.completeSetup();
+    } catch (e) {
+      app.error(e);
+    }
+  }
+
+  async function create(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || !minecraft || !name.trim()) {
+      return;
+    }
     busy = true;
     try {
-      await app.saveSettings((s) => {
-        s.defaults.memoryMb = memory;
-        s.setupDone = true;
+      const instance = await call<Instance>('instances.create', {
+        name: name.trim(), minecraft, loader, loaderVersion: null, memoryMb: null, iconRef: null
       });
-      // Eine erste Instanz, damit man direkt spielen kann – mit Fabric auf der neuesten Version, die die
-      // AxoClient-Mod kann (Vanilla lädt keine Mods). Nur wenn es keine gibt, eine Vanilla-Instanz.
-      if (app.instances.length === 0) {
-        const versions = await call<{ id: string; type: string }[]>('versions.list', { snapshots: false, old: false });
-        const axo = versions.find((v) => app.axoModVersions.includes(v.id))?.id;
-        const latest = versions[0]?.id;
-        if (axo)
-          firstInstance = await call<Instance>('instances.create', { name: `AxoClient ${axo}`, minecraft: axo, loader: 'fabric', loaderVersion: null, memoryMb: null, iconRef: null });
-        else if (latest)
-          firstInstance = await call<Instance>('instances.create', { name: `Vanilla ${latest}`, minecraft: latest, loader: 'vanilla', loaderVersion: null, memoryMb: null, iconRef: null });
-        await app.refreshInstances();
+      await app.refreshInstances();
+      await remember(instance);
+    } catch (e) {
+      app.error(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function openImport(file?: FileRef) {
+    app.dialog = { kind: 'import', data: { file, onimported: remember } };
+  }
+
+  async function drop(files: File[], directories: FileSystemDirectoryEntry[]) {
+    if (dropping || app.dialog) {
+      return;
+    }
+    dropping = true;
+    try {
+      openImport(await uploadImportDrop(files, directories));
+    } catch (e) {
+      app.error(e);
+    } finally {
+      dropping = false;
+    }
+  }
+
+  async function enter(play = false) {
+    if (busy) {
+      return;
+    }
+    busy = true;
+    try {
+      await app.completeSetup();
+      app.route = first ? { page: 'instance', id: first.id } : { page: 'instances' };
+      if (play && first) {
+        await app.launch(first.id);
       }
-      // Instanzen aus anderen Launchern gefunden? Dann fragen, ob etwas übernommen werden soll
-      try {
-        const launchers = await call<ForeignLauncherView[]>('import.scan');
-        const withInstances = launchers.filter((l) => l.instances.length > 0);
-        found = { instances: withInstances.reduce((a, l) => a + l.instances.length, 0), launchers: withInstances.map((l) => l.name) };
-      } catch {
-        found = null;
-      }
-      step = found && found.instances > 0 ? 'import' : 'done';
+    } catch (e) {
+      app.error(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function devLogin() {
+    if (busy || devName.trim().length < 3) {
+      return;
+    }
+    busy = true;
+    try {
+      const result = await call<{ accounts: AccountView[] }>('accounts.login', { type: 'dev', devName: devName.trim() });
+      app.accounts = result.accounts;
+      app.refreshSocial();
     } catch (e) {
       app.error(e);
     } finally {
@@ -69,219 +142,132 @@
   }
 </script>
 
-<div class="welcome">
-  <div class="glow"></div>
-  <div class="card">
-    {#if step === 'welcome'}
-      <img src="/img/logo.svg" alt="" width="88" height="88" />
-      <span class="eyebrow">{t('welcome.firstStart')}</span>
-      <h1>{t('welcome.title')} <span class="brand">AxoClient</span></h1>
-      <p class="lead">{t('welcome.lead')}</p>
-      <div class="features">
-        <div class="feature"><span class="f-icon"><Icon name="instances" size={18} /></span><span class="col"><strong>{t('welcome.f1')}</strong><span>{t('welcome.f1Text')}</span></span></div>
-        <div class="feature"><span class="f-icon"><Icon name="addUser" size={18} /></span><span class="col"><strong>{t('welcome.f2')}</strong><span>{t('welcome.f2Text')}</span></span></div>
-        <div class="feature"><span class="f-icon"><Icon name="cape" size={18} /></span><span class="col"><strong>{t('welcome.f3')}</strong><span>{t('welcome.f3Text')}</span></span></div>
+<main class="welcome">
+  {#if step === 'choose'}
+    <section class="choice-screen" aria-labelledby="welcome-title">
+      <img class="logo" src="/img/logo.svg" alt="" width="68" height="68" />
+      <h1 id="welcome-title">{t('welcome.title')} <span>AxoClient</span></h1>
+      <p class="lead">{t('welcome.chooseLead')}</p>
+      <div class="choices">
+        <button class="choice primary" bind:this={createButton} disabled={dropping || busy} onclick={showCreate}>
+          <span class="choice-top"><span class="choice-icon"><Icon name="instances" size={19} /></span><Icon name="arrowRight" size={17} /></span>
+          <strong>{t('welcome.createTitle')}</strong>
+          <span class="hint">{t('welcome.createText')}</span>
+        </button>
+        <button class="choice" disabled={dropping || busy} onclick={() => openImport()}>
+          <span class="choice-top"><span class="choice-icon"><Icon name="import" size={19} /></span><Icon name="arrowRight" size={17} /></span>
+          <strong>{t('welcome.importTitle')}</strong>
+          <span class="hint">{t('welcome.importText')}</span>
+        </button>
       </div>
-      <button class="btn btn-grad lg" onclick={() => login('microsoft')}><Icon name="microsoft" size={15} />{t('welcome.login')}</button>
-      <p class="fine">{t('welcome.loginNote')}</p>
-      {#if app.devAuth}
-        <div class="dev">
-          <span class="field"><input bind:value={devName} placeholder={t('welcome.devName')} maxlength="16" /></span>
-          <button class="btn btn-ghost sm" disabled={devName.trim().length < 3} onclick={() => login('dev')}>{t('welcome.devLogin')}</button>
+      <div class="drop-area">
+        <DropZone accept={isImportArchive} directories disabled={dropping || busy || !!app.dialog} padding={12} ondrop={drop}>
+          <span class="drop-hint" aria-live="polite">
+            {#if dropping}<span class="spinner dark"></span>{:else}<Icon name="upload" size={15} />{/if}
+            {t(dropping ? 'welcome.preparingImport' : 'welcome.dropHint')}
+          </span>
+        </DropZone>
+      </div>
+      {#if !app.activeAccount}<p class="fine">{t('welcome.loginAtPlay')}</p>{/if}
+      {#if app.instances.length}
+        <button class="btn btn-flat sm" disabled={busy || dropping} onclick={() => enter()}>{t('welcome.toInstances')}</button>
+      {/if}
+    </section>
+  {:else if step === 'create'}
+    <section class="detail" aria-labelledby="welcome-create">
+      <button class="btn btn-flat back" disabled={busy} onclick={back}><Icon name="chevronLeft" size={15} />{t('common.back')}</button>
+      <h2 id="welcome-create">{t('welcome.createTitle')}</h2>
+      <form class="card" onsubmit={create}>
+        <label class="col" for="first-instance-name">
+          <span>{t('create.name')}</span>
+          <input class="field" id="first-instance-name" bind:this={nameInput} bind:value={name} maxlength="64" required disabled={busy} />
+        </label>
+        <div class="fields">
+          <div class="col">
+            <span>{t('versions.minecraft')}</span>
+            <Select bind:value={minecraft} options={versionOptions} label={t('versions.minecraft')}
+              disabled={busy || !versions.length} placeholder={t(loadingVersions ? 'common.loading' : 'welcome.noVersions')} />
+          </div>
+          <div class="col">
+            <span>{t('versions.loader')}</span>
+            <Select bind:value={loader} options={loaders.map((value) => ({ value, label: t(`loader.${value}`) }))}
+              label={t('versions.loader')} disabled={busy} />
+          </div>
+        </div>
+        {#if !loadingVersions && !versions.length}
+          <button type="button" class="btn btn-second" onclick={loadVersions}>{t('common.retry')}</button>
+        {:else}
+          <button type="submit" class="btn btn-grad" disabled={busy || !minecraft || !name.trim()}>
+            {#if busy}<span class="spinner"></span>{/if}{t('create.create')}<Icon name="arrowRight" size={15} />
+          </button>
+        {/if}
+      </form>
+    </section>
+  {:else if first}
+    <section class="choice-screen ready" aria-labelledby="welcome-ready">
+      <span class="choice-icon done-icon"><Icon name="check" size={23} /></span>
+      <h2 id="welcome-ready" aria-live="polite">{t('create.created', { name: first.name })}</h2>
+      {#if !app.activeAccount}<p class="lead">{t('welcome.loginAtPlay')}</p>{/if}
+      <div class="ready-actions">
+        <button class="btn btn-second lg" disabled={busy} onclick={() => enter()}>{t('create.openInstance')}</button>
+        <button class="btn btn-grad lg" disabled={busy} onclick={() => enter(true)}><Icon name="play" size={14} />{t('common.play')}</button>
+      </div>
+      {#if app.devAuth && !app.activeAccount}
+        <div class="ready-actions">
+          <input class="field" bind:value={devName} aria-label={t('welcome.devName')} placeholder={t('welcome.devName')} maxlength="16" disabled={busy} />
+          <button class="btn btn-flat" disabled={busy || devName.trim().length < 3} onclick={devLogin}>{t('welcome.devLogin')}</button>
         </div>
       {/if}
-    {:else if step === 'login'}
-      <span class="spin-wrap"><span class="spinner dark big"></span></span>
-      <h1 class="small">{t('welcome.loginTitle')}</h1>
-      <p class="lead">{t('welcome.loginText')}</p>
-      <p class="fine">{t('welcome.loginWaiting')}</p>
-    {:else if step === 'setup'}
-      <h1 class="small">{t('welcome.hello', { name: account?.name ?? '' })}</h1>
-      <p class="lead">{t('welcome.setupLead')}</p>
-      <div class="setup">
-        <div class="block">
-          <strong>{t('memory.label')}</strong>
-          <span class="hint">{t('welcome.memoryHint', { total: Math.round(app.totalRamMb / 1024) })}</span>
-          <MemorySlider bind:value={memory} mods={30} />
-        </div>
-        <div class="block">
-          <strong>Java</strong>
-          <span class="ok"><Icon name="check" size={13} />{t('settings.javaAuto')}</span>
-          <span class="hint">{t('welcome.javaHint')}</span>
-        </div>
-      </div>
-      <button class="btn btn-grad lg" disabled={busy} onclick={finish}>{#if busy}<span class="spinner"></span>{/if}{t('welcome.finishSetup')}</button>
-    {:else if step === 'import' && found}
-      <span class="done-icon"><Icon name="import" size={26} stroke={2} /></span>
-      <h1 class="small">{t('welcome.importTitle')}</h1>
-      <p class="lead">{t('welcome.importText', { count: found.instances, launchers: found.launchers.join(', ') })}</p>
-      <div class="row" style="gap: 10px">
-        <button class="btn btn-ghost lg" onclick={() => (step = 'done')}>{t('welcome.importSkip')}</button>
-        <button class="btn btn-grad lg" onclick={openImport}><Icon name="import" size={15} />{t('welcome.importChoose')}</button>
-      </div>
-      <p class="fine">{t('welcome.importLater')}</p>
-    {:else}
-      <span class="done-icon"><Icon name="check" size={28} stroke={2.4} /></span>
-      <h1 class="small">{t('welcome.doneTitle')}</h1>
-      <p class="lead">{firstInstance ? t('welcome.doneFirst', { name: firstInstance.name }) : t('welcome.doneText')}</p>
-      <button class="btn btn-grad lg" onclick={() => (app.route = { page: 'home' })}>{t('welcome.toLauncher')}<Icon name="arrowRight" size={14} /></button>
-    {/if}
-  </div>
-</div>
+    </section>
+  {/if}
+</main>
 
 <style>
   .welcome {
     position: relative;
     flex-grow: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    background: transparent;
+    overflow: auto;
+    display: grid;
+    place-items: center;
+    padding: 28px clamp(16px, 5vw, 48px);
   }
-  .glow {
-    display: none;
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(60% 50% at 50% 20%, color-mix(in srgb, var(--accent-from) 14%, transparent), transparent 70%),
-      radial-gradient(50% 50% at 70% 90%, color-mix(in srgb, var(--accent-to) 10%, transparent), transparent 70%);
+  .choice-screen, .detail { width: min(100%, 692px); display: grid; gap: 12px; }
+  .choice-screen { justify-items: center; text-align: center; }
+  .logo { margin-bottom: 2px; }
+  h1, h2 { font-family: var(--display); text-transform: uppercase; line-height: 1; overflow-wrap: anywhere; }
+  h1 { font-size: clamp(36px, 7vw, 68px); }
+  h1 span { color: var(--accent-text); }
+  h2 { font-size: clamp(28px, 5vw, 46px); }
+  .lead { color: var(--muted); font-size: 15px; }
+  .fine { color: var(--muted); font-size: 13px; }
+  .choices { display: grid; width: 100%; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+  .choice {
+    display: grid; align-content: start; text-align: left; gap: 7px; padding: 18px 20px;
+    border-radius: var(--radius-xl); border: 1px solid var(--line-2);
+    background: var(--panel); color: var(--text-strong); cursor: pointer;
   }
+  .choice.primary { border-color: var(--accent-ring); background: color-mix(in srgb, var(--panel), var(--accent-from) 10%); }
+  .choice:hover:not(:disabled) { background: var(--panel-3); border-color: var(--accent-text); }
+  .choice:disabled { opacity: 0.6; cursor: default; }
+  .choice-top { display: flex; justify-content: space-between; align-items: center; color: var(--accent-text); }
+  .choice-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); }
+  .choice strong { font-size: 19px; }
+  .choice .hint { font-size: 14px; color: var(--muted); }
+  .drop-area { width: 100%; background: var(--glass); border-radius: 12px; }
+  .drop-hint { display: inline-flex; gap: 8px; align-items: center; }
+  .detail { width: min(100%, 470px); }
+  .back, .card button { justify-self: start; }
   .card {
-    position: relative;
-    width: 560px;
-    padding: 36px 40px;
-    border-radius: var(--radius-xl);
-    background: var(--glass-strong);
-    backdrop-filter: blur(10px);
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--line-2);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
-    text-align: center;
-    animation: pop-in 0.2s ease-out;
+    display: grid; gap: 14px; padding: 18px; border-radius: var(--radius-xl);
+    background: var(--panel); border: 1px solid var(--line-2);
   }
-  .eyebrow {
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: var(--accent-text);
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 72px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
-  h1.small {
-    font-size: 24px;
-  }
-  .brand {
-    background: var(--accent);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .lead {
-    font-size: 14px;
-    color: var(--muted);
-    line-height: 1.55;
-    max-width: 440px;
-  }
-  .features {
-    width: 100%;
-    margin: 6px 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    text-align: left;
-  }
-  .feature {
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--panel-2);
-    display: flex;
-    gap: 12px;
-    align-items: center;
-  }
-  .feature .col {
-    gap: 2px;
-    font-size: 12.5px;
-    color: var(--muted-2);
-  }
-  .feature strong {
-    font-size: 13.5px;
-    color: var(--text-strong);
-  }
-  .f-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: var(--accent-soft-strong);
-    color: var(--accent-text);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .fine {
-    font-size: 12px;
-    color: var(--faint);
-    line-height: 1.5;
-    max-width: 420px;
-  }
-  .dev {
-    display: flex;
-    gap: 8px;
-    margin-top: 6px;
-  }
-  .dev .field {
-    height: 34px;
-  }
-  .spin-wrap {
-    padding: 10px;
-  }
-  .spinner.big {
-    width: 40px;
-    height: 40px;
-    border-width: 4px;
-    border-radius: 20px;
-  }
-  .setup {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    text-align: left;
-  }
-  .block {
-    padding: 14px 16px;
-    border-radius: 12px;
-    background: var(--panel-2);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .ok {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--green);
-  }
-  .done-icon {
-    width: 64px;
-    height: 64px;
-    border-radius: 32px;
-    background: rgba(63, 185, 80, 0.16);
-    color: var(--green);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .card .col { gap: 5px; }
+  .fields { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 12px; }
+  input.field { padding-inline: 10px; }
+  .done-icon { background: var(--green-bg); color: var(--green); }
+  .ready-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  @media (max-width: 580px) {
+    .choices { grid-template-columns: 1fr; }
+    .choice { padding: 12px 15px; }
   }
 </style>

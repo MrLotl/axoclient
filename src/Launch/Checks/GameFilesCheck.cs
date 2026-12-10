@@ -6,10 +6,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>
-    /// Version und Loader: fehlt etwas oder ist beschädigt → Auto-Fix (neu laden/installieren). CmlLib prüft dabei
-    /// alle Dateien gegen ihre Hashes; vollständige Installationen sind in Sekunden durch.
-    /// </summary>
     public sealed class GameFilesCheck : LaunchCheck
     {
         private readonly IMinecraftInstaller _installer;
@@ -36,7 +32,6 @@ namespace AxoClient.Launch.Checks
             var instance = context.Instance;
             if (instance.Loader.Type != LoaderType.Vanilla && instance.Loader.Version == null)
             {
-                // Loader-Version noch offen: empfohlene eintragen (eindeutig und ungefährlich)
                 var version = await _loaders.ResolveVersion(instance.Loader.Type, instance.Minecraft.Version, null, cancellationToken);
                 instance.Loader = instance.Loader with { Version = version };
                 await _instances.Save(instance, cancellationToken);

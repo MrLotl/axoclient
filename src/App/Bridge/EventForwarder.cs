@@ -3,10 +3,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>
-    /// Leitet Core-Ereignisse an die UI weiter. Log-Zeilen werden gebündelt (alle 100 ms), Fortschritt und
-    /// Listenänderungen gehen sofort raus.
-    /// </summary>
     public sealed class EventForwarder : IDisposable
     {
         private readonly IEventHub _events;
@@ -33,7 +29,6 @@ namespace AxoClient.App.Bridge
 
                 return;
             }
-            // "notify" wird im AppHost in die Glocke übersetzt
             if (type == "notify")
             {
                 return;

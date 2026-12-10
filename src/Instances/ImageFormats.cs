@@ -4,7 +4,6 @@ namespace AxoClient.Instances
 {
     public class ImageFormats : IImageFormats
     {
-        /// <summary>Größte erlaubte Bilddatei (Symbole, Banner).</summary>
         public int MaxImageBytes => 5 * 1024 * 1024;
 
         public bool IsPng(ReadOnlySpan<byte> data) =>
@@ -14,7 +13,6 @@ namespace AxoClient.Instances
 
         public bool IsPngOrJpeg(ReadOnlySpan<byte> data) => IsPng(data) || IsJpeg(data);
 
-        /// <summary>Breite und Höhe aus dem PNG-Header (IHDR), ohne das Bild zu dekodieren.</summary>
         public (int Width, int Height)? PngSize(ReadOnlySpan<byte> data)
         {
             if (!IsPng(data) || data.Length < 24)

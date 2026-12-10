@@ -5,8 +5,7 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>Spieler melden; für Admins: Meldungen, Sperren und Protokoll.</summary>
-    public sealed class ModerationService : IModerationService
+    public sealed class ModerationManager : IModerationManager
     {
         private readonly IOnlineClient _client;
         private readonly IChatManager _chat;
@@ -15,7 +14,7 @@ namespace AxoClient.Social
         private readonly IAppLog _appLog;
         private readonly IQrCodeHelper _qrCodes;
 
-        public ModerationService(IOnlineClient client, IChatManager chat, IUuidHelper uuidHelper, ITextHelper textHelper, IQrCodeHelper qrCodes,
+        public ModerationManager(IOnlineClient client, IChatManager chat, IUuidHelper uuidHelper, ITextHelper textHelper, IQrCodeHelper qrCodes,
             IAppLog appLog)
         {
             _qrCodes = qrCodes;
@@ -26,10 +25,6 @@ namespace AxoClient.Social
             _appLog = appLog;
         }
 
-        /// <summary>
-        /// Bei Nachrichten legt der Launcher die letzten entschlüsselt bei (der Dienst kann sie nicht lesen). Der Dienst nimmt
-        /// nur auf, was der Absender nachweislich unterschrieben hat.
-        /// </summary>
         public async Task Report(string uuid, string kind, string? text, CancellationToken cancellationToken)
         {
             uuid = _uuidHelper.RequireUuid(uuid);
@@ -42,7 +37,6 @@ namespace AxoClient.Social
                 }
                 catch (AxoException exception)
                 {
-                    // Z. B. nicht mehr befreundet: die Meldung geht trotzdem raus, nur ohne Verlauf
                     _appLog.Info($"Verlauf für die Meldung nicht verfügbar: {exception.Message}");
                 }
             }

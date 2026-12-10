@@ -8,17 +8,14 @@ namespace AxoClient.DataModel.Instances
     {
         public ModLockLevel Level { get; set; }
 
-        /// <summary>Schlüssel der Mods, die beim Einschalten zum Pack gehörten (<see cref="KeyOf"/>).</summary>
         public List<string> PackMods { get; set; } = [];
 
         [JsonIgnore]
         public bool Active => Level != ModLockLevel.Off;
 
-        /// <summary>Projekt-Id, wo bekannt (übersteht Updates), sonst der Dateiname ohne <c>.disabled</c>.</summary>
         public string KeyOf(ContentEntry entry) =>
             entry.ProjectId is { Length: > 0 } project ? "project:" + project : "file:" + entry.File.ToLowerInvariant();
 
-        /// <summary>Gesperrt ist bei „Komplett“ jede Mod, bei „Pack“ nur, was beim Einschalten schon da war. Die AxoClient-Mod verwaltet der Launcher selbst.</summary>
         public bool IsLocked(ContentEntry entry) => entry.Source != ContentSource.AxoClient && Level switch
         {
             ModLockLevel.Full => true,
@@ -44,10 +41,6 @@ namespace AxoClient.DataModel.Instances
             }
         }
 
-        /// <summary>
-        /// Stellt die Stufe um. Beim Einschalten (oder mit <paramref name="adoptCurrent"/>) zählen alle Mods, die gerade
-        /// in der Instanz liegen, zum Pack. Beim Wechsel zwischen „Pack“ und „Komplett“ bleibt die Liste, damit eigene Mods eigene bleiben.
-        /// </summary>
         public void SetLevel(ModLockLevel level, IEnumerable<ContentEntry> currentMods, bool adoptCurrent = false)
         {
             if (level == ModLockLevel.Off)

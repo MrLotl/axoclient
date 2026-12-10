@@ -4,7 +4,6 @@ using AxoClient.Instances;
 
 namespace AxoClient.Tests
 {
-    /// <summary>Tastenkonflikte aus options.txt erkennen und lösen.</summary>
     public class KeybindConflictTests : IDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "axo-keys-" + Guid.NewGuid().ToString("N"));

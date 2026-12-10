@@ -34,7 +34,6 @@
       console.error(e);
       failed = true;
     });
-    // Rechtsklick-Menü des Browsers aus, Drag & Drop von Dateien nur dort, wo eine Seite es erlaubt
     const prevent = (e: Event) => e.preventDefault();
     const stopTracking = trackFileDrag();
     document.addEventListener('contextmenu', prevent);
@@ -61,7 +60,6 @@
         <p>{t('errors.unexpected', { detail: 'Bridge' })}</p>
       </div>
     {:else}
-      <!-- Platzhalter-Gerüst statt Ladekreis: Überschrift, Kacheln, großer Bereich – wie Seiten, deren Inhalt noch lädt -->
       <div class="boot-page" aria-busy="true" aria-label={t('common.loading')}>
         <span class="skeleton boot-title"></span>
         <div class="boot-tiles">
@@ -89,7 +87,6 @@
     <div class="frame">
       <main class="content">
         {#key app.route.page + (app.route.id ?? '')}
-          <!-- Alte und neue Seite liegen kurz übereinander: die alte blendet aus, die neue gleitet herein -->
           <div class="page-slot" in:fadeOnly={{ duration: 170, delay: 40 }} out:fadeOnly={{ duration: 120 }}>
           {#if app.route.page === 'home'}
             <Home />

@@ -1,6 +1,5 @@
 namespace AxoClient.Common
 {
-    /// <summary>Ein erwarteter Fehler mit übersetzbarem Code. Alles andere gilt als unerwartet.</summary>
     public class AxoException : Exception
     {
         public AxoException(string code, Dictionary<string, object?>? parameters = null, Exception? inner = null)

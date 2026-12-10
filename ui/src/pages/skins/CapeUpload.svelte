@@ -20,7 +20,9 @@
   }
 
   async function take(f: File | undefined) {
-    if (!f) return;
+    if (!f) {
+      return;
+    }
     problem = null;
     if (!/\.png$/i.test(f.name) || f.size > 1_572_864) {
       problem = t('capes.invalidImage');
@@ -34,7 +36,9 @@
         return;
       }
       file = { base64: await toBase64(f), url, name: f.name, size: `${img.width} × ${img.height}` };
-      if (!name) name = f.name.replace(/\.png$/i, '');
+      if (!name) {
+        name = f.name.replace(/\.png$/i, '');
+      }
     };
     img.src = url;
   }

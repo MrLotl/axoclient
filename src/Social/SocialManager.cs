@@ -11,15 +11,11 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Freunde und Status. Ein <c>GET /v2/sync</c> alle 30–60 Sekunden statt vieler Einzelabfragen, danach der Heartbeat.
-    /// Ist der Service nicht erreichbar, heißt es "nicht verfügbar" und es wird später erneut versucht, ohne Dialog.
-    /// </summary>
-    public sealed class SocialService : IGameLaunchHook, ISocialService
+    public sealed class SocialManager : IGameLaunchHook, ISocialManager
     {
         private readonly IOnlineClient _client;
         private readonly INotificationManager _notifications;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IGameLauncher _games;
         private readonly IInstanceManager _instances;
         private readonly IServerListManager _serverLists;
@@ -32,7 +28,6 @@ namespace AxoClient.Social
         private readonly IAccountManager _accounts;
         private readonly IMojangApi _mojang;
 
-        // Mit Push-Kanal kommt alles Neue von selbst; ohne wird nachgefragt, im Hintergrund seltener
         private readonly TimeSpan _pushInterval = TimeSpan.FromMinutes(5);
         private readonly TimeSpan _interval = TimeSpan.FromMinutes(1);
         private readonly TimeSpan _backgroundInterval = TimeSpan.FromMinutes(2);
@@ -55,10 +50,10 @@ namespace AxoClient.Social
 
         public event Action? Reset;
 
-        public SocialService(
+        public SocialManager(
             IOnlineClient client,
             INotificationManager notifications,
-            ISettingsService settings,
+            ISettingsManager settings,
             IGameLauncher games,
             IInstanceManager instances,
             IServerListManager serverLists,
@@ -76,7 +71,6 @@ namespace AxoClient.Social
             _mojang = mojang;
             push.SyncRequested += wake;
             push.PresenceChanged += onPresence;
-            // Verbindung neu oder weg: gleich melden, wie lange der Status gilt, und Verpasstes holen
             push.ConnectionChanged += wake;
             _client = client;
             _notifications = notifications;
@@ -96,7 +90,6 @@ namespace AxoClient.Social
             .ThenBy(friend => friend.Name, StringComparer.OrdinalIgnoreCase).ToList();
         public IReadOnlyList<InboxItem> Inbox { get; private set; } = [];
 
-        /// <summary>Zuletzt geladene Blockliste (leer, bis <see cref="LoadBlocked"/> lief).</summary>
         public IReadOnlyList<BlockedPlayer> Blocked { get; private set; } = [];
         public bool Available => _client.Available && _client.CanUse;
         public bool Hidden => !_settings.Current.Social.ShowOnline;
@@ -104,7 +97,6 @@ namespace AxoClient.Social
         public void Start()
         {
             Stop();
-            // Anderes Konto: nichts vom vorigen stehen lassen
             var account = _client.CanUse ? _accounts.Active?.Uuid : null;
             if (account != _account)
             {
@@ -139,7 +131,6 @@ namespace AxoClient.Social
             }
             catch (Exception exception) when (exception is AxoException or OperationCanceledException)
             {
-                // Der Dienst merkt es auch am Ende der Push-Verbindung
             }
         }
 
@@ -163,7 +154,6 @@ namespace AxoClient.Social
         private void publish(bool available) =>
             _events.Publish("social.changed", new { friends = Friends, inbox = Inbox, me = Me, available, hidden = Hidden });
 
-        /// <summary>Den nächsten Abgleich vorziehen. Mehrere Anlässe kurz hintereinander ergeben einen.</summary>
         private void wake()
         {
             try
@@ -175,14 +165,11 @@ namespace AxoClient.Social
             }
             catch (SemaphoreFullException)
             {
-                // Gleichzeitig von woanders geweckt
             }
         }
 
-        /// <summary>Statusänderung eines Freundes über den Push-Kanal, ohne neuen Abgleich.</summary>
         private void onPresence(PresenceUpdate update)
         {
-            // Läuft gerade ein Abgleich, kann seine Antwort älter sein als diese Meldung: danach noch einmal anwenden
             lock (_duringSync)
             {
                 _duringSync[update.Uuid] = update;
@@ -211,7 +198,6 @@ namespace AxoClient.Social
             return true;
         }
 
-        /// <summary>Sofort synchronisieren (z. B. nach dem Senden einer Anfrage).</summary>
         public async Task SyncNow(CancellationToken cancellationToken = default)
         {
             if (!_client.CanUse)
@@ -229,7 +215,6 @@ namespace AxoClient.Social
                 }
 
                 var sync = await _client.Send<SyncResponse>(HttpMethod.Post, "/sync", new { status = status() }, cancellationToken);
-                // Währenddessen das Konto gewechselt: die Antwort gehört nicht mehr hierher
                 if (sync == null || account != _accounts.Active?.Uuid)
                 {
                     return;
@@ -272,7 +257,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Nach einer Umbenennung kennt der Dienst noch den alten Namen: einmal neu anmelden.</summary>
         private void refreshName(Me me)
         {
             if (_accounts.Active is { } account && account.Name != me.Name && _renamed != account.Name)
@@ -303,7 +287,6 @@ namespace AxoClient.Social
                 {
                     if (await _wake.WaitAsync(nextInterval(), cancellationToken))
                     {
-                        // Kurz sammeln: oft kommen mehrere Meldungen auf einmal
                         await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken);
                     }
                 }
@@ -319,7 +302,6 @@ namespace AxoClient.Social
             : _state != PresenceState.Ingame && _notifications.IsInBackground() ? _backgroundInterval
             : _interval;
 
-        /// <summary>Eigener Status für den Dienst. <c>ttl</c>: so viele Sekunden gilt er ohne neue Meldung.</summary>
         private object status()
         {
             var social = _settings.Current.Social;
@@ -338,7 +320,6 @@ namespace AxoClient.Social
         private Task heartbeat(CancellationToken cancellationToken) =>
             _client.Send(HttpMethod.Put, "/status", status(), cancellationToken);
 
-        /// <summary>Wo man gerade spielt (Server-Adresse oder e4mc-Adresse der offenen Welt), damit Freunde nachjoinen können.</summary>
         public void SetJoinAddress(string? address)
         {
             _join = address != null && _serverPing.IsValidAddress(address) ? address : null;
@@ -382,7 +363,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>"Freund ist online" und "Freund spielt auf einem deiner Server" entstehen lokal aus dem Status.</summary>
         private void detectLocalNotifications(Dictionary<string, Friend> previous)
         {
             var scope = _settings.Current.Notifications.FriendOnServerScope;
@@ -436,12 +416,9 @@ namespace AxoClient.Social
             return result;
         }
 
-        // ---- Freunde ----
-
         public async Task SendRequest(string name, CancellationToken cancellationToken)
         {
             var cleanName = _textHelper.Clean(name, 16);
-            // Namen löst Mojang auf: so landet die Anfrage auch nach Umbenennungen bei der richtigen Person
             (string Uuid, string Name)? player = null;
             try
             {
@@ -467,7 +444,6 @@ namespace AxoClient.Social
             await SyncNow(cancellationToken);
         }
 
-        /// <summary>Anfrage zurückziehen oder ablehnen.</summary>
         public async Task Decline(string uuid, CancellationToken cancellationToken)
         {
             await _client.Send(HttpMethod.Delete, $"/friends/requests/{_uuidHelper.RequireUuid(uuid)}", cancellationToken: cancellationToken);
@@ -489,13 +465,11 @@ namespace AxoClient.Social
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException)
             {
-                // Blockieren hat geklappt; die Liste kommt beim nächsten Öffnen
                 _appLog.Info($"Blockliste nicht geladen: {exception.Message}");
             }
             await SyncNow(cancellationToken);
         }
 
-        /// <summary>Eigene Blockliste vom Service holen; meldet sie als <c>social.blocked</c>.</summary>
         public async Task<IReadOnlyList<BlockedPlayer>> LoadBlocked(CancellationToken cancellationToken)
         {
             var response = await _client.Send<BlocksResponse>(HttpMethod.Get, "/blocks", cancellationToken: cancellationToken);

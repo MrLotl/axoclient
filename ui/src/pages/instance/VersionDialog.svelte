@@ -28,7 +28,9 @@
   onMount(load);
 
   async function apply() {
-    if (!selected || selected === item.versionId || !item.projectId) return;
+    if (!selected || selected === item.versionId || !item.projectId) {
+      return;
+    }
     try {
       await call('content.install', { instanceId: instance.id, type, source: item.source, projectId: item.projectId, versionId: selected });
       onclose();

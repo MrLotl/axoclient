@@ -22,10 +22,11 @@
 
   const s = $derived(app.settings!);
   let section = $state('general');
-  // Direkt zu einem Bereich springen, z. B. { page: 'settings', tab: 'privacy' }
   $effect(() => {
     const tab = app.route.tab;
-    if (tab && sections.some((x) => x.id === tab)) section = tab;
+    if (tab && sections.some((x) => x.id === tab)) {
+      section = tab;
+    }
   });
   let storage = $state<StorageOverview | null>(null);
   let diagnostics = $state<DiagnosticItem[] | null>(null);
@@ -44,17 +45,20 @@
     ...(app.social.me && app.social.me.role !== 'user' ? [{ id: 'admin', label: 'settings.sections.admin' }] : [])
   ]);
 
-  // ---- Geteilte Einstellungen ----
   const syncAreas = ['keybinds', 'video', 'sound', 'controls', 'interface', 'servers', 'resourcePacks'] as const;
   let syncProfile = $state(true);
   let seedFrom = $state<string | null>(null);
   let seeding = $state(false);
   $effect(() => {
-    if (section === 'game') call<{ hasProfile: boolean }>('sync.state').then((r) => (syncProfile = r.hasProfile)).catch(() => {});
+    if (section === 'game') {
+      call<{ hasProfile: boolean }>('sync.state').then((r) => (syncProfile = r.hasProfile)).catch(() => {});
+    }
   });
 
   async function seed() {
-    if (!seedFrom) return;
+    if (!seedFrom) {
+      return;
+    }
     seeding = true;
     try {
       syncProfile = (await call<{ hasProfile: boolean }>('sync.seed', { id: seedFrom })).hasProfile;
@@ -74,7 +78,9 @@
   $effect(() => {
     const value = memory;
     clearTimeout(memoryTimer);
-    if (value !== app.settings?.defaults.memoryMb) memoryTimer = setTimeout(() => set((x) => (x.defaults.memoryMb = value)), 500);
+    if (value !== app.settings?.defaults.memoryMb) {
+      memoryTimer = setTimeout(() => set((x) => (x.defaults.memoryMb = value)), 500);
+    }
   });
 
   async function checkContrast(from: string, to: string, angle: number) {
@@ -87,7 +93,9 @@
 
   function setPreset(id: string) {
     const p = app.presets[id];
-    if (!p) return;
+    if (!p) {
+      return;
+    }
     set((x) => {
       x.appearance.preset = id;
       x.appearance.accent = { ...p };
@@ -95,7 +103,6 @@
     contrast = null;
   }
 
-  // Eigene Verläufe: Vorlage heißt "custom:<id>", der Verlauf selbst liegt in customGradients
   const MAX_CUSTOM = 12;
   const customs = $derived(s.appearance.customGradients ?? []);
   const selectedCustom = $derived(customs.find((c) => `custom:${c.id}` === s.appearance.preset) ?? null);
@@ -109,7 +116,9 @@
   }
 
   function addCustom() {
-    if (customs.length >= MAX_CUSTOM) return;
+    if (customs.length >= MAX_CUSTOM) {
+      return;
+    }
     const c: CustomGradient = { id: Math.random().toString(36).slice(2, 10), ...s.appearance.accent };
     checkContrast(c.from, c.to, c.angle);
     set((x) => {
@@ -120,7 +129,9 @@
   }
 
   function setCustom(field: 'from' | 'to' | 'angle', value: string | number) {
-    if (!selectedCustom) return;
+    if (!selectedCustom) {
+      return;
+    }
     const c = { ...selectedCustom, [field]: value };
     checkContrast(c.from, c.to, c.angle);
     set((x) => {
@@ -138,13 +149,17 @@
         x.appearance.accent = { ...app.presets.axo! };
       }
     });
-    if (wasSelected) contrast = null;
+    if (wasSelected) {
+      contrast = null;
+    }
   }
 
   async function chooseJava() {
     try {
       const files = await call<FileRef[]>('dialog.openFile', { purpose: 'java' });
-      if (!files[0]) return;
+      if (!files[0]) {
+        return;
+      }
       const r = await call<{ path: string; major: number | null }>('settings.checkJava', { fileRef: files[0].id });
       if (r.major === null) {
         app.toast(t('settings.javaBroken'), 'error');
@@ -188,7 +203,9 @@
   }
 
   async function copyReport() {
-    if (!diagnostics) return;
+    if (!diagnostics) {
+      return;
+    }
     const text = [
       `AxoClient ${app.version} · ${new Date().toLocaleString('de-DE')}`,
       ...diagnostics.map((d) => `${d.status === 'ok' ? 'OK     ' : d.status === 'warning' ? 'WARNUNG' : 'FEHLER '} [${t(`diagnostics.areas.${d.area}`)}] ${tr(d.title)}${d.detail ? ' – ' + tr(d.detail) : ''}`)
@@ -204,17 +221,21 @@
   async function checkUpdate() {
     try {
       const u = await call('update.check');
-      if (!u) app.toast(t('settings.updates.upToDate'), 'success');
-      else app.dialog = { kind: 'update' };
+      if (!u) {
+        app.toast(t('settings.updates.upToDate'), 'success');
+      } else {
+        app.dialog = { kind: 'update' };
+      }
     } catch (e) {
       app.error(e);
     }
   }
 
-  // ---- Vorige Launcher-Version ----
   let previousVersion = $state<string | null>(null);
   $effect(() => {
-    if (section === 'general') call<{ previous: string | null }>('update.state').then((state) => (previousVersion = state.previous)).catch(() => {});
+    if (section === 'general') {
+      call<{ previous: string | null }>('update.state').then((state) => (previousVersion = state.previous)).catch(() => {});
+    }
   });
 
   function rollBack() {
@@ -229,22 +250,24 @@
     };
   }
 
-  // ---- Blockierte Spieler ----
   let unblocking = $state<string[]>([]);
 
   $effect(() => {
-    if (section === 'privacy' && app.social.available && app.blocked === null) app.refreshBlocked();
+    if (section === 'privacy' && app.social.available && app.blocked === null) {
+      app.refreshBlocked();
+    }
   });
 
   async function setBlocked(player: BlockedPlayer, block: boolean) {
     unblocking = [...unblocking, player.uuid];
     try {
       await call('social.block', { uuid: player.uuid, block });
-      if (!block)
+      if (!block) {
         app.toast(t('settings.privacy.unblocked', { name: player.name }), 'success', {
-          label: t('common.undo'),
-          run: () => setBlocked(player, true)
-        });
+            label: t('common.undo'),
+            run: () => setBlocked(player, true)
+          });
+      }
     } catch (e) {
       app.error(e);
     } finally {
@@ -274,17 +297,20 @@
   }
 
   onMount(() => {
-    if (selectedCustom) checkContrast(selectedCustom.from, selectedCustom.to, selectedCustom.angle);
+    if (selectedCustom) {
+      checkContrast(selectedCustom.from, selectedCustom.to, selectedCustom.angle);
+    }
   });
 
   $effect(() => {
-    if (section === 'system' && !storage) loadStorage();
+    if (section === 'system' && !storage) {
+      loadStorage();
+    }
   });
 
   const storageParts = $derived(
     storage
       ? [
-          // Alte Spiel-Logs stecken in den Instanzen: dort abziehen, damit nichts doppelt zählt
           { id: null, label: t('settings.storage.instances'), size: storage.instances.reduce((a, i) => a + i.worlds + i.mods + i.rest, 0) - (storage.gameLogs ?? 0) },
           { id: 'gameLogs', label: t('settings.storage.gameLogs'), size: storage.gameLogs ?? 0, action: 'settings.storage.cleanGameLogs' },
           { id: 'backups', label: t('settings.storage.backups'), size: storage.backups, action: 'settings.storage.cleanBackups' },
@@ -300,7 +326,6 @@
   const diagnosticAreas = ['system', 'paths', 'java', 'network', 'launcher', 'account', 'instances'];
   const storageColors = ['var(--accent-from)', '#c084fc', 'var(--accent-to)', '#4c8dff', '#3fb950', '#e3b341', '#6b6b6b', '#a3a3a3'];
 
-  // Lange nicht gespielte Instanzen: löschen landet im Papierkorb
   function removeInactive(id: string, name: string) {
     app.dialog = {
       kind: 'confirm',
@@ -326,7 +351,6 @@
   const inactiveSince = (i: { lastPlayed: string | null; createdAt: string }) =>
     i.lastPlayed ? t('settings.storage.lastPlayed', { when: ago(i.lastPlayed) }) : t('settings.storage.neverPlayed', { when: ago(i.createdAt) });
 
-  // Gleitender Unterstrich unter dem aktiven Tab, wie bei den Instanzen
   let tabsNav: HTMLElement | undefined = $state();
   let indicator = $state<{ left: number; width: number } | null>(null);
   let indicatorReady = $state(false);
@@ -336,29 +360,33 @@
     indicator = active ? { left: active.offsetLeft, width: active.offsetWidth } : null;
   }
 
-  // Bei schmalen Fenstern den gewählten Tab in den sichtbaren Bereich schieben
   function revealActiveTab(nav: HTMLElement, smooth: boolean) {
     const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!active) return;
+    if (!active) {
+      return;
+    }
     const margin = 24;
     const left = active.offsetLeft;
     const right = left + active.offsetWidth;
     const behavior = smooth ? 'smooth' : 'auto';
-    if (left < nav.scrollLeft) nav.scrollTo({ left: left - margin, behavior });
-    else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollTo({ left: right - nav.clientWidth + margin, behavior });
+    if (left < nav.scrollLeft) {
+      nav.scrollTo({ left: left - margin, behavior });
+    } else if (right > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollTo({ left: right - nav.clientWidth + margin, behavior });
+    }
   }
 
   $effect(() => {
     void section;
     void sections;
     const nav = tabsNav;
-    if (!nav) return;
+    if (!nav) {
+      return;
+    }
     const smooth = untrack(() => indicatorReady);
-    // Erst messen, wenn der neue aktive Tab im DOM markiert ist
     const frame = requestAnimationFrame(() => {
       measureIndicator();
       revealActiveTab(nav, smooth);
-      // Beim ersten Anzeigen nicht von links hereinfahren
       requestAnimationFrame(() => (indicatorReady = true));
     });
     const observer = new ResizeObserver(measureIndicator);
@@ -647,7 +675,6 @@
                     {t(`settings.logoStyles.${style}`)}
                   </button>
                 {/each}
-                <!-- Eigene Farbe: Farbwähler direkt daneben, nur wenn diese Variante gewählt ist -->
                 {#if s.appearance.tintLogo && !s.appearance.whiteLogo}
                   <ColorPicker value={s.appearance.logoTint} label={t('settings.logoTint')} onchange={(hex) => set((x) => (x.appearance.logoTint = hex))} />
                 {/if}
@@ -666,7 +693,6 @@
             {@render groupHead(t('settings.groups.cards'), t('settings.groups.cardsHint'))}
             <div class="item">
               <div class="text"><span class="name">{t('settings.cardSize')}</span><span class="desc">{t('settings.cardSizeHint')}</span></div>
-              <!-- Zieht man, ändern sich die Karten überall sofort; gespeichert wird beim Loslassen -->
               <label class="card-sizer">
                 <i class="a" aria-hidden="true"></i>
                 <input type="range" min="0" max="1" step="0.05" value={cardSize.value} aria-label={t('settings.cardSize')}
@@ -675,7 +701,6 @@
                 <i class="b" aria-hidden="true"></i>
               </label>
             </div>
-            <!-- Vorschau in echter Größe, wie die Karten im Mods-Tab: folgt dem Regler schon beim Ziehen -->
             <div class="card-preview" style="--k: {cardSize.value}" aria-hidden="true">
               {#each [{ name: 'Sodium', sub: '0.6.13 · Modrinth', on: true }, { name: 'Iris Shaders', sub: '1.8.12 · Modrinth', on: true }, { name: 'Lithium', sub: '0.15.1 · Modrinth', on: false }] as mock (mock.name)}
                 <div class="mock-card" class:off={!mock.on}>
@@ -700,7 +725,6 @@
           </section>
           <section class="group">
             {@render groupHead(t('settings.samplePreview'))}
-            <!-- Vorschau: verkleinerter Launcher in der gewählten Akzentfarbe -->
             <div class="sample" aria-hidden="true">
               <div class="mock-bar">
                 <span class="mock-logo"></span>
@@ -925,7 +949,6 @@
     color: var(--text-strong);
   }
 
-  /* Tabs wie in der Instanz-Ansicht: schmale Großbuchstaben, gleitender Unterstrich */
   .tabs {
     position: relative;
     flex-shrink: 0;
@@ -988,7 +1011,6 @@
     flex-direction: column;
     gap: 16px;
   }
-  /* Feste Zeilen mit je zwei Bereichen: beide gleich hoch und auf einer Linie. Breite Bereiche gehen über beide Spalten. */
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1004,7 +1026,6 @@
     }
   }
 
-  /* Bereich: dunkle Glasfläche mit Überschrift */
   .group {
     padding: 16px 20px 6px;
     border-radius: var(--radius-l);
@@ -1034,7 +1055,6 @@
     line-height: 1.45;
     color: var(--muted-2);
   }
-  /* Geräte bringen ihre eigene Liste mit: ohne zweiten Rahmen */
   .group.flush :global(.card) {
     padding: 0;
     border: 0;
@@ -1119,7 +1139,6 @@
     padding: 8px 0;
   }
 
-  /* Akzentfarben */
   .presets {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -1218,7 +1237,6 @@
     display: flex;
     flex-direction: column;
   }
-  /* Kartenvorschau: dieselben Maße wie die Karten im Mods-Tab (150 bis 560 px breit), rechts weich abgeschnitten */
   .card-preview {
     margin-top: 6px;
     padding: 14px;
@@ -1300,7 +1318,6 @@
       transition: none;
     }
   }
-  /* Kartengröße: klein und groß als Kästchen links und rechts vom Regler */
   .card-sizer {
     width: 220px;
     flex-shrink: 0;
@@ -1366,7 +1383,6 @@
   .logo-option img.white {
     filter: brightness(0) invert(1);
   }
-  /* Logo in eigener Farbe: die Form als Maske, gefüllt mit der gewählten Farbe (wie in der Titelleiste) */
   .logo-mask {
     width: 22px;
     height: 22px;
@@ -1382,7 +1398,6 @@
     color: var(--yellow);
   }
 
-  /* Vorschau: verkleinerter Launcher mit Titelleiste und Bühne in der gewählten Akzentfarbe */
   .sample {
     margin: 8px 0 16px;
     border-radius: var(--radius-m);
@@ -1472,7 +1487,6 @@
     background: var(--accent);
   }
 
-  /* Updates */
   .version {
     padding: 2px 0 12px;
     display: flex;
@@ -1487,7 +1501,6 @@
     color: var(--text-strong);
   }
 
-  /* Speicher */
   .total {
     display: flex;
     align-items: baseline;
@@ -1520,7 +1533,6 @@
     font-size: 12px;
     color: var(--muted);
   }
-  /* Größe und Aufräumen stehen in festen Spalten untereinander */
   .part {
     display: grid;
     grid-template-columns: 8px minmax(0, 1fr) 72px 210px;
@@ -1529,7 +1541,6 @@
   .part .size {
     text-align: right;
   }
-  /* Speicherbereiche in zwei Spalten, damit der breite Bereich nicht nur eine lange Liste ist */
   .parts {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1544,7 +1555,6 @@
     justify-self: end;
   }
 
-  /* Diagnose */
   .diag {
     padding: 10px 0;
     border-top: 1px solid var(--line);

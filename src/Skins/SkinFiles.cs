@@ -16,11 +16,9 @@ namespace AxoClient.Skins
             _imageFormats = imageFormats;
         }
 
-        /// <summary>Gültiger Skin: PNG, 64×64 oder 64×32.</summary>
         public bool IsValidSkin(byte[] png) =>
             png.Length <= MaxBytes && _imageFormats.PngSize(png) is (64, 64) or (64, 32);
 
-        /// <summary>Gültiges Cape: PNG 64×32 oder ein Vielfaches bis 2048×1024, höchstens 1,5 MB.</summary>
         public bool IsValidCape(byte[] png)
         {
             if (png.Length > 1_572_864 || _imageFormats.PngSize(png) is not var (width, height))

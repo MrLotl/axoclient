@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Zahl, die weich auf den neuen Wert zuläuft statt zu springen (Prozentanzeigen)
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import { reducedMotion } from '../util/motion';

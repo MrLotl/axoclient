@@ -3,10 +3,8 @@ using AxoClient.Common;
 
 namespace AxoClient.Accounts
 {
-    /// <summary>Spieler-UUIDs in einheitlicher Form.</summary>
     public class UuidHelper : IUuidHelper
     {
-        /// <summary>Kompakte UUID (32 Zeichen) in die Form mit Bindestrichen bringen.</summary>
         public string FormatUuid(string uuid)
         {
             var compact = uuid.Replace("-", "").ToLowerInvariant();
@@ -17,7 +15,6 @@ namespace AxoClient.Accounts
             return uuid;
         }
 
-        /// <summary>UUID für Adressen beim Dienst: kompakt, nur Hex-Zeichen, sonst Fehler.</summary>
         public string RequireUuid(string uuid)
         {
             var compact = uuid.Replace("-", "").ToLowerInvariant();

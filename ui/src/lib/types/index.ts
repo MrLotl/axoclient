@@ -1,7 +1,3 @@
-/**
- * Spiegel der C#-Modelle (camelCase wie in Json.Options). Sollen später automatisch aus den C#-Klassen
- * erzeugt werden.
- */
 
 export interface TextRef {
   code: string;
@@ -49,13 +45,11 @@ export interface LauncherSettings {
   setupDone: boolean;
 }
 
-/** Mehrere Aktionen auf derselben Taste (Schlüssel wie in options.txt) */
 export interface KeyConflict {
   key: string;
   bindings: { option: string; action: string; owner: string }[];
 }
 
-/** Ordner der Instanzliste */
 export interface InstanceFolder {
   id: string;
   name: string;
@@ -107,11 +101,8 @@ export interface InstanceSummary {
   modCount: number;
   createdAt: string;
   modLock: ModLockLevel;
-  /** Startwert des Farbverlaufs, einmal beim Erstellen festgelegt */
   artSeed: string;
-  /** Hintergrund nur Farbverlauf statt Panorama */
   gradientOnly: boolean;
-  /** Blickrichtung im Panorama, 0–3 */
   panoramaView: number;
 }
 
@@ -146,7 +137,6 @@ export interface ActivityLog {
   days: Record<string, number>;
 }
 
-/** Datapack einer Welt (saves/<welt>/datapacks) */
 export interface DatapackItem {
   file: string;
   name: string;
@@ -174,7 +164,6 @@ export interface ContentItem {
   addedAt: string;
   locked: boolean;
   modLocked: boolean;
-  /** Version vor dem letzten Update; dann lässt es sich zurücknehmen */
   previousVersion: string | null;
 }
 
@@ -282,7 +271,6 @@ export interface ScreenshotInfo {
   height: number | null;
   instanceId: string;
   instanceName: string;
-  /** Von einem Freund geschickt (instanceId ist dann "friends") */
   fromUuid?: string | null;
   fromName?: string | null;
 }
@@ -309,7 +297,6 @@ export interface IssueView {
   detail: TextRef | null;
   actions: { id: string; label: TextRef; primary: boolean }[];
   canSilence: boolean;
-  /** Nein nur, wenn das Spiel ohne Lösung gar nicht starten kann (Spieldateien, Java, Konto) */
   canStartAnyway: boolean;
 }
 
@@ -330,11 +317,9 @@ export interface CrashAnalysis {
   configFile: string | null;
   crashReportFile: string | null;
   exitCode: number;
-  /** Letzter funktionierender Stand, wenn die Mods seitdem anders sind */
   workingState?: WorkingStateInfo | null;
 }
 
-/** Abstand zum letzten funktionierenden Stand einer Instanz (Mods und Config) */
 export interface WorkingStateInfo {
   savedAt: string;
   differs: boolean;
@@ -396,7 +381,6 @@ export interface Friend {
   join: string | null;
 }
 
-/** Vorschau auf ein Paket bzw. eine geteilte Instanz */
 export interface RecipePreview {
   kind: 'instance' | 'mod' | 'server' | 'pack' | 'screenshot';
   title: string;
@@ -410,7 +394,6 @@ export interface RecipePreview {
   includesOptions: boolean;
   modLock: string | null;
   note: string | null;
-  /** Nur bei Screenshots: das Bild als data-URL */
   image?: string | null;
 }
 
@@ -423,7 +406,6 @@ export interface InboxItem {
   expires: number;
 }
 
-/** Eintrag der eigenen Blockliste; created in Unix-Millisekunden. */
 export interface BlockedPlayer {
   uuid: string;
   name: string;
@@ -438,7 +420,6 @@ export interface SocialState {
   hidden?: boolean;
 }
 
-/** encrypted: Ende-zu-Ende, Absender geprüft · unverified: Absender nicht prüfbar · unreadable: nicht für dieses Gerät · plain: von vor der Verschlüsselung */
 export type ChatSecurity = 'encrypted' | 'unverified' | 'unreadable' | 'plain';
 
 export interface ChatMessage {
@@ -450,7 +431,6 @@ export interface ChatMessage {
   security: ChatSecurity;
 }
 
-/** Launcher-Veröffentlichungen (nur Besitzer) */
 export interface ReleaseInfo {
   id: number;
   version: string;
@@ -470,7 +450,6 @@ export interface ReleaseState {
   runs: { id: number; title: string; status: string; conclusion: string | null; created: number; url: string }[] | null;
 }
 
-/** Zwei-Faktor für Admin-Aktionen */
 export interface TotpStatus {
   configured: boolean;
   elevatedUntil: number | null;
@@ -480,11 +459,9 @@ export interface TotpStatus {
 export interface TotpSetup {
   secret: string;
   uri: string;
-  /** QR-Code als SVG, im Launcher erzeugt */
   qr: string | null;
 }
 
-/** Ungelesene Nachrichten je Freund und in der Gruppe. */
 export interface UnreadChats {
   friends: Record<string, number>;
   party: number;
@@ -499,7 +476,6 @@ export interface Party {
   invited: { uuid: string; name: string }[];
 }
 
-/** Geteilte Instanz beim Dienst samt der eigenen Instanz dazu (installed = Fassung auf diesem PC). */
 export interface SharedPackView {
   pack: {
     id: string;
@@ -613,7 +589,6 @@ export interface OfficialCape {
   id: string;
   name: string;
   url: string;
-  /** Trägt das aktive Konto dieses Cape? */
   active: boolean;
 }
 
@@ -641,9 +616,7 @@ export interface StorageOverview {
   logs: number;
   servers: number;
   total: number;
-  /** Alte Spiel-Logs und Crash-Reports (steckt schon in den Instanzen) */
   gameLogs: number;
-  /** Lange nicht gespielte Instanzen */
   inactive: InactiveInstance[] | null;
 }
 
@@ -655,7 +628,6 @@ export interface InactiveInstance {
   createdAt: string;
 }
 
-/** Spielzeit über alle Instanzen (Seite Statistik) */
 export interface PlaytimeOverview {
   totalSeconds: number;
   last7DaysSeconds: number;
@@ -665,7 +637,6 @@ export interface PlaytimeOverview {
   longestStreak: number;
   firstPlayed: string | null;
   days: Record<string, number>;
-  /** Montag zuerst */
   weekdays: number[];
   instances: { id: string; name: string; totalSeconds: number; last30DaysSeconds: number; yearSeconds: number; lastPlayed: string | null }[];
   places: { kind: 'world' | 'server'; id: string; name: string; instanceId: string; instanceName: string; seconds: number; lastPlayed: string | null }[];
@@ -687,7 +658,6 @@ export type BundleModState = 'available' | 'installed' | 'disabled' | 'unavailab
 
 export type ModBundleId = 'performance' | 'recommended';
 
-/** Eine Mod aus einem Mod-Bündel (Leistung, Empfohlen), wie sie für eine Instanz aussieht */
 export interface BundleModOption {
   key: string;
   name: string;
@@ -699,7 +669,6 @@ export interface BundleModOption {
   iconUrl: string | null;
   conflict: string | null;
   file: string | null;
-  /** Mods im selben Bündel, die sich mit dieser nicht vertragen: nur eine davon wählbar */
   excludes: string[];
 }
 
@@ -779,8 +748,6 @@ export interface InitData {
   presets: Record<string, AccentGradient>;
 }
 
-// ---- Import aus anderen Launchern ----
-
 export interface ForeignInstanceView {
   id: string;
   name: string;
@@ -833,10 +800,8 @@ export interface ServerImportDraft {
   };
 }
 
-/** Profilseite eines Projekts (content.details) */
 export interface ProjectDetails {
   project: ContentProject;
-  /** Markdown (Modrinth) oder HTML (CurseForge), vor der Anzeige bereinigen (richText.ts) */
   body: string;
   bodyIsHtml: boolean;
   gallery: { url: string; title: string | null; description: string | null }[];

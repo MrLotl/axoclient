@@ -3,14 +3,8 @@ using AxoClient.Common;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Anfrage aus der UI: <c>{ "id": 12, "type": "instance.launch", "data": { … } }</c>.</summary>
     public sealed record BridgeRequest(long Id, string Type, JsonElement Data);
 
-    /// <summary>
-    /// Nimmt Nachrichten der Svelte-UI an und leitet sie an den passenden Manager weiter. Feste Liste von Nachrichtentypen,
-    /// alle Parameter werden geprüft, Pfade kommen nie aus der UI (nur IDs). Antworten und Ereignisse gehen per
-    /// <see cref="Send"/> zurück.
-    /// </summary>
     public sealed class MessageRouter
     {
         private readonly Action<string> _send;
@@ -29,7 +23,6 @@ namespace AxoClient.App.Bridge
 
         public IReadOnlyCollection<string> Types => _handlers.Keys;
 
-        /// <summary>Handler mit typisierten Daten.</summary>
         public void On<TData>(string type, Func<TData, CancellationToken, Task<object?>> handler)
         {
             _handlers.Add(type, async (json, cancellationToken) =>
@@ -54,11 +47,9 @@ namespace AxoClient.App.Bridge
             });
         }
 
-        /// <summary>Handler ohne Daten.</summary>
         public void On(string type, Func<CancellationToken, Task<object?>> handler) =>
             _handlers.Add(type, (_, cancellationToken) => handler(cancellationToken));
 
-        /// <summary>Synchroner Handler ohne Daten.</summary>
         public void On(string type, Func<object?> handler) =>
             _handlers.Add(type, (_, _) => Task.FromResult(handler()));
 
@@ -116,7 +107,6 @@ namespace AxoClient.App.Bridge
         private void reply(long id, bool success, object? data, TextRef? error) =>
             _send(JsonSerializer.Serialize(new { kind = "reply", id, ok = success, data, error }, _jsonHelper.Compact));
 
-        /// <summary>Ereignis an die UI.</summary>
         public void Emit(string type, object? data) =>
             _send(JsonSerializer.Serialize(new { kind = "event", type, data }, _jsonHelper.Compact));
     }

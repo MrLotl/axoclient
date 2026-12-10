@@ -14,7 +14,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Animationen der eingebauten Emotes, direkt aus der Mod (eine Quelle): für die Vorschaubilder im Launcher -->
     <EmbeddedResource Include="..\..\mod\src\emote26\resources\assets\axoclient\player_animations\emotes.json"
                       LogicalName="emotes/builtin.json" Link="Resources\emotes\builtin.json" />
   </ItemGroup>

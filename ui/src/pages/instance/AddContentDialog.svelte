@@ -5,7 +5,6 @@
   import { t } from '../../lib/i18n';
   import type { ContentType, Instance } from '../../lib/types';
 
-  // Nur noch für Datapacks einer Welt: Mods, Ressourcepacks und Shader sucht man im Tab „Entdecken“ der Instanz
   let {
     instance,
     type,

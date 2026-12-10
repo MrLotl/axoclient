@@ -39,7 +39,6 @@ namespace AxoClient.Tests
 
             Assert.Equal(3600 + 600 + 7200 + 1200 + 30 + 999, overview.TotalSeconds);
             Assert.Equal(1800, overview.Days["2026-12-02"]);
-            // Heute nur 30 Sekunden: zählt nicht, die Serie bis gestern läuft trotzdem
             Assert.Equal(2, overview.CurrentStreak);
             Assert.Equal(2, overview.LongestStreak);
             Assert.Equal(4, overview.ActiveDays);
@@ -47,11 +46,9 @@ namespace AxoClient.Tests
             Assert.Equal("2025-06-01", overview.FirstPlayed);
             Assert.Equal("a", overview.Instances[0].Id);
             Assert.Equal(2026, overview.Year.Year);
-            // November 7200 s gegen Dezember 5430 s
             Assert.Equal(11, overview.Year.TopMonth);
             Assert.Equal("2026-11-20", overview.Year.BestDay);
             Assert.Equal("a", overview.Year.TopInstanceId);
-            // 2026-12-01 ist ein Dienstag (Montag zuerst: Index 1)
             Assert.Equal(3600, overview.Weekdays[1]);
         }
     }
@@ -90,7 +87,6 @@ namespace AxoClient.Tests
             _tracker.Add(log, small, []);
             Assert.Null(_tracker.FindDrop(log, small));
 
-            // Zweite Sitzung mit denselben Mods: schon gemeldet bzw. nicht neu
             var again = session("new", 40);
             _tracker.Add(log, again, []);
             Assert.Null(_tracker.FindDrop(log, again));
@@ -148,10 +144,8 @@ namespace AxoClient.Tests
             Assert.Contains("version:3955\n", result);
             Assert.Contains("renderDistance:8\n", result);
             Assert.Contains("graphicsMode:0\n", result);
-            // Anderes Format als erwartet: bleibt
             Assert.Contains("particles:\"all\"\n", result);
             Assert.Contains("key_key.jump:key.keyboard.space\n", result);
-            // Fehlt und gibt es überall: wird ergänzt; entityShadows fehlt und bleibt weg
             Assert.Contains("simulationDistance:6\n", result);
             Assert.Contains("maxFps:60\n", result);
             Assert.DoesNotContain("entityShadows", result);
@@ -197,7 +191,6 @@ namespace AxoClient.Tests
             await states.Save(instance.Id);
             Assert.False((await states.Info(instance.Id))!.Differs);
 
-            // Danach: neue Mod, eine entfernt, eine deaktiviert, Config verstellt
             WriteZip(Path.Combine(mods, "broken.jar"), "broken");
             File.Delete(Path.Combine(mods, "lithium.jar"));
             await Content.Sync(instance.Id);
@@ -229,7 +222,6 @@ namespace AxoClient.Tests
             Assert.False(File.Exists(Path.Combine(mods, "lithium.jar")));
             Assert.Equal("bad", await File.ReadAllTextAsync(Path.Combine(config, "sodium.json")));
             Assert.Null((await states.Info(instance.Id))!.UndoSavedAt);
-            // Nur noch die Jars des gemerkten Stands liegen im Ablageordner
             Assert.Equal(2, Directory.GetFiles(Path.Combine(Paths.Instance(instance.Id), "working", "files")).Length);
         }
 

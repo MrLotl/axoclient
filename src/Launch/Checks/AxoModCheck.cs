@@ -6,7 +6,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Legt die passende AxoClient-Mod in die Instanz oder entfernt sie (Auto-Fix bzw. Hinweis ohne Dialog).</summary>
     public sealed class AxoModCheck : LaunchCheck
     {
         private readonly IAxoModInstaller _axoMod;
@@ -42,7 +41,6 @@ namespace AxoClient.Launch.Checks
                 results.Add(new CheckResult(Id, Severity.AutoFix, new TextRef("pipeline.axomod.sync"),
                     [new CheckAction("sync", new TextRef("pipeline.action.install"), (launchContext, job) => sync(launchContext, job), true)]));
             }
-            // Die Badge-Mod des alten Launchers (aus importierten Instanzen) würde neben der AxoMod doppelt laufen
             var legacy = wanted == null ? [] : context.Content.Mods.Where(mod => mod.Enabled && isLegacyBadgeMod(mod)).Select(mod => mod.File).ToList();
             if (legacy.Count > 0)
             {
@@ -58,7 +56,6 @@ namespace AxoClient.Launch.Checks
             && (mod.File.StartsWith("mclauncher-badge", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(mod.Meta?.ModId, "mclauncher_badge", StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>Deaktiviert statt löscht (umkehrbar); am Mod-Schutz vorbei, weil die Datei nie zum Pack gehört.</summary>
         private Task disable(LaunchContext context, IReadOnlyList<string> files, JobContext job) =>
             _content.Change(context.Instance.Id, document =>
             {

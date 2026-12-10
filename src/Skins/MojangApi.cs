@@ -9,7 +9,6 @@ using AxoClient.Skins.Contract;
 
 namespace AxoClient.Skins
 {
-    /// <summary>Mojang-Dienste für Skins und Capes: eigenes Profil ändern, fremde Spieler nachschlagen.</summary>
     public sealed class MojangApi : IMojangApi
     {
         private readonly IApiClient _api;
@@ -57,7 +56,6 @@ namespace AxoClient.Skins
             return await GetOwnProfile(cancellationToken);
         }
 
-        /// <summary>Mojang-Cape setzen oder (mit <c>null</c>) ablegen.</summary>
         public async Task<MojangProfile> SetCape(string? capeId, CancellationToken cancellationToken)
         {
             HttpContent? body = capeId == null
@@ -67,7 +65,6 @@ namespace AxoClient.Skins
             return await GetOwnProfile(cancellationToken);
         }
 
-        /// <summary>Skin und Cape eines beliebigen Spielers (für "Von Spieler übernehmen" und Köpfe).</summary>
         public async Task<PlayerTextures?> GetTextures(string uuid, CancellationToken cancellationToken)
         {
             var compact = uuid.Replace("-", "").ToLowerInvariant();
@@ -126,7 +123,6 @@ namespace AxoClient.Skins
             }
         }
 
-        /// <summary>Lädt eine Textur von Mojang (nur textures.minecraft.net).</summary>
         public async Task<byte[]> DownloadTexture(string url, CancellationToken cancellationToken)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Host != "textures.minecraft.net")

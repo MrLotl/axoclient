@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import Select from '../../lib/components/Select.svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call, on } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
@@ -19,15 +21,12 @@
   import { flip } from 'svelte/animate';
   import { fadeSlide, fadeOut, pop, bounce, fadeLoad, stagger, reducedMotion, DUR } from '../../lib/util/motion';
 
-  // Gestaffelt nur beim ersten Laden; bei sehr langen Listen kein Umsortier-Gleiten (zu teuer)
   let delay = $state.raw(stagger(20, 14));
 
   let { instance, type, count = $bindable(null) }: { instance: Instance; type: ContentType; count?: number | null } = $props();
 
   let items = $state<ContentItem[]>([]);
   let loaded = $state(false);
-  // Gesucht wird über die Suche oben rechts: zuerst die eigenen Inhalte, darunter (nachgeladen) passende,
-  // die noch fehlen und sich direkt für diese Instanz installieren lassen
   const search = usePageSearch({
     label: () => t(`instance.tabs.${key}`),
     items: (q) =>
@@ -52,7 +51,9 @@
   }
 
   async function findInstallable(text: string): Promise<PageSearchItem[]> {
-    if (addBlocked || (type === 'mod' && instance.loader.type === 'vanilla')) return [];
+    if (addBlocked || (type === 'mod' && instance.loader.type === 'vanilla')) {
+      return [];
+    }
     const source = app.ui?.contentSource.addMods ?? 'modrinth';
     const page = await call<SearchPage>('content.search', {
       source,
@@ -60,7 +61,7 @@
       text,
       minecraft: instance.minecraft.version,
       loader: type === 'mod' ? instance.loader.type : null,
-      category: null,
+      categories: [],
       sort: 'relevance',
       page: 0,
       pageSize: 8
@@ -90,22 +91,17 @@
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
-  // Installiert zeigt die eigenen Inhalte, Entdecken sucht neue direkt im Tab (statt in einem Fenster)
   type Mode = 'installed' | 'discover';
   let mode = $state<Mode>('installed');
-  // Entdecken wird erst beim ersten Öffnen aufgebaut und bleibt danach bestehen (Suche und Ergebnisse bleiben erhalten)
   let discovered = $state(false);
   $effect.pre(() => {
     if (mode === 'discover') {
       discovered = true;
     }
   });
-  // Platz in der Leiste für die Suchzeile von Entdecken
   let toolbarSlot = $state<HTMLElement>();
   let toolbar = $state<HTMLElement>();
 
-  // Beim Wechsel Installiert ↔ Entdecken springt die Leiste nicht: das Suchfeld wächst bzw. schrumpft fließend auf seine
-  // neue Breite, die Leiste gleitet auf ihre neue Höhe. Gemessen wird vor dem Umbau (effect.pre), animiert danach
   const MORPH_MS = 260;
   const MORPH_EASE = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
   $effect.pre(() => {
@@ -142,25 +138,21 @@
     }
   }
 
-  /** Das gerade sichtbare Suchfeld der Leiste (Filter von Installiert oder Suche von Entdecken) */
   function visibleSearchField(toolbarEl: HTMLElement): HTMLElement | undefined {
     return [...toolbarEl.querySelectorAll<HTMLElement>('label.field')].find((field) => field.offsetParent !== null);
   }
   let dialog = $state<null | 'updates' | { version: ContentItem } | { profile: ContentItem }>(null);
-  // Ein Profil gibt es nur für Inhalte von Modrinth oder CurseForge (nicht für eigene Dateien)
   const hasProfile = (item: ContentItem) => (item.source === 'modrinth' || item.source === 'curseforge') && !!item.projectId;
 
-  // Größe der Kacheln bzw. Zeilen (0 = klein, 1 = groß): eine Einstellung für alle Karten (Einstellungen › Aussehen)
   const size = $derived(cardSize.value);
 
   const folder = $derived(type === 'mod' ? 'mods' : type === 'resourcePack' ? 'resourcepacks' : 'shaderpacks');
   const key = $derived(type === 'mod' ? 'mods' : type === 'resourcePack' ? 'packs' : 'shaders');
   const updateFiles = $derived(new Set(updates.map((u) => u.file)));
-  // Mod-Schutz gilt nur für Mods
   const modLock = $derived(type === 'mod' ? (instance.modLock?.level ?? 'off') : 'off');
   const addBlocked = $derived(modLock === 'full');
   const modeOptions = $derived([
-    { value: 'installed' as Mode, label: t('content.installedCount', { count: items.filter((i) => i.source !== 'axoclient').length }) },
+    { value: 'installed' as Mode, label: t('content.installed'), count: loaded ? items.filter((i) => i.source !== 'axoclient').length : null },
     { value: 'discover' as Mode, label: t('content.discover') }
   ]);
 
@@ -170,7 +162,6 @@
       app.toast(t('content.modLock.full'), 'error');
     }
   }
-  // Nur ein Symbol: Updates und (bei Mods) Reparieren liegen im selben Fenster
   const updateLabel = $derived(
     issues.length
       ? t('content.repairCount', { count: issues.length })
@@ -185,7 +176,9 @@
     try {
       items = await call<ContentItem[]>('content.list', { id: instance.id, type });
       count = items.filter((i) => i.source !== 'axoclient').length;
-      if (!loaded) delay = stagger(20, 14);
+      if (!loaded) {
+        delay = stagger(20, 14);
+      }
       loaded = true;
     } catch (e) {
       app.error(e);
@@ -220,12 +213,196 @@
     return off;
   });
 
+  type InstalledSort = 'name' | 'added' | 'size' | 'disabled' | 'updates';
+  const SORTS: InstalledSort[] = ['name', 'added', 'size', 'disabled', 'updates'];
+  const SORT_KEY = 'axo.content.sort';
+  let sort = $state<InstalledSort>(readSort());
+  const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
+
+  function readSort(): InstalledSort {
+    try {
+      const stored = localStorage.getItem(SORT_KEY) as InstalledSort | null;
+      if (stored && SORTS.includes(stored)) {
+        return stored;
+      }
+    } catch {
+      return 'name';
+    }
+    return 'name';
+  }
+
+  function saveSort(value: InstalledSort) {
+    try {
+      localStorage.setItem(SORT_KEY, value);
+    } catch {
+      return;
+    }
+  }
+
+  function compare(a: ContentItem, b: ContentItem): number {
+    const byName = collator.compare(a.name, b.name);
+    if (sort === 'added') {
+      return Date.parse(b.addedAt) - Date.parse(a.addedAt) || byName;
+    }
+    if (sort === 'size') {
+      return b.size - a.size || byName;
+    }
+    if (sort === 'disabled') {
+      return Number(a.enabled) - Number(b.enabled) || byName;
+    }
+    if (sort === 'updates') {
+      return Number(updateFiles.has(b.file)) - Number(updateFiles.has(a.file)) || byName;
+    }
+    return byName;
+  }
+
   const shown = $derived(
-    items.filter((i) => !query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()) || i.file.toLowerCase().includes(query.trim().toLowerCase()))
+    items
+      .filter((i) => !query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()) || i.file.toLowerCase().includes(query.trim().toLowerCase()))
+      .sort(compare)
   );
+
+  const selected = new SvelteSet<string>();
+  const selecting = $derived(selected.size > 0);
+  let anchor: string | null = null;
+  let bulkBusy = $state(false);
+  const selectable = (item: ContentItem) => !item.locked && !item.modLocked;
+
+  $effect(() => {
+    const files = new Set(items.map((i) => i.file));
+    untrack(() => {
+      for (const file of [...selected]) {
+        if (!files.has(file)) {
+          selected.delete(file);
+        }
+      }
+    });
+  });
+
+  function toggleSelect(item: ContentItem, event?: MouseEvent) {
+    if (!selectable(item)) {
+      return;
+    }
+    if (event?.shiftKey && anchor && anchor !== item.file) {
+      const from = shown.findIndex((i) => i.file === anchor);
+      const to = shown.findIndex((i) => i.file === item.file);
+      if (from >= 0 && to >= 0) {
+        for (const i of shown.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+          if (selectable(i)) {
+            selected.add(i.file);
+          }
+        }
+        anchor = item.file;
+        return;
+      }
+    }
+    if (selected.has(item.file)) {
+      selected.delete(item.file);
+    } else {
+      selected.add(item.file);
+    }
+    anchor = item.file;
+  }
+
+  function clickItem(event: MouseEvent, item: ContentItem) {
+    if (!selecting || (event.target as HTMLElement).closest('button, input, label, a')) {
+      return;
+    }
+    toggleSelect(item, event);
+  }
+
+  function selectAll() {
+    for (const item of shown) {
+      if (selectable(item)) {
+        selected.add(item.file);
+      }
+    }
+  }
+
+  function clearSelection() {
+    selected.clear();
+    anchor = null;
+  }
+
+  const allSelected = $derived(shown.some(selectable) && shown.every((i) => !selectable(i) || selected.has(i.file)));
+
+  function toggleAll() {
+    if (allSelected) {
+      clearSelection();
+    } else {
+      selectAll();
+    }
+  }
+
+  function onKey(event: KeyboardEvent) {
+    if (mode !== 'installed' || dialog || app.dialog) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const typing = !!target?.closest('input, textarea, [contenteditable="true"]');
+    if (event.key === 'Escape' && selecting) {
+      event.preventDefault();
+      clearSelection();
+    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && !typing) {
+      event.preventDefault();
+      toggleAll();
+    }
+  }
+
+  const selectedItems = () => items.filter((i) => selected.has(i.file) && selectable(i));
+
+  async function setSelectedEnabled(enabled: boolean) {
+    const files = selectedItems()
+      .filter((i) => i.enabled !== enabled)
+      .map((i) => i.file);
+    if (files.length === 0) {
+      clearSelection();
+      return;
+    }
+    bulkBusy = true;
+    try {
+      items = await call<ContentItem[]>('content.setEnabledMany', { id: instance.id, type, files, enabled });
+      app.toast(t(enabled ? 'content.selection.enabled' : 'content.selection.disabled', { count: files.length }), 'success');
+      clearSelection();
+    } catch (e) {
+      app.error(e);
+    } finally {
+      bulkBusy = false;
+    }
+  }
+
+  function removeSelected() {
+    const files = selectedItems().map((i) => i.file);
+    if (files.length === 0) {
+      clearSelection();
+      return;
+    }
+    app.dialog = {
+      kind: 'confirm',
+      data: {
+        title: t('content.removeManyTitle', { count: files.length }),
+        text: t('content.removeManyText'),
+        confirm: t('common.remove'),
+        danger: true,
+        icon: 'trash',
+        onconfirm: async () => {
+          bulkBusy = true;
+          try {
+            items = await call<ContentItem[]>('content.remove', { id: instance.id, type, files });
+            count = items.filter((i) => i.source !== 'axoclient').length;
+            app.toast(t('content.selection.removed', { count: files.length }), 'success');
+            clearSelection();
+          } catch (e) {
+            app.error(e);
+          } finally {
+            bulkBusy = false;
+          }
+        }
+      }
+    };
+  }
   const flipMs = $derived(reducedMotion() || shown.length > 120 ? 0 : DUR.slow);
   const disabledCount = $derived(items.filter((i) => !i.enabled).length);
-  // Platz für den Zurücknehmen-Knopf nur, wenn ihn überhaupt eine Zeile braucht
   const anyRollback = $derived(items.some((i) => i.previousVersion));
 
   async function toggle(item: ContentItem) {
@@ -300,15 +477,25 @@
     i.source === 'axoclient' ? 'AxoClient' : i.source === 'local' ? t('content.localOwn') : i.source === 'modrinth' ? 'Modrinth' : i.source === 'curseforge' ? 'CurseForge' : t('content.fromFriend');
 </script>
 
+{#snippet pick(m: ContentItem)}
+  <button
+    class="pick"
+    role="checkbox"
+    aria-checked={selected.has(m.file)}
+    aria-label={t('content.selection.selectNamed', { name: m.name })}
+    title={t('content.selection.selectNamed', { name: m.name })}
+    onclick={(e) => toggleSelect(m, e)}>
+    {#if selected.has(m.file)}<Icon name="check" size={12} stroke={2.6} />{/if}
+  </button>
+{/snippet}
+
+<svelte:window onkeydown={onKey} />
+
 <div class="tab">
-  <!-- Die Leiste bleibt beim Tab-Wechsel stehen, damit die Markierung gleitet; nur der Inhalt darunter wechselt -->
   <div class="toolbar" bind:this={toolbar}>
     <Segmented bind:value={mode} label={t(`instance.tabs.${key}`)} options={modeOptions} onchange={changeMode} />
-    <!-- Entdecken hängt seine Suchzeile hier ein, damit Tabs und Suche in einer Zeile stehen -->
     <div class="toolbar-slot" class:hidden={mode !== 'discover'} bind:this={toolbarSlot}></div>
-    <!-- Werkzeuge von Installiert: bleiben bestehen und werden beim Wechsel nur ausgeblendet -->
     <div class="tools" class:hidden={mode !== 'installed'}>
-    <!-- Filtert die eigenen Inhalte; dieselbe Suche wie oben rechts in der Titelleiste -->
     <label class="field filter">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
       <input bind:value={search.query} placeholder={t(`content.${key}.filterInstalled`)} aria-label={t(`content.${key}.filterInstalled`)} />
@@ -317,9 +504,15 @@
       {/if}
     </label>
     {#if disabledCount}
-      <span class="summary truncate">{t('content.disabledCount', { count: disabledCount })}</span>
+      <span class="stat-pill">{t('content.disabledCount', { count: disabledCount })}</span>
     {/if}
-    <!-- Von links: Ordner, Updates (mit Reparieren), Ansicht. Der Mod-Schutz steht schon im Kopf der Instanz -->
+    <Select
+      bind:value={sort}
+      label={t('content.sort')}
+      size="sm"
+      width="200px"
+      options={SORTS.map((s) => ({ value: s, label: t(`content.installedSorts.${s}`) }))}
+      onchange={saveSort} />
     <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instance.id, sub: folder })}>
       <Icon name="folder" />
     </button>
@@ -335,14 +528,11 @@
         <span class="corner" in:bounce>{updates.length}</span>
       {/if}
     </button>
-    <!-- Ansicht ganz rechts, wie bei Entdecken -->
     <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ content: v })}
       options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     </div>
   </div>
 
-  <!-- Beide Ansichten bleiben bestehen (Entdecken ab dem ersten Besuch): kein Neuladen, kein erneutes Einblenden
-       aller Karten. Gewechselt wird nur, welche sichtbar ist -->
   {#if discovered}
     <div class="pane" class:hidden={mode !== 'discover'}>
       <ContentBrowser {instance} {type} installed={items} toolbarTarget={toolbarSlot} />
@@ -363,10 +553,12 @@
       </div>
     </div>
   {:else if view === 'grid'}
-    <div class="grid" style="--k: {size}">
+    <div class="grid" class:selecting style="--k: {size}">
       {#each shown as m, i (m.file)}
-        <article class="card" class:off={!m.enabled} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }}>
-          {#if !m.locked && !m.modLocked}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <article class="card" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:pop={{ scale: 0.94, duration: DUR.med }}>
+          {#if selectable(m)}
+            {@render pick(m)}
             <button class="remove" aria-label={t('content.removeNamed', { name: m.name })} title={t('common.remove')} onclick={() => remove(m)}><Icon name="x" size={12} /></button>
           {/if}
           <div class="thumb">
@@ -409,9 +601,11 @@
       {/each}
     </div>
   {:else}
-    <div class="list" style="--k: {size}">
+    <div class="list" class:selecting style="--k: {size}">
       {#each shown as m, i (m.file)}
-        <div class="row" class:off={!m.enabled} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="row" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
+          {#if selectable(m)}{@render pick(m)}{/if}
           {#if m.iconUrl}<img class="row-icon" src={m.iconUrl} alt="" use:fadeLoad={m.iconUrl} />{:else}<span class="row-icon no-icon"><Icon name={m.locked ? 'sparkle' : type === 'mod' ? 'puzzle' : 'image'} size={18} /></span>{/if}
           <div class="row-text">
             <span class="row-title">
@@ -425,7 +619,6 @@
             </span>
             <span class="sub truncate">{sourceLabel(m)} · {m.file} · {bytes(m.size)}</span>
           </div>
-          <!-- Feste Plätze, damit Schalter und Knöpfe in jeder Zeile untereinander stehen -->
           <div class="row-actions">
             {#if m.modLocked}
               <span class="locked" title={t('modLock.rowHint')}><Icon name="lock" size={12} />{t('modLock.locked')}</span>
@@ -454,6 +647,17 @@
   {/if}
   </div>
 
+  {#if selecting && mode === 'installed'}
+    <div class="select-bar" role="toolbar" aria-label={t('content.selection.count', { count: selected.size })} in:fadeSlide={{ y: 12 }} out:fadeOut>
+      <span class="sel-count">{t('content.selection.count', { count: selected.size })}</span>
+      <button class="btn btn-tool sm" disabled={bulkBusy} aria-pressed={allSelected} onclick={toggleAll}>{allSelected ? t('content.selection.none') : t('content.selection.all')}</button>
+      <span class="sel-sep"></span>
+      <button class="btn btn-tool sm" disabled={bulkBusy} onclick={() => setSelectedEnabled(true)}><Icon name="play" size={13} />{t('content.selection.enable')}</button>
+      <button class="btn btn-tool sm" disabled={bulkBusy} onclick={() => setSelectedEnabled(false)}><Icon name="stop" size={13} />{t('content.selection.disable')}</button>
+      <button class="btn btn-tool sm danger" disabled={bulkBusy} onclick={removeSelected}><Icon name="trash" size={13} />{t('content.selection.remove')}</button>
+      <button class="icon-btn flat" aria-label={t('content.selection.clear')} title={t('content.selection.clear')} onclick={clearSelection}><Icon name="x" size={14} /></button>
+    </div>
+  {/if}
 
   <DropOverlay hint={t(`content.${key}.dropHint`)} inset={0} accept={(f) => (type === 'mod' ? /\.jar$/i : /\.zip$/i).test(f.name)} {ondrop} />
 </div>
@@ -482,7 +686,6 @@
     display: flex;
     gap: 8px;
   }
-  /* Name öffnet das Profil (Modrinth/CurseForge) */
   .name-link {
     max-width: 100%;
     padding: 0;
@@ -513,12 +716,10 @@
     align-items: center;
     gap: 10px;
   }
-  /* Die eingehängte Suchzeile soll wie ein direktes Kind der Leiste wirken */
   .toolbar-slot,
   .tools {
     display: contents;
   }
-  /* Nicht sichtbare Ansicht bzw. ihre Werkzeuge: bleiben im Speicher, nehmen keinen Platz ein */
   .hidden {
     display: none !important;
   }
@@ -528,10 +729,8 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    /* Startet jedes Mal neu, wenn die Ansicht wieder sichtbar wird */
     animation: pane-in var(--dur-med) var(--ease-out);
   }
-  /* Das Suchfeld blendet nicht, es wechselt nur fließend die Breite; alles andere kommt sanft dazu */
   .tools > :global(:not(.filter)) {
     animation: tools-in var(--dur-med) var(--ease-out);
   }
@@ -557,11 +756,6 @@
     min-width: 160px;
     height: 36px;
   }
-  .summary {
-    min-width: 0;
-    font-size: 13px;
-    color: var(--muted-2);
-  }
   .grid {
     flex-grow: 1;
     min-height: 0;
@@ -570,7 +764,6 @@
     margin-right: -8px;
     padding-right: 8px;
     display: grid;
-    /* Regler: 150 px bis 560 px breite Kacheln */
     grid-template-columns: repeat(auto-fill, minmax(calc(150px + var(--k) * 410px), 1fr));
     grid-auto-rows: max-content;
     gap: 16px;
@@ -645,7 +838,7 @@
   }
   .badge {
     position: absolute;
-    top: 8px;
+    bottom: 8px;
     left: 8px;
     height: 22px;
     padding: 0 8px;
@@ -727,9 +920,8 @@
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    /* Platz für das X, das beim Hovern über die Ecke der Zeile ragt */
-    margin: -8px -10px 0 0;
-    padding: 8px 10px 0 0;
+    margin: -8px -10px 0 -10px;
+    padding: 8px 10px 0 10px;
     display: flex;
     flex-direction: column;
     gap: calc(6px + var(--k) * 4px);
@@ -737,7 +929,6 @@
   .row {
     position: relative;
     flex-shrink: 0;
-    /* Regler: Symbol 32 px bis 96 px, Schrift wächst mit */
     padding: calc(6px + var(--k) * 6px) calc(10px + var(--k) * 4px);
     border-radius: 10px;
     background: var(--panel);
@@ -793,7 +984,6 @@
   .slot {
     width: 30px;
   }
-  /* Entfernen: kleines X oben rechts, nur beim Hovern */
   .remove {
     position: absolute;
     z-index: 1;
@@ -830,6 +1020,101 @@
   .remove:hover {
     background: var(--red);
     color: #fff;
+  }
+  .pick {
+    position: absolute;
+    z-index: 2;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(10, 11, 13, 0.6);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+  }
+  .card .pick {
+    top: 16px;
+    left: 16px;
+  }
+  .row .pick {
+    top: -7px;
+    left: -7px;
+  }
+  .card:hover .pick,
+  .row:hover .pick,
+  .selecting .pick,
+  .pick:focus-visible {
+    opacity: 1;
+    transform: none;
+  }
+  .pick:hover {
+    box-shadow: inset 0 0 0 1.5px #fff, 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+  .pick[aria-checked='true'] {
+    background: var(--accent);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+  .selecting .card,
+  .selecting .row {
+    cursor: pointer;
+  }
+  .card.picked,
+  .row.picked {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1.5px var(--accent-ring);
+  }
+  .selecting {
+    padding-bottom: 72px;
+  }
+  .select-bar {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    bottom: 12px;
+    translate: -50% 0;
+    padding: 6px 6px 6px 14px;
+    border-radius: var(--radius-xl);
+    background: var(--glass-strong);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--line-2);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .sel-count {
+    margin-right: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .sel-sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--line-2);
+  }
+  .select-bar .btn-tool.sm {
+    height: 32px;
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .select-bar .danger {
+    color: var(--red);
+  }
+  .select-bar .danger:not(:disabled):hover {
+    background: var(--red-soft);
   }
   .empty {
     flex-grow: 1;

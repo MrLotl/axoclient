@@ -2,10 +2,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// options.txt von Freunden: nur bekannte, harmlose Schlüssel (Grafik, Steuerung, Sound). Unbekannte Schlüssel werden
-    /// verworfen, z. B. Ressourcepack-Listen oder Pfade.
-    /// </summary>
     public class OptionsFile : IOptionsFile
     {
         private readonly string[] _allowedPrefixes =

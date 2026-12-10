@@ -4,7 +4,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Internet: offline mit allen Dateien → offline starten; offline ohne Dateien → Blocker.</summary>
     public sealed class InternetCheck : LaunchCheck
     {
         private readonly IApiClient _api;

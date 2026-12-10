@@ -3,10 +3,6 @@
   import Icon from './Icon.svelte';
   import { t } from '../i18n';
 
-  /**
-   * Bild zuschneiden: Ausschnitt per Ziehen verschieben, mit Regler oder Mausrad zoomen.
-   * Das Ergebnis hat genau das Seitenverhältnis, in dem das Bild später angezeigt wird.
-   */
   let {
     src,
     aspect,
@@ -36,7 +32,6 @@
   let busy = $state(false);
   let pan: { px: number; py: number; x: number; y: number } | null = null;
 
-  // Grundmaßstab: Bild deckt den Rahmen gerade vollständig ab
   const base = $derived(natural ? Math.max(frameW / natural.w, frameH / natural.h) : 1);
   const scale = $derived(base * zoom);
   const drawW = $derived(natural ? natural.w * scale : 0);
@@ -48,15 +43,15 @@
   }
 
   function onload() {
-    if (!img) return;
+    if (!img) {
+      return;
+    }
     natural = { w: img.naturalWidth, h: img.naturalHeight };
     zoom = 1;
-    // mittig starten
     x = (frameW - natural.w * base) / 2;
     y = (frameH - natural.h * base) / 2;
   }
 
-  /** Zoomt um einen Punkt im Rahmen, damit die Stelle unter der Maus stehen bleibt. */
   function setZoom(next: number, cx = frameW / 2, cy = frameH / 2) {
     next = Math.min(5, Math.max(1, next));
     const ratio = next / zoom;
@@ -67,13 +62,17 @@
   }
 
   function down(e: PointerEvent) {
-    if (e.button !== 0) return;
+    if (e.button !== 0) {
+      return;
+    }
     pan = { px: e.clientX, py: e.clientY, x, y };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
   function move(e: PointerEvent) {
-    if (!pan) return;
+    if (!pan) {
+      return;
+    }
     x = pan.x + e.clientX - pan.px;
     y = pan.y + e.clientY - pan.py;
     clamp();
@@ -93,12 +92,17 @@
       x += moves[e.key][0];
       y += moves[e.key][1];
       clamp();
-    } else if (e.key === '+' || e.key === '=') setZoom(zoom * 1.1);
-    else if (e.key === '-') setZoom(zoom / 1.1);
+    } else if (e.key === '+' || e.key === '=') {
+      setZoom(zoom * 1.1);
+    } else if (e.key === '-') {
+      setZoom(zoom / 1.1);
+    }
   }
 
   async function confirm() {
-    if (!img || !natural) return;
+    if (!img || !natural) {
+      return;
+    }
     busy = true;
     const factor = outputWidth / frameW;
     const canvas = document.createElement('canvas');
@@ -107,7 +111,6 @@
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, x * factor, y * factor, drawW * factor, drawH * factor);
-    // Breite Bilder (Hintergründe, Banner) als JPEG (Fotos, klein), Icons als PNG (Transparenz, Pixelart)
     const type = aspect >= 1.5 ? 'image/jpeg' : 'image/png';
     const dataUrl = canvas.toDataURL(type, 0.9);
     busy = false;

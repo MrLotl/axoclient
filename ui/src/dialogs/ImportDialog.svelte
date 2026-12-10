@@ -9,28 +9,24 @@
   import { call } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
   import { loaderName } from '../lib/util/format';
-  import { upload } from '../lib/util/files';
+  import { isImportArchive, uploadImportDrop } from '../lib/util/importDrop';
   import type { FileRef, ForeignImportParts, ForeignImportResult, ForeignInstanceView, ForeignLauncherView, Instance, LoaderType } from '../lib/types';
 
-  /**
-   * Import aus anderen Launchern: links die gefundenen Launcher, rechts deren Instanzen zum Auswählen.
-   * Name, Loader und Version lassen sich pro Instanz anpassen; was mitkommt, gilt für alle.
-   * Unten links zusätzlich "Datei oder Ordner" für .mrpack, Backups und Exporte anderer Launcher.
-   */
   let {
     onclose,
+    onimported,
     file = null,
     foreign = null,
     target = null
   }: {
     onclose: () => void;
+    onimported?: (instance: Pick<Instance, 'id' | 'name'>) => Promise<void>;
     file?: FileRef | null;
     foreign?: ForeignInstanceView | null;
-    /** Gesetzt = "Übernehmen": genau eine Quelle wählen und in diese bestehende Instanz kopieren */
     target?: { id: string; name: string; loader: LoaderType; minecraftVersion: string } | null;
   } = $props();
 
-  const into = !!target;
+  const into = $derived(!!target);
 
   type Choice = { name: string; loader: LoaderType; version: string };
 
@@ -58,11 +54,15 @@
       active = 'file';
       addFromFile(foreign);
     }
-    if (file) await importFile(file);
+    if (file && await importFile(file)) {
+      return;
+    }
     try {
       const scanned = await call<ForeignLauncherView[]>('import.scan');
       launchers = target ? [await call<ForeignLauncherView>('import.ownSources', { id: target.id }), ...scanned] : scanned;
-      if (!file && !foreign) active = launchers.find((l) => l.instances.length > 0)?.id ?? 'file';
+      if (!file && !foreign && active === 'file' && !fileBusy && !fromFiles.length) {
+        active = launchers.find((l) => l.instances.length > 0)?.id ?? 'file';
+      }
     } catch (e) {
       app.error(e);
       launchers = [];
@@ -70,9 +70,14 @@
   });
 
   function toggle(inst: ForeignInstanceView, on: boolean) {
-    if (on && into) selected = {};
-    if (on) selected[inst.id] = { name: inst.name, loader: inst.loader ?? 'vanilla', version: inst.minecraftVersion ?? '' };
-    else delete selected[inst.id];
+    if (on && into) {
+      selected = {};
+    }
+    if (on) {
+      selected[inst.id] = { name: inst.name, loader: inst.loader ?? 'vanilla', version: inst.minecraftVersion ?? '' };
+    } else {
+      delete selected[inst.id];
+    }
   }
 
   function toggleAll() {
@@ -87,8 +92,12 @@
 
   function describe(inst: ForeignInstanceView) {
     const bits = [inst.loader ? loaderName(inst.loader) : t('import.loaderUnknown'), inst.minecraftVersion ?? t('import.versionUnknown')];
-    if (inst.mods) bits.push(t('import.modsCount', { count: inst.mods }));
-    if (inst.worlds) bits.push(t('import.worldsCount', { count: inst.worlds }));
+    if (inst.mods) {
+      bits.push(t('import.modsCount', { count: inst.mods }));
+    }
+    if (inst.worlds) {
+      bits.push(t('import.worldsCount', { count: inst.worlds }));
+    }
     return bits.join(' · ');
   }
 
@@ -100,24 +109,33 @@
       if (r.kind === 'instance') {
         app.toast(t('instances.imported', { name: r.instance.name }), 'success');
         await app.refreshInstances();
+        await onimported?.(r.instance);
         onclose();
-      } else addFromFile(r.foreign);
+        return true;
+      } else {
+        addFromFile(r.foreign);
+      }
     } catch (e) {
       app.error(e);
     } finally {
       fileBusy = false;
     }
+    return false;
   }
 
   function addFromFile(inst: ForeignInstanceView) {
     fromFiles = [...fromFiles.filter((i) => i.id !== inst.id), inst];
-    if (!inst.problem) toggle(inst, true);
+    if (!inst.problem) {
+      toggle(inst, true);
+    }
   }
 
   async function chooseFile() {
     try {
       const files = await call<FileRef[]>('dialog.openFile', { purpose: 'import' });
-      if (files[0]) await importFile(files[0]);
+      if (files[0]) {
+        await importFile(files[0]);
+      }
     } catch (e) {
       app.error(e);
     }
@@ -126,17 +144,33 @@
   async function chooseFolder() {
     try {
       const inst = await call<ForeignInstanceView | null>('import.folder');
-      if (inst) addFromFile(inst);
+      if (inst) {
+        active = 'file';
+        addFromFile(inst);
+      }
     } catch (e) {
       app.error(e);
     }
   }
 
-  async function ondrop(files: File[]) {
-    await importFile(await upload(files[0]!));
+  async function ondrop(files: File[], directories: FileSystemDirectoryEntry[]) {
+    if (fileBusy || running) {
+      return;
+    }
+    fileBusy = true;
+    try {
+      await importFile(await uploadImportDrop(files, directories));
+    } catch (e) {
+      app.error(e);
+    } finally {
+      fileBusy = false;
+    }
   }
 
   async function run() {
+    if (running || fileBusy) {
+      return;
+    }
     running = true;
     try {
       if (target) {
@@ -148,6 +182,10 @@
       const choices = Object.entries(selected).map(([id, c]) => ({ id, name: c.name.trim(), loader: c.loader, minecraftVersion: c.version.trim(), parts }));
       results = await call<ForeignImportResult[]>('import.run', { choices });
       await app.refreshInstances();
+      const imported = results.find((result) => result.instanceId && !result.error);
+      if (imported?.instanceId) {
+        await onimported?.({ id: imported.instanceId, name: imported.name });
+      }
     } catch (e) {
       app.error(e);
     } finally {
@@ -157,13 +195,18 @@
 
   function open(id: string) {
     onclose();
-    app.navigate({ page: 'instance', id });
+    if (onimported) {
+      app.route = { page: 'instance', id };
+    } else {
+      app.navigate({ page: 'instance', id });
+    }
   }
 </script>
 
 <Dialog
   title={target ? t('transfer.dialogTitle', { name: target.name }) : t('import.title')}
-  subtitle={target ? t('transfer.subtitle') : t('import.subtitle')} icon="import" width={980} padded={false} {onclose}>
+  subtitle={target ? t('transfer.subtitle') : t('import.subtitle')} icon="import" width={980} padded={false}
+  onclose={running || fileBusy ? undefined : onclose}>
   {#if results}
     <div class="results">
       {#each results as r (r.name + (r.instanceId ?? ''))}
@@ -174,7 +217,7 @@
             {#if r.error}<span class="r-note err">{tr(r.error)}</span>{/if}
             {#each r.notes as n, i (i)}<span class="r-note">{tr(n)}</span>{/each}
           </div>
-          {#if r.instanceId}<button class="btn btn-second sm" onclick={() => open(r.instanceId!)}>{t('import.open')}</button>{/if}
+          {#if r.instanceId}<button class="btn btn-second sm" disabled={running} onclick={() => open(r.instanceId!)}>{t('import.open')}</button>{/if}
         </div>
       {/each}
     </div>
@@ -208,7 +251,7 @@
 
       <section class="main">
         {#if active === 'file'}
-          <DropZone accept={(f) => /\.(mrpack|zip)$/i.test(f.name)} padding={34} ondrop={ondrop}>
+          <DropZone accept={isImportArchive} directories disabled={fileBusy || running} padding={34} {ondrop}>
             {#if fileBusy}
               <span class="spinner dark"></span>
             {:else}
@@ -296,11 +339,11 @@
 
   {#snippet footer()}
     {#if results}
-      <button class="btn btn-grad" onclick={onclose}>{t('import.done')}</button>
+      <button class="btn btn-grad" disabled={running} onclick={onclose}>{t('import.done')}</button>
     {:else}
       <span class="hint grow">{into ? t('transfer.note') : count ? t('import.selected', { count }) : t('import.note')}</span>
-      <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-      <button class="btn btn-grad" disabled={!count || invalid || noParts || running} onclick={run}>
+      <button class="btn btn-ghost" disabled={running || fileBusy} onclick={onclose}>{t('common.cancel')}</button>
+      <button class="btn btn-grad" disabled={!count || invalid || noParts || running || fileBusy} onclick={run}>
         {#if running}<span class="spinner"></span>{/if}{into ? t('transfer.run') : t('import.run', { count })}
       </button>
     {/if}

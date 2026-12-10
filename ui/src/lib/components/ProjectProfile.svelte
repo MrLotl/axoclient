@@ -12,8 +12,6 @@
   import { portal } from '../util/portal';
   import type { ContentVersion, ProjectDetails } from '../types';
 
-  // Profilseite einer Mod (bzw. eines Packs/Shaders) im Launcher: Beschreibung, Galerie, Versionen, Links.
-  // Aus der Suche ("Inhalte hinzufügen") und aus der Liste der installierten Inhalte geöffnet.
   let {
     source,
     projectId,
@@ -27,11 +25,9 @@
     source: string;
     projectId: string;
     kind: 'mod' | 'resourcePack' | 'shaderPack' | 'dataPack' | 'modpack';
-    /** Versionen passend zu dieser Instanz zeigen */
     instanceId?: string | null;
     installed?: boolean;
     installing?: boolean;
-    /** Ohne: nur ansehen, kein Installieren-Knopf */
     oninstall?: (versionId: string | null) => void;
     onclose: () => void;
   } = $props();
@@ -77,13 +73,16 @@
     }
   });
 
-  /** Links in der Beschreibung öffnen im Browser, nie im Launcher-Fenster. */
   function onBodyClick(e: MouseEvent) {
     const anchor = (e.target as HTMLElement).closest('a');
-    if (!anchor) return;
+    if (!anchor) {
+      return;
+    }
     e.preventDefault();
     const href = anchor.getAttribute('href');
-    if (href) openUrl(href);
+    if (href) {
+      openUrl(href);
+    }
   }
 
   function openUrl(url: string) {
@@ -95,11 +94,17 @@
   }
 
   function onGalleryKey(e: KeyboardEvent) {
-    if (viewing === null || !details) return;
+    if (viewing === null || !details) {
+      return;
+    }
     e.stopPropagation();
-    if (e.key === 'ArrowRight') viewing = (viewing + 1) % details.gallery.length;
-    else if (e.key === 'ArrowLeft') viewing = (viewing - 1 + details.gallery.length) % details.gallery.length;
-    else if (e.key === 'Escape') viewing = null;
+    if (e.key === 'ArrowRight') {
+      viewing = (viewing + 1) % details.gallery.length;
+    } else if (e.key === 'ArrowLeft') {
+      viewing = (viewing - 1 + details.gallery.length) % details.gallery.length;
+    } else if (e.key === 'Escape') {
+      viewing = null;
+    }
   }
 
   function focusOnMount(node: HTMLElement) {
@@ -110,7 +115,6 @@
 
   const linkIcons: Record<string, string> = { source: 'terminal', issues: 'warning', wiki: 'info', discord: 'send', website: 'globe', donation: 'heart' };
 </script>
-
 
 <Dialog title={details?.project.title ?? t('profile.title')} width={920} {onclose} padded={false}>
   {#snippet header()}
@@ -193,7 +197,6 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="rich" onclick={onBodyClick} in:fadeSlide={{ y: 6, duration: DUR.med }}>
         {#if body.trim()}
-          <!-- Bereinigt (richText.ts): nur erlaubte Tags, keine Skripte oder Styles -->
           {@html body}
         {:else}
           <p class="empty-text">{t('profile.noDescription')}</p>
@@ -247,7 +250,6 @@
 
 {#if viewing !== null && details}
   {@const image = details.gallery[viewing]!}
-  <!-- Eigene Ebene über dem Dialog; nimmt den Fokus, damit Pfeile und Esc hier ankommen statt beim Dialog -->
   <div class="lightbox-anchor">
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
   <div
@@ -259,7 +261,11 @@
     use:portal
     use:focusOnMount
     onkeydown={onGalleryKey}
-    onclick={(e) => { if (e.target === e.currentTarget) viewing = null; }}
+    onclick={(e) => {
+      if (e.target === e.currentTarget) {
+        viewing = null;
+      }
+    }}
     transition:fadeSlide={{ y: 0, duration: DUR.fast }}>
     <img src={image.url} alt={image.title ?? ''} referrerpolicy="no-referrer" />
     {#if image.title || image.description}
@@ -410,7 +416,6 @@
     font-size: 13px;
   }
 
-  /* Beschreibung: fremdes, bereinigtes HTML */
   .rich {
     font-size: 14px;
     line-height: 1.6;
@@ -617,7 +622,6 @@
 
   .lightbox {
     position: fixed;
-    /* Unter der Titelleiste: die bleibt sichtbar und bedienbar */
     inset: var(--titlebar-h) 0 0 0;
     z-index: 400;
     background: rgba(5, 6, 8, 0.88);

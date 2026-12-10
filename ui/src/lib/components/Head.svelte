@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Kopf eines Spielers aus der Skin-Textur: Gesicht (8,8) plus Hut-Ebene (40,8), rein per CSS.
   let { uuid = null, src = null, size = 24, radius = 5, dim = false }: { uuid?: string | null; src?: string | null; size?: number; radius?: number; dim?: boolean } = $props();
   const url = $derived(src ?? (uuid ? `/axo/head/${uuid.replaceAll('-', '')}` : null));
   let failed = $state(false);

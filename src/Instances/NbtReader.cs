@@ -6,10 +6,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>
-    /// Liest und schreibt Minecrafts NBT (level.dat, servers.dat). Mit Obergrenzen, damit eine manipulierte Welt
-    /// den Launcher nicht mit riesigen Arrays lahmlegt.
-    /// </summary>
     public class NbtReader : INbtReader
     {
         private const byte End = 0, Byte = 1, Short = 2, Int = 3, Long = 4, Float = 5, Double = 6,
@@ -56,7 +52,6 @@ namespace AxoClient.Instances
             return Read(file);
         }
 
-        /// <summary>servers.dat ist unkomprimiert, level.dat GZip. Atomar schreiben.</summary>
         public void WriteFile(string path, NbtCompound root, bool gzip = false)
         {
             var temporary = path + ".tmp";

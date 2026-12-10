@@ -13,7 +13,6 @@
   const job = $derived(app.jobFor('launcher.update'));
   let auto = $state(app.settings?.updates.auto ?? false);
 
-  // Release-Notes: nur Aufzählungspunkte als Text (fremdes Markdown wird nie als HTML angezeigt)
   const notes = $derived(
     (update?.notes ?? '')
       .split('\n')
@@ -33,7 +32,9 @@
   }
 
   async function later() {
-    if (auto !== app.settings?.updates.auto) await app.saveSettings((s) => (s.updates.auto = auto));
+    if (auto !== app.settings?.updates.auto) {
+      await app.saveSettings((s) => (s.updates.auto = auto));
+    }
     onclose();
   }
 </script>

@@ -1,6 +1,5 @@
 namespace AxoClient.Common
 {
-    /// <summary>Wandelt beliebige Fehler in einen übersetzbaren Text für die UI um.</summary>
     public class ExceptionHelper : IExceptionHelper
     {
         private readonly ILogRedactor _logRedactor;

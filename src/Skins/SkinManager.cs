@@ -5,7 +5,6 @@ using AxoClient.Skins.Contract;
 
 namespace AxoClient.Skins
 {
-    /// <summary>Skin-Bibliothek (nur lokal) und Wechsel des Skins bei Mojang.</summary>
     public sealed class SkinManager : ISkinManager
     {
         private readonly AppPaths _paths;
@@ -70,7 +69,6 @@ namespace AxoClient.Skins
             return new SkinView(item.Id, item.Name, item.Model, item.Origin.Type, item.Origin.Player, $"/axo/skin-file/{item.Id}", false);
         }
 
-        /// <summary>"Von Spieler übernehmen": Skin eines anderen Spielers in die Bibliothek legen.</summary>
         public async Task<SkinView> AdoptFromPlayer(string playerName, CancellationToken cancellationToken)
         {
             var found = await _mojang.LookUp(playerName, cancellationToken) ?? throw new AxoException("skins.playerNotFound");
@@ -114,7 +112,6 @@ namespace AxoClient.Skins
             _events.Publish("skins.changed");
         }
 
-        /// <summary>Skin bei Mojang hochladen und für den aktiven Account merken.</summary>
         public async Task<MojangProfile> Apply(string id, CancellationToken cancellationToken)
         {
             var item = await _library.Get(id, cancellationToken) ?? throw new AxoException("errors.notFound");
@@ -130,7 +127,6 @@ namespace AxoClient.Skins
             return profile;
         }
 
-        /// <summary>Den aktuellen Mojang-Skin des Accounts in den Kopf-Cache legen.</summary>
         public async Task CacheOwnSkin(MojangProfile profile, CancellationToken cancellationToken)
         {
             if (profile.SkinUrl == null)
@@ -144,7 +140,6 @@ namespace AxoClient.Skins
             _events.Publish("accounts.changed");
         }
 
-        /// <summary>Skin-PNG eines Spielers für Köpfe (Cache 1 Tag, sonst von Mojang).</summary>
         public async Task<byte[]?> PlayerSkin(string uuid, CancellationToken cancellationToken)
         {
             var compact = uuid.Replace("-", "").ToLowerInvariant();

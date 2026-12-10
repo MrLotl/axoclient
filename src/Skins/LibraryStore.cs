@@ -3,7 +3,6 @@ using AxoClient.DataModel.Skins;
 
 namespace AxoClient.Skins
 {
-    /// <summary>Eine Bibliothek aus PNG-Dateien plus Index (Skins oder Capes). Dateien nur über IDs, nie über Pfade aus der UI.</summary>
     public sealed class LibraryStore<TDoc, TItem>
         where TDoc : class, ILibraryDocument<TItem>, new()
         where TItem : class, ILibraryItem

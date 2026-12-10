@@ -15,7 +15,6 @@ namespace AxoClient.Common
         Task<TResponse?> PostJson<TResponse>(string url, object body, CancellationToken cancellationToken = default,
         Action<HttpRequestMessage>? configure = null);
 
-        /// <summary>Sendet mit Wiederholung bei 429/503 und folgt Weiterleitungen nur zu HTTPS.</summary>
         Task<HttpResponseMessage> Send(Func<HttpRequestMessage> createRequest, CancellationToken cancellationToken,
         Action<HttpRequestMessage>? configure = null, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead);
 

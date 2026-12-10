@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>Barlow aus den eingebetteten Dateien, sonst Segoe UI.</summary>
     public sealed class TrayFonts : IDisposable
     {
         private readonly PrivateFontCollection _fonts = new();
@@ -15,7 +14,6 @@ namespace AxoClient.App.Tray
             load("fonts/Barlow-SemiBold.ttf");
         }
 
-        /// <summary>Größe in Bildpunkten.</summary>
         public Font Create(float pixels, bool strong)
         {
             var name = strong ? "Barlow SemiBold" : "Barlow Medium";
@@ -37,7 +35,6 @@ namespace AxoClient.App.Tray
             stream.ReadExactly(bytes);
             var memory = Marshal.AllocCoTaskMem(bytes.Length);
             Marshal.Copy(bytes, 0, memory, bytes.Length);
-            // Der Speicher muss leben, solange die Schrift benutzt wird (bis zum Ende des Prozesses)
             _fonts.AddMemoryFont(memory, bytes.Length);
         }
 

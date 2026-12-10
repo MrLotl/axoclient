@@ -6,7 +6,6 @@ using CmlLib.Core.Installers;
 
 namespace AxoClient.Game
 {
-    /// <summary>Installiert Minecraft-Version und Loader über CmlLib in den gemeinsamen <c>game/</c>-Ordner.</summary>
     public sealed class MinecraftInstaller : IMinecraftInstaller
     {
         private readonly AppPaths _paths;
@@ -29,7 +28,6 @@ namespace AxoClient.Game
             _gameVersionHelper = gameVersionHelper;
         }
 
-        /// <summary>Gemeinsame Bibliotheken, Versionen und Assets; Spielordner pro Instanz.</summary>
         public MinecraftPath PathFor(string gameDirectory) => new(gameDirectory)
         {
             Library = _paths.Libraries,
@@ -42,7 +40,6 @@ namespace AxoClient.Game
         public MinecraftLauncher CreateLauncher(MinecraftPath path) =>
             new(MinecraftLauncherParameters.CreateDefault(path, _http));
 
-        /// <summary>Versions-ID, falls Version und Loader schon installiert sind (für Offline-Starts).</summary>
         public string? InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion)
         {
             string? candidate = loader switch
@@ -70,7 +67,6 @@ namespace AxoClient.Game
             return null;
         }
 
-        /// <summary>Sind Client-Jar und Versions-JSON vorhanden? (Grobe Offline-Prüfung.)</summary>
         public bool IsVersionPresent(string versionName)
         {
             var json = Path.Combine(_paths.Versions, versionName, versionName + ".json");
@@ -97,7 +93,6 @@ namespace AxoClient.Game
             }
         }
 
-        /// <summary>Loader installieren (falls nötig) und alle Spieldateien laden bzw. reparieren.</summary>
         public async Task<string> Install(MinecraftPath path, string minecraftVersion, LoaderType loader, string? loaderVersion, JobContext job)
         {
             var launcher = CreateLauncher(path);

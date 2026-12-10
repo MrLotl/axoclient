@@ -11,7 +11,9 @@
   let notFound = $state(false);
 
   async function adopt() {
-    if (!/^[A-Za-z0-9_]{3,16}$/.test(name.trim())) return;
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(name.trim())) {
+      return;
+    }
     busy = true;
     notFound = false;
     try {
@@ -20,8 +22,11 @@
       onsaved();
       onclose();
     } catch (e: any) {
-      if (e?.text?.code === 'skins.playerNotFound') notFound = true;
-      else app.error(e);
+      if (e?.text?.code === 'skins.playerNotFound') {
+        notFound = true;
+      } else {
+        app.error(e);
+      }
     } finally {
       busy = false;
     }

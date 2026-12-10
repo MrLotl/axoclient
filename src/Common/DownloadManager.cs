@@ -3,10 +3,6 @@ using System.Security.Cryptography;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Lädt Minecraft-Dateien, Mods, Java, Modpacks und Server-JARs parallel, mit Hash-Prüfung und Wiederholung.
-    /// Eine Datei wird erst an ihren Platz verschoben, wenn der Hash stimmt (Sicherheit: manipulierte Dateien).
-    /// </summary>
     public sealed class DownloadManager : IDownloadManager
     {
         private readonly IApiClient _api;
@@ -23,7 +19,6 @@ namespace AxoClient.Common
             _parallel = parallel;
         }
 
-        /// <summary>Lädt alle Dateien, meldet Fortschritt als Anteil der Bytes (bzw. Dateien, wenn Größen fehlen).</summary>
         public async Task DownloadAll(IReadOnlyCollection<DownloadRequest> requests, IProgress<double>? progress,
             CancellationToken cancellationToken)
         {

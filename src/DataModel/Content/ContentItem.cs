@@ -1,6 +1,5 @@
 namespace AxoClient.DataModel.Content
 {
-    /// <summary>Ein Inhalt, wie ihn die UI-Liste anzeigt.</summary>
     public sealed record ContentItem(
         string File,
         string Name,

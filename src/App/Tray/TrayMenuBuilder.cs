@@ -12,20 +12,19 @@ using AxoClient.Updates.Contract;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>Stellt das Menü des Infobereichs aus dem aktuellen Zustand zusammen.</summary>
     public sealed class TrayMenuBuilder
     {
         private const int MaxInstances = 6;
         private const int MaxFriends = 8;
         private readonly IAccountManager _accounts;
         private readonly IInstanceManager _instances;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IGameLauncher _games;
         private readonly ISharedInstanceManager _packs;
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IChatManager _chat;
         private readonly ILocalServerManager _servers;
-        private readonly IUpdateService _updates;
+        private readonly IUpdateManager _updates;
         private readonly INotificationManager _notifications;
         private readonly PlayerHeads _heads;
         private readonly TrayTheme _theme;
@@ -34,13 +33,13 @@ namespace AxoClient.App.Tray
         public TrayMenuBuilder(
             IAccountManager accounts,
             IInstanceManager instances,
-            ISettingsService settings,
+            ISettingsManager settings,
             IGameLauncher games,
             ISharedInstanceManager packs,
-            ISocialService social,
+            ISocialManager social,
             IChatManager chat,
             ILocalServerManager servers,
-            IUpdateService updates,
+            IUpdateManager updates,
             INotificationManager notifications,
             PlayerHeads heads,
             TrayTheme theme,
@@ -61,15 +60,12 @@ namespace AxoClient.App.Tray
             _appLog = appLog;
         }
 
-        /// <summary>Launcher öffnen.</summary>
         public Action Open { get; set; } = () => { };
 
         public Action Exit { get; set; } = () => { };
 
-        /// <summary>Launcher öffnen und dort zu einer Stelle springen (Ziel, Kennung).</summary>
         public Action<string, string?> Navigate { get; set; } = (_, _) => { };
 
-        /// <summary>Nachjoinen über die zuletzt genutzte Instanz.</summary>
         public Action<string> Join { get; set; } = _ => { };
 
         public async Task<IReadOnlyList<TrayMenuItem>> Build(CancellationToken cancellationToken)
@@ -144,7 +140,6 @@ namespace AxoClient.App.Tray
             }
         }
 
-        /// <summary>Starten wie aus der Oberfläche; Rückfragen holen den Launcher von selbst nach vorn.</summary>
         public void Launch(string instanceId, QuickPlay? quickPlay = null) => run("Starten", async () =>
         {
             await _settings.UpdateState(state => state.LastInstance = instanceId);

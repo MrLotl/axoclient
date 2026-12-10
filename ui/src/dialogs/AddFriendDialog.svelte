@@ -11,7 +11,9 @@
   const valid = $derived(/^[A-Za-z0-9_]{3,16}$/.test(name.trim()));
 
   async function send() {
-    if (!valid || busy) return;
+    if (!valid || busy) {
+      return;
+    }
     busy = true;
     try {
       await call('social.request', { name: name.trim() });

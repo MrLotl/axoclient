@@ -12,7 +12,6 @@ namespace AxoClient.Common
 
         RunningProcess? Get(string key);
 
-        /// <summary>Auch bereits beendete Prozesse, damit die Konsole das letzte Log noch zeigt.</summary>
         RunningProcess? GetIncludingExited(string key);
 
         IReadOnlyList<RunningProcess> All { get; }

@@ -8,7 +8,6 @@
   import { keyLabel, keyFromEvent, keyFromMouse } from '../lib/util/keys';
   import type { KeyConflict } from '../lib/types';
 
-  // Wie ein Merge-Konflikt: je Taste entscheiden, welche Aktion sie behält; die anderen bekommen eine neue oder keine Taste
   let { instanceId, name, onclose }: { instanceId: string; name: string; onclose: () => void } = $props();
   let conflicts = $state<KeyConflict[] | null>(null);
   let keep = $state<Record<string, string>>({});
@@ -22,7 +21,6 @@
     try {
       conflicts = list ?? (await call<KeyConflict[]>('keys.conflicts', { id: instanceId }));
       for (const conflict of conflicts) {
-        // Vorschlag: Minecraft behält die Taste, die Mods müssen weichen
         keep[conflict.key] = (conflict.bindings.find((b) => b.owner === 'minecraft') ?? conflict.bindings[0]).option;
       }
     } catch (e) {
@@ -31,7 +29,9 @@
   }
 
   function actionLabel(action: string, owner: string) {
-    if (has(`keys.actions.${action}`)) return t(`keys.actions.${action}`);
+    if (has(`keys.actions.${action}`)) {
+      return t(`keys.actions.${action}`);
+    }
     const parts = action.split('.').slice(owner === 'minecraft' ? 1 : 2);
     const text = parts.join(' ').replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
     return text.charAt(0).toUpperCase() + text.slice(1);
@@ -44,7 +44,9 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (!capturing) return;
+    if (!capturing) {
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     if (e.key === 'Escape') {
@@ -59,7 +61,9 @@
   }
 
   function onmousedown(e: MouseEvent, option: string) {
-    if (capturing !== option) return;
+    if (capturing !== option) {
+      return;
+    }
     e.preventDefault();
     target[option] = keyFromMouse(e.button);
     capturing = null;
@@ -81,7 +85,6 @@
         app.toast(t('keys.solved'), 'success');
         onclose();
       } else {
-        // Eine neue Taste war schon belegt: die neuen Konflikte gleich weiter lösen
         target = {};
         app.toast(t('keys.newConflicts', { count: rest.length }), 'info');
         await load(rest);

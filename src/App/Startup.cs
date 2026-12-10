@@ -34,7 +34,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AxoClient.App
 {
-    /// <summary>Meldet alle Dienste des Launchers beim Service-Container an (einmal pro Prozess, alles Singletons).</summary>
     public class Startup
     {
         private readonly AppPaths _paths;
@@ -106,7 +105,7 @@ namespace AxoClient.App
         {
             services.AddSingleton<IEventHub, EventHub>();
             services.AddSingleton<IJobManager, JobManager>();
-            services.AddSingleton<ISettingsService, SettingsService>();
+            services.AddSingleton<ISettingsManager, SettingsManager>();
             services.AddSingleton<IApiClient>(provider => ActivatorUtilities.CreateInstance<ApiClient>(provider,
                 provider.GetRequiredService<IHttpHandlerFactory>().Create(), _paths.Fs, _paths.ApiCache));
             services.AddSingleton(provider => provider.GetRequiredService<IApiClient>().Http);
@@ -138,7 +137,7 @@ namespace AxoClient.App
             services.AddSingleton<IJavaManager, JavaManager>();
             services.AddSingleton<IMinecraftInstaller, MinecraftInstaller>();
             services.AddSingleton<IAxoModInstaller, AxoModInstaller>();
-            services.AddSingleton<IPanoramaService, PanoramaService>();
+            services.AddSingleton<IPanoramaManager, PanoramaManager>();
         }
 
         private void addInstances(IServiceCollection services)
@@ -179,7 +178,6 @@ namespace AxoClient.App
             services.AddSingleton<LaunchPromptBridge>();
             services.AddSingleton<ILaunchPrompt>(provider => provider.GetRequiredService<LaunchPromptBridge>());
 
-            // Reihenfolge = Reihenfolge der Prüfungen vor dem Start
             services.AddSingleton<ILaunchCheck, AccountCheck>();
             services.AddSingleton<ILaunchCheck, InternetCheck>();
             services.AddSingleton<ILaunchCheck, DiskSpaceCheck>();
@@ -199,10 +197,9 @@ namespace AxoClient.App
             services.AddSingleton<ILaunchPipeline, LaunchPipeline>();
 
             services.AddSingleton<ICrashAnalyzer, CrashAnalyzer>();
-            services.AddSingleton<IStorageService, StorageService>();
+            services.AddSingleton<IStorageManager, StorageManager>();
             services.AddSingleton<ICrashActions, CrashActions>();
 
-            // Der SocialService braucht den GameLauncher und umgekehrt; der Stellvertreter löst den Kreis
             services.AddSingleton<SocialHookProxy>();
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IGameActivity>());
             services.AddSingleton<IGameLaunchHook>(provider => provider.GetRequiredService<IAxoModBridge>());
@@ -229,7 +226,7 @@ namespace AxoClient.App
             services.AddSingleton<INotificationManager, NotificationManager>();
             services.AddSingleton<IOnlineClient, OnlineClient>();
             services.AddSingleton<IPushChannel, PushChannel>();
-            services.AddSingleton<ISocialService, SocialService>();
+            services.AddSingleton<ISocialManager, SocialManager>();
             services.AddSingleton<IInstanceRecipes, InstanceRecipes>();
             services.AddSingleton<IInboxManager, InboxManager>();
             services.AddSingleton<IChatCrypto, ChatCrypto>();
@@ -242,7 +239,7 @@ namespace AxoClient.App
             services.AddSingleton<IPartyManager, PartyManager>();
             services.AddSingleton<ISharedInstanceManager, SharedInstanceManager>();
             services.AddSingleton<IDeviceManager, DeviceManager>();
-            services.AddSingleton<IModerationService, ModerationService>();
+            services.AddSingleton<IModerationManager, ModerationManager>();
         }
 
         private void addSkins(IServiceCollection services)
@@ -250,7 +247,7 @@ namespace AxoClient.App
             services.AddSingleton<IMojangApi, MojangApi>();
             services.AddSingleton<ISkinManager, SkinManager>();
             services.AddSingleton<ICapeManager, CapeManager>();
-            services.AddSingleton<ICapeService, CapeService>();
+            services.AddSingleton<IAxoCapeManager, AxoCapeManager>();
         }
 
         private void addServers(IServiceCollection services)
@@ -273,13 +270,12 @@ namespace AxoClient.App
             services.AddSingleton<IDiagnosticCheck, LauncherFilesDiagnostic>();
             services.AddSingleton<IDiagnosticCheck, AccountDiagnostic>();
             services.AddSingleton<IDiagnosticCheck, InstancesDiagnostic>();
-            services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
+            services.AddSingleton<IDiagnosticsManager, DiagnosticsManager>();
         }
 
         private void addUpdates(IServiceCollection services)
         {
-            // Während ein Spiel oder Server läuft, wird kein Update eingespielt
-            services.AddSingleton<IUpdateService>(provider => ActivatorUtilities.CreateInstance<UpdateService>(provider,
+            services.AddSingleton<IUpdateManager>(provider => ActivatorUtilities.CreateInstance<UpdateManager>(provider,
                 new Func<bool>(() => provider.GetRequiredService<IProcessRunner>().AnyRunning())));
         }
 

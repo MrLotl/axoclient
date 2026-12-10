@@ -18,18 +18,13 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Integrations
 {
-    /// <summary>
-    /// Das Axo-Menü im Spiel spricht über die <see cref="AxoModBridge"/> mit dem Launcher: Freunde und Anfragen, Einladen,
-    /// Nachjoinen (gleiche Instanz, andere Instanz, fehlende Mods), Capes, Emotes und kleine Einblendungen. Die Mod bekommt
-    /// nur fertige Daten, nie das Token des Online-Service.
-    /// </summary>
     public sealed partial class IngameLink : IIngameLink
     {
         private readonly IAxoModBridge _bridge;
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IInboxManager _inbox;
         private readonly IOnlineClient _online;
-        private readonly ICapeService _capeService;
+        private readonly IAxoCapeManager _axoCapes;
         private readonly ICapeManager _capes;
         private readonly IMojangApi _mojang;
         private readonly IAccountManager _accounts;
@@ -49,7 +44,6 @@ namespace AxoClient.Integrations
         private readonly IAppLog _appLog;
         private readonly IAppInfo _appInfo;
         private readonly IServerPing _serverPing;
-        /// <summary>Größte Cape-Grafik, die an die Mod geht (Base64-Zeichen).</summary>
         private const int MaxImageChars = 180_000;
 
         private readonly ConcurrentDictionary<string, HashSet<string>> _sentSkins = new();
@@ -61,10 +55,10 @@ namespace AxoClient.Integrations
 
         public IngameLink(
             IAxoModBridge bridge,
-            ISocialService social,
+            ISocialManager social,
             IInboxManager inbox,
             IOnlineClient online,
-            ICapeService capeService,
+            IAxoCapeManager axoCapes,
             ICapeManager capes,
             IMojangApi mojang,
             IAccountManager accounts,
@@ -89,7 +83,7 @@ namespace AxoClient.Integrations
             _social = social;
             _inbox = inbox;
             _online = online;
-            _capeService = capeService;
+            _axoCapes = axoCapes;
             _capes = capes;
             _mojang = mojang;
             _accounts = accounts;
@@ -118,14 +112,11 @@ namespace AxoClient.Integrations
             _live.EmoteReceived += remoteEmote => _ = _bridge.Send(null, "emote", new { uuid = remoteEmote.Uuid, emote = remoteEmote.Emote, anim = remoteEmote.Anim, animation = remoteEmote.Animation });
             _activity.JoinAddressChanged += address =>
             {
-                // Neuer Ort: alte Einladungen gelten nicht mehr
                 _invited.Clear();
                 _ = pushSocial(null);
                 _ = announceWorld(address);
             };
         }
-
-        // ---------- Nachrichten der Mod ----------
 
         private async Task handle(string instance, string type, JsonElement data)
         {
@@ -151,7 +142,6 @@ namespace AxoClient.Integrations
                         await _social.Block(uuid(data), false, CancellationToken.None);
                         break;
                     case "block":
-                        // Nur als "Rückgängig" nach dem Entblockieren im Menü
                         await _social.Block(uuid(data), true, CancellationToken.None);
                         break;
                     case "invite":
@@ -225,9 +215,6 @@ namespace AxoClient.Integrations
             }
         }
 
-        // ---------- Freunde ----------
-
-        /// <summary>Blockliste für das Menü nachladen; ohne Anmeldung oder Service bleibt sie still leer.</summary>
         private async Task refreshBlocked()
         {
             if (!_social.Available)
@@ -273,14 +260,12 @@ namespace AxoClient.Integrations
                         joinKind = friend.Join == null ? null : IsRelay(friend.Join) ? "world" : "server"
                     }).ToList()
                 });
-                // Auch der eigene Skin: das Menü zeigt damit die Cape-Vorschau
                 var own = _accounts.Active?.Uuid.Replace("-", "").ToLowerInvariant();
                 _ = sendSkins(instance, friends.Select(friend => friend.Uuid).Concat(invites.Select(pendingInvite => pendingInvite.uuid)).Concat(blocked.Select(blockedPlayer => blockedPlayer.Uuid))
                     .Concat(own is { Length: 32 } ? [own] : []));
             }
         }
 
-        /// <summary>Wo man gerade spielt: Adresse, Art und Name aus der Serverliste der Instanz (samt Symbol).</summary>
         private async Task<object?> here(string instanceId)
         {
             var address = _activity.JoinAddress;
@@ -397,8 +382,6 @@ namespace AxoClient.Integrations
                 }
             }
         }
-
-        // ---------- Nachjoinen ----------
 
         private sealed record InstanceInfo(string Id, string Name, string Minecraft, string Loader);
 
@@ -521,7 +504,6 @@ namespace AxoClient.Integrations
 
             if (!Fits(current))
             {
-                // Andere Instanz nötig: erst eine, die den Server schon kennt, sonst die zuletzt gespielte passende
                 var all = await _instances.LoadAll();
                 var candidates = new List<(Instance Instance, bool KnowsServer, DateTimeOffset LastPlayed)>();
                 foreach (var inst in all.Where(instance => instance.Id != instanceId && Fits(instance)))
@@ -551,7 +533,6 @@ namespace AxoClient.Integrations
             return new JoinPlan(key, world ? "world" : "server", address, uuid, name, inviteId, title, meta, right, rightColor, now, null, [], null, null);
         }
 
-        /// <summary>Mods des Gastgebers (Modrinth), die in der eigenen Instanz fehlen – ohne reine Client-Mods.</summary>
         private async Task<IReadOnlyList<MissingMod>> missingMods(string instanceId, Instance current, JsonElement mods)
         {
             var have = (await _content.Sync(instanceId)).Mods.Where(mod => mod.ProjectId != null).Select(mod => mod.ProjectId!).ToHashSet();
@@ -621,7 +602,6 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>Eine angenommene Einladung aus dem Postfach nehmen.</summary>
         private async Task consumeInvite(JoinPlan plan)
         {
             if (plan.InviteId != null)
@@ -636,7 +616,6 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>Spiel sauber beenden lassen (die Mod schließt Minecraft), dann die andere Instanz direkt auf den Server starten.</summary>
         private async Task restartInto(string runningId, string nextId, string address)
         {
             try
@@ -663,9 +642,6 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>
-        /// Fehlende Mods installieren (aus dem Dialog im Launcher) und danach das Spiel neu starten, direkt in die Welt des Freundes.
-        /// </summary>
         public Task InstallMissing(string instanceId, string address, IReadOnlyList<(string Source, string ProjectId, string? VersionId)> mods) =>
             _jobs.Run("content.install", new TextRef("ingame.installingMissing"), async job =>
             {
@@ -682,7 +658,6 @@ namespace AxoClient.Integrations
                     }
                     catch (AxoException) when (versionId != null)
                     {
-                        // Version des Gastgebers passt nicht: die beste für die Instanz
                         await _content.Install(instanceId, ContentType.Mod, new InstallRequest(source, projectId), job);
                     }
                 }
@@ -696,7 +671,6 @@ namespace AxoClient.Integrations
                 }
             }, instanceId);
 
-        /// <summary>Eigene offene Welt im Live-Raum bekannt machen (Version, Loader, Mods), damit Freunde vorab sehen, was fehlt.</summary>
         private async Task announceWorld(string? address)
         {
             try
@@ -729,8 +703,6 @@ namespace AxoClient.Integrations
                 _appLog.Info($"Welt-Infos nicht gesendet: {exception.Message}");
             }
         }
-
-        // ---------- Capes ----------
 
         private async Task pushCapes(string? onlyInstance)
         {
@@ -766,7 +738,7 @@ namespace AxoClient.Integrations
             }
             try
             {
-                foreach (var cape in await _capeService.Official(CancellationToken.None))
+                foreach (var cape in await _axoCapes.Official(CancellationToken.None))
                 {
                     var key = "official:" + cape.Id;
                     list.Add(new { key, name = cape.Name, kind = "official" });
@@ -814,7 +786,6 @@ namespace AxoClient.Integrations
 
         private async Task<byte[]?> downloadServiceImage(string url)
         {
-            // Nur Bilder vom eigenen Dienst
             var absolute = url.StartsWith('/') ? new Uri(new Uri(_appInfo.ServiceUrl), url) : new Uri(url);
             if (absolute.Host != new Uri(_appInfo.ServiceUrl).Host)
             {
@@ -832,25 +803,23 @@ namespace AxoClient.Integrations
             switch (parts[0])
             {
                 case "none":
-                    await _capeService.SetActive(null, CancellationToken.None);
+                    await _axoCapes.SetActive(null, CancellationToken.None);
                     await _mojang.SetCape(null, CancellationToken.None);
                     break;
                 case "mojang" when parts.Length == 2:
-                    await _capeService.SetActive(null, CancellationToken.None);
+                    await _axoCapes.SetActive(null, CancellationToken.None);
                     await _mojang.SetCape(parts[1], CancellationToken.None);
                     break;
                 case "official" when parts.Length == 2 && _textHelper.IsValidId(parts[1]):
-                    await _capeService.SetActive(new AxoCapeChoice(AxoCapeSource.Official, parts[1]), CancellationToken.None);
+                    await _axoCapes.SetActive(new AxoCapeChoice(AxoCapeSource.Official, parts[1]), CancellationToken.None);
                     break;
                 case "custom" when parts.Length == 2 && _textHelper.IsValidId(parts[1]):
-                    await _capeService.SetActive(new AxoCapeChoice(AxoCapeSource.Custom, parts[1]), CancellationToken.None);
+                    await _axoCapes.SetActive(new AxoCapeChoice(AxoCapeSource.Custom, parts[1]), CancellationToken.None);
                     break;
                 default:
                     throw new AxoException("errors.invalidInput");
             }
         }
-
-        // ---------- Emotes ----------
 
         private async Task pushEmotes(string? onlyInstance)
         {
@@ -860,7 +829,6 @@ namespace AxoClient.Integrations
             foreach (var instance in targets(onlyInstance))
             {
                 await _bridge.Send(instance, "emotes", new { slots, list });
-                // Animationen einzeln: die Mod nimmt höchstens 256 KB je Nachricht an
                 foreach (var (item, json) in all)
                 {
                     await _bridge.Send(instance, "emoteAnim", new { id = item.Id, anim = json, animation = item.Animation });
@@ -882,8 +850,6 @@ namespace AxoClient.Integrations
             await _live.SendEmote(emote);
         }
 
-        // ---------- Hilfen ----------
-
         private IEnumerable<string> targets(string? only) => only != null ? [only] : _bridge.ConnectedInstances;
 
         private InstanceInfo getInfo(Instance inst) =>
@@ -902,16 +868,12 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>e4mc-Adressen (offene Welt über das Relais) erkennt man am Namen.</summary>
         public bool IsRelay(string address) =>
             _serverPing.ParseAddress(address).Host.EndsWith(".e4mc.link", StringComparison.OrdinalIgnoreCase);
 
         private string? firstLine(string? text) =>
             text?.Split('\n').Select(textLine => textLine.Trim()).FirstOrDefault(textLine => textLine.Length > 0) is { } line ? _textHelper.Clean(line, 40) : null;
 
-        /// <summary>
-        /// Passt die Server-Version (Text aus dem Ping, z. B. "Paper 1.21.4", "1.8.x-1.21.x") zur Minecraft-Version? <c>null</c> = unklar.
-        /// </summary>
         internal bool? VersionFits(string? serverVersion, string minecraft)
         {
             if (string.IsNullOrWhiteSpace(serverVersion))
@@ -942,7 +904,6 @@ namespace AxoClient.Integrations
         private string? versionText(string? serverVersion) =>
             serverVersion == null ? null : versionNumber().Matches(serverVersion).Select(match => match.Value).LastOrDefault();
 
-        /// <summary>Vergleicht "1.21.4" mit "1.21.x" usw.; "x" passt auf alles.</summary>
         private int compare(string firstVersion, string secondVersion)
         {
             var firstParts = firstVersion.Split('.');

@@ -1,7 +1,6 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
-// Die gebaute Oberfläche wird in die App eingebettet (siehe App.csproj).
 export default defineConfig({
   plugins: [svelte()],
   base: './',

@@ -1,7 +1,3 @@
-/**
- * Screenshot zum Verschicken verkleinern: höchstens 1920 Pixel breit, als JPEG. Ist das Ergebnis noch zu groß,
- * wird die Qualität und dann die Größe schrittweise gesenkt. Liefert reines Base64 (ohne "data:"-Präfix).
- */
 export async function shrinkImage(url: string, maxChars = 700_000): Promise<string> {
   const image = new Image();
   image.decoding = 'async';
@@ -14,12 +10,16 @@ export async function shrinkImage(url: string, maxChars = 700_000): Promise<stri
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
-    if (!context) throw new Error('canvas');
+    if (!context) {
+      throw new Error('canvas');
+    }
     context.drawImage(image, 0, 0, width, height);
     for (const quality of [0.88, 0.8, 0.7]) {
       const data = canvas.toDataURL('image/jpeg', quality);
       const base64 = data.slice(data.indexOf(',') + 1);
-      if (base64.length <= maxChars) return base64;
+      if (base64.length <= maxChars) {
+        return base64;
+      }
     }
     width = Math.round(width * 0.8);
   }

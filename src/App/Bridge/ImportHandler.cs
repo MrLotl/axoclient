@@ -7,7 +7,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Import.</summary>
     public class ImportHandler : BridgeHandler
     {
         private readonly IJobManager _jobs;
@@ -48,17 +47,14 @@ namespace AxoClient.App.Bridge
             _pathGuard = pathGuard;
         }
 
-        // Entpackte Exporte fremder Launcher: Obergrenzen gegen ZIP-Bomben
         private const long MaxExtractBytes = 8L * 1024 * 1024 * 1024;
         private const int MaxExtractEntries = 200_000;
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            // Andere Launcher an ihren Standard-Speicherorten durchsuchen
             router.On("import.scan", async _ =>
                 await _jobs.Run("import.scan", new TextRef("import.scanTitle"), job => _foreign.Scan(job)));
 
-            // Ausgewählte Instanzen übernehmen. Ergebnis pro Instanz (mit Hinweisen), die UI zeigt eine Zusammenfassung.
             router.On<ForeignImportData>("import.run", async (request, _) =>
             {
                 if (request.Choices.Count == 0)
@@ -72,7 +68,6 @@ namespace AxoClient.App.Bridge
                 return results;
             });
 
-            // In eine bestehende Instanz übernehmen: andere AxoClient-Instanzen als zusätzliche Quelle
             router.On<IdData>("import.ownSources", async (request, cancellationToken) => await _transfer.OwnSources(TextHelper.RequireId(request.Id), cancellationToken));
 
             router.On<TransferData>("import.into", async (request, _) =>
@@ -89,7 +84,6 @@ namespace AxoClient.App.Bridge
                 return result;
             });
 
-            // Ordner einer Instanz (z. B. aus einem portablen Launcher) wählen
             router.On("import.folder", async _ =>
             {
                 var folder = await window.OpenFolder("Instanzordner wählen");
@@ -101,8 +95,6 @@ namespace AxoClient.App.Bridge
                 return _foreign.FromFolder(folder, Path.GetFileName(folder.TrimEnd('\\', '/'))).ToView();
             });
 
-            // Datei: .mrpack und AxoClient-Backups direkt; andere ZIPs (Prism/MultiMC-Export, CurseForge-Modpack) werden
-            // entpackt und wie ein fremder Ordner gelesen – die UI zeigt sie dann zur Kontrolle wie eine gefundene Instanz.
             router.On<FileRefData>("import.file", async (request, _) =>
             {
                 var path = _files.Resolve(request.FileRef);
@@ -137,7 +129,6 @@ namespace AxoClient.App.Bridge
             }
         }
 
-        /// <summary>Entpackt sicher (nur innerhalb des Zielordners) und steigt in einen einzelnen Oberordner hinein.</summary>
         private async Task<string> extract(string archive, string target, JobContext job)
         {
             Directory.CreateDirectory(target);

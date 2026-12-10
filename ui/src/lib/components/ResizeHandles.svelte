@@ -1,11 +1,11 @@
 <script lang="ts">
   import { call } from '../bridge/bridge';
   import { app } from '../stores/app.svelte';
-  // Rahmenloses Fenster: unsichtbare Ränder zum Größe ändern (Win32 übernimmt das eigentliche Ziehen).
-  // Maximiert gibt es keine – dort gehört die Ecke oben rechts dem Schließen-Button.
   const edges = ['top', 'bottom', 'left', 'right', 'topleft', 'topright', 'bottomleft', 'bottomright'];
   function start(e: MouseEvent, edge: string) {
-    if (e.button !== 0) return;
+    if (e.button !== 0) {
+      return;
+    }
     e.preventDefault();
     call('window.resize', { edge });
   }

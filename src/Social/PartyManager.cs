@@ -6,11 +6,10 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>Gruppe: zusammen spielen und gemeinsam den Server wechseln. Jeder entscheidet selbst, ob er dem Anführer folgt.</summary>
     public sealed class PartyManager : IPartyManager
     {
         private readonly IOnlineClient _client;
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IServerPing _serverPing;
         private readonly IUuidHelper _uuidHelper;
         private readonly IEventHub _events;
@@ -18,7 +17,7 @@ namespace AxoClient.Social
 
         public PartyManager(
             IOnlineClient client,
-            ISocialService social,
+            ISocialManager social,
             IServerPing serverPing,
             IUuidHelper uuidHelper,
             IEventHub events,

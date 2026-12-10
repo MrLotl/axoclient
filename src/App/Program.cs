@@ -5,7 +5,6 @@ namespace AxoClient.App
 {
     internal class Program
     {
-        /// <summary>Einstiegspunkt: der einzige statische Teil, er übergibt sofort an eine Instanz.</summary>
         [STAThread]
         private static int Main(string[] arguments)
         {
@@ -22,7 +21,6 @@ namespace AxoClient.App
             var appLog = provider.GetRequiredService<IAppLog>();
             var nativeMessage = provider.GetRequiredService<NativeMessage>();
 
-            // Ganz am Anfang: als Setup installieren, deinstallieren oder nach einem Update aufräumen
             if (provider.GetRequiredService<Installer>().Handle(arguments, out var exitCode))
             {
                 return exitCode;
@@ -31,7 +29,7 @@ namespace AxoClient.App
             using var single = provider.GetRequiredService<SingleInstance>();
             if (!single.TryAcquire(arguments))
             {
-                return 0; // Ein anderer AxoClient läuft schon und holt sein Fenster nach vorn
+                return 0;
             }
 
             AppHost host;
@@ -64,8 +62,6 @@ namespace AxoClient.App
             }
             finally
             {
-                // Beim Beenden kurz aufräumen (Discord, Bridge, Update vormerken). Main hat keinen
-                // Synchronisationskontext mehr, Warten ist hier ausnahmsweise unbedenklich.
 #pragma warning disable VSTHRD002
                 host.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
 #pragma warning restore VSTHRD002

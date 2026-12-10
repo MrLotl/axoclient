@@ -12,11 +12,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Die einzige Stelle, die mit dem Online-Service spricht: Anmeldung per Mojang-Spielerzertifikat, eigenes
-    /// Geräte-Token (DPAPI), <c>Authorization</c>-Header, Fehler-Codes, stilles Neuanmelden bei 401.
-    /// Der Service bekommt nie ein Microsoft- oder Minecraft-Token.
-    /// </summary>
     public sealed class OnlineClient : IOnlineClient
     {
         private readonly IAppInfo _appInfo;
@@ -51,7 +46,6 @@ namespace AxoClient.Social
 
         public string BaseUrl { get; set; }
 
-        /// <summary>War der Service bei der letzten Anfrage erreichbar? Sonst "nicht verfügbar", kein Dialog.</summary>
         public bool Available
         {
             get => _available;
@@ -67,10 +61,8 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Hat der Server ein Launcher-Update erzwungen (<c>update_required</c>)?</summary>
         public bool UpdateRequired { get; private set; }
 
-        /// <summary>Der Dienst hat dieses Konto gesperrt; bis zum Neustart oder Kontowechsel keine weiteren Versuche.</summary>
         public bool Banned => _bannedAccount != null && _bannedAccount == _accounts.Active?.Uuid;
 
         private string? _bannedAccount;
@@ -139,7 +131,6 @@ namespace AxoClient.Social
 
                 if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 && !allowAnonymous)
                 {
-                    // Token abgelaufen oder widerrufen: still neu anmelden
                     response.Dispose();
                     _tokens.Remove(tokenKey(_accounts.Active!.Uuid));
                     continue;
@@ -181,7 +172,6 @@ namespace AxoClient.Social
             return new AxoException(code, new() { ["status"] = (int)response.StatusCode });
         }
 
-        /// <summary>Anmeldung beim Service mit einem Mojang-Spielerzertifikat. Gibt das neue Geräte-Token zurück.</summary>
         public async Task<string> Register(CancellationToken cancellationToken)
         {
             await _registerLock.WaitAsync(cancellationToken);
@@ -237,10 +227,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>
-        /// Frisches Spieler-Zertifikat von Mojang (gilt etwa zwei Tage). Mit seinem privaten Schlüssel weist sich der Launcher
-        /// beim Dienst aus und unterschreibt die Chat-Schlüssel dieses Geräts.
-        /// </summary>
         public async Task<PlayerCertificate> Certificate(CancellationToken cancellationToken)
         {
             var session = await _accounts.GetSession(cancellationToken);
@@ -262,7 +248,6 @@ namespace AxoClient.Social
                 rsa.ExportPkcs8PrivateKey());
         }
 
-        /// <summary>Geräte-Token des aktiven Kontos (meldet bei Bedarf neu an), z. B. für den Echtzeit-Kanal.</summary>
         public async Task<string> Token(CancellationToken cancellationToken)
         {
             requireUsable();
@@ -282,7 +267,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Token verwerfen (vom Service abgelehnt); die nächste Anfrage meldet still neu an.</summary>
         public void ForgetToken()
         {
             if (_accounts.Active is { } account)
@@ -291,7 +275,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Dieses Gerät abmelden (Token beim Service widerrufen und lokal löschen).</summary>
         public async Task SignOutDevice(string uuid, CancellationToken cancellationToken)
         {
             if (_tokens.GetString(tokenKey(uuid)) is not { } token)
@@ -301,21 +284,15 @@ namespace AxoClient.Social
 
             try
             {
-                // Mit dem Token des Kontos selbst: so wird auch ein gerade nicht aktives Konto beim Dienst abgemeldet
                 using var _ = await _api.Send(() => new HttpRequestMessage(HttpMethod.Delete, BaseUrl + "/auth/token"), cancellationToken,
                     request => request.Headers.Authorization = _api.Bearer(token));
             }
             catch (Exception exception) when (exception is HttpRequestException or AxoException)
             {
-                // Dienst nicht erreichbar: das Token läuft von selbst ab
             }
             _tokens.Remove(tokenKey(uuid));
         }
 
-        /// <summary>
-        /// Mojang beschriftet den Schlüssel als "RSA PRIVATE KEY" (PKCS#1), liefert aber PKCS#8. ImportFromPem glaubt der
-        /// Beschriftung und scheitert, deshalb das Format selbst erkennen.
-        /// </summary>
         private void importPrivateKey(RSA rsa, string pem)
         {
             var der = Convert.FromBase64String(pemBody(pem));

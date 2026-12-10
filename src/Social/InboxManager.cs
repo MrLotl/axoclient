@@ -10,14 +10,10 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Postfach: Instanzen (als Rezept), Mods, Server und Einladungen an Freunde senden und empfangen. Pakete enthalten
-    /// nur IDs von Modrinth bzw. CurseForge; der Empfänger lädt selbst und prüft die Hashes. Nie Pfade, nie Java-Argumente.
-    /// </summary>
     public sealed class InboxManager : IInboxManager
     {
         private readonly IOnlineClient _client;
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IInstanceRecipes _recipes;
         private readonly IContentManager _content;
         private readonly IServerListManager _servers;
@@ -30,12 +26,11 @@ namespace AxoClient.Social
         private readonly IScreenshotManager _screenshots;
         private readonly IImageFormats _imageFormats;
         private const int MaxPayloadChars = 250_000;
-        // Screenshots: verkleinertes JPEG als Base64; verschlüsselt passt das noch in ein Paket des Dienstes (1,1 Mio. Zeichen)
         private const int MaxScreenshotChars = 760_000;
 
         public InboxManager(
             IOnlineClient client,
-            ISocialService social,
+            ISocialManager social,
             IInstanceRecipes recipes,
             IContentManager content,
             IServerListManager servers,
@@ -85,7 +80,6 @@ namespace AxoClient.Social
         public Task SendScreenshot(string fileName, string imageBase64, DateTimeOffset takenAt, string? instanceName,
             IReadOnlyCollection<string> recipients, CancellationToken cancellationToken)
         {
-            // Nur echte Bilder verschicken; was nicht passt, verkleinert die UI vorher
             readImage(imageBase64);
             var payload = new ScreenshotPayload(_textHelper.Clean(fileName, 100), imageBase64, takenAt,
                 instanceName == null ? null : _textHelper.Clean(instanceName, 60));
@@ -125,7 +119,6 @@ namespace AxoClient.Social
             var cleanTitle = _textHelper.Clean(title, 80);
             if (kind == "invite")
             {
-                // Einladungen bleiben lesbar: die Adresse steht auch in der Benachrichtigung
                 await _client.Send(HttpMethod.Post, "/inbox", new { recipients = uuids, kind, title = cleanTitle, payload = json }, cancellationToken);
                 return;
             }
@@ -141,7 +134,6 @@ namespace AxoClient.Social
             await _client.Send(HttpMethod.Post, "/inbox", new { recipients = uuids, kind, title = cleanTitle, envelope }, cancellationToken);
         }
 
-        /// <summary>Bindet den Inhalt an Absender und Art: der Dienst kann ihn nicht unbemerkt umdeuten.</summary>
         private string channelOf(string sender, string kind) => $"inbox:{sender}:{kind}";
 
         public async Task<InboxContent> Fetch(string id, CancellationToken cancellationToken)
@@ -155,7 +147,6 @@ namespace AxoClient.Social
             if (item.TryGetProperty("envelope", out var envelope) && envelope.ValueKind == JsonValueKind.Object)
             {
                 var opened = await _sealed.Open(envelope, channelOf(sender.Uuid, kind), sender.Uuid, cancellationToken);
-                // Installiert wird nur, was der Absender nachweislich selbst verschickt hat
                 payload = opened.Security switch
                 {
                     ChatSecurity.Encrypted => opened.Text!,
@@ -179,7 +170,6 @@ namespace AxoClient.Social
             await _social.SyncNow(cancellationToken);
         }
 
-        /// <summary>Paket annehmen: Instanz anlegen, Mod installieren oder Server eintragen.</summary>
         public async Task<string?> Accept(string id, string? targetInstanceId, CancellationToken cancellationToken)
         {
             var item = await Fetch(id, cancellationToken);
@@ -228,7 +218,6 @@ namespace AxoClient.Social
                         break;
                     }
                 case "invite":
-                    // Einladungen werden in der UI über "Beitreten" angenommen
                     break;
                 default:
                     throw new AxoException("inbox.invalid");

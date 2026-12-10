@@ -6,7 +6,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Dieselbe Mod in zwei Versionen → Blocker "Neuere behalten".</summary>
     public sealed class DuplicateModCheck : LaunchCheck
     {
         private readonly IContentManager _content;

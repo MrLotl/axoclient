@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace AxoClient.Common
 {
-    /// <summary>Gemeinsame JSON-Einstellungen: camelCase, Auswahlwerte als Strings, lesbar eingerückt.</summary>
     public class JsonHelper : IJsonHelper
     {
         public JsonHelper()
@@ -13,10 +12,8 @@ namespace AxoClient.Common
             Compact = create(indented: false);
         }
 
-        /// <summary>Lesbar eingerückt, für Dateien.</summary>
         public JsonSerializerOptions Options { get; }
 
-        /// <summary>Ohne Einrückung, für Nachrichten.</summary>
         public JsonSerializerOptions Compact { get; }
 
         private JsonSerializerOptions create(bool indented)

@@ -10,11 +10,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Import
 {
-    /// <summary>
-    /// Legt aus ausgewählten fremden Instanzen neue AxoClient-Instanzen an und kopiert, was gewählt wurde.
-    /// Der andere Launcher bleibt unberührt. Mods kommen nur mit, wenn Loader und Version passen; erkannte Jars werden
-    /// danach bei Modrinth zugeordnet, damit Updates und Abhängigkeitsprüfung funktionieren.
-    /// </summary>
     public sealed class ForeignImporter : IForeignImporter
     {
         private readonly IForeignScanner _scanner;
@@ -22,7 +17,6 @@ namespace AxoClient.Import
         private readonly IContentManager _content;
         private readonly IAppLog _appLog;
         private readonly IGameVersionHelper _gameVersionHelper;
-        // Nie kopieren: Laufzeitdaten, Caches und Dateien des fremden Launchers
         private readonly HashSet<string> _skipped = new(StringComparer.OrdinalIgnoreCase)
         {
             "logs", "crash-reports", ".cache", "cache", "natives", "libraries", "versions", "assets", "runtime", "debug",
@@ -31,7 +25,6 @@ namespace AxoClient.Import
             "instance.cfg", "mmc-pack.json", "icon.png", "manifest.json", "modlist.html"
         };
 
-        // Aus geteilten Ordnern (.minecraft) nur das hier – der Rest gehört anderen Profilen
         private readonly string[] _sharedItems =
         [
             "saves", "resourcepacks", "shaderpacks", "screenshots", "options.txt", "optionsof.txt", "optionsshaders.txt", "servers.dat"
@@ -125,7 +118,6 @@ namespace AxoClient.Import
                 }
                 catch (Exception exception) when (exception is HttpRequestException or AxoException or TaskCanceledException && !job.Token.IsCancellationRequested)
                 {
-                    // Ohne Internet bleiben die Mods einfach "lokal"
                     _appLog.Warn("Importierte Mods konnten nicht zugeordnet werden", exception);
                 }
             }
@@ -183,7 +175,6 @@ namespace AxoClient.Import
                 "screenshots" => "screenshots",
                 "servers.dat" or "servers.dat_old" => "settings",
                 _ when lower.StartsWith("options", StringComparison.Ordinal) && lower.EndsWith(".txt", StringComparison.Ordinal) => "settings",
-                // alles andere (mods, config, Mod-Daten wie Minimap-Wegpunkte) gehört zu den Mods
                 _ => "mods"
             };
         }
@@ -280,7 +271,6 @@ namespace AxoClient.Import
                     failed++;
                 }
             }
-            // Verknüpfungen (Junctions) nicht verfolgen – sonst landet womöglich ein ganz anderer Ordner in der Instanz
             foreach (var directory in Directory.EnumerateDirectories(from).Where(directory => new DirectoryInfo(directory).LinkTarget == null))
             {
                 failed += copyEntry(directory, Path.Combine(to, Path.GetFileName(directory)), job);

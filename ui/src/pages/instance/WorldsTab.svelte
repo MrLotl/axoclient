@@ -20,17 +20,14 @@
   import BackupsDialog from './BackupsDialog.svelte';
 
   let { instanceId, instance = null }: { instanceId: string; instance?: Instance | null } = $props();
-  // Welt, deren Datapacks gerade bearbeitet werden
   let datapacksFor = $state<WorldInfo | null>(null);
   let worlds = $state<WorldInfo[]>([]);
   let backups = $state<BackupInfo[]>([]);
   let loaded = $state(false);
-  // Gesucht wird über die Suche oben rechts (filtert zuerst diese Ansicht)
   const search = usePageSearch({ label: () => t('instance.tabs.worlds') });
   const query = $derived(search.query);
   let view = $state<'grid' | 'list'>('grid');
   let showBackups = $state(false);
-  // Backups je Weltordner, für den Hinweis auf den Karten
   const backupCounts = $derived(backups.reduce((counts, b) => counts.set(b.world, (counts.get(b.world) ?? 0) + 1), new Map<string, number>()));
 
   async function load() {
@@ -46,7 +43,9 @@
   onMount(() => {
     load();
     return on<JobInfo>('job.changed', (j) => {
-      if ((j.kind === 'world.backup' || j.kind === 'world.restore') && j.subject === instanceId && j.state === 'succeeded') load();
+      if ((j.kind === 'world.backup' || j.kind === 'world.restore') && j.subject === instanceId && j.state === 'succeeded') {
+        load();
+      }
     });
   });
 
@@ -83,7 +82,9 @@
   }
 
   async function importWorlds(refs: string[]) {
-    if (refs.length === 0) return;
+    if (refs.length === 0) {
+      return;
+    }
     try {
       const names = await call<string[]>('worlds.import', { id: instanceId, fileRefs: refs });
       app.toast(names.length === 1 ? t('worlds.imported', { name: names[0] }) : t('worlds.importedMany', { count: names.length }), 'success');
@@ -116,9 +117,7 @@
 </script>
 
 <div class="tab">
-  <!-- Gleiche Reihenfolge wie bei Mods: Suche links, Werkzeuge, Ansicht ganz rechts -->
   <div class="toolbar">
-    <!-- Filtert die Welten; dieselbe Suche wie oben rechts in der Titelleiste -->
     <label class="field filter">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
       <input bind:value={search.query} placeholder={t('worlds.filter')} aria-label={t('worlds.filter')} />
@@ -126,7 +125,13 @@
         <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={() => (search.query = '')}><Icon name="x" size={12} /></button>
       {/if}
     </label>
-    <span class="summary truncate">{t('worlds.count', { count: worlds.length })} · {bytes(totalSize)}</span>
+    {#if loaded}
+      <span class="stat-pill" in:fadeSlide={{ y: 0, duration: DUR.med }}>
+        <span>{t('worlds.count', { count: worlds.length })}</span>
+        <span class="sep" aria-hidden="true"></span>
+        <span class="dim">{bytes(totalSize)}</span>
+      </span>
+    {/if}
     <button class="btn btn-tool square" aria-label={t('worlds.openFolder')} title={t('worlds.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'saves' })}><Icon name="folder" /></button>
     <button class="btn btn-tool backups-btn" onclick={() => (showBackups = true)} aria-haspopup="dialog" title={t('worlds.backupsTitle')}>
       <Icon name="archive" />{t('worlds.backupsButton')}{#if backups.length}<span class="count">{backups.length}</span>{/if}
@@ -142,7 +147,6 @@
   {#if loaded && worlds.length === 0}
     <div class="empty" in:fadeSlide={{ y: 10, duration: DUR.slow }}><Icon name="world" size={24} /><span>{t('worlds.empty')}</span></div>
   {:else}
-    <!-- Größe folgt der globalen Kartengröße (Einstellungen › Aussehen), wie bei Mods und Instanzen -->
     <div class={view === 'grid' ? 'grid' : 'list'} style="--k: {cardSize.value}">
       {#each shown as w, i (w.folder)}
         <article class={view === 'grid' ? 'card' : 'row-card'} animate:flip={{ duration: flipMs }} in:fadeSlide|global={{ delay: delay(i), y: -6 }} out:fadeOut={{ duration: DUR.med }}>
@@ -195,20 +199,16 @@
     min-width: 160px;
     height: 36px;
   }
-  .summary {
-    min-width: 0;
-    font-size: 13px;
-    color: var(--muted-2);
-  }
   .count {
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
-    border-radius: 9px;
-    background: var(--panel-4);
+    border-radius: var(--radius-s);
+    background: rgba(255, 255, 255, 0.1);
     color: var(--text);
-    font-size: 11px;
-    font-weight: 700;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 500;
     line-height: 18px;
     text-align: center;
   }
@@ -218,7 +218,6 @@
     overflow-y: auto;
     overflow-x: hidden;
     display: grid;
-    /* Kartengröße: 150 px bis 560 px breite Kacheln, wie im Mods-Tab */
     grid-template-columns: repeat(auto-fill, minmax(calc(150px + var(--k) * 410px), 1fr));
     grid-auto-rows: max-content;
     gap: 16px;
@@ -255,7 +254,6 @@
   .row-card:hover {
     background: var(--panel-3);
   }
-  /* Vorschaubild der Welt (icon.png), ohne Bild das Karten-Symbol */
   .shot {
     position: relative;
     flex-shrink: 0;

@@ -9,7 +9,6 @@
   import { fadeOut, reducedMotion, DUR } from '../../lib/util/motion';
   import type { BackupInfo, WorldInfo } from '../../lib/types';
 
-  // Welt-Backups nach Welt gruppiert: wiederherstellen oder (nach kurzer Rückfrage in der Zeile) löschen
   let {
     instanceId,
     backups = $bindable(),
@@ -22,7 +21,6 @@
   let confirming = $state<string | null>(null);
   let busy = $state<string | null>(null);
 
-  // Neueste Welt zuerst, in jeder Welt das neueste Backup zuerst (so liefert es der Dienst schon)
   const groups = $derived.by(() => {
     const byWorld = new Map<string, BackupInfo[]>();
     for (const backup of backups) {

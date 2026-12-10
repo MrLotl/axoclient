@@ -3,10 +3,6 @@ using System.Text;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Schlichtes Datei-Log des Launchers in <c>logs/launcher-JJJJ-MM-TT.log</c>. Alle Zeilen laufen durch den
-    /// <see cref="LogRedactor"/>, Tokens landen also nie im Klartext auf der Platte.
-    /// </summary>
     public class AppLog : IAppLog
     {
         private readonly ILogRedactor _logRedactor;
@@ -66,12 +62,10 @@ namespace AxoClient.Common
                 }
                 catch (IOException)
                 {
-                    // Log ist nie wichtiger als der Launcher selbst
                 }
             }
         }
 
-        /// <summary>Löscht Launcher-Logs, die älter als <paramref name="days"/> Tage sind.</summary>
         public void Prune(int days = 14)
         {
             if (_dir == null || !Directory.Exists(_dir))

@@ -6,7 +6,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Emote.</summary>
     public class EmoteHandler : BridgeHandler
     {
         private readonly IEmoteLibrary _emotes;
@@ -56,7 +55,6 @@ namespace AxoClient.App.Bridge
                 await _emotes.Remove(request.Id, cancellationToken);
                 return await _emotes.List(cancellationToken);
             });
-            // Für die Vorschaubilder: Animation eines Emotes (eingebaut oder eigen) als JSON samt Name der Animation darin
             router.On<IdData>("emotes.animation", async (request, cancellationToken) =>
             {
                 if (_emotes.BuiltIn.Any(builtInEmote => builtInEmote.Id == request.Id))
@@ -73,7 +71,6 @@ namespace AxoClient.App.Bridge
                 return await _emotes.Slots(cancellationToken);
             });
 
-            // Aus dem Axo-Menü: fehlende Mods für die offene Welt eines Freundes installieren und neu starten
             router.On<InstallMissingData>("ingame.installMissing", (request, _) => Task.FromResult<object?>(StartJob(
                 _ingame.InstallMissing(request.InstanceId, request.Address, request.Mods.Select(mod => (mod.Source, mod.ProjectId, mod.VersionId)).ToList()))));
         }

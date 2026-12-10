@@ -5,10 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AxoClient.Tests
 {
-    /// <summary>
-    /// Baut die Dienste für Tests über denselben Container wie der Launcher. Standard: eigener leerer Ordner im Temp-Verzeichnis;
-    /// optional mit eigenem Dateisystem (MockFileSystem) und eigenem HTTP-Handler (kein Netz).
-    /// </summary>
     public sealed class TestServices
     {
         private readonly ServiceProvider _provider;
@@ -32,7 +28,6 @@ namespace AxoClient.Tests
             return _provider.GetRequiredService<T>();
         }
 
-        /// <summary>Neues Objekt mit eigenen Argumenten, den Rest liefert der Container.</summary>
         public T Create<T>(params object[] arguments)
         {
             return ActivatorUtilities.CreateInstance<T>(_provider, arguments);

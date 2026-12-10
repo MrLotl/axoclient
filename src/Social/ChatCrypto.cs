@@ -8,18 +8,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Ende-zu-Ende-Verschlüsselung, nur mit Bordmitteln von .NET (P-256, HKDF-SHA256, AES-256-GCM, ECDSA).
-    ///
-    /// Jeder Inhalt bekommt einen zufälligen Inhaltsschlüssel. Mit ihm wird der Text samt Unterschrift des Absenders
-    /// verschlüsselt (AES-256-GCM, der Kanal als zusätzliche Daten: ein Inhalt lässt sich nicht in einen anderen Verlauf
-    /// verschieben). Den Inhaltsschlüssel bekommt jedes Gerät der Empfänger und des Absenders einzeln, verschlüsselt mit
-    /// einem Schlüssel aus ECDH zwischen einem Einmal-Schlüssel und dem Geräteschlüssel. Gruppen brauchen so keinen
-    /// gemeinsamen Schlüssel: wer die Gruppe verlässt, bekommt ab da einfach nichts mehr.
-    ///
-    /// Die Unterschrift (ECDSA über Kanal, Absender, Zeit und Text) beweist den Absender, auch gegenüber dem Dienst, wenn
-    /// jemand eine Nachricht meldet. Das Format steht ebenso in service/src/v2/keys.js (signedText).
-    /// </summary>
     public sealed partial class ChatCrypto : IChatCrypto
     {
         private const int Version = 1;
@@ -27,10 +15,6 @@ namespace AxoClient.Social
         private const int NonceSize = 12;
         private const int TagSize = 16;
 
-        /// <summary>
-        /// Mojangs öffentliche Schlüssel für Spieler-Zertifikate (https://api.minecraftservices.com/publickeys,
-        /// "playerCertificateKeys"), dieselben wie im Dienst (service/src/constants.js).
-        /// </summary>
         private readonly string[] _mojangKeys =
         [
             "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAylB4B6m5lz7jwrcFz6Fd/fnfUhcvlxsTSn5kIK/2aGG1C3kMy4VjhwlxF6BFUSnfxhNswPjh3ZitkBxEAFY25uzkJFRwHwVA9mdwjashXILtR6OqdLXXFVyUPIURLOSWqGNBtb08EN5fMnG8iFLgEJIBMxs9BvF3s3/FhuHyPKiVTZmXY0WY4ZyYqvoKR+XjaTRPPvBsDa4WI2u1zxXMeHlodT3lnCzVvyOYBLXL6CJgByuOxccJ8hnXfF9yY4F0aeL080Jz/3+EBNG8RO4ByhtBf4Ny8NQ6stWsjfeUIvH7bU/4zCYcYOq4WrInXHqS8qruDmIl7P5XXGcabuzQstPf/h2CRAUpP/PlHXcMlvewjmGU6MfDK+lifScNYwjPxRo4nKTGFZf/0aqHCh/EAsQyLKrOIYRE0lDG3bzBh8ogIMLAugsAfBb6M3mqCqKaTMAf/VAjh5FFJnjS+7bE+bZEV0qwax1CEoPPJL1fIQjOS8zj086gjpGRCtSy9+bTPTfTR/SJ+VUB5G2IeCItkNHpJX2ygojFZ9n5Fnj7R9ZnOM+L8nyIjPu3aePvtcrXlyLhH/hvOfIOjPxOlqW+O5QwSFP4OEcyLAUgDdUgyW36Z5mB285uKW/ighzZsOTevVUG2QwDItObIV6i8RCxFbN2oDHyPaO5j1tTaBNyVt8CAwEAAQ==",
@@ -41,7 +25,6 @@ namespace AxoClient.Social
         {
         }
 
-        /// <summary>Für Tests: eigene "Mojang"-Schlüssel, damit sich Zertifikate erzeugen lassen.</summary>
         internal ChatCrypto(IEnumerable<string> mojangKeys)
         {
             _mojangKeys = mojangKeys.ToArray();
@@ -80,7 +63,6 @@ namespace AxoClient.Social
         private ChatDeviceKeys keysOf(ECDiffieHellman agreement, ECDsa signing) =>
             new(agreement, signing, KeyId(agreement.ExportSubjectPublicKeyInfo()));
 
-        /// <summary>Verschlüsselt <paramref name="text"/> für alle <paramref name="recipients"/> (öffentliche ECDH-Schlüssel je Kennung).</summary>
         public ChatEnvelope Seal(string channel, string sender, string text, long timestamp, ChatDeviceKeys me,
             IReadOnlyDictionary<string, byte[]> recipients)
         {
@@ -114,7 +96,6 @@ namespace AxoClient.Social
             return new ChatEnvelope(Version, Convert.ToBase64String(ephemeralSpki), Convert.ToBase64String(nonce), Convert.ToBase64String(content), keys);
         }
 
-        /// <summary>Entschlüsselt für dieses Gerät, oder null, wenn die Nachricht nicht für es bestimmt oder beschädigt ist.</summary>
         public ChatPayload? Open(ChatEnvelope envelope, string channel, ChatDeviceKeys me)
         {
             if (envelope.V != Version || envelope.K.FirstOrDefault(entry => entry.Id == me.Kid) is not { } entry)
@@ -147,7 +128,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Stimmt die Unterschrift des Absenders (mit seinem öffentlichen Signaturschlüssel)?</summary>
         public bool Verify(ChatPayload payload, string channel, string sender, byte[] signingSpki)
         {
             try
@@ -163,10 +143,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>
-        /// Gehört dieser Geräteschlüssel zu <paramref name="uuid"/>? Mojang hat den Spieler-Schlüssel für die UUID
-        /// unterschrieben, und der Spieler-Schlüssel die Geräteschlüssel. Der Dienst kann so keinen eigenen unterschieben.
-        /// </summary>
         public bool IsAuthentic(string uuid, DeviceKey key)
         {
             try

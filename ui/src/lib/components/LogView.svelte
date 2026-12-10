@@ -3,8 +3,6 @@
   import type { LogLine } from '../types';
   import { clock } from '../util/format';
 
-  // Log-Anzeige für Konsole und Absturz-Dialog. Zeigt höchstens die letzten 3000 passenden Zeilen,
-  // scrollt mit, solange man unten ist.
   let { lines, search = '', levels = ['info', 'warn', 'error', 'debug'] }: { lines: LogLine[]; search?: string; levels?: string[] } = $props();
 
   let box: HTMLDivElement | undefined = $state();
@@ -18,20 +16,25 @@
 
   $effect(() => {
     shown;
-    if (follow) tick().then(() => box && (box.scrollTop = box.scrollHeight));
+    if (follow) {
+      tick().then(() => box && (box.scrollTop = box.scrollHeight));
+    }
   });
 
   function onscroll() {
-    if (!box) return;
+    if (!box) {
+      return;
+    }
     follow = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   }
 
   export function scrollToEnd() {
     follow = true;
-    if (box) box.scrollTop = box.scrollHeight;
+    if (box) {
+      box.scrollTop = box.scrollHeight;
+    }
   }
 
-  // Inhalt eines Minecraft-Logs: "[12:00:00] [Thread/LEVEL]: Text" → nur der Text
   function message(text: string): string {
     const m = text.match(/^\[[\d:.]+\] \[[^\]]+\/[A-Z]+\](?: \[[^\]]+\])?: ?(.*)$/);
     return m ? m[1] : text;

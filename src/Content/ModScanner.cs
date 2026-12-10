@@ -8,21 +8,12 @@ using AxoClient.DataModel.Content;
 
 namespace AxoClient.Content
 {
-    /// <summary>
-    /// Statische Prüfung von Mod-Jars, ohne etwas auszuführen. Gesucht wird in Klassen und kleinen Dateien nach
-    /// Zeichenketten, wie sie Token- und Passwortdiebe brauchen: Discord-Webhooks und Telegram-Bots zum Abschicken,
-    /// Pfade zu Browser-, Discord- und Launcher-Anmeldedaten, Krypto-Wallets, Autostart-Einträge, dazu die bekannten
-    /// Adressen von Fractureiser. Eingebettete Jars (Jar-in-Jar) werden mitgeprüft, ausführbare Dateien im Archiv gemeldet.
-    ///
-    /// Ergebnisse liegen je SHA-1 in <c>cache/modscan.json</c>; ändert sich die Regelversion, wird neu geprüft.
-    /// </summary>
     public sealed class ModScanner : IModScanner
     {
         private const int RulesVersion = 1;
         private const long MaxEntryBytes = 8 * 1024 * 1024;
         private const int MaxDepth = 2;
 
-        // Einzelne Merkmale, die schon allein typisch für Schadsoftware sind
         private readonly (string Needle, string Code)[] _severe =
         [
             ("discord.com/api/webhooks", "webhook"),
@@ -41,7 +32,6 @@ namespace AxoClient.Content
             ("files-8ie.pages.dev", "fractureiser")
         ];
 
-        // Merkmale, die erst zusammen auffallen: (Code, alle diese Zeichenketten in derselben Datei)
         private readonly (string Code, string[] Needles)[] _combined =
         [
             ("browserData", ["Login Data", "User Data"]),
@@ -93,7 +83,6 @@ namespace AxoClient.Content
             return findings;
         }
 
-        /// <summary>Eine Jar-Datei prüfen, ohne Zwischenspeicher.</summary>
         internal IReadOnlyList<ModScanFinding> ScanFile(string path)
         {
             var findings = new List<ModScanFinding>();
@@ -104,7 +93,6 @@ namespace AxoClient.Content
             }
             catch (InvalidDataException)
             {
-                // Kein gültiges Archiv: Minecraft lädt es ohnehin nicht
             }
             return findings.DistinctBy(finding => finding.Code).ToList();
         }
@@ -163,14 +151,12 @@ namespace AxoClient.Content
             }
         }
 
-        /// <summary>Klassen und Textdateien; Bilder, Klänge und Modelle nicht.</summary>
         private bool isScanned(string name)
         {
             var extension = Path.GetExtension(name).ToLowerInvariant();
             return extension is ".class" or "" or ".txt" or ".json" or ".properties" or ".cfg" or ".bin" or ".dat" or ".js" or ".kts";
         }
 
-        /// <summary>Zeichenketten in Klassen stehen als (modifiziertes) UTF-8 im Konstantenpool, für ASCII also unverändert.</summary>
         internal List<ModScanFinding> ScanBytes(byte[] bytes, string where)
         {
             var findings = new List<ModScanFinding>();
@@ -200,7 +186,6 @@ namespace AxoClient.Content
                 return true;
             }
 
-            // Dieselbe Angabe auch mit "/" statt "\"
             if (!needle.Contains('\\'))
             {
                 return false;
@@ -212,7 +197,6 @@ namespace AxoClient.Content
 
         public IReadOnlyList<string> SystemIndicators()
         {
-            // Bekannte Spuren von Fractureiser (2023): Stufe 2 legt sich unter falschem Namen ab und startet mit dem System
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string[] candidates =

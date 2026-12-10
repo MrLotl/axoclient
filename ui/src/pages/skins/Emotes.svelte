@@ -22,10 +22,8 @@
   let importing = $state(false);
   let renaming = $state<string | null>(null);
   let renameValue = $state('');
-  /** Erhöht sich bei Skin- oder Emote-Änderungen: die Vorschaubilder werden neu gerechnet. */
   let previewVersion = $state(0);
 
-  // Strichmännchen der eingebauten Emotes (wie im Ingame-Menü), 24er Raster
   const legs = 'M12 14l-3 6M12 14l3 6';
   const figures: Record<string, { hx: number; hy: number; d: string }> = {
     wave: { hx: 12, hy: 5, d: 'M12 7.5V14M12 9l-3.5 3.5M12 9l3.5-3.5 1-2.5' + legs },
@@ -80,7 +78,9 @@
   async function pick() {
     try {
       const files = await call<{ id: string; name: string }[]>('dialog.openFile', { purpose: 'emote', multi: true });
-      if (!files.length) return;
+      if (!files.length) {
+        return;
+      }
       importing = true;
       const added = await call<EmoteInfo[]>('emotes.import', { fileRefs: files.map((f) => f.id) });
       app.toast(added.length === 1 ? t('emotes.importedOne', { name: added[0].name }) : t('emotes.importedMany', { count: added.length }), 'success');
@@ -95,7 +95,9 @@
   async function setSlot(index: number, id: string) {
     const next = [...slots];
     const old = next.indexOf(id);
-    if (id && old !== -1 && old !== index) next[old] = next[index];
+    if (id && old !== -1 && old !== index) {
+      next[old] = next[index];
+    }
     next[index] = id || null;
     try {
       slots = await call<(string | null)[]>('emotes.setSlots', { slots: next });
@@ -104,7 +106,6 @@
     }
   }
 
-  // Dauerhaft / beim Laufen: beim Import erkannt, hier umstellbar
   async function setOption(e: EmoteInfo, field: 'loop' | 'moving') {
     const next = { loop: !!e.loop, moving: !!e.moving, [field]: !e[field] };
     try {
@@ -120,7 +121,9 @@
   }
 
   async function saveRename() {
-    if (!renaming) return;
+    if (!renaming) {
+      return;
+    }
     try {
       imported = await call<EmoteInfo[]>('emotes.rename', { id: renaming, name: renameValue });
     } catch (e) {
@@ -218,7 +221,14 @@
             {#if renaming === e.id}
               <!-- svelte-ignore a11y_autofocus -->
               <input class="input sm" bind:value={renameValue} maxlength="24" autofocus aria-label={t('emotes.rename')}
-                onkeydown={(ev) => { if (ev.key === 'Enter') saveRename(); if (ev.key === 'Escape') renaming = null; }} onblur={saveRename} />
+                onkeydown={(ev) => {
+                  if (ev.key === 'Enter') {
+                    saveRename();
+                  }
+                  if (ev.key === 'Escape') {
+                    renaming = null;
+                  }
+                }} onblur={saveRename} />
             {:else}
               <span class="name truncate">{e.name}</span>
             {/if}

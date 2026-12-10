@@ -4,10 +4,6 @@ using System.Drawing.Text;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>
-    /// Das Menü des Infobereichs im Stil von AxoClient: selbst gezeichnet, mit aufklappbaren Gruppen, Maus und Tastatur.
-    /// Schließt sich beim Klick daneben.
-    /// </summary>
     public sealed class TrayMenuWindow : LayeredForm
     {
         private const float MenuWidth = 268;
@@ -38,7 +34,6 @@ namespace AxoClient.App.Tray
             KeyPreview = true;
         }
 
-        /// <summary>An der Maus öffnen (Klick auf das Symbol).</summary>
         public void Open(IReadOnlyList<TrayMenuItem> items, Point cursor)
         {
             _items = items;
@@ -51,7 +46,6 @@ namespace AxoClient.App.Tray
             TakeFocus();
         }
 
-        /// <summary>Inhalt austauschen, während das Menü offen ist.</summary>
         public void UpdateItems(IReadOnlyList<TrayMenuItem> items)
         {
             if (!Visible)
@@ -157,7 +151,6 @@ namespace AxoClient.App.Tray
             {
                 if (!_open.Remove(item.Text))
                 {
-                    // Immer nur eine Gruppe offen, sonst wird das Menü zu lang
                     _open.Clear();
                     _open.Add(item.Text);
                 }
@@ -192,7 +185,6 @@ namespace AxoClient.App.Tray
 
             var width = Px(MenuWidth + 2 * Shadow);
             var totalHeight = (int)top + Px(EdgePadding + Shadow);
-            // Über der Maus und im Arbeitsbereich; klappt eine Gruppe auf, wächst das Menü nach oben
             var area = System.Windows.Forms.Screen.FromPoint(_anchor).WorkingArea;
             var x = Math.Clamp(_anchor.X - width / 2, area.Left - Px(Shadow) + Px(6), Math.Max(area.Left, area.Right - width + Px(Shadow) - Px(6)));
             var fitsAbove = _anchor.Y - totalHeight + Px(Shadow) >= area.Top;
@@ -322,7 +314,6 @@ namespace AxoClient.App.Tray
                 graphics.FillEllipse(brush, dot);
             }
             drawText(graphics, item.Detail ?? "", detailFont, _theme.Muted, new RectangleF(dot.Right + Px(6), bounds.Y + Px(28), width - Px(14), Px(18)), StringAlignment.Near);
-            // Schmaler Verlauf in den Akzentfarben unter dem Kopf
             using var gradient = new LinearGradientBrush(new PointF(bounds.X, 0), new PointF(bounds.Right, 0), _theme.Accent, Color.FromArgb(0, _theme.AccentEnd));
             graphics.FillRectangle(gradient, bounds.X + Px(10), bounds.Bottom - Px(9), bounds.Width - Px(20), Math.Max(1, Px(1.5f)));
         }

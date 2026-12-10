@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { dropFiles } from '../util/drop';
+  import { dropFiles, type DropOptions } from '../util/drop';
 
-  /** Gestricheltes Ablagefeld für Dateien, Inhalt (Icon, Text, Auswahl-Button) kommt von außen. */
-  let { accept, ondrop, padding = 22, children }: { accept?: (file: File) => boolean; ondrop: (files: File[]) => void; padding?: number; children: Snippet } = $props();
+  let { accept, ondrop, directories = false, disabled = false, padding = 22, children }:
+    Pick<DropOptions, 'accept' | 'ondrop' | 'directories' | 'disabled'> & { padding?: number; children: Snippet } = $props();
 </script>
 
-<div class="zone dashed" style="padding: {padding}px" use:dropFiles={{ accept, ondrop }}>
+<div class="zone dashed" style="padding: {padding}px" use:dropFiles={{ accept, ondrop, directories, disabled }}>
   {@render children()}
 </div>
 

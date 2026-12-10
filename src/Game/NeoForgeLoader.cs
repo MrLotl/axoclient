@@ -16,7 +16,6 @@ namespace AxoClient.Game
         private readonly IGameVersionHelper _gameVersionHelper;
         private const string Metadata = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml";
 
-        // NeoForge für 1.20.1 liegt noch unter dem alten Namen net.neoforged:forge und ist ein Forge-Installer
         private const string LegacyMaven = "https://maven.neoforged.net/releases/net/neoforged/forge";
         private const string ForgeMetadata = "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
         public const string LegacyMinecraft = "1.20.1";
@@ -30,10 +29,6 @@ namespace AxoClient.Game
 
         public LoaderType Type => LoaderType.NeoForge;
 
-        /// <summary>
-        /// NeoForge-Versionen für 1.20.1, neueste zuerst. Builds, die es mit gleicher Nummer auch bei Forge gibt,
-        /// fallen weg – beide würden sonst denselben versions-Ordner belegen.
-        /// </summary>
         internal List<string> LegacyVersions(XDocument neoForge, XDocument forge)
         {
             var prefix = LegacyMinecraft + "-";
@@ -53,7 +48,6 @@ namespace AxoClient.Game
             return LegacyVersions(neoForge, forge);
         }
 
-        /// <summary>MC 1.21.4 → NeoForge 21.4.x; MC 26.1 → NeoForge 26.1.x.</summary>
         internal string? Prefix(string minecraftVersion)
         {
             var parsed = _gameVersionHelper.Parse(minecraftVersion);
@@ -110,7 +104,6 @@ namespace AxoClient.Game
                 : await neoForge.Install(context.MinecraftVersion, options);
         }
 
-        /// <summary>1.20.1: der Forge-Installer von CmlLib, nur mit dem Installer-Jar von maven.neoforged.net.</summary>
         private async Task<string> installLegacy(LoaderInstallContext context)
         {
             var minecraftVersion = context.MinecraftVersion;

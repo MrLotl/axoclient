@@ -19,11 +19,16 @@
   const valid = $derived(name.trim().length > 0 && /^[^\s/\\]{1,255}$/.test(address.trim()));
 
   async function save() {
-    if (!valid || busy) return;
+    if (!valid || busy) {
+      return;
+    }
     busy = true;
     try {
-      if (server) await call('serverlist.edit', { id: instanceId, index: server.index, name: name.trim(), address: address.trim() });
-      else await call('serverlist.add', { id: instanceId, name: name.trim(), address: address.trim(), index: null });
+      if (server) {
+        await call('serverlist.edit', { id: instanceId, index: server.index, name: name.trim(), address: address.trim() });
+      } else {
+        await call('serverlist.add', { id: instanceId, name: name.trim(), address: address.trim(), index: null });
+      }
       onSaved?.();
       onclose();
     } catch (e) {

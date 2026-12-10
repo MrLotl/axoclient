@@ -1,5 +1,4 @@
 <script lang="ts">
-  // "Pro Seite: 24 · 48 · 96" – gilt überall, wo seitenweise geladen wird
   import Segmented from './Segmented.svelte';
   import { pageSize, PAGE_SIZES } from '../stores/pageSize.svelte';
   import { t } from '../i18n';

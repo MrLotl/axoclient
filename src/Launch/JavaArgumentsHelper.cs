@@ -4,10 +4,8 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Launch
 {
-    /// <summary>Liest und prüft die eigenen Java-Argumente einer Instanz.</summary>
     public partial class JavaArgumentsHelper : IJavaArgumentsHelper
     {
-        /// <summary>Enthalten die Argumente -Xmx/-Xms (der RAM-Regler hat Vorrang)?</summary>
         public bool HasMemoryArgument(string arguments)
         {
             return memoryArgumentPattern().IsMatch(arguments);
@@ -18,7 +16,6 @@ namespace AxoClient.Launch
             return string.Join(' ', Split(arguments).Where(argument => !memoryArgumentPattern().IsMatch(argument)));
         }
 
-        /// <summary>Jedes Argument muss mit - beginnen, Anführungszeichen müssen paarig sein, keine Steuerzeichen.</summary>
         public bool IsValid(string arguments)
         {
             if (arguments.Count(character => character == '"') % 2 != 0 || arguments.Any(char.IsControl))

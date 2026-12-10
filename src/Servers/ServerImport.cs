@@ -8,11 +8,6 @@ using AxoClient.Servers.Contract;
 
 namespace AxoClient.Servers
 {
-    /// <summary>
-    /// Übernimmt einen vorhandenen Minecraft-Server (z. B. aus dem alten Launcher oder selbst aufgesetzt).
-    /// Kopiert wird alles außer Server-Jars, Bibliotheken, Caches und Logs; der Originalordner bleibt unverändert.
-    /// Die passende Server-Jar lädt AxoClient beim ersten Start selbst.
-    /// </summary>
     public partial class ServerImport : IServerImport
     {
         private readonly ITextHelper _textHelper;
@@ -65,7 +60,6 @@ namespace AxoClient.Servers
                 count(Path.Combine(directory, "mods"), "*.jar"));
         }
 
-        /// <summary>Version aus <c>version.json</c> in einer Jar, sonst aus dem Dateinamen (paper-1.21.4-123.jar, …mc.1.21.4-…).</summary>
         private string? detectVersion(string directory, List<string> jars)
         {
             foreach (var jar in jars)
@@ -98,7 +92,6 @@ namespace AxoClient.Servers
             return null;
         }
 
-        /// <summary>Kopiert den Serverinhalt in den Datenordner des neuen Servers. Gibt die Zahl nicht kopierbarer Dateien zurück.</summary>
         public int CopyInto(string from, string to, JobContext job)
         {
             Directory.CreateDirectory(to);

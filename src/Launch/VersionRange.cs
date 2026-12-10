@@ -3,21 +3,14 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Launch
 {
-    /// <summary>
-    /// Prüft Versionsbedingungen aus Mod-Metadaten: Fabric/Quilt-Prädikate (<c>&gt;=1.21</c>, <c>~1.21.4</c>, <c>1.21.x</c>,
-    /// <c>*</c>, mit <c>||</c> und Leerzeichen für UND) sowie Maven-Bereiche (<c>[1.20.1,1.21)</c>).
-    /// Unbekannte Schreibweisen gelten als erfüllt, damit es keine falschen Warnungen gibt.
-    /// </summary>
     public partial class VersionRange : IVersionRange
     {
-        /// <param name="unknown">Ergebnis für Schreibweisen, die nicht verstanden werden.</param>
         public bool Satisfies(string version, string? range, bool unknown = true)
         {
             if (string.IsNullOrWhiteSpace(range))
             {
                 return true;
             }
-            // ">= 1.21.2" gehört zusammen; sonst würde das Leerzeichen als UND gelesen und "1.21.2" als genaue Version
             range = operatorSpace().Replace(range.Trim(), "$1");
             try
             {
@@ -35,11 +28,6 @@ namespace AxoClient.Launch
             }
         }
 
-        /// <summary>
-        /// Wie <see cref="Satisfies"/>, aber nachsichtig: nennt die Bedingung eine Version derselben Reihe (z. B. 1.21.x
-        /// für 1.21.1), gilt sie als erfüllt. Viele Mods schreiben "[1.21, 1.21.1)" und meinen "bis 1.21.1"; der Loader
-        /// startet sie trotzdem. Gewarnt wird nur, wenn die Mod für eine ganz andere Reihe ist (z. B. 1.20 auf 1.21).
-        /// </summary>
         public bool SatisfiesLoosely(string version, string? range)
         {
             if (Satisfies(version, range))
@@ -125,7 +113,6 @@ namespace AxoClient.Launch
 
         private bool mavenSatisfies(string version, string range)
         {
-            // Mehrere Bereiche: [1.0,1.1),[1.2,)
             foreach (var part in mavenParts().Matches(range).Select(match => match.Value))
             {
                 var inclusiveLow = part[0] == '[';
@@ -163,7 +150,6 @@ namespace AxoClient.Launch
                     return firstParts[index].CompareTo(secondParts[index]);
                 }
             }
-            // Vorabversionen (-beta, -rc) sind kleiner als die fertige Version; nach "+" folgen nur Build-Angaben
             var preA = firstVersion.Split('+')[0].Contains('-');
             var preB = secondVersion.Split('+')[0].Contains('-');
             return preA == preB ? 0 : preA ? -1 : 1;

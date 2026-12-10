@@ -3,7 +3,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App.Shell
 {
-    /// <summary>Fortschritt laufender Downloads und Installationen im Taskleistensymbol.</summary>
     public sealed class TaskbarProgress : IDisposable
     {
         private const int NoProgress = 0;
@@ -26,8 +25,6 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        /// <param name="invoke">Führt etwas auf dem Fenster-Thread aus.</param>
-        /// <param name="window">Handle des Hauptfensters.</param>
         public void Start(Action<Action> invoke, Func<IntPtr> window)
         {
             _invoke = invoke;
@@ -45,7 +42,6 @@ namespace AxoClient.App.Shell
             }
         }
 
-        /// <summary>Höchstens alle 200 ms, der letzte Stand kommt aber immer an.</summary>
         private void schedule()
         {
             TimeSpan wait;
@@ -88,7 +84,6 @@ namespace AxoClient.App.Shell
                     _taskbar.HrInit();
                 }
 
-                // Der Spielstart selbst ist nach Sekunden vorbei; alle laufenden Vorgänge zusammen ergeben den Balken
                 var running = _jobs.Active;
                 var known = running.Where(job => job.Progress != null).Select(job => Math.Clamp(job.Progress!.Value, 0, 1)).ToList();
                 if (running.Count == 0)

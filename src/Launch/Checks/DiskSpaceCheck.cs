@@ -4,7 +4,6 @@ using AxoClient.Game.Contract;
 
 namespace AxoClient.Launch.Checks
 {
-    /// <summary>Speicherplatz: zu wenig für die nötigen Downloads → Blocker mit nötiger Größe.</summary>
     public sealed class DiskSpaceCheck : LaunchCheck
     {
         private readonly AppPaths _paths;

@@ -5,7 +5,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>Welten (<c>saves/*/level.dat</c>) und deren Backups in <c>backups/</c>.</summary>
     public sealed class WorldManager : IWorldManager
     {
         private readonly AppPaths _paths;
@@ -102,7 +101,6 @@ namespace AxoClient.Instances
                 ? directory
                 : throw new AxoException("worlds.notFound");
 
-        /// <summary>Welt als ZIP in <c>backups/</c> sichern.</summary>
         public async Task<BackupInfo> Backup(string instanceId, string folder, JobContext job)
         {
             var directory = WorldDirectory(instanceId, folder);
@@ -130,10 +128,6 @@ namespace AxoClient.Instances
             return new BackupInfo(file, folder, DateTimeOffset.Now, new FileInfo(target).Length);
         }
 
-        /// <summary>
-        /// Alle Welten sichern, z. B. vor einem Wechsel von Version oder Loader: Minecraft wandelt Welten beim ersten Öffnen
-        /// um, und fehlende Mods entfernen ihre Blöcke. Bricht ab, bevor das Laufwerk vollläuft.
-        /// </summary>
         public async Task<int> BackupAll(string instanceId, JobContext job)
         {
             var saves = savesDirectory(instanceId);
@@ -147,7 +141,6 @@ namespace AxoClient.Instances
 
             var backups = _paths.InstanceBackups(instanceId);
             Directory.CreateDirectory(backups);
-            // ZIP ist meist kleiner als die Welt; die volle Größe plus Puffer ist auf der sicheren Seite
             var needed = worlds.Sum(_directoryHelper.Size) + (512L << 20);
             var root = Path.GetPathRoot(Path.GetFullPath(backups));
             if (root != null && new DriveInfo(root).AvailableFreeSpace < needed)
@@ -178,7 +171,6 @@ namespace AxoClient.Instances
                 .ToList();
         }
 
-        /// <summary>Backup wiederherstellen. Gibt es die Welt schon, landet sie unter neuem Namen daneben.</summary>
         public async Task<string> RestoreBackup(string instanceId, string backupFile, JobContext job)
         {
             var zipPath = _pathGuard.Combine(_paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
@@ -215,10 +207,6 @@ namespace AxoClient.Instances
             return target;
         }
 
-        /// <summary>
-        /// Welt aus einer ZIP übernehmen (Download oder Export). Die Welt ist der Ordner mit der obersten
-        /// <c>level.dat</c>; gibt es den Namen schon, landet sie unter neuem Namen daneben.
-        /// </summary>
         public async Task<string> Import(string instanceId, string zipPath, JobContext job)
         {
             var saves = savesDirectory(instanceId);
@@ -265,7 +253,6 @@ namespace AxoClient.Instances
             }
             catch
             {
-                // Halbe Welt nicht liegen lassen
                 try
                 {
                     Directory.Delete(Path.Combine(saves, target), recursive: true);

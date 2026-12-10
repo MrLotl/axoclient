@@ -2,7 +2,6 @@ using System.IO.Abstractions;
 
 namespace AxoClient.Common
 {
-    /// <summary>Spielzeit bzw. Laufzeit pro Tag mitschreiben. Eine Sitzung über Mitternacht wird aufgeteilt.</summary>
     public sealed class ActivityTracker : IActivityTracker
     {
         private readonly IFileSystem _fs;
@@ -52,7 +51,6 @@ namespace AxoClient.Common
                 cursor = segmentEnd;
             }
 
-            // Nur ein Jahr Tageswerte behalten
             foreach (var old in log.Days.Keys.Where(key => string.CompareOrdinal(key, DateTime.Now.AddDays(-400).ToString("yyyy-MM-dd")) < 0).ToList())
             {
                 log.Days.Remove(old);

@@ -193,7 +193,6 @@ namespace AxoClient.Tests
         [Fact]
         public void ContainerJarProvidesNestedModIds()
         {
-            // Wie Kotlin for Forge: außen keine Metadaten, innen eine Jar mit modId "kotlinforforge"
             var inner = createZip(("META-INF/neoforge.mods.toml", System.Text.Encoding.UTF8.GetBytes("[[mods]]\nmodId=\"kotlinforforge\"\n")));
             var outer = createZip(("META-INF/jarjar/kffmod.jar", inner));
             using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(outer));
@@ -233,7 +232,6 @@ namespace AxoClient.Tests
         [Fact]
         public void KnowsAllLoadersAndReadsPreferredOne()
         {
-            // Wie Collective: Fabric- und NeoForge-Metadaten in einer Jar
             (string, string)[] files =
             [
                 ("fabric.mod.json", "{\"id\":\"collective\",\"depends\":{\"minecraft\":\"1.21.1\"}}"),
@@ -297,8 +295,6 @@ namespace AxoClient.Tests
         [Fact]
         public void NamesOnlyTheConflictingModsNotEveryModInTheLog()
         {
-            // Gekürzt aus einem echten Log: Sable scheitert, weil Immersive Portals dieselbe Stelle schon verändert hat.
-            // Davor nennt das Log beim normalen Laden die Mixin-Konfigurationen aller Mods.
             var log = string.Join('\n',
                 "[19:35:36] [main/INFO] [mixin/]: Compatibility level set to JAVA_21 for create.mixins.json",
                 "[19:35:36] [main/INFO] [mixin/]: Loaded jei.mixins.json and lithium.mixins.json",

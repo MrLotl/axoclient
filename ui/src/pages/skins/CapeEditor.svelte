@@ -14,9 +14,7 @@
   let { cape = null, onclose, onsaved }: { cape?: CapeView | null; onclose: () => void; onsaved: () => void } = $props();
 
   type Tool = 'pen' | 'eraser' | 'fill' | 'picker' | 'move';
-  /** Importiertes Bild als Ebene unter dem Gemalten; Lage und Größe in Cape-Pixeln. */
   type Layer = { id: number; url: string; img: HTMLImageElement; x: number; y: number; w: number; h: number; size: number };
-  // Gemalte Ebene: Farbe, '' = durchsichtig, ERASED = radiert (deckt auch Bilder darunter ab)
   const ERASED = '-';
   let scale = $state(2);
   let tool = $state<Tool>('pen');
@@ -45,14 +43,14 @@
   let board: HTMLCanvasElement | undefined = $state();
   let viewport: HTMLDivElement | undefined = $state();
 
-  /** Was am Ende im Cape steht: Gemaltes vor Bildern. */
   function composite(i: number): string {
     const p = pixels[i];
-    if (p === ERASED) return '';
+    if (p === ERASED) {
+      return '';
+    }
     return p || imagePixels[i] || '';
   }
 
-  // Bilder auf das Cape-Raster rechnen, sobald sich eines bewegt oder die Auflösung ändert
   $effect(() => {
     const c = document.createElement('canvas');
     c.width = cols;
@@ -66,9 +64,10 @@
     imagePixels = result;
   });
 
-  // Leinwand neu zeichnen, wenn sich Pixel, Bilder, Auflösung oder Zoom ändern
   $effect(() => {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     const ctx = board.getContext('2d')!;
     ctx.clearRect(0, 0, board.width, board.height);
     void imagePixels;
@@ -105,18 +104,21 @@
     }
   });
 
-  /** Mausposition in Cape-Pixeln (mit Nachkommastellen). */
   function gridPos(e: MouseEvent) {
     const rect = board!.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / rect.width) * cols, y: ((e.clientY - rect.top) / rect.height) * rows };
   }
 
   function paintAt(e: MouseEvent) {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     const p = gridPos(e);
     const x = Math.floor(p.x);
     const y = Math.floor(p.y);
-    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    if (x < 0 || y < 0 || x >= cols || y >= rows) {
+      return;
+    }
     paint(y * cols + x);
   }
 
@@ -124,10 +126,11 @@
     e.preventDefault();
     if (tool === 'move') {
       const p = gridPos(e);
-      // Oberstes Bild unter dem Mauszeiger
       const hit = [...layers].reverse().find((l) => p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h);
       selected = hit?.id ?? null;
-      if (hit) dragging = { id: hit.id, dx: p.x - hit.x, dy: p.y - hit.y };
+      if (hit) {
+        dragging = { id: hit.id, dx: p.x - hit.x, dy: p.y - hit.y };
+      }
       return;
     }
     painting = true;
@@ -139,15 +142,18 @@
       const p = gridPos(e);
       const l = layers.find((x) => x.id === dragging!.id);
       if (l) {
-        // Auf ganze Cape-Pixel einrasten, damit nichts verschwimmt
         l.x = Math.round(p.x - dragging.dx);
         l.y = Math.round(p.y - dragging.dy);
       }
-    } else if (painting && (tool === 'pen' || tool === 'eraser')) paintAt(e);
+    } else if (painting && (tool === 'pen' || tool === 'eraser')) {
+      paintAt(e);
+    }
   }
 
   function endStroke() {
-    if (painting || dragging) renderPreview();
+    if (painting || dragging) {
+      renderPreview();
+    }
     painting = false;
     dragging = null;
   }
@@ -158,7 +164,6 @@
       zoom = z;
       return;
     }
-    // Punkt unter der Maus bleibt stehen
     const rect = viewport.getBoundingClientRect();
     const ax = around ? around.x - rect.left : rect.width / 2;
     const ay = around ? around.y - rect.top : rect.height / 2;
@@ -166,14 +171,18 @@
     const fy = (viewport.scrollTop + ay) / (rows * cell || 1);
     zoom = z;
     requestAnimationFrame(() => {
-      if (!viewport) return;
+      if (!viewport) {
+        return;
+      }
       viewport.scrollLeft = fx * cols * cell - ax;
       viewport.scrollTop = fy * rows * cell - ay;
     });
   }
 
   function onWheel(e: WheelEvent) {
-    if (!e.ctrlKey) return;
+    if (!e.ctrlKey) {
+      return;
+    }
     e.preventDefault();
     setZoom(zoom * (e.deltaY < 0 ? 1.25 : 0.8), { x: e.clientX, y: e.clientY });
   }
@@ -193,14 +202,12 @@
           return;
         }
       } catch {
-        /* neu anfangen */
       }
     }
     pixels = blank(10 * scale, 16 * scale);
     renderPreview();
   });
 
-  /** Auflösung wechseln: Bild wird umgerechnet (nächster Nachbar). */
   function rescale(next: number) {
     const oldCols = 10 * scale;
     const oldRows = 16 * scale;
@@ -222,30 +229,48 @@
   }
 
   function paint(i: number) {
-    if (tool === 'pen') pixels[i] = color;
-    else if (tool === 'eraser') pixels[i] = imagePixels[i] ? ERASED : '';
-    else if (tool === 'picker') {
-      if (composite(i)) color = composite(i);
+    if (tool === 'pen') {
+      pixels[i] = color;
+    } else if (tool === 'eraser') {
+      pixels[i] = imagePixels[i] ? ERASED : '';
+    } else if (tool === 'picker') {
+      if (composite(i)) {
+        color = composite(i);
+      }
       tool = 'pen';
-    } else if (tool === 'fill') fill(i);
+    } else if (tool === 'fill') {
+      fill(i);
+    }
   }
 
   function fill(start: number) {
     const target = composite(start);
-    if (target === color) return;
+    if (target === color) {
+      return;
+    }
     const stack = [start];
     const seen = new Set<number>();
     while (stack.length) {
       const k = stack.pop()!;
-      if (seen.has(k) || composite(k) !== target) continue;
+      if (seen.has(k) || composite(k) !== target) {
+        continue;
+      }
       seen.add(k);
       pixels[k] = color;
       const x = k % cols;
       const y = Math.floor(k / cols);
-      if (x > 0) stack.push(k - 1);
-      if (x < cols - 1) stack.push(k + 1);
-      if (y > 0) stack.push(k - cols);
-      if (y < rows - 1) stack.push(k + cols);
+      if (x > 0) {
+        stack.push(k - 1);
+      }
+      if (x < cols - 1) {
+        stack.push(k + 1);
+      }
+      if (y > 0) {
+        stack.push(k - cols);
+      }
+      if (y < rows - 1) {
+        stack.push(k + cols);
+      }
     }
   }
 
@@ -256,14 +281,15 @@
     const ctx = c.getContext('2d')!;
     for (let i = 0; i < pixels.length; i++) {
       const p = composite(i);
-      if (!p) continue;
+      if (!p) {
+        continue;
+      }
       ctx.fillStyle = p;
       ctx.fillRect(i % cols, Math.floor(i / cols), 1, 1);
     }
     return c;
   }
 
-  // Vorschau auch nach dem Verschieben oder Skalieren eines Bilds
   $effect(() => {
     void imagePixels;
     renderPreview();
@@ -277,7 +303,6 @@
     }, 120);
   }
 
-  /** Bilder importieren (mehrere möglich): jedes wird eine eigene Ebene, eingepasst und mittig. */
   function importImage() {
     const input = document.createElement('input');
     input.type = 'file';
@@ -302,7 +327,6 @@
     input.click();
   }
 
-  /** Größe des gewählten Bilds ändern, die Mitte bleibt stehen. */
   function resizeLayer(l: Layer, size: number) {
     const cx = l.x + l.w / 2;
     const cy = l.y + l.h / 2;
@@ -313,11 +337,12 @@
     l.y = Math.round(cy - l.h / 2);
   }
 
-  /** Ebene nach oben (+1, liegt dann über der nächsten) oder unten (-1); gezeichnet wird in Listenreihenfolge. */
   function moveLayer(id: number, direction: 1 | -1) {
     const index = layers.findIndex((x) => x.id === id);
     const target = index + direction;
-    if (index < 0 || target < 0 || target >= layers.length) return;
+    if (index < 0 || target < 0 || target >= layers.length) {
+      return;
+    }
     const next = [...layers];
     [next[index], next[target]] = [next[target], next[index]];
     layers = next;
@@ -326,10 +351,13 @@
 
   function removeLayer(id: number) {
     const l = layers.find((x) => x.id === id);
-    if (l) URL.revokeObjectURL(l.url);
+    if (l) {
+      URL.revokeObjectURL(l.url);
+    }
     layers = layers.filter((x) => x.id !== id);
-    if (selected === id) selected = null;
-    // Radiertes, unter dem kein Bild mehr liegt, ist wieder einfach durchsichtig
+    if (selected === id) {
+      selected = null;
+    }
     const covered = coveredByImages();
     pixels = pixels.map((p, i) => (p === ERASED && !covered[i] ? '' : p));
   }
@@ -362,7 +390,6 @@
         name: name.trim(),
         base64: canvasToBase64(texture),
         source: 'editor',
-        // Bilder werden mit dem Gemalten zusammengeführt gespeichert
         edit: { formatVersion: 1, width: cols, height: rows, import: null, pixels: pixels.map((_, i) => composite(i)) }
       });
       onsaved();
@@ -397,7 +424,12 @@
       <span class="section-label">{t('capes.color')}</span>
       <div class="palette">
         {#each palette as p (p)}
-          <button class="swatch" class:on={color === p} style="background: {p}" aria-label={t('capes.colorNamed', { color: p })} onclick={() => { color = p; if (tool !== 'fill') tool = 'pen'; }}></button>
+          <button class="swatch" class:on={color === p} style="background: {p}" aria-label={t('capes.colorNamed', { color: p })} onclick={() => {
+            color = p;
+            if (tool !== 'fill') {
+              tool = 'pen';
+            }
+          }}></button>
         {/each}
         <label class="swatch custom" style="background: {color}" title={t('capes.customColor')}><input type="color" bind:value={color} class="sr" /></label>
       </div>
@@ -410,7 +442,6 @@
       <span class="hint">{t('capes.resolutionHint')}</span>
       <span class="section-label">{t('capes.images')}</span>
       {#if layers.length > 1}<span class="hint">{t('capes.layersHint')}</span>{/if}
-      <!-- Oberste Ebene zuerst, wie in Bildprogrammen -->
       {#each [...layers].reverse() as l, position (l.id)}
         <div class="layer" class:on={selected === l.id}>
           <button class="layer-pick" onclick={() => { selected = l.id; tool = 'move'; }} aria-pressed={selected === l.id}>
@@ -530,7 +561,6 @@
     flex-direction: column;
     gap: 8px;
   }
-  /* Feste Größe; beim Hineinzoomen wird gescrollt */
   .canvas {
     height: 460px;
     overflow: auto;
@@ -540,7 +570,6 @@
     background: var(--field);
   }
   .canvas canvas {
-    /* mittig, beim Hineinzoomen trotzdem bis an jeden Rand scrollbar */
     margin: auto;
     flex-shrink: 0;
     cursor: crosshair;

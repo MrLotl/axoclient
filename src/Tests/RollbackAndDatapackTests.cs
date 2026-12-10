@@ -10,7 +10,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Tests
 {
-    /// <summary>Echte Ordner im Temp-Verzeichnis: ContentManager und Datapacks arbeiten direkt auf der Platte.</summary>
     public abstract class TempInstanceTest : IDisposable
     {
         protected readonly string Root = Path.Combine(Path.GetTempPath(), "axo-test-" + Guid.NewGuid().ToString("N"));
@@ -25,7 +24,6 @@ namespace AxoClient.Tests
             Services = new TestServices(Root);
             Paths = Services.Paths;
             Instances = Services.Get<IInstanceManager>();
-            // Ohne Netz: die Tests laden nichts herunter
             Downloads = Services.Get<IDownloadManager>();
             Content = Services.Get<IContentManager>();
         }
@@ -86,7 +84,6 @@ namespace AxoClient.Tests
             Assert.Equal("sodium-1.0.jar", item.File);
             Assert.Equal("1.0", item.Version);
             Assert.Null(item.PreviousVersion);
-            // War vor dem Update deaktiviert: bleibt es auch nach dem Zurücknehmen
             Assert.False(item.Enabled);
             Assert.True(File.Exists(Path.Combine(mods, "sodium-1.0.jar.disabled")));
             Assert.False(File.Exists(Path.Combine(mods, "sodium-2.0.jar")));

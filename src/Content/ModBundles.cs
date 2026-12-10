@@ -7,24 +7,11 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Content
 {
-    /// <summary>
-    /// Mod-Bündel für die Mods-Seite. Beide enthalten nur Mods, die nicht auf dem Server liegen müssen (Modrinth: Server
-    /// „nicht nötig“ oder „optional“), damit man damit auf jedem Server spielen kann.
-    /// <list type="bullet">
-    /// <item><c>performance</c>: nach den großen Leistungs-Modpacks (Fabulously Optimized, Additive, Adrenaline, Sodium Plus,
-    /// FPS). Basis ist, was dort fast überall drin ist und die Optik nicht verändert.</item>
-    /// <item><c>recommended</c>: die meistgeladenen Client-Mods auf Modrinth und was Fabulously Optimized und Sodium Plus
-    /// mitbringen: Komfort, Optik, Weitsicht, Werkzeuge.</item>
-    /// </list>
-    /// Für jede Instanz wird pro Mod geprüft, ob es eine Version für Minecraft-Version und Loader gibt und ob schon etwas
-    /// Gleichwertiges oder Unverträgliches installiert ist (z. B. Embeddium oder OptiFine statt Sodium).
-    /// </summary>
     public sealed class ModBundles : IModBundles
     {
         public const string Performance = "performance";
         public const string Recommended = "recommended";
 
-        /// <summary>Sinytra Connector bei Modrinth.</summary>
         private const string ConnectorProjectId = "u58R1TMW";
 
         public const string Available = "available";
@@ -51,7 +38,6 @@ namespace AxoClient.Content
             {
                 [Performance] =
                 [
-                    // Basis: in (fast) allen Leistungs-Packs, ändert nichts am Aussehen
                     new("sodium", "Sodium", "core", true, ["AANobbMI", "sk9rgfiA"], ["sodium", "embeddium", "rubidium"], ["optifine", "optifabric"], []),
                     new("lithium", "Lithium", "core", true, ["gvQqBUqZ"], ["lithium", "canary", "radium"], [], []),
                     new("ferritecore", "FerriteCore", "core", true, ["uXXizFIs"], ["ferritecore"], [], []),
@@ -63,7 +49,6 @@ namespace AxoClient.Content
                     new("badoptimizations", "BadOptimizations", "core", true, ["g96Z4WVZ"], ["badoptimizations"], [], []),
                     new("sodiumextra", "Sodium Extra", "core", true, ["PtjYWJkn"], ["sodium-extra", "sodiumextra"], ["optifine", "optifabric"], ["sodium"]),
                     new("sodiumoptions", "Reese's Sodium Options", "core", true, ["Bh37bMuy"], ["reeses-sodium-options", "reeses_sodium_options"], ["optifine", "optifabric"], ["sodium"]),
-                    // Mehr Leistung: Licht, Netzwerk, Partikel. C2ME und VMP bleiben draußen, die gehören auf den Server.
                     new("scalablelux", "ScalableLux", "extra", false, ["Ps1zyz6x"], ["scalablelux", "starlight"], [], []),
                     new("krypton", "Krypton", "extra", false, ["fQEb0iXm"], ["krypton"], [], []),
                     new("particlecore", "Particle Core", "extra", false, ["RSeLon5O"], ["particle_core", "particlecore"], [], []),
@@ -72,7 +57,6 @@ namespace AxoClient.Content
                 ],
                 [Recommended] =
                 [
-                    // Komfort: kleine Helfer, die fast jeder will
                     new("modmenu", "Mod Menu", "comfort", true, ["mOgUt4GM"], ["modmenu"], [], []),
                     new("controlling", "Controlling", "comfort", true, ["xv94TkTM"], ["controlling"], [], []),
                     new("searchables", "Searchables", "comfort", true, ["fuuu3xnx"], ["searchables"], [], []),
@@ -86,7 +70,6 @@ namespace AxoClient.Content
                     new("shulkertooltip", "Shulker Box Tooltip", "comfort", true, ["2M01OLQq"], ["shulkerboxtooltip"], [], []),
                     new("chatheads", "Chat Heads", "comfort", true, ["Wb5oqrBJ"], ["chat_heads"], [], []),
                     new("betterf3", "BetterF3", "comfort", false, ["8shC1gFX"], ["betterf3"], [], []),
-                    // Optik
                     new("skinlayers", "3D Skin Layers", "looks", true, ["zV5r3pPn"], ["skinlayers3d"], [], []),
                     new("emf", "Entity Model Features", "looks", true, ["4I1XuqiY"], ["entity_model_features"], [], []),
                     new("etf", "Entity Texture Features", "looks", true, ["BVzZfTc1"], ["entity_texture_features"], [], []),
@@ -95,10 +78,8 @@ namespace AxoClient.Content
                     new("animations", "Not Enough Animations", "looks", false, ["MPCX6s5C"], ["notenoughanimations"], [], []),
                     new("dynamiclights", "LambDynamicLights", "looks", false, ["yBW8D80W"], ["lambdynlights"], [], []),
                     new("iris", "Iris Shaders", "looks", false, ["YL57xq9U", "GchcoXML"], ["iris", "oculus"], ["optifine", "optifabric"], []),
-                    // Weitsicht: zeigt Landschaft weit über die normale Sichtweite hinaus, nur eine von beiden
                     new("distanthorizons", "Distant Horizons", "distance", false, ["uCdwusMi"], ["distanthorizons"], ["voxy"], []),
                     new("voxy", "Voxy", "distance", false, ["fxxUqruK"], ["voxy"], ["distanthorizons"], []),
-                    // Werkzeuge
                     new("freecam", "Freecam", "tools", false, ["XeEZ3fK2"], ["freecam"], [], []),
                     new("minimap", "Xaero's Minimap", "tools", false, ["1bokaNcj"], ["xaerominimap", "xaerominimapfair"], [], []),
                     new("worldmap", "Xaero's World Map", "tools", false, ["NcUtCpym"], ["xaeroworldmap"], [], [])
@@ -131,7 +112,6 @@ namespace AxoClient.Content
             }
             catch (HttpRequestException exception)
             {
-                // Nur Namen und Icons: ohne geht es auch
                 _appLog.Warn("Mod-Bündel: Projektdaten nicht geladen", exception);
                 projects = new Dictionary<string, ContentProject>();
             }
@@ -154,7 +134,6 @@ namespace AxoClient.Content
             }
 
             var chosen = preview.Mods.Where(option => keys.Contains(option.Key) && option.State is Available or Disabled).ToList();
-            // Von zwei Mods, die sich ausschließen, nur die erste
             chosen = chosen.Where((option, index) => !chosen.Take(index).Any(earlier => earlier.Excludes.Contains(option.Key))).ToList();
             var installed = new List<string>();
             var failed = new List<string>();
@@ -170,7 +149,6 @@ namespace AxoClient.Content
                     }
                     else if (!(await _content.Sync(instanceId, job.Token)).Mods.Any(mod => mod.ProjectId == option.ProjectId))
                     {
-                        // Nur, wenn sie nicht schon als Abhängigkeit einer vorigen Bündel-Mod gekommen ist
                         await _content.Install(instanceId, ContentType.Mod, new InstallRequest(Source, option.ProjectId!, option.VersionId),
                             job.Sub((double)index / chosen.Count, (double)(index + 1) / chosen.Count));
                     }
@@ -188,7 +166,6 @@ namespace AxoClient.Content
             return new ModBundleResult(installed, failed);
         }
 
-        /// <summary>Zustand jeder Bündel-Mod aus den installierten Mods und den gefundenen Versionen (ohne Netzwerk).</summary>
         internal IReadOnlyList<BundleModOption> Evaluate(IReadOnlyList<BundleModDefinition> catalog, IReadOnlyList<ContentEntry> mods,
             IReadOnlyDictionary<string, ContentVersion?> versions, IReadOnlyDictionary<string, ContentProject> projects)
         {
@@ -201,9 +178,6 @@ namespace AxoClient.Content
                 var existing = mods.FirstOrDefault(mod => provides(definition, mod));
                 var excludes = catalog.Where(other => other.Key != definition.Key && other.ModIds.Intersect(definition.Conflicts, StringComparer.OrdinalIgnoreCase).Any())
                     .Select(other => other.Key).ToList();
-                // Auch eine ausschließende Mod, die nur über ihre Projekt-Id erkannt wird (ohne Metadaten), blockiert
-                // Ebenso jede installierte Mod, die laut Hersteller nicht mit dieser läuft (z. B. Sable und ScalableLux),
-                // und umgekehrt eine, die die neue Version bei Modrinth als unverträglich angibt
                 var blocker = mods.FirstOrDefault(mod => mod.Enabled && (conflicts(definition, mod)
                     || catalog.Any(other => excludes.Contains(other.Key) && provides(other, mod))
                     || rejects(mod, definition)
@@ -226,7 +200,6 @@ namespace AxoClient.Content
                 }
                 else
                 {
-                    // Ohne die vorausgesetzte Bündel-Mod geht es auch mit dieser nicht
                     foreach (var required in definition.Requires.Select(key => options.GetValueOrDefault(key)).OfType<BundleModOption>())
                     {
                         if (required.State is Conflicting or Unavailable)
@@ -255,12 +228,9 @@ namespace AxoClient.Content
                 }
                 catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
                 {
-                    // Projekt bei Modrinth entfernt: wie „keine passende Version“
                     continue;
                 }
 
-                // Fabric-Ports, die Sinytra Connector nachziehen, bleiben draußen: Connector lädt Fabric-Mods in NeoForge
-                // und bringt ganze Modpacks zum Absturz (z. B. doppeltes MixinSquared), manche Mods schließen ihn sogar aus
                 var usable = versions.Where(version => !version.Dependencies.Any(dependency =>
                     dependency.Kind == DependencyKind.Required && dependency.ProjectId == ConnectorProjectId)).ToList();
                 var best = usable.FirstOrDefault(version => version.Channel == "release") ?? usable.FirstOrDefault();
@@ -273,14 +243,12 @@ namespace AxoClient.Content
             return null;
         }
 
-        /// <summary>Installierte Mod schließt die Bündel-Mod über ihre Metadaten aus (breaks oder conflicts).</summary>
         private bool rejects(ContentEntry mod, BundleModDefinition definition) =>
             mod.Meta is { } meta && meta.Breaks.Concat(meta.Conflicts).Any(id => definition.ModIds.Contains(id, StringComparer.OrdinalIgnoreCase));
 
         private bool provides(BundleModDefinition definition, ContentEntry mod) =>
             (mod.ProjectId != null && definition.ProjectIds.Contains(mod.ProjectId)) || modIds(mod).Overlaps(definition.ModIds);
 
-        /// <summary>Über Mod-Ids, und bei Jars ohne Metadaten (OptiFine) über den Dateinamen.</summary>
         private bool conflicts(BundleModDefinition definition, ContentEntry mod) =>
             modIds(mod).Overlaps(definition.Conflicts)
             || definition.Conflicts.Any(conflict => mod.File.Contains(conflict, StringComparison.OrdinalIgnoreCase));

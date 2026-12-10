@@ -6,10 +6,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>
-    /// Fasst <c>playtime.json</c> und <c>places.json</c> aller Instanzen für die Seite "Statistik" zusammen. Ein Tag zählt
-    /// als gespielt ab einer Minute Spielzeit.
-    /// </summary>
     public sealed class PlaytimeStats : IPlaytimeStats
     {
         private const string DayFormat = "yyyy-MM-dd";
@@ -49,7 +45,6 @@ namespace AxoClient.Instances
             return Summarize(logs, topPlaces, DateTime.Today);
         }
 
-        /// <summary>Rechnet die Übersicht aus den geladenen Daten; <paramref name="today"/> ist der heutige Tag (Ortszeit).</summary>
         internal PlaytimeOverview Summarize(IReadOnlyList<(Instance Instance, ActivityLog Log)> logs, IReadOnlyList<PlacePlaytime> places, DateTime today)
         {
             var days = new SortedDictionary<string, long>(StringComparer.Ordinal);
@@ -66,7 +61,6 @@ namespace AxoClient.Instances
             {
                 if (tryParseDay(day, out var date))
                 {
-                    // Montag zuerst
                     weekdays[((int)date.DayOfWeek + 6) % 7] += seconds;
                 }
             }
@@ -116,7 +110,6 @@ namespace AxoClient.Instances
                 bestDay.Value > 0 ? bestDay.Key : null, bestDay.Value);
         }
 
-        /// <summary>(laufende Serie, längste Serie) in Tagen. Die laufende zählt auch, wenn heute noch nicht gespielt wurde.</summary>
         private (int Current, int Longest) streaks(IReadOnlyDictionary<string, long> days, DateTime today)
         {
             var active = days.Where(day => day.Value >= ActiveDaySeconds)
@@ -161,7 +154,6 @@ namespace AxoClient.Instances
         private bool tryParseDay(string day, out DateTime date) =>
             DateTime.TryParseExact(day, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
 
-        /// <summary>Orte einer Instanz mit lesbarem Namen (Weltname bzw. Name aus der Serverliste).</summary>
         private async Task<IReadOnlyList<PlacePlaytime>> placesOf(Instance instance, CancellationToken cancellationToken)
         {
             var log = await _places.Load(instance.Id, cancellationToken);

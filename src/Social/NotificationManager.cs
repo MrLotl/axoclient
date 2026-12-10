@@ -6,13 +6,9 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Die Glocke: Benachrichtigungen vom Service und lokale (Updates, Abstürze …). Entscheidet anhand der Einstellungen,
-    /// ob zusätzlich eine Windows-Benachrichtigung erscheint.
-    /// </summary>
     public sealed class NotificationManager : INotificationManager
     {
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IEventHub _events;
         private readonly List<NotificationItem> _local = [];
         private readonly Lock _lock = new();
@@ -23,7 +19,7 @@ namespace AxoClient.Social
         private readonly SemaphoreSlim _saveLock = new(1, 1);
         private readonly Dictionary<string, long> _processed = [];
 
-        public NotificationManager(ISettingsService settings, IEventHub events, AppPaths paths, IJsonStoreFactory jsonStoreFactory, IAppLog appLog)
+        public NotificationManager(ISettingsManager settings, IEventHub events, AppPaths paths, IJsonStoreFactory jsonStoreFactory, IAppLog appLog)
         {
             _settings = settings;
             _events = events;
@@ -47,7 +43,6 @@ namespace AxoClient.Social
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
-        /// <summary>Aus der Datei kommen Werte als JSON-Elemente; Texte wieder als Texte.</summary>
         private Dictionary<string, object?>? plain(Dictionary<string, object?>? data) =>
             data?.ToDictionary(entry => entry.Key, entry => entry.Value is JsonElement { ValueKind: JsonValueKind.String } element ? element.GetString() : entry.Value);
 
@@ -55,7 +50,6 @@ namespace AxoClient.Social
 
         private async Task saveNow()
         {
-            // Erst der Reihe nach, dann den Stand nehmen: so gewinnt immer der neueste
             await _saveLock.WaitAsync();
             try
             {
@@ -84,7 +78,6 @@ namespace AxoClient.Social
             List<ServiceNotification> fresh;
             lock (_lock)
             {
-                // Beim allerersten Mal (Umstieg von einer älteren Version) zählt nur, was noch ungelesen ist
                 fresh = _processed.TryGetValue(account, out var last)
                     ? numbered.Where(item => item.Number > last).Select(item => item.Notification).ToList()
                     : numbered.Where(item => !item.Notification.Read).Select(item => item.Notification).ToList();
@@ -125,11 +118,9 @@ namespace AxoClient.Social
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
-        /// <summary>Wird von der App gesetzt: Ist der Launcher minimiert/ausgeblendet? Läuft Minecraft?</summary>
         public Func<bool> IsInBackground { get; set; } = () => false;
         public Func<bool> IsPlaying { get; set; } = () => false;
 
-        /// <summary>Windows-Benachrichtigung anzeigen (von der App gesetzt).</summary>
         public Action<NotificationItem>? ShowToast { get; set; }
 
         public IReadOnlyList<NotificationItem> All
@@ -154,7 +145,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Lokale Benachrichtigung hinzufügen (z. B. Mod-Updates, Launcher-Update).</summary>
         public void Add(string type, TextRef text, Dictionary<string, object?>? data = null, string? dedupeKey = null)
         {
             var item = new NotificationItem(dedupeKey ?? Guid.NewGuid().ToString("N")[..12], type, text, DateTimeOffset.Now, false, data);
@@ -180,7 +170,6 @@ namespace AxoClient.Social
             showToastIfWanted(item);
         }
 
-        /// <summary>Neue Liste vom Service übernehmen; neue Einträge melden.</summary>
         public void ApplyRemote(IEnumerable<ServiceNotification> remote)
         {
             var fresh = new List<NotificationItem>();
@@ -232,7 +221,6 @@ namespace AxoClient.Social
             _events.Publish("notifications.changed", new { unread = 0 });
         }
 
-        /// <summary>Lokale Benachrichtigungen zu einer gelöschten Instanz entfernen (z. B. Mod-Updates).</summary>
         public void RemoveForInstance(string instanceId)
         {
             lock (_lock)
@@ -264,10 +252,6 @@ namespace AxoClient.Social
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
-        /// <summary>
-        /// Windows-Benachrichtigung je Art einzeln einstellbar; nur wenn der Launcher nicht gerade vorn ist
-        /// (sonst reicht die Glocke) und nicht während des Spielens, falls so eingestellt.
-        /// </summary>
         private void showToastIfWanted(NotificationItem item)
         {
             var notifications = _settings.Current.Notifications;

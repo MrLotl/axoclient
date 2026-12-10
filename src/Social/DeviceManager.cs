@@ -4,7 +4,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>Beim Dienst angemeldete Geräte ansehen und abmelden.</summary>
     public sealed class DeviceManager : IDeviceManager
     {
         private readonly IOnlineClient _client;

@@ -4,10 +4,6 @@ using AxoClient.DataModel.Accounts;
 
 namespace AxoClient.Accounts
 {
-    /// <summary>
-    /// Verwaltet die Accounts aus <c>accounts.json</c> und hält die aktuelle Sitzung im Speicher.
-    /// Läuft das Erneuern still, merkt der Nutzer nichts; schlägt es fehl, muss er sich neu anmelden.
-    /// </summary>
     public sealed class AccountManager : IAccountManager
     {
         private readonly ILogRedactor _logRedactor;
@@ -37,7 +33,6 @@ namespace AxoClient.Accounts
         public IReadOnlyList<AccountEntry> Accounts => _doc.Accounts;
         public AccountEntry? Active => _doc.Accounts.FirstOrDefault(account => account.Uuid == _doc.Active);
 
-        /// <summary>Ist die aktive Anmeldung kaputt (z. B. abgelaufen), damit die UI "Willkommen zurück" zeigt.</summary>
         public bool ActiveNeedsLogin { get; private set; }
 
         public event Action? Changed;
@@ -62,7 +57,6 @@ namespace AxoClient.Accounts
             account.Uuid, account.Name, account.Type, account.Uuid == _doc.Active, $"/axo/head/{account.Uuid.Replace("-", "")}",
             account.Uuid == _doc.Active ? ActiveNeedsLogin : !provider(account.Type).HasStoredLogin(account.Uuid))).ToList();
 
-        /// <summary>Neues Konto hinzufügen (oder ein bestehendes neu anmelden) und aktiv setzen.</summary>
         public async Task<AccountEntry> Login(AccountType type, CancellationToken cancellationToken)
         {
             var session = await provider(type).Login(cancellationToken);
@@ -141,7 +135,6 @@ namespace AxoClient.Accounts
             raiseChanged();
         }
 
-        /// <summary>Gültige Sitzung für den Spielstart. Erneuert still, wenn sie älter als 10 Minuten ist.</summary>
         public async Task<GameSession> GetSession(CancellationToken cancellationToken, bool forceRefresh = false)
         {
             var active = Active ?? throw new AxoException("auth.noAccount");
@@ -189,7 +182,6 @@ namespace AxoClient.Accounts
             }
         }
 
-        /// <summary>Für Skin/Cape-Aufrufe an Mojang, ohne das Token herauszugeben.</summary>
         public GameSession? CachedSession => _session;
 
         public async Task UpdateEntry(string uuid, Action<AccountEntry> change)

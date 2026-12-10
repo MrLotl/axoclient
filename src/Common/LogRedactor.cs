@@ -2,16 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Schwärzt Tokens, UUIDs, IP-Adressen und bekannte Spielernamen. Wird für alle Launcher-Logs und für
-    /// jedes "Log kopieren" bzw. "Bericht kopieren" benutzt.
-    /// </summary>
     public partial class LogRedactor : ILogRedactor
     {
         private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
         private readonly Lock _namesLock = new();
 
-        /// <summary>Spielernamen, die beim Kopieren geschwärzt werden (alle angemeldeten Accounts).</summary>
         public void RegisterPlayerName(string name)
         {
             if (name.Length < 3)
@@ -25,7 +20,6 @@ namespace AxoClient.Common
             }
         }
 
-        /// <summary>Immer: Tokens. Für Logs, die die Maschine verlassen könnten.</summary>
         public string Redact(string? text)
         {
             if (string.IsNullOrEmpty(text))
@@ -40,7 +34,6 @@ namespace AxoClient.Common
             return text;
         }
 
-        /// <summary>Zusätzlich zu Tokens: Spielername, UUID und IP-Adressen ("Log kopieren").</summary>
         public string RedactForSharing(string? text)
         {
             text = Redact(text);
@@ -57,7 +50,6 @@ namespace AxoClient.Common
                 text = Regex.Replace(text, $@"(?<![A-Za-z0-9_]){Regex.Escape(name)}(?![A-Za-z0-9_])", "<spieler>",
                     RegexOptions.IgnoreCase);
             }
-            // Benutzerordner (enthält oft den echten Namen)
             text = userProfilePath().Replace(text, @"$1<benutzer>");
             return text;
         }

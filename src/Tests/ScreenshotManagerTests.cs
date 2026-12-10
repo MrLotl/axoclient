@@ -4,7 +4,6 @@ using AxoClient.Instances;
 
 namespace AxoClient.Tests
 {
-    /// <summary>Von Freunden geschickte Screenshots ablegen und mit Absender wieder auflisten.</summary>
     public class ScreenshotManagerTests : IDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "axo-shots-" + Guid.NewGuid().ToString("N"));

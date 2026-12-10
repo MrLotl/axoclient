@@ -12,7 +12,6 @@
   let servers = $state<ServerEntry[]>([]);
   let status = $state<Record<string, ServerStatus | null>>({});
 
-  // Alte Liste bleibt stehen, bis die neue da ist – sonst klappt das Feld kurz zusammen
   let loadedFor = $state<string | null>(null);
   let loadToken = 0;
   let switching = $state(false);
@@ -27,11 +26,14 @@
     }
     try {
       const next = await call<ServerEntry[]>('serverlist.list', { id });
-      if (token !== loadToken) return;
-      // Animieren nur beim Wechsel der Instanz, nicht beim Öffnen der Seite oder Neuladen
+      if (token !== loadToken) {
+        return;
+      }
       switching = loadedFor !== null && loadedFor !== id;
       clearTimeout(switchTimer);
-      if (switching) switchTimer = setTimeout(() => (switching = false), 400);
+      if (switching) {
+        switchTimer = setTimeout(() => (switching = false), 400);
+      }
       status = {};
       servers = next;
       loadedFor = id;
@@ -41,11 +43,12 @@
     }
   }
 
-  // Höhe der Liste gleitet beim Instanzwechsel auf den neuen Inhalt
   let inner: HTMLElement | undefined = $state();
   let listHeight = $state<number | null>(null);
   $effect(() => {
-    if (!inner) return;
+    if (!inner) {
+      return;
+    }
     const ro = new ResizeObserver(() => (listHeight = inner!.offsetHeight));
     ro.observe(inner);
     return () => ro.disconnect();

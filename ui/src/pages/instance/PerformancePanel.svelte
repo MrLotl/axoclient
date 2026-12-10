@@ -8,7 +8,6 @@
   import { megabytes } from '../../lib/util/format';
   import type { PerformanceData, PerformanceProfileId, PerformanceSession } from '../../lib/types';
 
-  // Leistungsprofile (Leise / Ausgewogen / Maximal) und die gemessene Bildrate der letzten Spielsitzungen
   let { instanceId, blocked = false, onapplied }: { instanceId: string; blocked?: boolean; onapplied: () => void } = $props();
 
   let data = $state<PerformanceData | null>(null);
@@ -46,12 +45,15 @@
   const sessions = $derived(data?.sessions ?? []);
   const maxFps = $derived(Math.max(60, ...sessions.map((s) => s.averageFps)));
 
-  /** Was sich an Mods und Shadern gegenüber der Sitzung davor geändert hat */
   function changeAt(index: number): { added: string[]; removed: string[] } | null {
-    if (index === 0 || !data) return null;
+    if (index === 0 || !data) {
+      return null;
+    }
     const before = sessions[index - 1];
     const now = sessions[index];
-    if (before.modSet === now.modSet) return null;
+    if (before.modSet === now.modSet) {
+      return null;
+    }
     const a = data.modSets[now.modSet] ?? [];
     const b = data.modSets[before.modSet] ?? [];
     return { added: a.filter((x) => !b.includes(x)), removed: b.filter((x) => !a.includes(x)) };
@@ -62,9 +64,15 @@
     const lines = [t('performance.sessionLine', { date, fps: s.averageFps, low: s.lowFps, minutes: s.minutes })];
     const change = changeAt(index);
     if (change) {
-      if (change.added.length) lines.push(t('performance.added', { mods: change.added.slice(0, 4).join(', ') + (change.added.length > 4 ? ' …' : '') }));
-      if (change.removed.length) lines.push(t('performance.removed', { mods: change.removed.slice(0, 4).join(', ') + (change.removed.length > 4 ? ' …' : '') }));
-      if (!change.added.length && !change.removed.length) lines.push(t('performance.updated'));
+      if (change.added.length) {
+        lines.push(t('performance.added', { mods: change.added.slice(0, 4).join(', ') + (change.added.length > 4 ? ' …' : '') }));
+      }
+      if (change.removed.length) {
+        lines.push(t('performance.removed', { mods: change.removed.slice(0, 4).join(', ') + (change.removed.length > 4 ? ' …' : '') }));
+      }
+      if (!change.added.length && !change.removed.length) {
+        lines.push(t('performance.updated'));
+      }
     }
     return lines;
   }

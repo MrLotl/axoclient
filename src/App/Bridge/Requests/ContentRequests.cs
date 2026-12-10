@@ -5,7 +5,7 @@ namespace AxoClient.App.Bridge.Requests
 {
     public sealed record ContentListData(string Id, ContentType Type);
 
-    public sealed record SearchData(string Source, ProjectKind Kind, string Text, string? Minecraft, LoaderType? Loader, string? Category,
+    public sealed record SearchData(string Source, ProjectKind Kind, string Text, string? Minecraft, LoaderType? Loader, List<string>? Categories,
             SearchSort Sort, int Page, int PageSize = 20);
 
     public sealed record ProjectData(string Source, string Id);
@@ -19,6 +19,8 @@ namespace AxoClient.App.Bridge.Requests
     public sealed record ModBundleInstallData(string Id, string Bundle, List<string> Keys);
 
     public sealed record EnableData(string Id, ContentType Type, string File, bool Enabled);
+
+    public sealed record EnableManyData(string Id, ContentType Type, List<string> Files, bool Enabled);
 
     public sealed record RemoveData(string Id, ContentType Type, List<string> Files);
 

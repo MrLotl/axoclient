@@ -9,14 +9,10 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Geteilte Instanzen. Beim Dienst liegt nur das Rezept; jeder Abonnent lädt die Inhalte selbst. Eine neue Fassung des
-    /// Hosts wird von selbst übernommen, sobald die Instanz nicht läuft; eigene zusätzliche Mods bleiben dabei erhalten.
-    /// </summary>
     public sealed class SharedInstanceManager : ISharedInstanceManager
     {
         private readonly IOnlineClient _client;
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IInstanceRecipes _recipes;
         private readonly IInstanceManager _instances;
         private readonly IGameLauncher _games;
@@ -32,7 +28,7 @@ namespace AxoClient.Social
 
         public SharedInstanceManager(
             IOnlineClient client,
-            ISocialService social,
+            ISocialManager social,
             IInstanceRecipes recipes,
             IInstanceManager instances,
             IGameLauncher games,
@@ -56,7 +52,6 @@ namespace AxoClient.Social
             _appLog = appLog;
             social.Synced += onSynced;
             social.Reset += () => setPacks([]);
-            // Eine Fassung, die während des Spielens kam, gleich danach übernehmen
             games.GameExited += _ => onGameExited();
         }
 
@@ -93,7 +88,6 @@ namespace AxoClient.Social
 
             var recipe = await _recipes.Build(instanceId, includeServers: true, includeOptions: false, includeModLock: true, cancellationToken);
             var existing = instance.Shared is { } link && link.Account == account && _packs.Any(pack => pack.Id == link.PackId) ? link.PackId : null;
-            // Verschlüsselt für alle Mitglieder; wer noch keine Schlüssel hat, bekommt die Fassung, sobald man ihn neu einlädt
             var members = _packs.FirstOrDefault(pack => pack.Id == existing)?.Members.Select(member => member.Uuid).ToList() ?? [];
             var (envelope, _) = await _sealed.Seal(channelOf(account), _recipes.Serialize(recipe), members, cancellationToken);
             var body = new { name = instance.Name, envelope, note = _textHelper.Clean(note, 300) };
@@ -127,7 +121,6 @@ namespace AxoClient.Social
             }
 
             var added = recipients.Select(_uuidHelper.RequireUuid).ToArray();
-            // Die aktuelle Fassung neu verschlüsseln, damit auch die Eingeladenen sie lesen können
             var content = await fetch(packId, cancellationToken);
             var members = _packs.FirstOrDefault(pack => pack.Id == content.Id)?.Members.Select(member => member.Uuid) ?? [];
             var (envelope, withoutKeys) = await _sealed.Seal(channelOf(requireAccount()), content.Payload!, [.. members.Concat(added).Distinct()],
@@ -208,7 +201,6 @@ namespace AxoClient.Social
 
             try
             {
-                // Läuft gerade eine Übernahme, wartet der Start darauf
                 await _updateLock.WaitAsync(cancellationToken);
                 _updateLock.Release();
                 if (_packs.FirstOrDefault(pack => pack.Id == link.PackId) is { } pack && needsUpdate(pack, link) && !_games.IsRunning(instanceId))
@@ -241,7 +233,6 @@ namespace AxoClient.Social
             _events.Publish("packs.changed");
         }
 
-        /// <summary>Alle Abos mit neuer Fassung nachziehen. Was scheitert, wird erst nach einem Neustart oder von Hand wieder versucht.</summary>
         private async Task updateAll()
         {
             try
@@ -323,10 +314,8 @@ namespace AxoClient.Social
 
         public Task<SharedPackContent> Content(string packId, CancellationToken cancellationToken) => fetch(packId, cancellationToken);
 
-        /// <summary>Bindet das Rezept an den Host: der Dienst kann keine fremde Fassung unterschieben.</summary>
         private string channelOf(string owner) => "pack:" + owner;
 
-        /// <summary>Aktuelle Fassung, entschlüsselt. Übernommen wird nur, was der Host nachweislich unterschrieben hat.</summary>
         private async Task<SharedPackContent> fetch(string packId, CancellationToken cancellationToken)
         {
             var content = await _client.Send<SharedPackContent>(HttpMethod.Get, $"/packs/{_uuidHelper.RequireUuid(packId)}", cancellationToken: cancellationToken)
@@ -345,7 +334,6 @@ namespace AxoClient.Social
             };
         }
 
-        /// <summary>Nur zur Anzeige beim Host; scheitert leise.</summary>
         private async Task reportInstalled(SharedPackContent content, CancellationToken cancellationToken)
         {
             try

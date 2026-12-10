@@ -22,13 +22,10 @@ namespace AxoClient.Tests
             var manager = services.Get<INotificationManager>();
             await manager.Load();
 
-            // Umstieg: beim ersten Mal zählt nur Ungelesenes
             var first = manager.TakeUnprocessed("anna", [notification(5, read: true), notification(7)]);
             Assert.Equal(["7"], first.Select(item => item.Id));
-            // Danach alles Neue, das älteste zuerst
             var second = manager.TakeUnprocessed("anna", [notification(9), notification(8, read: true), notification(7)]);
             Assert.Equal(["8", "9"], second.Select(item => item.Id));
-            // Ein anderes Konto hat seinen eigenen Stand
             Assert.Single(manager.TakeUnprocessed("ben", [notification(3)]));
 
             await waitFor(() => File.Exists(services.Paths.NotificationsJson));
@@ -54,7 +51,6 @@ namespace AxoClient.Tests
             Assert.Equal(2, restarted.All.Count);
             restarted.RemoveByPrefix("chat:");
             Assert.Single(restarted.All);
-            // Die Zuordnung zur Instanz muss auch nach dem Laden noch als Text ankommen
             restarted.RemoveForInstance("abc");
             Assert.Empty(restarted.All);
         }

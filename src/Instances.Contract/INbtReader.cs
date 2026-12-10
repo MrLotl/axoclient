@@ -8,7 +8,6 @@ namespace AxoClient.Instances.Contract
 
         NbtCompound ReadFile(string path);
 
-        /// <summary>servers.dat ist unkomprimiert, level.dat GZip. Atomar schreiben.</summary>
         void WriteFile(string path, NbtCompound root, bool gzip = false);
     }
 }

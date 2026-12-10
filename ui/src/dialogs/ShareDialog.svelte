@@ -10,10 +10,6 @@
   import { call } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
 
-  /**
-   * Alle "Senden"-Dialoge: Instanz, Mod, Server oder Einladung an Freunde.
-   * Es werden nur IDs geschickt; der Empfänger lädt selbst.
-   */
   let {
     mode,
     instanceId = null,
@@ -30,7 +26,6 @@
     server?: { name: string; address: string } | null;
     screenshot?: ScreenshotInfo | null;
     preselect?: string[];
-    /** Instanz dauerhaft teilen: Freunde abonnieren sie und bekommen jede neue Fassung */
     permanent?: boolean;
     onclose: () => void;
   } = $props();
@@ -56,7 +51,9 @@
   );
 
   async function send() {
-    if (selected.length === 0) return;
+    if (selected.length === 0) {
+      return;
+    }
     busy = true;
     try {
       if (mode === 'instance' && how === 'subscribe') {
@@ -65,11 +62,16 @@
           app.packs = await call<SharedPackView[]>('packs.publish', { instanceId, note: null });
           pack = app.packs.find((p) => p.instanceId === instanceId && p.pack.role === 'owner');
         }
-        if (pack) app.packs = await call<SharedPackView[]>('packs.invite', { id: pack.pack.id, recipients: selected });
-      } else if (mode === 'instance') await call('inbox.sendInstance', { instanceId, recipients: selected, servers: includeServers, options: includeOptions, modLock: includeModLock });
-      else if (mode === 'mod') await call('inbox.sendMod', { ...mod, recipients: selected });
-      else if (mode === 'server') await call('inbox.sendServer', { ...server, recipients: selected });
-      else if (mode === 'screenshot' && screenshot) {
+        if (pack) {
+          app.packs = await call<SharedPackView[]>('packs.invite', { id: pack.pack.id, recipients: selected });
+        }
+      } else if (mode === 'instance') {
+        await call('inbox.sendInstance', { instanceId, recipients: selected, servers: includeServers, options: includeOptions, modLock: includeModLock });
+      } else if (mode === 'mod') {
+        await call('inbox.sendMod', { ...mod, recipients: selected });
+      } else if (mode === 'server') {
+        await call('inbox.sendServer', { ...server, recipients: selected });
+      } else if (mode === 'screenshot' && screenshot) {
         let image: string;
         try {
           image = await shrinkImage(screenshot.url);
@@ -84,8 +86,9 @@
           instanceName: screenshot.fromUuid ? null : screenshot.instanceName || null,
           recipients: selected
         });
+      } else {
+        await call('inbox.invite', { address: inviteAddress.trim(), instanceName: null, minecraft: null, recipients: selected });
       }
-      else await call('inbox.invite', { address: inviteAddress.trim(), instanceName: null, minecraft: null, recipients: selected });
       app.toast(t('share.sent', { count: selected.length }), 'success');
       onclose();
     } catch (e) {

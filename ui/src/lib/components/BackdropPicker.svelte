@@ -9,10 +9,6 @@
   import { pop, DUR } from '../util/motion';
   import type { InstanceSummary } from '../types';
 
-  /**
-   * Hintergrund einer Instanz wählen: Panorama der Version (vier Blickrichtungen), Farbverlauf oder eigenes Bild.
-   * Das eigene Bild wird im Format 16:9 zugeschnitten und als Hintergrund der Instanz gespeichert.
-   */
   let { instance, onclose, onchanged }: { instance: InstanceSummary; onclose: () => void; onchanged: () => void } = $props();
 
   let busy = $state(false);
@@ -35,11 +31,15 @@
 
   async function chooseImage() {
     const image = await pickImage();
-    if (image) cropping = image.url;
+    if (image) {
+      cropping = image.url;
+    }
   }
 
   async function saveImage(base64: string) {
-    if (cropping) URL.revokeObjectURL(cropping);
+    if (cropping) {
+      URL.revokeObjectURL(cropping);
+    }
     cropping = null;
     busy = true;
     try {
@@ -53,7 +53,11 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !cropping) onclose(); }} />
+<svelte:window onkeydown={(e) => {
+  if (e.key === 'Escape' && !cropping) {
+    onclose();
+  }
+}} />
 
 <div class="picker menu" role="dialog" aria-label={t('backdrop.title')} in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
   <div class="head">
@@ -103,7 +107,9 @@
     title={t('backdrop.cropTitle')}
     onconfirm={saveImage}
     oncancel={() => {
-      if (cropping) URL.revokeObjectURL(cropping);
+      if (cropping) {
+        URL.revokeObjectURL(cropping);
+      }
       cropping = null;
     }} />
 {/if}

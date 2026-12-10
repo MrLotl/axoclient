@@ -7,7 +7,7 @@ namespace AxoClient.DataModel.Content
         string Text,
         string? MinecraftVersion,
         LoaderType? Loader,
-        string? Category,
+        IReadOnlyList<string> Categories,
         SearchSort Sort,
         int Page,
         int PageSize = 20);

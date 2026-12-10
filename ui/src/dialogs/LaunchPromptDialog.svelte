@@ -11,22 +11,19 @@
   let { prompt }: { prompt: LaunchPrompt } = $props();
 
   const hasBlocker = $derived(prompt.issues.some((i) => i.severity === 'blocker'));
-  // Bei Problemen mit Mods entscheidet der Spieler selbst, auch bei Blockern
   const canStartAnyway = $derived(prompt.issues.every((i) => i.canStartAnyway !== false));
   const instanceName = $derived(app.instances.find((i) => i.id === prompt.instanceId)?.name ?? '');
   let chosen = $state<Record<string, string>>({});
-  // Für jede Meldung von Anfang an ein Wert: bind:checked auf einen fehlenden Eintrag (undefined) lässt Svelte die
-  // ganze Anzeige abbrechen – der Dialog blieb dann unsichtbar und der Start hing ohne Meldung
   let silence = $state<Record<string, boolean>>(Object.fromEntries(prompt.issues.map((i) => [i.id, false])));
 
   $effect(() => {
     for (const issue of prompt.issues) {
-      if (!(issue.id in chosen) && issue.actions.length > 0)
+      if (!(issue.id in chosen) && issue.actions.length > 0) {
         chosen[issue.id] = (issue.actions.find((a) => a.primary) ?? issue.actions[0]).id;
+      }
     }
   });
 
-  // Dem Launcher melden, dass der Dialog wirklich zu sehen ist (sonst bricht er den Start nach 10 s mit Meldung ab)
   onMount(() => {
     call('launch.promptShown', { promptId: prompt.promptId }).catch(() => {});
   });
@@ -44,8 +41,9 @@
     } catch (e) {
       app.error(e);
     }
-    // Der nächste Dialog kann schon vor der Antwort eingetroffen sein: nur den eigenen schließen
-    if (app.prompt?.promptId === prompt.promptId) app.prompt = null;
+    if (app.prompt?.promptId === prompt.promptId) {
+      app.prompt = null;
+    }
   }
 </script>
 

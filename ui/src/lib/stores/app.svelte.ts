@@ -49,7 +49,6 @@ export interface Toast {
   action?: { label: string; run: () => void };
 }
 
-/** Der gesamte Zustand der Oberfläche an einer Stelle. */
 class AppState {
   ready = $state(false);
   version = $state('');
@@ -64,11 +63,8 @@ class AppState {
   social = $state<SocialState>({ friends: [], inbox: [], me: null, available: false });
   party = $state<Party | null>(null);
   unreadChats = $state<UnreadChats>({ friends: {}, party: 0 });
-  /** Geteilte Instanzen (eigene, abonnierte und Einladungen) */
   packs = $state<SharedPackView[]>([]);
-  /** Offener Chat: UUID eines Freundes, 'party' oder '' für die Übersicht; null = zu. */
   chat = $state<string | null>(null);
-  /** Eigene Blockliste; null, solange sie nicht geladen wurde. */
   blocked = $state<BlockedPlayer[] | null>(null);
   update = $state<UpdateView | null>(null);
   running = $state<string[]>([]);
@@ -82,17 +78,12 @@ class AppState {
   curseForge = $state(false);
   totalRamMb = $state(16384);
   axoModVersions = $state<string[]>([]);
-  /** Live-Konsole: pro Quelle die letzte ausgeblendete Zeile ("Logs leeren" – nur die Ansicht, der Puffer bleibt für Crash-Analyse) */
   consoleClearedAt = $state<Record<string, number>>({});
   presets = $state<Record<string, { from: string; to: string; angle: number }>>({});
   maximized = $state(false);
-  /** Offener globaler Dialog (Startseite und Titelleiste). */
   dialog = $state<null | { kind: string; data?: any }>(null);
-  /** Schnellsuche (Strg + K) */
   paletteOpen = $state(false);
-  /** Suche der offenen Ansicht (Instanzen, Mods …): die Suche oben rechts filtert dann zuerst diese. */
   pageSearch = $state.raw<PageSearch | null>(null);
-  /** Hintergrund der Bühne vorübergehend vorgeben (z. B. Vorschau beim Erstellen einer Instanz) */
   stageOverride = $state<string | null>(null);
 
   get activeAccount(): AccountView | undefined {
@@ -129,8 +120,11 @@ class AppState {
     this.running = data.running.map((r) => r.instanceId);
     for (const job of data.jobs) this.jobs[job.id] = job;
     applyAppearance(data.settings);
-    if (!data.setupDone) this.route = { page: 'welcome' };
-    else if (data.needsLogin) this.route = { page: 'welcomeBack' };
+    if (!data.setupDone) {
+      this.route = { page: 'welcome' };
+    } else if (data.needsLogin && this.activeAccount) {
+      this.route = { page: 'welcomeBack' };
+    }
     this.ready = true;
     await this.refreshInstances();
     this.refreshSocial();
@@ -142,22 +136,26 @@ class AppState {
     on<UnreadChats>('chat.unread', (u) => (this.unreadChats = u));
     on<Party | null>('party.changed', (p) => (this.party = p));
     on('packs.changed', () => this.refreshPacks());
-    // Aus dem Menü im Infobereich oder einer Benachrichtigung: zu einer Stelle springen
     on<{ target: string; id: string | null }>('app.navigate', (d) => this.openTarget(d.target, d.id));
-    // Maximiert/wiederhergestellt auch über Doppelklick oder Aero Snap
     on<{ maximized: boolean }>('window.state', (s) => (this.maximized = s.maximized));
     on<JobInfo>('job.changed', (job) => {
       this.jobs[job.id] = job;
-      if (job.state === 'failed' && job.error && job.kind !== 'launch') this.toast(tr(job.error), 'error');
-      if (job.state !== 'running')
+      if (job.state === 'failed' && job.error && job.kind !== 'launch') {
+        this.toast(tr(job.error), 'error');
+      }
+      if (job.state !== 'running') {
         setTimeout(() => {
-          delete this.jobs[job.id];
-        }, 4000);
+            delete this.jobs[job.id];
+          }, 4000);
+      }
     });
     on('instances.changed', () => this.refreshInstances());
     on('accounts.changed', (accounts: AccountView[] | null) => {
-      if (Array.isArray(accounts)) this.accounts = accounts;
-      else call<AccountView[]>('accounts.list').then((a) => (this.accounts = a));
+      if (Array.isArray(accounts)) {
+        this.accounts = accounts;
+      } else {
+        call<AccountView[]>('accounts.list').then((a) => (this.accounts = a));
+      }
     });
     on<LauncherSettings>('settings.changed', (s) => {
       this.settings = s;
@@ -171,20 +169,22 @@ class AppState {
     on<BlockedPlayer[]>('social.blocked', (b) => (this.blocked = b));
     on<UpdateView>('update.available', (u) => (this.update = u));
     on<{ instanceId: string }>('game.started', (d) => {
-      if (!this.running.includes(d.instanceId)) this.running = [...this.running, d.instanceId];
+      if (!this.running.includes(d.instanceId)) {
+        this.running = [...this.running, d.instanceId];
+      }
     });
     on<{ instanceId: string }>('game.exited', (d) => (this.running = this.running.filter((id) => id !== d.instanceId)));
     on<CrashEvent>('game.crashed', (c) => (this.crash = c));
     on('server.crashed', (c: any) => (this.serverCrash = c));
     on<LaunchPrompt>('launch.prompt', (p) => (this.prompt = p));
     on<{ promptId: string }>('launch.promptClosed', (p) => {
-      if (this.prompt?.promptId === p.promptId) this.prompt = null;
+      if (this.prompt?.promptId === p.promptId) {
+        this.prompt = null;
+      }
     });
     on<{ text: TextRef }>('toast', (d) => this.toast(tr(d.text)));
     on<{ address: string }>('discord.join', (d) => this.joinAddress(d.address));
-    // Klick auf eine Windows-Benachrichtigung
     on<NotificationItem>('notification.open', (n) => this.openNotification(n));
-    // Aus dem Axo-Menü im Spiel: fehlende Mods für die offene Welt eines Freundes
     on('ingame.missingMods', (d: any) => (this.dialog = { kind: 'missingMods', data: d }));
   }
 
@@ -200,7 +200,6 @@ class AppState {
     try {
       this.social = await call<SocialState>('social.state');
     } catch {
-      /* Online-Service optional */
     }
   }
 
@@ -209,7 +208,6 @@ class AppState {
       this.party = await call<Party | null>('party.state');
       this.unreadChats = await call<UnreadChats>('chat.unread');
     } catch {
-      /* Online-Service optional */
     }
     this.refreshPacks();
   }
@@ -218,7 +216,6 @@ class AppState {
     try {
       this.packs = await call<SharedPackView[]>('packs.list');
     } catch {
-      /* Online-Service optional */
     }
   }
 
@@ -227,8 +224,9 @@ class AppState {
     if (target === 'chat') {
       this.dialog = null;
       this.chat = id ?? '';
-    } else if (target === 'notifications' || target === 'update' || target === 'packs' || target === 'party') this.dialog = { kind: target };
-    else if (target === 'instance' && id) {
+    } else if (target === 'notifications' || target === 'update' || target === 'packs' || target === 'party') {
+      this.dialog = { kind: target };
+    } else if (target === 'instance' && id) {
       this.dialog = null;
       this.navigate({ page: 'instance', id });
     } else if (target === 'servers') {
@@ -254,15 +252,12 @@ class AppState {
       this.notifications = r.items;
       this.unread = r.unread;
     } catch {
-      /* egal */
     }
   }
 
-  /** Ziel einer Benachrichtigung öffnen (aus der Glocke oder von einer Windows-Benachrichtigung). */
   openNotification(n: NotificationItem) {
     const instanceId = n.data?.['instanceId'];
     if (typeof instanceId === 'string') {
-      // Alte Benachrichtigung zu einer gelöschten Instanz: nicht ins Leere navigieren
       if (!this.instances.some((i) => i.id === instanceId)) {
         this.toast(t('instances.notFound'), 'error');
         return;
@@ -284,14 +279,15 @@ class AppState {
       this.dialog = null;
       this.joinAddress(n.data['address'] as string);
     } else {
-      // Kein eigenes Ziel (z. B. Freundesanfrage): die Glocke zeigt sie samt Knöpfen
       this.dialog = { kind: 'notifications' };
     }
   }
 
   navigate(route: Route) {
     this.history.push($state.snapshot(this.route) as Route);
-    if (this.history.length > 30) this.history.shift();
+    if (this.history.length > 30) {
+      this.history.shift();
+    }
     this.route = route;
   }
 
@@ -312,10 +308,11 @@ class AppState {
     this.toasts = this.toasts.filter((t) => t.id !== id);
   }
 
-  /** Fehler aus der Bridge als Hinweis anzeigen. */
   error(e: unknown) {
     if (e instanceof BridgeError) {
-      if (e.text.code === 'errors.cancelled') return;
+      if (e.text.code === 'errors.cancelled') {
+        return;
+      }
       this.toast(tr(e.text), 'error');
     } else {
       console.error(e);
@@ -324,7 +321,9 @@ class AppState {
   }
 
   async saveSettings(change: (s: LauncherSettings) => void) {
-    if (!this.settings) return;
+    if (!this.settings) {
+      return;
+    }
     const copy = $state.snapshot(this.settings) as LauncherSettings;
     change(copy);
     try {
@@ -332,6 +331,12 @@ class AppState {
       applyAppearance(this.settings);
     } catch (e) {
       this.error(e);
+    }
+  }
+
+  async completeSetup() {
+    if (!this.settings?.setupDone) {
+      this.settings = await call<LauncherSettings>('settings.completeSetup');
     }
   }
 
@@ -351,7 +356,6 @@ class AppState {
     }
   }
 
-  /** Nachjoinen: in der zuletzt genutzten Instanz direkt auf den Server. */
   joinAddress(address: string) {
     const id = this.ui?.lastInstance ?? this.instances[0]?.id;
     if (!id) {
@@ -364,9 +368,10 @@ class AppState {
 
 export const app = new AppState();
 
-/** Akzent-Verlauf aus den Einstellungen auf die CSS-Variablen legen (gilt sofort). */
 export function applyAppearance(settings: LauncherSettings | null) {
-  if (!settings) return;
+  if (!settings) {
+    return;
+  }
   const root = document.documentElement.style;
   root.setProperty('--accent-from', settings.appearance.accent.from);
   root.setProperty('--accent-to', settings.appearance.accent.to);

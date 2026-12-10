@@ -20,22 +20,19 @@
   let { id }: { id: string } = $props();
 
   let details = $state<InstanceDetails | null>(null);
-  // Alle Schlüssel vorbelegen: bind:count an einen undefined-Wert wirft in Svelte 5 (props_invalid_value),
-  // dann bleibt die Seite im Ladeplatzhalter hängen, z. B. beim direkten Öffnen des Mods-Tabs aus einer Benachrichtigung
   let counts = $state<Record<string, number | null>>({ mods: null, packs: null, shaders: null, servers: null, shots: null });
   let tab = $state(app.route.tab ?? 'overview');
-  // Richtung des Tabwechsels: der neue Inhalt rutscht von der Seite herein, auf der der Tab liegt
   let dir = $state(0);
   function selectTab(next: string) {
-    if (next === tab) return;
+    if (next === tab) {
+      return;
+    }
     const ids = tabs.map((x) => x.id);
     dir = Math.sign(ids.indexOf(next) - ids.indexOf(tab));
     tab = next;
   }
 
-  // Nie endlos drehen: nach 15 s ohne Antwort eine Meldung mit Zurück/Erneut versuchen zeigen
   let slow = $state(false);
-  // Nach echtem Speichern wird der Einstellungen-Tab mit den neuen Werten frisch aufgebaut
   let settingsVersion = $state(0);
 
   async function load() {
@@ -50,7 +47,6 @@
     } finally {
       clearTimeout(timer);
     }
-    // Zahlen an den Tabs, ohne die Tabs selbst zu laden
     const count = async (key: string, type: string, data: object) => {
       try {
         const list = await call<{ source?: string }[]>(type, data);
@@ -65,7 +61,6 @@
     count('servers', 'serverlist.list', { id });
   }
 
-  // Instanzbild im Kopf bearbeiten (Zuschneiden übernimmt ImageBox), Hintergrund über das Bild-Menü
   let imageVersion = $state(0);
   let backdropOpen = $state(false);
 
@@ -106,7 +101,6 @@
     { id: 'settings', label: t('instance.tabs.settings'), count: null }
   ].filter((x) => !x.hidden));
 
-  // Gleitender Unterstrich unter dem aktiven Tab
   let tabsNav: HTMLElement | undefined = $state();
   let indicator = $state<{ left: number; width: number } | null>(null);
   let indicatorReady = $state(false);
@@ -117,9 +111,10 @@
   $effect(() => {
     void tab;
     void tabs;
-    if (!tabsNav) return;
+    if (!tabsNav) {
+      return;
+    }
     measureIndicator();
-    // Beim ersten Anzeigen nicht von links hereinfahren
     requestAnimationFrame(() => (indicatorReady = true));
     const ro = new ResizeObserver(measureIndicator);
     ro.observe(tabsNav);
@@ -128,13 +123,11 @@
   });
 
   const s = $derived(details?.summary);
-  // Geteilte Instanz (als Host oder Abonnent)
   const shared = $derived(app.packs.find((p) => p.instanceId === id));
 </script>
 
 <div class="page">
   {#if details && s}
-    <!-- Kopf direkt auf der Bühne: der Hintergrund der Instanz ist die Welt dahinter (Panorama, Verlauf oder eigenes Bild) -->
     <header class="ihead">
       <div class="irow">
         <span class="icon">
@@ -235,7 +228,6 @@
       </div>
     </div>
   {:else}
-    <!-- Platzhalter in der Form der Seite, damit beim Laden nichts springt -->
     <div class="skel" aria-busy="true" aria-label={t('common.loading')}>
       <div class="skeleton" style="height: 200px; border-radius: 14px"></div>
       <div class="skel-tabs">
@@ -248,7 +240,6 @@
     </div>
   {/if}
 </div>
-
 
 <style>
   .page {

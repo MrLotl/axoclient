@@ -11,7 +11,6 @@ using CmlLib.Core.ProcessBuilder;
 
 namespace AxoClient.Launch
 {
-    /// <summary>Startet Instanzen: Pipeline, Prozess bauen, Spielzeit mitschreiben, Abstürze erkennen.</summary>
     public sealed class GameLauncher : IGameLauncher
     {
         private readonly ILaunchPipeline _pipeline;
@@ -32,7 +31,6 @@ namespace AxoClient.Launch
         private readonly IReadOnlyList<IGameLaunchHook> _hooks;
         private readonly Dictionary<string, LaunchContext> _contexts = new();
 
-        /// <summary>So lange muss eine Sitzung ohne Absturz laufen, damit ihr Stand als funktionierend gilt.</summary>
         private readonly TimeSpan _workingSessionLength = TimeSpan.FromMinutes(2);
 
         public event Action<RunningGame>? GameStarted;
@@ -89,7 +87,6 @@ namespace AxoClient.Launch
 
         public bool IsRunning(string instanceId) => _processes.Get(_instances.ProcessKey(instanceId)) != null;
 
-        /// <summary>Startet eine Instanz als Job. Fortschritt und Dialoge laufen über die Bridge.</summary>
         public Task Launch(string instanceId, QuickPlay? quickPlay = null)
         {
             if (_jobs.IsRunning("launch", instanceId))
@@ -218,7 +215,6 @@ namespace AxoClient.Launch
 
             var (crashText, crashFile, hsErr) = _crashAnalyzer.CollectFiles(context.GameDir, running.StartedAt);
             var crashed = !running.StopRequested && (exitCode != 0 || crashText != null || hsErr != null)
-                          // Minecraft beendet sich bei manchen Fehlern mit 0, schreibt aber einen Crash-Report
                           && (end - running.StartedAt).TotalSeconds > 1;
             foreach (var hook in _hooks)
             {
@@ -231,7 +227,6 @@ namespace AxoClient.Launch
 
             if (!crashed)
             {
-                // Lief es eine Weile ohne Absturz, ist das der neue funktionierende Stand
                 if (end - running.StartedAt >= _workingSessionLength)
                 {
                     await saveWorkingState(context.Instance.Id);
@@ -259,7 +254,6 @@ namespace AxoClient.Launch
             }
         }
 
-        /// <summary>Weichen die Mods vom letzten funktionierenden Stand ab, bietet der Absturz-Dialog die Rückkehr dorthin an.</summary>
         private async Task<CrashAnalysis> withWorkingState(string instanceId, CrashAnalysis analysis)
         {
             try
@@ -277,7 +271,6 @@ namespace AxoClient.Launch
             return analysis;
         }
 
-        /// <summary>Letzte Log-Zeilen einer Instanz (laufend oder gerade beendet), für Konsole und Absturz-Dialog.</summary>
         public IReadOnlyList<LogLine> LogOf(string instanceId, int max = 5000) =>
             _processes.GetIncludingExited(_instances.ProcessKey(instanceId))?.Lines(max) ?? [];
 

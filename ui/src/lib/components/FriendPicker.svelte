@@ -5,7 +5,6 @@
   import Head from './Head.svelte';
   import { statusText, presenceColors } from '../util/social';
 
-  // Freundesauswahl für alle Senden-Dialoge (nur gegenseitige Freunde)
   let { selected = $bindable<string[]>([]) }: { selected?: string[] } = $props();
   let query = $state('');
 

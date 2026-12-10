@@ -8,7 +8,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>Anlegen, Ändern, Kopieren und Löschen von Instanzen. Jede Instanz ist ein eigener Ordner.</summary>
     public sealed class InstanceManager : IInstanceManager
     {
         private readonly AppPaths _paths;
@@ -183,7 +182,6 @@ namespace AxoClient.Instances
                     MemoryMb = request.MemoryMb is { } memoryMb ? Math.Clamp(memoryMb, 512, 65536) : null,
                     Origin = new InstanceOrigin { Type = origin },
                     CreatedAt = DateTimeOffset.UtcNow,
-                    // Farbverlauf so, wie er beim Erstellen zu sehen war (nur harmlose Zeichen, sonst aus der ID)
                     Images = new InstanceImages { ArtSeed = isSafeSeed(request.ArtSeed) ? request.ArtSeed : null }
                 };
 
@@ -209,7 +207,6 @@ namespace AxoClient.Instances
             }
         }
 
-        /// <summary>Kopiert eine Instanz samt Welten und Mods. Spielzeit, Logs und Crash-Reports nicht.</summary>
         public async Task<Instance> Copy(string sourceId, string newName, JobContext job)
         {
             var source = await Get(sourceId, job.Token);
@@ -327,7 +324,6 @@ namespace AxoClient.Instances
                 instance.SyncSettings = syncSettings;
             }
 
-            // Wer RAM oder Java-Argumente selbst ändert, hat kein Leistungsprofil mehr
             if (update.PerformanceProfile != null)
             {
                 instance.PerformanceProfile = update.PerformanceProfile;
@@ -348,7 +344,6 @@ namespace AxoClient.Instances
             publish();
         }
 
-        /// <summary>Löschen landet im Papierkorb, damit nichts unwiderruflich weg ist.</summary>
         public async Task Delete(string id, CancellationToken cancellationToken = default)
         {
             _textHelper.RequireId(id);
@@ -370,10 +365,6 @@ namespace AxoClient.Instances
             publish();
         }
 
-        /// <summary>
-        /// Hintergrund ohne eigenes Bild: Panorama der Version (Blickrichtung 0–3) oder nur Farbverlauf.
-        /// Ein eigenes Hintergrundbild wird dabei entfernt.
-        /// </summary>
         public async Task SetBackdrop(string id, bool gradientOnly, int panoramaView, CancellationToken cancellationToken = default)
         {
             var instance = await Get(id, cancellationToken);
@@ -390,7 +381,6 @@ namespace AxoClient.Instances
             await Save(instance, cancellationToken);
         }
 
-        /// <summary>Speichert Instanzbild oder eigenes Hintergrundbild (intern „banner“). Nur PNG und JPEG, höchstens 5 MB.</summary>
         public async Task SetImage(string id, bool banner, byte[]? data, CancellationToken cancellationToken = default)
         {
             var instance = await Get(id, cancellationToken);

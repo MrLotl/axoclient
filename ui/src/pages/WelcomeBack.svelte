@@ -25,8 +25,11 @@
   async function use(a: AccountView) {
     try {
       app.accounts = await call<AccountView[]>('accounts.switch', { uuid: a.uuid });
-      if (!app.accounts.find((x) => x.uuid === a.uuid)?.needsLogin) app.route = { page: 'home' };
-      else await login();
+      if (!app.accounts.find((x) => x.uuid === a.uuid)?.needsLogin) {
+        app.route = { page: 'home' };
+      } else {
+        await login();
+      }
     } catch (e) {
       app.error(e);
     }

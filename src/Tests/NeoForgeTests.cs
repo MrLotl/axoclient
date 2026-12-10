@@ -73,7 +73,6 @@ namespace AxoClient.Tests
         [Fact]
         public void ForgeServiceJar_CountsAsForge()
         {
-            // Wie Preloading Tricks: Fabric + NeoForge-Metadaten, Forge nur über einen Mod-Locator-Service
             using var zip = jar(("fabric.mod.json", """{ "id": "preloading_tricks" }"""),
                 ("META-INF/neoforge.mods.toml", NeoToml),
                 ("META-INF/services/net.minecraftforge.forgespi.locating.IModLocator", "x.Locator"));

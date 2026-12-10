@@ -7,10 +7,6 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Eigene Emotes (importierte Animationen) und die Belegung des Emote-Rads. Die eingebauten Emotes liefert die AxoMod
-    /// selbst; der Launcher kennt nur ihre IDs und Namen für die Anzeige.
-    /// </summary>
     public sealed class EmoteLibrary : IEmoteLibrary
     {
         private readonly AppPaths _paths;
@@ -21,14 +17,11 @@ namespace AxoClient.Social
         private readonly IJsonStoreFactory _jsonStoreFactory;
         public const int SlotCount = 8;
 
-        /// <summary>Höchstgröße der Animation (kompaktes JSON) – so viel darf der Live-Raum weiterreichen.</summary>
         public const int MaxAnimationChars = 200_000;
 
         private const int MaxFileBytes = 2 * 1024 * 1024;
         private const int MaxEmotes = 60;
 
-        /// <summary>Eingebaute Emotes der AxoMod (ID, Name) in der Reihenfolge der Mod.</summary>
-        /// <summary>Eingebaute Emotes der Mod (Id und Name).</summary>
         public IReadOnlyList<(string Id, string Name)> BuiltIn { get; } =
         [
             ("wave", "Winken"), ("bow", "Verbeugen"), ("clap", "Klatschen"), ("cheer", "Jubeln"), ("dance", "Tanzen"),
@@ -58,7 +51,6 @@ namespace AxoClient.Social
             _events.Publish("emotes.changed");
         }
 
-        /// <summary>Importiert eine Animationsdatei (Blockbench/GeckoLib-Bedrock oder PlayerAnimator/Emotecraft). Gibt die neuen Emotes zurück.</summary>
         public async Task<IReadOnlyList<EmoteView>> Import(string sourcePath, CancellationToken cancellationToken = default)
         {
             var file = new FileInfo(sourcePath);
@@ -82,7 +74,6 @@ namespace AxoClient.Social
             var found = new List<(string Name, string? Key, JsonObject Animation)>();
             if (root["animations"] is JsonObject animations && animations.Count > 0)
             {
-                // Bedrock/GeckoLib: jede Animation ein eigenes Emote, mit nur dieser Animation in der Datei
                 foreach (var (key, value) in animations)
                 {
                     if (value is not JsonObject)
@@ -100,7 +91,6 @@ namespace AxoClient.Social
             }
             else if (root["emote"] is JsonObject)
             {
-                // PlayerAnimator/Emotecraft: eine Animation je Datei
                 var name = root["name"]?.GetValueKind() == JsonValueKind.String ? _textHelper.Clean(root["name"]!.GetValue<string>(), 24) : baseName;
                 found.Add((name is { Length: > 0 } ? name : baseName, null, (JsonObject)root.DeepClone()));
             }
@@ -157,10 +147,6 @@ namespace AxoClient.Social
             _events.Publish("emotes.changed");
         }
 
-        /// <summary>
-        /// Stellt ein, ob das Emote dauerhaft läuft und ob man dabei laufen darf. "Dauerhaft" steht auch in der Animation selbst,
-        /// damit andere Spieler es genauso sehen.
-        /// </summary>
         public async Task SetOptions(string id, bool loop, bool moving, CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
@@ -225,7 +211,6 @@ namespace AxoClient.Social
             _store = _jsonStoreFactory.Create<EmoteLibraryDocument>(paths.Fs, paths.EmoteLibrary);
         }
 
-        /// <summary>Animationen der eingebauten Emotes (Bedrock-JSON aus der Mod, als Ressource eingebettet), oder <c>null</c>.</summary>
         public string? BuiltInAnimations()
         {
             if (_builtInJson != null)
@@ -243,7 +228,6 @@ namespace AxoClient.Social
             return _builtInJson = reader.ReadToEnd();
         }
 
-        /// <summary>Animation eines eigenen Emotes (kompaktes JSON) samt Name der Animation darin, oder <c>null</c>.</summary>
         public async Task<(string Json, string? Animation)?> Animation(string id, CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
@@ -256,7 +240,6 @@ namespace AxoClient.Social
             return (await System.IO.File.ReadAllTextAsync(filePath(item), cancellationToken), item.Animation);
         }
 
-        /// <summary>Alle eigenen Emotes samt Animation – so bekommt sie die Mod.</summary>
         public async Task<IReadOnlyList<(EmoteItem Item, string Json)>> AllWithAnimations(CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
@@ -271,10 +254,6 @@ namespace AxoClient.Social
 
         private EmoteView view(EmoteItem emote) => new(emote.Id, emote.Name, "imported", emote.CreatedAt, emote.Loop, emote.Moving);
 
-        /// <summary>
-        /// Liest aus der Animation, ob sie dauerhaft läuft (Bedrock <c>loop</c>, Emotecraft <c>isLoop</c>) und ob man dabei
-        /// laufen kann (keine Bein-Bewegung). Die Datei enthält genau eine Animation.
-        /// </summary>
         internal (bool Loop, bool Moving) Detect(JsonObject animation)
         {
             bool Truthy(JsonNode? node) => node is JsonValue jsonValue && (
@@ -298,7 +277,6 @@ namespace AxoClient.Social
             return (false, false);
         }
 
-        /// <summary>Schreibt "dauerhaft" in die Animation. Eine gehaltene letzte Pose (<c>hold_on_last_frame</c>) bleibt erhalten.</summary>
         internal void ApplyLoop(JsonObject animation, bool loop)
         {
             if (animation["animations"] is JsonObject animations)
@@ -324,7 +302,6 @@ namespace AxoClient.Social
 
         private string filePath(EmoteItem item) => _pathGuard.Combine(_paths.Emotes, item.File);
 
-        /// <summary>Genau 8 Plätze, nur bekannte Emotes, keines doppelt.</summary>
         private IReadOnlyList<string?> normalize(IReadOnlyList<string?>? slots, IEnumerable<EmoteItem> imported)
         {
             if (slots == null)
@@ -346,7 +323,6 @@ namespace AxoClient.Social
             return result;
         }
 
-        /// <summary>"animation.model.happy_dance" → "Happy dance".</summary>
         private string niceName(string key, string? fallback)
         {
             if (fallback is { Length: > 0 })

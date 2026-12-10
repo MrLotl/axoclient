@@ -13,9 +13,6 @@
   import { compactNumber, ago } from '../../lib/util/format';
   import type { ContentProject, ContentType, ContentVersion, Instance, JobInfo, SearchPage, SearchSort } from '../../lib/types';
 
-  // Suchen und Installieren von Mods, Ressourcepacks, Shadern und Datapacks. Steht eingebettet im
-  // Inhalte-Tab der Instanz (Entdecken) und im Datapack-Dialog einer Welt.
-  // Datapacks gehören zu einer Welt: dann ist world gesetzt und type 'dataPack'
   let {
     instance,
     type,
@@ -31,19 +28,17 @@
   let source = $state(app.ui?.contentSource.addMods ?? 'modrinth');
   let sort = $state<SearchSort>(app.ui?.sort.addMods ?? 'popular');
   let query = $state('');
-  let category = $state<string | null>(null);
+  let picked = $state<string[]>([]);
   let page = $state(0);
   let result = $state<SearchPage | null>(null);
   let loading = $state(false);
   let installing = $state<Record<string, 'busy' | 'done'>>({});
   let versionsFor = $state<string | null>(null);
   let versions = $state<ContentVersion[]>([]);
-  // Profil eines Suchtreffers im Launcher ansehen (Klick auf Titel oder Symbol)
   let profileFor = $state<ContentProject | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let latestRequest = 0;
 
-  // Karten oder Liste; die Wahl merkt sich der Launcher (nur hier im Browser-Speicher)
   const VIEW_KEY = 'axo.addContent.view';
   let view = $state<'list' | 'grid'>(readView());
   const cards = $derived(view === 'grid');
@@ -60,18 +55,13 @@
     try {
       localStorage.setItem(VIEW_KEY, value);
     } catch {
-      // nur für dieses Mal
     }
-    // Karten laden so viele, wie aufs Fenster passen, die Liste die eingestellte Seitengröße
     fit = measureFit();
     search();
   }
 
-  // Karten: genau so viele laden, wie volle Zeilen in den sichtbaren Bereich passen
-  // Mindestbreite einer Karte folgt der globalen Kartengröße (Einstellungen › Aussehen)
   const cardMinWidth = $derived(Math.round(200 + cardSize.value * 120));
   const CARD_GAP = 14;
-  // Höhe einer Karte ohne Vorschaubild (Titel, Autor, zwei Zeilen Text, Zahlen, Knöpfe), bis echte Karten da sind
   const CARD_BODY_ESTIMATE = 176;
   let listEl = $state<HTMLElement>();
   let fit = $state<number | null>(null);
@@ -90,14 +80,12 @@
     }
     const columns = Math.max(1, Math.floor((width + CARD_GAP) / (cardMinWidth + CARD_GAP)));
     const columnWidth = (width - CARD_GAP * (columns - 1)) / columns;
-    // Die höchste echte Karte zählt (eine Zeile ist so hoch wie ihre höchste Karte), sonst geschätzt
     const rendered = [...listEl.querySelectorAll<HTMLElement>('.card')].map((c) => c.offsetHeight);
     const cardHeight = rendered.length ? Math.max(...rendered) : (columnWidth * 7) / 16 + CARD_BODY_ESTIMATE;
     const rows = Math.max(1, Math.floor((height + CARD_GAP) / (cardHeight + CARD_GAP)));
     return columns * rows;
   }
 
-  /** Passt nach Größenänderung oder neu gemessenen Karten die Seitengröße an; die Position in der Liste bleibt */
   function refit() {
     const next = measureFit();
     if (next === null || next === fit) {
@@ -106,7 +94,7 @@
     const firstShown = page * perPage;
     fit = next;
     page = Math.floor(firstShown / perPage);
-    search(false);
+    search(false, false);
   }
 
   function scheduleRefit() {
@@ -126,13 +114,11 @@
     };
   });
 
-  // Andere Kartengröße: andere Spaltenzahl, also neu rechnen (die Liste selbst ändert dabei ihre Größe nicht)
   $effect(() => {
     void cardMinWidth;
     requestAnimationFrame(scheduleRefit);
   });
 
-  // Mit den echten Karten nachmessen (die Schätzung kann daneben liegen)
   $effect(() => {
     if (result && cards) {
       requestAnimationFrame(scheduleRefit);
@@ -148,12 +134,12 @@
     dataPack: ['worldgen', 'adventure', 'game-mechanics', 'utility', 'mobs', 'equipment', 'magic', 'decoration']
   };
 
-  async function search(reset = true) {
+  async function search(reset = true, toTop = true) {
     if (reset) {
       page = 0;
     }
+    clearTimeout(timer);
     loading = true;
-    // Kommt eine ältere Antwort erst nach einer neueren an, zählt nur die neueste
     const request = ++latestRequest;
     try {
       const next = await call<SearchPage>('content.search', {
@@ -162,13 +148,16 @@
         text: query,
         minecraft: instance.minecraft.version,
         loader: type === 'mod' ? instance.loader.type : null,
-        category,
+        categories: picked,
         sort: query.trim() && sort === 'popular' ? 'relevance' : sort,
         page,
         pageSize: perPage
       });
       if (request === latestRequest) {
         result = next;
+        if (toTop) {
+          listEl?.scrollTo({ top: 0 });
+        }
       }
     } catch (e) {
       if (request === latestRequest) {
@@ -185,7 +174,6 @@
   onMount(() => {
     fit = measureFit();
     search();
-    // Fertige Installationen markieren
     return on<JobInfo>('job.changed', (job) => {
       if (job.kind !== (isDatapack ? 'datapack.install' : 'content.install') || job.subject !== instance.id || job.state === 'running') {
         return;
@@ -208,8 +196,41 @@
     timer = setTimeout(() => search(), 300);
   }
 
-  function pickCategory(next: string | null) {
-    category = next;
+  function onQueryKey(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      search();
+    } else if (e.key === 'Escape' && query) {
+      e.preventDefault();
+      e.stopPropagation();
+      clearQuery();
+    }
+  }
+
+  let queryInput = $state<HTMLInputElement>();
+
+  function clearQuery() {
+    query = '';
+    search();
+    queryInput?.focus();
+  }
+
+  function toggleCategory(next: string) {
+    picked = picked.includes(next) ? picked.filter((c) => c !== next) : [...picked, next];
+    search();
+  }
+
+  function clearCategories() {
+    if (picked.length === 0) {
+      return;
+    }
+    picked = [];
+    search();
+  }
+
+  function resetFilters() {
+    query = '';
+    picked = [];
     search();
   }
 
@@ -251,7 +272,6 @@
     }
   }
 
-  /** Hängt die Suchzeile in eine fremde Leiste (z. B. neben die Tabs der Instanz) und räumt sie beim Verlassen wieder weg */
   function moveTo(node: HTMLElement, target: HTMLElement | undefined) {
     const home = node.parentElement;
     function place(next: HTMLElement | undefined) {
@@ -300,16 +320,22 @@
 {/snippet}
 
 <div class="browser">
-  <!-- Eigener Wrapper: die Suchzeile wandert im Instanz-Tab in dessen Leiste neben die Tabs -->
   <div class="search-home">
   <div class="search-row" class:moved={!!toolbarTarget} use:moveTo={toolbarTarget}>
     <label class="field">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input bind:value={query} oninput={onQuery} placeholder={t(`content.${key}.search`)} data-autofocus />
+      <input bind:this={queryInput} bind:value={query} oninput={onQuery} onkeydown={onQueryKey} placeholder={t(`content.${key}.search`)} aria-label={t(`content.${key}.search`)} data-autofocus />
+      {#if loading && result}
+        <span class="spinner dark field-spinner" aria-hidden="true"></span>
+      {/if}
+      {#if query}
+        <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={clearQuery}><Icon name="x" size={12} /></button>
+      {/if}
     </label>
     <Select
       bind:value={sort}
       label={t('content.sort')}
+      size="sm"
       width="170px"
       options={(['popular', 'relevance', 'newest', 'updated'] as const).map((k) => ({ value: k, label: t(`content.sorts.${k}`) }))}
       onchange={() => { app.updateUiState({ sortAddMods: sort }); search(); }} />
@@ -326,10 +352,10 @@
   </div>
   </div>
 
-  <div class="cats" role="radiogroup" aria-label={t('content.categories')}>
-    <button class="cat" role="radio" aria-checked={category === null} class:on={category === null} onclick={() => pickCategory(null)}>{t('common.all')}</button>
+  <div class="cats" role="group" aria-label={t('content.categories')}>
+    <button class="cat" aria-pressed={picked.length === 0} class:on={picked.length === 0} title={picked.length ? t('content.clearCategories') : undefined} onclick={clearCategories}>{t('common.all')}</button>
     {#each categories[kind] ?? [] as c (c)}
-      <button class="cat" role="radio" aria-checked={category === c} class:on={category === c} onclick={() => pickCategory(c)}>{t(`categories.${c}`)}</button>
+      <button class="cat" aria-pressed={picked.includes(c)} class:on={picked.includes(c)} onclick={() => toggleCategory(c)}>{#if picked.includes(c)}<Icon name="check" size={12} stroke={2.4} />{/if}{t(`categories.${c}`)}</button>
     {/each}
   </div>
 
@@ -372,19 +398,29 @@
           </article>
         {/if}
       {:else}
-        <p class="none">{t('content.nothingFound')}</p>
+        <div class="none">
+          <p>{picked.length || query.trim() ? t('content.nothingFoundFiltered') : t('content.nothingFound')}</p>
+          {#if picked.length || query.trim()}
+            <button class="btn btn-tool" onclick={resetFilters}><Icon name="x" size={13} />{t('content.resetFilters')}</button>
+          {/if}
+        </div>
+      {/each}
+    {:else}
+      {#each Array(cards ? 8 : 6) as _, i (i)}
+        <div class="skeleton" class:skel-card={cards} class:skel-item={!cards} style="animation-delay: {i * 60}ms"></div>
       {/each}
     {/if}
   </div>
 
-  <!-- Steht immer da, damit die Liste gleich hoch bleibt und die Karten-Rechnung stimmt -->
   <div class="pager">
+    {#if result && result.total > 0}
+      <span class="pager-start">{t('content.results', { count: result.total })}</span>
+    {/if}
     {#if result && pages > 1}
       <button class="icon-btn" disabled={page === 0} aria-label={t('content.prevPage')} onclick={() => { page--; search(false); }}><Icon name="chevronLeft" /></button>
       <span>{t('content.page', { page: page + 1, pages })}</span>
       <button class="icon-btn" disabled={page + 1 >= pages} aria-label={t('content.nextPage')} onclick={() => { page++; search(false); }}><Icon name="chevronRight" /></button>
     {/if}
-    <!-- Bei Karten bestimmt das Fenster die Anzahl, nur die Liste hat eine feste Seitengröße -->
     {#if result && result.total > 0 && !cards}
       <span class="pager-end"><PageSizeSwitch onchange={() => search()} /></span>
     {/if}
@@ -422,13 +458,11 @@
   .search-home {
     display: contents;
   }
-  /* Neben den Tabs: bleibt eine Zeile. Ist dafür kein Platz (unter ~760px), rutscht sie als Ganzes unter die Tabs */
   .search-row.moved {
     flex: 1 1 760px;
     min-width: 0;
     flex-wrap: nowrap;
   }
-  /* Das Suchfeld bleibt stehen und ändert nur seine Breite (macht der Instanz-Tab); Sortierung und Umschalter blenden ein */
   .search-row.moved > :global(:not(label.field)) {
     animation: appear var(--dur-med) var(--ease-out);
   }
@@ -442,16 +476,11 @@
       animation: none;
     }
   }
-  /* Alles in der Leiste so hoch wie die Umschalter (36px): Suchfeld und Sortierung haben sonst eigene Höhen */
   .search-row .field {
     flex: 1 1 260px;
     min-width: 160px;
     height: 36px;
   }
-  .search-row :global(.trigger.field) {
-    height: 36px;
-  }
-  /* Kategorien als Chips in einer Zeile statt einer Seitenleiste */
   .cats {
     flex-shrink: 0;
     display: flex;
@@ -467,6 +496,9 @@
     color: var(--text-2);
     font-size: 12.5px;
     font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     cursor: pointer;
     transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
   }
@@ -493,7 +525,6 @@
     opacity: 0.5;
   }
   .list.cards {
-    /* Die Breite ändert sich nicht, wenn eine Bildlaufleiste kommt: sonst rechnet die Spaltenzahl hin und her */
     scrollbar-gutter: stable;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--min), 1fr));
@@ -572,7 +603,6 @@
   .c-actions {
     padding: 10px 14px 14px;
   }
-  /* Titel und Symbol öffnen das Profil */
   .p-link {
     max-width: 100%;
     padding: 0;
@@ -599,7 +629,6 @@
   .p-icon-btn:hover {
     filter: brightness(1.12);
   }
-  /* Installieren und daneben der Button zur Webseite */
   .act-row {
     display: flex;
     align-items: center;
@@ -685,7 +714,6 @@
     position: relative;
     flex-shrink: 0;
   }
-  /* Ein durchgehender Button aus zwei Teilen, getrennt nur durch eine feine Linie */
   .split {
     display: flex;
     border-radius: 8px;
@@ -729,9 +757,27 @@
   }
   .none {
     padding: 40px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
     text-align: center;
     color: var(--muted-2);
     font-size: 13px;
+  }
+  .field-spinner {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+  }
+  .skel-card {
+    height: 300px;
+    border-radius: 12px;
+  }
+  .skel-item {
+    flex-shrink: 0;
+    height: 80px;
+    border-radius: 12px;
   }
   .pager {
     flex-shrink: 0;
@@ -744,7 +790,14 @@
     font-size: 12.5px;
     color: var(--muted);
   }
-  /* Seitengröße rechts, die Seitenpfeile bleiben mittig */
+  .pager-start {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted-2);
+    font-variant-numeric: tabular-nums;
+  }
   .pager-end {
     position: absolute;
     right: 0;

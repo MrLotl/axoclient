@@ -12,21 +12,13 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Integrations
 {
-    /// <summary>
-    /// Die AxoMod meldet alle 30 Sekunden die Bildrate jeder Sekunde, in der man in der Welt ohne offenes Menü war
-    /// (Nachricht <c>perf</c>). Nach dem Spielen landet die Sitzung in <c>performance.json</c>. Ist die erste Sitzung nach
-    /// einer Änderung an Mods oder Shadern deutlich langsamer als die davor, gibt es eine Benachrichtigung.
-    /// </summary>
     public sealed class PerformanceTracker : IPerformanceTracker
     {
-        /// <summary>Mindestens eine Minute in der Welt, sonst sagt die Messung nichts.</summary>
         private const int MinSamples = 60;
 
-        /// <summary>Höchstens gut vier Stunden Sekundenwerte je Sitzung.</summary>
         private const int MaxSamples = 15_000;
         private const int MaxSessions = 30;
 
-        /// <summary>Ab so viel Prozent weniger Bildrate wird gemeldet.</summary>
         private const int DropPercent = 20;
 
         private sealed class Session
@@ -157,7 +149,6 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>Sitzung anhängen, alte Sitzungen und nicht mehr benutzte Mod-Listen wegräumen.</summary>
         internal void Add(PerformanceLog log, PerformanceSession entry, List<string> mods)
         {
             log.Sessions.Add(entry);
@@ -174,10 +165,6 @@ namespace AxoClient.Integrations
             }
         }
 
-        /// <summary>
-        /// Ist <paramref name="latest"/> die erste Sitzung mit diesen Mods und deutlich langsamer als die (bis zu drei) letzten
-        /// Sitzungen mit den Mods davor? Ein anderes Leistungsprofil erklärt den Unterschied selbst und zählt nicht.
-        /// </summary>
         internal PerformanceDrop? FindDrop(PerformanceLog log, PerformanceSession latest)
         {
             var earlier = log.Sessions.Where(session => !ReferenceEquals(session, latest)).ToList();
@@ -216,7 +203,6 @@ namespace AxoClient.Integrations
                 now.Except(then, StringComparer.OrdinalIgnoreCase).ToList(), then.Except(now, StringComparer.OrdinalIgnoreCase).ToList());
         }
 
-        /// <summary>Namen der aktiven Mods (ohne die AxoMod) und Shader, sortiert.</summary>
         internal List<string> ActiveContent(ContentDocument content) =>
             content.Mods.Where(entry => entry.Enabled && entry.Source != ContentSource.AxoClient)
                 .Concat(content.Shaderpacks.Where(entry => entry.Enabled))
@@ -224,7 +210,6 @@ namespace AxoClient.Integrations
                 .Order(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-        /// <summary>Fingerabdruck der aktiven Mods und Shader: ändert sich bei jedem Hinzufügen, Entfernen oder Update.</summary>
         internal string Fingerprint(ContentDocument content)
         {
             var parts = content.Mods.Where(entry => entry.Enabled && entry.Source != ContentSource.AxoClient)

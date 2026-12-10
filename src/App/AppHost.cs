@@ -13,30 +13,29 @@ using AxoClient.Updates.Contract;
 
 namespace AxoClient.App
 {
-    /// <summary>Startet die Dienste des Launchers, verbindet ihre Ereignisse und räumt beim Beenden auf.</summary>
     public sealed class AppHost : IAsyncDisposable
     {
         private readonly AppPaths _paths;
         private readonly IEventHub _events;
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IAccountManager _accounts;
         private readonly IDiscordIntegration _discord;
         private readonly IAxoModBridge _bridge;
         private readonly IIngameLink _ingame;
-        private readonly ISocialService _social;
-        private readonly IUpdateService _launcherUpdates;
+        private readonly ISocialManager _social;
+        private readonly IUpdateManager _launcherUpdates;
         private readonly IInstanceManager _instances;
         private readonly IUpdateScanner _updates;
         private readonly INotificationManager _notifications;
         private readonly IModrinthProvider _modrinth;
-        private readonly ICapeService _capeService;
+        private readonly IAxoCapeManager _axoCapes;
         private readonly IJsonHelper _jsonHelper;
         private readonly IAppLog _appLog;
         private readonly ISystemInfo _systemInfo;
 
-        public AppHost(AppPaths paths, IEventHub events, ISettingsService settings, IAccountManager accounts, IDiscordIntegration discord,
-            IAxoModBridge bridge, IIngameLink ingame, ISocialService social, IUpdateService launcherUpdates, IInstanceManager instances,
-            IUpdateScanner updates, INotificationManager notifications, IModrinthProvider modrinth, ICapeService capeService,
+        public AppHost(AppPaths paths, IEventHub events, ISettingsManager settings, IAccountManager accounts, IDiscordIntegration discord,
+            IAxoModBridge bridge, IIngameLink ingame, ISocialManager social, IUpdateManager launcherUpdates, IInstanceManager instances,
+            IUpdateScanner updates, INotificationManager notifications, IModrinthProvider modrinth, IAxoCapeManager axoCapes,
             IGameActivity playActivity, ILiveChannel live, SocialHookProxy socialHook, IJsonHelper jsonHelper, IAppLog appLog,
             ISystemInfo systemInfo)
         {
@@ -53,21 +52,16 @@ namespace AxoClient.App
             _updates = updates;
             _notifications = notifications;
             _modrinth = modrinth;
-            _capeService = capeService;
+            _axoCapes = axoCapes;
             _jsonHelper = jsonHelper;
             _appLog = appLog;
             _systemInfo = systemInfo;
 
-            // Der SocialService braucht den GameLauncher und umgekehrt; der Stellvertreter löst den Kreis
             socialHook.Target = social;
             playActivity.JoinAddressChanged += address => social.SetJoinAddress(address);
-            // Laufende Spiele zeigen das neue Axo-Cape sofort, ohne auf die nächste Abfrage beim Dienst zu warten
-            capeService.ActiveChanged += (uuid, cape) => _ = bridge.Send(null, "cape", new { uuid, cape });
-            // Ergebnis einer Cape-Prüfung (Benachrichtigung vom Dienst) in die eigene Cape-Liste übernehmen
+            axoCapes.ActiveChanged += (uuid, cape) => _ = bridge.Send(null, "cape", new { uuid, cape });
             social.RemoteNotification += applyCapeReview;
-            // Emotes: Mod → Launcher → Dienst (Raum des Servers) → andere Launcher → deren Mod
             playActivity.JoinAddressChanged += address => live.SetServer(address);
-            // Lokale Benachrichtigungen aus Core-Ereignissen
             events.Published += onEvent;
         }
 
@@ -97,7 +91,6 @@ namespace AxoClient.App
             await _bridge.DisposeAsync();
         }
 
-        /// <summary>Core-Ereignis "notify" → Glocke (mit den Regeln aus den Einstellungen).</summary>
         private void onEvent(string type, object? data)
         {
             if (type != "notify" || data == null)
@@ -122,7 +115,6 @@ namespace AxoClient.App
             }
         }
 
-        /// <summary>"capeReview" vom Dienst: Status des eigenen Capes (freigegeben/abgelehnt, Grund) übernehmen.</summary>
         private async Task applyCapeReview(ServiceNotification notification)
         {
             if (notification.Kind != "capeReview" || notification.Data == null)
@@ -137,7 +129,7 @@ namespace AxoClient.App
                 var reason = data.TryGetProperty("reason", out var reasonElement) && reasonElement.ValueKind == JsonValueKind.String ? reasonElement.GetString() : null;
                 if (localId != null)
                 {
-                    await _capeService.ApplyReview(localId, approved, reason, CancellationToken.None);
+                    await _axoCapes.ApplyReview(localId, approved, reason, CancellationToken.None);
                 }
             }
             catch (Exception exception) when (exception is JsonException or InvalidOperationException or IOException or AxoException)
@@ -146,7 +138,6 @@ namespace AxoClient.App
             }
         }
 
-        /// <summary>Mod- und Modpack-Updates höchstens einmal am Tag, gesammelt pro Instanz.</summary>
         private async Task dailyModUpdateCheck()
         {
             await Task.Delay(TimeSpan.FromMinutes(2));
@@ -188,7 +179,6 @@ namespace AxoClient.App
 
         private async Task watchDiskSpace()
         {
-            // Einmal warnen, wenn der Platz knapp wird, und danach höchstens einmal am Tag
             DateTimeOffset? lastWarning = null;
             while (true)
             {

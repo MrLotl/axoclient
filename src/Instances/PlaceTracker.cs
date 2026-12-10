@@ -8,11 +8,6 @@ using AxoClient.Launch.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>
-    /// Schreibt aus dem Spiel-Log mit, wie lange auf welchem Server und in welcher Einzelspieler-Welt gespielt wurde –
-    /// unabhängig von der gespeicherten Serverliste. Server: von "Connecting to …" bis zum Trennen. Welt: vom Start des
-    /// integrierten Servers bis zu seinem Ende; welche Welt es war, verrät die beim Laden geschriebene <c>session.lock</c>.
-    /// </summary>
     public sealed partial class PlaceTracker : IGameLaunchHook, IPlaceTracker
     {
         private readonly AppPaths _paths;
@@ -80,7 +75,6 @@ namespace AxoClient.Instances
             else if (text.Contains("Starting integrated minecraft server", StringComparison.Ordinal))
             {
                 close(session);
-                // Welt erst beim Ende bestimmen, dann liegt die session.lock sicher vor
                 open(session, "world", null);
             }
             else if (text.Contains("Stopping singleplayer server", StringComparison.Ordinal)
@@ -119,7 +113,6 @@ namespace AxoClient.Instances
             _ = save(session.Context.Instance.Id, kind, id, (long)(end - start).TotalSeconds, end);
         }
 
-        /// <summary>Die Welt, deren session.lock seit Beginn der Sitzung geschrieben wurde (die neueste).</summary>
         private string? findWorld(string gameDirectory, DateTimeOffset since)
         {
             try

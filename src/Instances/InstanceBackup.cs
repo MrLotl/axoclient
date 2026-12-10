@@ -8,11 +8,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    /// <summary>
-    /// Ganze Instanz als <c>.zip</c> sichern (Welten, Screenshots, instance.json, content.json, playtime.json) und wieder
-    /// einlesen. Logs und Crash-Reports kommen nicht mit. Beim Import gelten die Sicherheitsregeln: Pfadprüfung,
-    /// keine Java-Argumente übernehmen.
-    /// </summary>
     public sealed class InstanceBackup : IInstanceBackup
     {
         private readonly AppPaths _paths;
@@ -79,7 +74,6 @@ namespace AxoClient.Instances
             File.Move(temporary, targetPath, overwrite: true);
         }
 
-        /// <summary>Erkennt AxoClient-Backup oder .mrpack und liest beides als neue Instanz ein.</summary>
         public async Task<Instance> Import(string archivePath, JobContext job)
         {
             if (archivePath.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase))
@@ -128,7 +122,6 @@ namespace AxoClient.Instances
                 throw;
             }
 
-            // Java-Argumente aus fremden Archiven nie übernehmen; Bilder nur, wenn sie wirklich Bilder sind
             instance = await _instances.Get(instance.Id, job.Token);
             instance.JavaArgs = "";
             instance.Minecraft = source.Minecraft;

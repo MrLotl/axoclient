@@ -4,7 +4,6 @@ using AxoClient.Instances.Contract;
 
 namespace AxoClient.App.Shell
 {
-    /// <summary>Sprungliste der Taskleiste (Rechtsklick auf das Symbol): die zuletzt gespielten Instanzen direkt starten.</summary>
     public sealed class JumpList : IDisposable
     {
         private const int MaxItems = 6;
@@ -88,7 +87,6 @@ namespace AxoClient.App.Shell
             }
             catch (Exception exception) when (exception is COMException or InvalidCastException or UnauthorizedAccessException or ArgumentException)
             {
-                // Z. B. wenn Windows zuletzt verwendete Elemente abgeschaltet hat
                 _appLog.Info($"Sprungliste nicht aktualisiert: {exception.Message}");
             }
         }
@@ -102,8 +100,8 @@ namespace AxoClient.App.Shell
             var icon = Path.Combine(_paths.Instance(id), "shortcut.ico");
             link.SetIconLocation(File.Exists(icon) ? icon : exePath, 0);
             var store = (IPropertyStore)link;
-            var key = new PropertyKey { Format = new Guid("F29F85E0-4FF9-1068-AB91-08002B27B3D9"), Id = 2 }; // PKEY_Title
-            var value = new PropVariant { Type = 31, Pointer = Marshal.StringToCoTaskMemUni(name) }; // VT_LPWSTR
+            var key = new PropertyKey { Format = new Guid("F29F85E0-4FF9-1068-AB91-08002B27B3D9"), Id = 2 };
+            var value = new PropVariant { Type = 31, Pointer = Marshal.StringToCoTaskMemUni(name) };
             try
             {
                 store.SetValue(ref key, ref value);

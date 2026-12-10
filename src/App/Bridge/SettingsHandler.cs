@@ -10,27 +10,26 @@ using Microsoft.Win32;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Settings.</summary>
     public class SettingsHandler : BridgeHandler
     {
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IJavaManager _java;
-        private readonly IUpdateService _launcherUpdates;
+        private readonly IUpdateManager _launcherUpdates;
         private readonly IJobManager _jobs;
-        private readonly IDiagnosticsService _diagnostics;
-        private readonly IStorageService _storage;
+        private readonly IDiagnosticsManager _diagnostics;
+        private readonly IStorageManager _storage;
         private readonly IProcessRunner _processes;
         private readonly FileRefs _files;
         private readonly IAppearance _appearance;
         private readonly ISettingsSync _sync;
 
         public SettingsHandler(
-            ISettingsService settings,
+            ISettingsManager settings,
             IJavaManager java,
-            IUpdateService launcherUpdates,
+            IUpdateManager launcherUpdates,
             IJobManager jobs,
-            IDiagnosticsService diagnostics,
-            IStorageService storage,
+            IDiagnosticsManager diagnostics,
+            IStorageManager storage,
             IProcessRunner processes,
             FileRefs files,
             IAppearance appearance,
@@ -54,6 +53,16 @@ namespace AxoClient.App.Bridge
         public override void Register(MessageRouter router, MainWindow window)
         {
             router.On("settings.get", () => _settings.Current);
+
+            router.On("settings.completeSetup", async _ =>
+            {
+                if (!_settings.Current.SetupDone)
+                {
+                    await _settings.Update(settings => settings.SetupDone = true);
+                }
+
+                return _settings.Current;
+            });
 
             router.On<SettingsData>("settings.save", async (request, _) =>
             {
@@ -84,7 +93,6 @@ namespace AxoClient.App.Bridge
                     {
                         state.Views.InstancesRecent = request.InstancesRecent == "true";
                     }
-                    // Eigene Reihenfolge: nur plausible IDs, ohne Doppelte, höchstens 500
                     if (request.Order is { Length: <= 500 } order)
                     {
                         state.InstanceOrder = order.Where(id => id is { Length: > 0 and <= 64 }).Distinct().ToList();
@@ -93,7 +101,6 @@ namespace AxoClient.App.Bridge
                 return _settings.State;
             });
 
-            // Geteilte Einstellungen: gibt es schon ein Profil, und es aus einer Instanz neu anlegen
             router.On("sync.state", () => new { hasProfile = _sync.HasProfile });
             router.On<IdData>("sync.seed", async (request, cancellationToken) =>
             {
@@ -101,7 +108,6 @@ namespace AxoClient.App.Bridge
                 return new { hasProfile = _sync.HasProfile };
             });
 
-            // Ordner der Instanzliste: höchstens 50, Namen gekürzt, jede Instanz in höchstens einem Ordner
             router.On<FoldersData>("folders.save", async (request, _) =>
             {
                 var seen = new HashSet<string>();
@@ -144,7 +150,6 @@ namespace AxoClient.App.Bridge
 
             router.On("java.list", async cancellationToken => await _java.FindAll(cancellationToken));
 
-            // ---- Updates ----
             router.On("update.state", () => new { available = _launcherUpdates.Available, installed = _launcherUpdates.IsInstalled, previous = _launcherUpdates.PreviousVersion });
             router.On("update.rollBack", async _ =>
             {
@@ -155,7 +160,6 @@ namespace AxoClient.App.Bridge
             router.On("update.apply", () => StartJob(_jobs.Run("launcher.update", new TextRef("updates.installing"),
                 job => _launcherUpdates.ApplyAndRestart(job))));
 
-            // ---- Diagnose und Speicher ----
             router.On("diagnostics.run", async _ => await _jobs.Run("diagnostics", new TextRef("diagnostics.title"), job => _diagnostics.Run(job)));
 
             router.On("storage.scan", async cancellationToken => await _storage.Scan(cancellationToken));
@@ -175,7 +179,6 @@ namespace AxoClient.App.Bridge
             });
         }
 
-        /// <summary>Autostart über den Run-Schlüssel des Benutzers (keine Admin-Rechte nötig).</summary>
         private void applyAutostart(bool enabled)
         {
             try

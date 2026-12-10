@@ -4,7 +4,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App.Overlay
 {
-    /// <summary>Lädt die Minecraft-Schrift aus der Jar einer Instanz.</summary>
     public class McFontLoader
     {
         private readonly IAppLog _appLog;
@@ -14,7 +13,6 @@ namespace AxoClient.App.Overlay
             _appLog = appLog;
         }
 
-        /// <summary>Lädt die Schrift aus der Jar oder <c>null</c>, wenn sie dort nicht lesbar ist.</summary>
         public McFont? Load(string jarPath)
         {
             try

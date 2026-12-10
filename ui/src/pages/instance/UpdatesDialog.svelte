@@ -8,7 +8,6 @@
   import { t, tr } from '../../lib/i18n';
   import type { ContentUpdate, IssueView } from '../../lib/types';
 
-  // Updates und Reparieren in einem Fenster (Reparieren nur bei Mods, dann mit issues)
   let {
     instanceId,
     updates,
@@ -25,7 +24,6 @@
     onrescan: () => Promise<void> | void;
   } = $props();
 
-  // Startbereich nur beim Öffnen übernehmen
   let area = $state<'updates' | 'repair'>(untrack(() => initialArea));
   let scanning = $state(true);
   let busy = $state(false);
@@ -61,7 +59,6 @@
     }
   }
 
-  // Einzelnes Problem mit der gewählten Maßnahme beheben
   async function fixOne(issue: IssueView, actionId: string) {
     fixing = `${issue.id}:${actionId}`;
     try {
@@ -74,7 +71,6 @@
     }
   }
 
-  // Meldung dauerhaft ausblenden: der Spieler weiß es besser (z. B. Hersteller-Angaben, die nicht stimmen)
   async function ignore(issue: IssueView) {
     fixing = `${issue.id}:ignore`;
     try {
@@ -87,7 +83,6 @@
     }
   }
 
-  // Vorgeschlagene Maßnahme zuerst
   const ordered = (issue: IssueView) => [...issue.actions].sort((a, b) => Number(b.primary) - Number(a.primary));
 
   async function redownloadAll() {

@@ -1,6 +1,5 @@
 namespace AxoClient.DataModel.Content
 {
-    /// <summary>Inhalt von <c>modrinth.index.json</c> in einer <c>.mrpack</c>.</summary>
     public sealed class MrpackIndex
     {
         public int FormatVersion { get; set; } = 1;

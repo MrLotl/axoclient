@@ -9,10 +9,9 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
-    /// <summary>Nachrichten der UI zum Bereich Launch.</summary>
     public class LaunchHandler : BridgeHandler
     {
-        private readonly ISettingsService _settings;
+        private readonly ISettingsManager _settings;
         private readonly IGameLauncher _games;
         private readonly LaunchPromptBridge _prompt;
         private readonly IJobManager _jobs;
@@ -24,7 +23,7 @@ namespace AxoClient.App.Bridge
         private readonly ISharedInstanceManager _packs;
 
         public LaunchHandler(
-            ISettingsService settings,
+            ISettingsManager settings,
             IGameLauncher games,
             LaunchPromptBridge prompt,
             IJobManager jobs,
@@ -65,7 +64,6 @@ namespace AxoClient.App.Bridge
                 return StartJob(launch(request.Id, quickPlay));
             });
 
-            // Geteilte Instanz: erst die Fassung des Hosts übernehmen
             async Task launch(string instanceId, QuickPlay? quickPlay)
             {
                 await _packs.EnsureCurrent(instanceId, CancellationToken.None);
@@ -90,7 +88,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            // ---- Live-Konsole ----
             router.On("console.sources", () => _processes.All.Select(process => new
             {
                 key = process.Key,

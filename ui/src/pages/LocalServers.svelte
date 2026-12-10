@@ -32,10 +32,11 @@
   onMount(() => {
     load();
     const off = on('servers.changed', load);
-    // Laufzeit und RAM regelmäßig auffrischen
     const timer = setInterval(() => {
       tick++;
-      if (servers.some((s) => s.running)) load();
+      if (servers.some((s) => s.running)) {
+        load();
+      }
     }, 5000);
     return () => {
       off();
@@ -48,8 +49,9 @@
 
   async function toggle(s: ServerView) {
     try {
-      if (s.running) await call('localServers.stop', { id: s.id });
-      else {
+      if (s.running) {
+        await call('localServers.stop', { id: s.id });
+      } else {
         if (!s.eulaAccepted && s.software !== 'velocity') {
           editing = s;
           app.toast(t('servers.eulaMissing'), 'error');
@@ -74,7 +76,6 @@
     }
   }
 
-  // Bild direkt auf Icon oder Banner einer Karte ziehen; ImageBox schneidet zu
   async function setImage(id: string, banner: boolean, base64: string | null) {
     try {
       await call('localServers.setImage', { id, banner, base64 });
@@ -122,8 +123,12 @@
   }
 
   function statusOf(s: ServerView) {
-    if (s.running) return { text: t('common.running'), cls: 'on' };
-    if (startJob(s.id)) return { text: t('servers.starting'), cls: 'busy' };
+    if (s.running) {
+      return { text: t('common.running'), cls: 'on' };
+    }
+    if (startJob(s.id)) {
+      return { text: t('servers.starting'), cls: 'busy' };
+    }
     return { text: t('common.stopped'), cls: '' };
   }
 
@@ -300,7 +305,6 @@
     box-shadow: inset 0 0 0 1px rgba(63, 185, 80, 0.3);
   }
 
-  /* Banner oben (oder Akzentverlauf), Icon ragt hinein */
   .cover {
     position: relative;
     flex-shrink: 0;
@@ -397,11 +401,9 @@
 
   .tiles {
     display: grid;
-    /* Adresse ist der längste Wert */
     grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
-  /* Kleine Karten für Adresse, Spieler, RAM und Laufzeit */
   .tile {
     min-height: 70px;
     padding: 11px 13px;

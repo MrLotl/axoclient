@@ -6,16 +6,11 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Nachrichten unter Freunden und in der Gruppe, Ende-zu-Ende verschlüsselt (siehe <see cref="ChatCrypto"/>). Der
-    /// Dienst speichert und verteilt nur, was er nicht lesen kann. Neue Nachrichten kommen über den Push-Kanal, sonst beim
-    /// nächsten Abgleich als Zahl.
-    /// </summary>
     public sealed class ChatManager : IChatManager
     {
         private const string NotificationPrefix = "chat:";
         private readonly IOnlineClient _client;
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IPartyManager _party;
         private readonly ChatKeys _keys;
         private readonly IChatCrypto _crypto;
@@ -30,7 +25,7 @@ namespace AxoClient.Social
 
         public ChatManager(
             IOnlineClient client,
-            ISocialService social,
+            ISocialManager social,
             IPartyManager party,
             ChatKeys keys,
             IChatCrypto crypto,
@@ -99,7 +94,6 @@ namespace AxoClient.Social
             var (envelope, withoutKeys) = await _sealed.Seal(channel, text, members, cancellationToken);
             if (friend != null && withoutKeys.Count > 0)
             {
-                // Der Freund hat AxoClient seit der Verschlüsselung noch nicht geöffnet
                 var name = _social.Friends.FirstOrDefault(entry => entry.Uuid == withoutKeys[0])?.Name ?? "?";
                 throw new AxoException("chat.noKeys", new() { ["name"] = name });
             }
@@ -164,7 +158,6 @@ namespace AxoClient.Social
             return await _client.Send<EncryptedChatPage>(HttpMethod.Get, path, cancellationToken: cancellationToken) ?? new EncryptedChatPage([], false);
         }
 
-        /// <summary>Entschlüsselt und prüft den Absender. Was sich nicht öffnen lässt, bleibt sichtbar, aber als solches markiert.</summary>
         private async Task<(ChatMessage Message, ChatPayload? Payload)> open(EncryptedChatMessage message, string channel,
             CancellationToken cancellationToken)
         {
@@ -224,7 +217,6 @@ namespace AxoClient.Social
             }
             publishUnread();
             var key = chatEvent.Friend ?? "party";
-            // Unlesbare Nachrichten tauchen ohne Text in der Benachrichtigung auf
             var preview = chatEvent.Message.Security == ChatSecurity.Unreadable ? "…" : shorten(chatEvent.Message.Text);
             _notifications.Add("chatMessage",
                 new TextRef(chatEvent.Friend != null ? "notifications.chatMessage" : "notifications.partyMessage",
@@ -240,7 +232,6 @@ namespace AxoClient.Social
 
         private void onSynced(SyncResponse sync)
         {
-            // Bei Gelegenheit die eigenen Schlüssel hinterlegen, damit Freunde schon schreiben können
             _ = uploadQuietly();
             if (sync.Unread is not { } unread)
             {

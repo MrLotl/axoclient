@@ -22,7 +22,6 @@
   let servers = $state<ServerView[]>([]);
   let selected = $state<string | null>(app.route.id ?? null);
   let lines = $state<LogLine[]>([]);
-  // Gesucht wird über die Suche oben rechts (filtert zuerst das Log)
   const pageSearch = usePageSearch({ label: () => t('console.title') });
   const search = $derived(pageSearch.query);
   let levels = $state<string[]>(['info', 'warn', 'error']);
@@ -32,7 +31,9 @@
   let copied = $state(false);
 
   function clearView() {
-    if (!selected) return;
+    if (!selected) {
+      return;
+    }
     app.consoleClearedAt[selected] = lines.at(-1)?.seq ?? 0;
     lines = [];
   }
@@ -41,7 +42,9 @@
     try {
       sources = await call<Source[]>('console.sources');
       servers = await call<ServerView[]>('localServers.list');
-      if (!selected || !sources.some((s) => s.key === selected)) selected = sources.find((s) => s.running)?.key ?? sources[0]?.key ?? null;
+      if (!selected || !sources.some((s) => s.key === selected)) {
+        selected = sources.find((s) => s.running)?.key ?? sources[0]?.key ?? null;
+      }
     } catch (e) {
       app.error(e);
     }
@@ -65,8 +68,12 @@
     const offs = [
       on<{ key: string; line: LogLine }[]>('console.lines', (batch) => {
         const mine = batch.filter((b) => b.key === selected).map((b) => b.line);
-        if (mine.length) lines = [...lines, ...mine].slice(-20000);
-        if (batch.some((b) => !sources.some((s) => s.key === b.key))) loadSources();
+        if (mine.length) {
+          lines = [...lines, ...mine].slice(-20000);
+        }
+        if (batch.some((b) => !sources.some((s) => s.key === b.key))) {
+          loadSources();
+        }
       }),
       on('game.started', loadSources),
       on('game.exited', loadSources),
@@ -84,12 +91,16 @@
   const isServer = $derived(current?.kind === 'server');
 
   function label(s: Source): string {
-    if (s.kind === 'server') return servers.find((x) => x.id === s.id)?.name ?? s.id;
+    if (s.kind === 'server') {
+      return servers.find((x) => x.id === s.id)?.name ?? s.id;
+    }
     return app.instances.find((i) => i.id === s.id)?.name ?? s.id;
   }
 
   async function send() {
-    if (!command.trim() || !current || current.kind !== 'server') return;
+    if (!command.trim() || !current || current.kind !== 'server') {
+      return;
+    }
     try {
       await call('console.command', { id: current.id, command });
       history = [command, ...history].slice(0, 50);
@@ -101,8 +112,9 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    if (e.key === 'Enter') send();
-    else if (e.key === 'ArrowUp' && history.length) {
+    if (e.key === 'Enter') {
+      send();
+    } else if (e.key === 'ArrowUp' && history.length) {
       historyIndex = Math.min(history.length - 1, historyIndex + 1);
       command = history[historyIndex];
       e.preventDefault();
@@ -114,7 +126,9 @@
   }
 
   async function copyLog() {
-    if (!selected) return;
+    if (!selected) {
+      return;
+    }
     try {
       await copyText(await call<string>('console.copy', { key: selected, max: 5000 }));
       copied = true;
@@ -136,6 +150,7 @@
       <Select
         bind:value={selected}
         label={t('console.source')}
+        size="sm"
         width="300px"
         options={sources.map((s) => ({ value: s.key, label: `${label(s)}`, hint: s.running ? t('common.running') : t('console.ended'), badge: s.kind === 'server' ? 'Server' : undefined }))} />
     {/if}
@@ -208,7 +223,7 @@
     gap: 2px;
   }
   .lvl {
-    height: 28px;
+    height: 30px;
     padding: 0 10px;
     border: 0;
     border-radius: 7px;

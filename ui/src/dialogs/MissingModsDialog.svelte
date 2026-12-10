@@ -16,7 +16,6 @@
     onclose
   }: { instanceId: string; friend: string | null; address: string; title?: string; mods: Mod[]; onclose: () => void } = $props();
 
-  // Alle fehlenden Mods sind schon ausgewählt
   let chosen = $state<Record<string, boolean>>(Object.fromEntries(mods.map((m) => [m.projectId, true])));
   let busy = $state(false);
 

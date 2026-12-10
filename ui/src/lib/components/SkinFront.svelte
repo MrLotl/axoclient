@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Flache Vorderansicht eines Skins (für Karten in der Bibliothek, ohne WebGL).
   let { src, slim = false, scale = 6 }: { src: string; slim?: boolean; scale?: number } = $props();
   let canvas: HTMLCanvasElement | undefined = $state();
 
@@ -9,13 +8,14 @@
     const s = scale;
     const img = new Image();
     img.onload = () => {
-      if (!canvas) return;
+      if (!canvas) {
+        return;
+      }
       const ctx = canvas.getContext('2d')!;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const legacy = img.height === 32;
       const arm = isSlim ? 3 : 4;
-      // [sx, sy, w, h, dx, dy] in Skin-Pixeln; zweite Liste ist die Außenebene (Hut, Jacke …)
       const base: number[][] = [
         [8, 8, 8, 8, 4, 0],
         [20, 20, 8, 12, 4, 8],

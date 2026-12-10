@@ -6,11 +6,6 @@ using System.Text.Json;
 
 namespace AxoClient.Common
 {
-    /// <summary>
-    /// Die einzige Stelle für HTTP: eigener User-Agent, nur HTTPS, Wiederholung bei 429/503 mit
-    /// <c>Retry-After</c>, Zeitlimits und ein Datei-Cache in <c>cache/api</c>. Fällt ein Dienst aus,
-    /// wird aus dem Cache weitergearbeitet.
-    /// </summary>
     public sealed class ApiClient : IApiClient
     {
         private readonly IFileSystem _fs;
@@ -47,7 +42,6 @@ namespace AxoClient.Common
 
         public HttpClient Http { get; }
 
-        /// <summary>Für Tests: Verzögerungen bei Wiederholungen überspringen.</summary>
         internal bool NoRetryDelay { get; set; }
 
         public async Task<T> GetJson<T>(string url, TimeSpan? cacheFor = null, CancellationToken cancellationToken = default,
@@ -82,7 +76,6 @@ namespace AxoClient.Common
             }
             catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
             {
-                // Offline oder Dienst gestört: lieber alte Daten als gar keine
                 if (cacheFile != null && _fs.File.Exists(cacheFile))
                 {
                     _appLog.Warn($"{new Uri(url).Host} nicht erreichbar, nutze Cache");
@@ -105,7 +98,6 @@ namespace AxoClient.Common
             return string.IsNullOrWhiteSpace(text) ? default : JsonSerializer.Deserialize<TResponse>(text, _jsonHelper.Options);
         }
 
-        /// <summary>Sendet mit Wiederholung bei 429/503 und folgt Weiterleitungen nur zu HTTPS.</summary>
         public async Task<HttpResponseMessage> Send(Func<HttpRequestMessage> createRequest, CancellationToken cancellationToken,
             Action<HttpRequestMessage>? configure = null, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
         {

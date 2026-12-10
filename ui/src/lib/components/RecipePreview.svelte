@@ -8,7 +8,6 @@
   import { fadeSlide, DUR } from '../util/motion';
   import type { LoaderType, RecipePreview } from '../types';
 
-  // Was ein Paket bzw. eine geteilte Instanz mitbringt, bevor man es annimmt
   let { source, id, onloaded = undefined }: { source: 'inbox' | 'pack'; id: string; onloaded?: (preview: RecipePreview | null) => void } = $props();
   let preview = $state<RecipePreview | null>(null);
   let failed = $state(false);
@@ -28,8 +27,11 @@
     const result: { type: string; items: RecipePreview['content'] }[] = [];
     for (const item of preview?.content ?? []) {
       const group = result.find((g) => g.type === item.type);
-      if (group) group.items.push(item);
-      else result.push({ type: item.type, items: [item] });
+      if (group) {
+        group.items.push(item);
+      } else {
+        result.push({ type: item.type, items: [item] });
+      }
     }
     return result;
   });

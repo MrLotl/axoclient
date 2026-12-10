@@ -6,13 +6,8 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.Social
 {
-    /// <summary>
-    /// Gemeinsame Grundlage der WebSocket-Verbindungen zum Online-Service: verbinden, Nachrichten lesen und senden,
-    /// Verbindung offen halten und nach einem Abbruch mit wachsender Pause neu verbinden.
-    /// </summary>
     public abstract class ServiceChannel
     {
-        /// <summary>Platz für eine Emote-Animation samt JSON-Escaping (Anführungszeichen werden zu \").</summary>
         private const int MaxMessageBytes = 1024 * 1024;
         private readonly IAppInfo _appInfo;
         private readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -27,17 +22,14 @@ namespace AxoClient.Social
         protected IOnlineClient Client { get; }
         protected IAppLog AppLog { get; }
 
-        /// <summary>Name im Protokoll.</summary>
         protected abstract string ChannelName { get; }
 
-        /// <summary>Gerade verbunden; hier lassen sich erste Nachrichten senden.</summary>
         protected abstract Task OnConnected(ClientWebSocket socket, CancellationToken cancellationToken);
 
         protected abstract void OnDisconnected(ClientWebSocket socket);
 
         protected abstract void OnMessage(string text);
 
-        /// <summary>Verbindet immer wieder, bis abgebrochen wird.</summary>
         protected async Task Run(string path, CancellationToken cancellationToken)
         {
             var delay = TimeSpan.FromSeconds(2);
@@ -57,7 +49,6 @@ namespace AxoClient.Social
                 {
                     AppLog.Info($"{ChannelName} getrennt: {exception.Message}");
                 }
-                // Lief die Verbindung eine Weile, gleich wieder kurz warten; sonst immer länger (bis 1 Minute)
                 delay = DateTimeOffset.UtcNow - connectedAt > TimeSpan.FromMinutes(1)
                     ? TimeSpan.FromSeconds(2)
                     : TimeSpan.FromSeconds(Math.Min(60, delay.TotalSeconds * 2));
@@ -89,7 +80,6 @@ namespace AxoClient.Social
             }
             catch (WebSocketException) when (socket.HttpStatusCode == HttpStatusCode.Unauthorized)
             {
-                // Token abgelaufen: beim nächsten Versuch neu anmelden
                 Client.ForgetToken();
                 socket.Dispose();
                 throw;
@@ -141,7 +131,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>Eine ganze Textnachricht (auch über mehrere Rahmen, höchstens <see cref="MaxMessageBytes"/>); <c>null</c> = Verbindung zu.</summary>
         protected async Task<string?> ReceiveText(ClientWebSocket socket, CancellationToken cancellationToken)
         {
             var buffer = new byte[8192];
@@ -192,7 +181,6 @@ namespace AxoClient.Social
             }
         }
 
-        /// <summary>"ping" hält die Verbindung offen; der Dienst antwortet mit "pong", ohne das Objekt aufzuwecken.</summary>
         private async Task ping(ClientWebSocket socket, CancellationToken cancellationToken)
         {
             try

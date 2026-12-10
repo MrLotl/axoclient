@@ -3,10 +3,6 @@ using AxoClient.Common;
 
 namespace AxoClient.App
 {
-    /// <summary>
-    /// Pfade kommen nie aus der UI. Nativ gewählte Dateien und hochgeladene Dateien bekommen eine zufällige Referenz,
-    /// die UI arbeitet nur mit dieser.
-    /// </summary>
     public sealed class FileRefs
     {
         private readonly AppPaths _paths;
@@ -34,7 +30,6 @@ namespace AxoClient.App
 
         public string NameOf(string id) => Path.GetFileName(Resolve(id));
 
-        /// <summary>Datei aus der UI (Drag &amp; Drop) im temporären Ordner ablegen.</summary>
         public async Task<string> Upload(string name, string base64, CancellationToken cancellationToken)
         {
             var clean = _textHelper.Clean(Path.GetFileName(name), 120);

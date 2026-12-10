@@ -15,7 +15,6 @@ namespace AxoClient.Game
         protected override string MetaUrl => "https://meta.quiltmc.org/v3/versions/loader";
         protected override string ProfilePrefix => "quilt-loader";
 
-        /// <summary>Quilt markiert Betas nur über "-beta" im Namen; neue MC-Versionen haben oft nur Betas.</summary>
         protected override string? PickRecommended(string minecraftVersion, List<(string Version, bool Stable)> versions) =>
             versions.FirstOrDefault(version => !version.Version.Contains('-')).Version ?? versions.FirstOrDefault().Version;
     }

@@ -4,14 +4,13 @@ using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Tray
 {
-    /// <summary>Knöpfe und Symbol zu einer Benachrichtigung.</summary>
     public sealed class ToastBuilder
     {
-        private readonly ISocialService _social;
+        private readonly ISocialManager _social;
         private readonly IPartyManager _party;
         private readonly IAppLog _appLog;
 
-        public ToastBuilder(ISocialService social, IPartyManager party, IAppLog appLog)
+        public ToastBuilder(ISocialManager social, IPartyManager party, IAppLog appLog)
         {
             _social = social;
             _party = party;
@@ -55,7 +54,6 @@ namespace AxoClient.App.Tray
             _ => TrayIconKind.Friends
         };
 
-        /// <summary>Wer hinter der Benachrichtigung steht (für den Kopf), oder <c>null</c>.</summary>
         public string? Sender(NotificationItem item) =>
             Text(item, "uuid") ?? (Text(item, "chat") is { Length: 32 } friend ? friend : null);
 

@@ -6,11 +6,6 @@ using AxoClient.Import.Contract;
 
 namespace AxoClient.Import
 {
-    /// <summary>
-    /// Liest SQLite-Datenbanken anderer Launcher (Modrinth App, Lunar, NoRisk) über das in Windows eingebaute
-    /// <c>winsqlite3.dll</c> – ohne zusätzliches Paket. Gelesen wird immer eine Kopie: Der andere Launcher darf gerade
-    /// laufen und die Datei sperren, und an seiner Datenbank wird nie etwas verändert.
-    /// </summary>
     public partial class SqliteReader : ISqliteReader
     {
         private readonly IAppLog _appLog;
@@ -50,10 +45,6 @@ namespace AxoClient.Import
         [UnmanagedCallConv(CallConvs = [typeof(CallConvStdcall)])]
         private static partial int sqlite3_finalize(IntPtr statement);
 
-        /// <summary>
-        /// Führt pro Gruppe die erste Abfrage aus, die funktioniert (ältere Launcher-Versionen haben andere Spalten).
-        /// Fehlt die Datei oder schlägt alles fehl, ist das Ergebnis der Gruppe leer.
-        /// </summary>
         public List<List<string?[]>> ReadCopy(string file, params string[][] queryGroups)
         {
             var results = queryGroups.Select(_ => new List<string?[]>()).ToList();

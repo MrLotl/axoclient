@@ -6,10 +6,6 @@ using AxoClient.DataModel.Accounts;
 
 namespace AxoClient.Accounts
 {
-    /// <summary>
-    /// Offline-Konto nur für die Entwicklung (Umgebungsvariable <c>AXOCLIENT_DEV=1</c>). Startet das Spiel ohne
-    /// Microsoft-Konto, Server im Online-Modus lassen damit nicht beitreten.
-    /// </summary>
     public sealed class DevAuthProvider : IAuthProvider, IDevAuthProvider
     {
         private readonly ITextHelper _textHelper;
@@ -44,7 +40,6 @@ namespace AxoClient.Accounts
 
         public bool HasStoredLogin(string uuid) => Enabled;
 
-        /// <summary>Wie Minecraft: UUID v3 aus "OfflinePlayer:&lt;name&gt;".</summary>
         public string OfflineUuid(string name)
         {
             var hash = MD5.HashData(Encoding.UTF8.GetBytes("OfflinePlayer:" + name));

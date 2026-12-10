@@ -10,12 +10,13 @@
 
   const job = $derived(instanceId ? app.jobFor('launch', instanceId) : undefined);
   const running = $derived(instanceId ? app.running.includes(instanceId) : false);
-  // Wechsel zwischen Spielen / Startet / Stoppen blendet über statt zu springen
   const mode = $derived(job ? 'busy' : running ? 'running' : 'idle');
   const pct = $derived(job?.progress !== null && job?.progress !== undefined ? Math.round(job.progress * 100) : null);
 
   async function onclick() {
-    if (!instanceId) return;
+    if (!instanceId) {
+      return;
+    }
     if (job) {
       await call('jobs.cancel', { id: job.id });
       return;
@@ -61,7 +62,6 @@
 </button>
 
 <style>
-  /* Bühne: weißer Knopf in Titelschrift, beim Start Fortschritt, solange das Spiel läuft grün */
   .play {
     position: relative;
     width: 100%;

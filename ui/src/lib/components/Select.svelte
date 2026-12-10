@@ -2,7 +2,6 @@
   import Icon from './Icon.svelte';
   import { pop, DUR } from '../util/motion';
 
-  // Auswahlliste, die innerhalb des Fensters aufklappt (statt des System-Dropdowns)
   let {
     value = $bindable(),
     options,
@@ -10,6 +9,7 @@
     placeholder = '',
     disabled = false,
     width = '100%',
+    size = 'md',
     onchange = undefined
   }: {
     value: T | null;
@@ -18,6 +18,7 @@
     placeholder?: string;
     disabled?: boolean;
     width?: string;
+    size?: 'md' | 'sm';
     onchange?: (v: T) => void;
   } = $props();
 
@@ -37,22 +38,26 @@
   }
 
   $effect(() => {
-    if (open)
+    if (open) {
       queueMicrotask(() => {
-        list?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
-        list?.querySelector<HTMLInputElement>('.filter input')?.focus();
-      });
+          list?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+          list?.querySelector<HTMLInputElement>('.filter input')?.focus();
+        });
+    }
   });
 </script>
 
 <svelte:window
   onmousedown={(e) => {
-    if (open && root && !root.contains(e.target as Node)) open = false;
+    if (open && root && !root.contains(e.target as Node)) {
+      open = false;
+    }
   }} />
 
 <div class="select" bind:this={root} style="width: {width}">
   <button
     class="trigger field"
+    class:sm={size === 'sm'}
     type="button"
     {disabled}
     aria-haspopup="listbox"
@@ -60,7 +65,9 @@
     aria-label={label}
     onclick={() => (open = !open)}
     onkeydown={(e) => {
-      if (e.key === 'Escape') open = false;
+      if (e.key === 'Escape') {
+        open = false;
+      }
     }}>
     <span class="value truncate" class:placeholder={!current}>{current?.label ?? placeholder}</span>
     {#if current?.badge}<span class="chip accent">{current.badge}</span>{/if}
@@ -82,8 +89,12 @@
             placeholder="Filtern …"
             aria-label="Filtern"
             onkeydown={(e) => {
-              if (e.key === 'Enter' && shown[0]) choose(shown[0].value);
-              if (e.key === 'Escape') open = false;
+              if (e.key === 'Enter' && shown[0]) {
+                choose(shown[0].value);
+              }
+              if (e.key === 'Escape') {
+                open = false;
+              }
             }} />
         </label>
       {/if}
@@ -109,6 +120,10 @@
     color: var(--text-strong);
     font-size: 14px;
     text-align: left;
+  }
+  .trigger.sm {
+    height: 36px;
+    font-size: 13.5px;
   }
   .trigger:disabled {
     opacity: 0.5;
@@ -137,7 +152,6 @@
     max-height: 300px;
     overflow-y: auto;
   }
-  /* Suchfeld bleibt beim Scrollen oben stehen und wird im Flex-Menü nie zusammengedrückt */
   .filter {
     position: sticky;
     top: -6px;
