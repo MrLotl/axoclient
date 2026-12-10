@@ -1312,7 +1312,8 @@
       "worlds": "Welten",
       "servers": "Server",
       "screenshots": "Screenshots",
-      "settings": "Einstellungen"
+      "settings": "Einstellungen",
+      "configs": "Mod-Einstellungen"
     },
     "overview": {
       "total": "Spielzeit gesamt",
@@ -2531,6 +2532,52 @@
         "minimap": "Minikarte mit Wegpunkten",
         "worldmap": "Große Weltkarte"
       }
+    }
+  },
+  "modConfig": {
+    "title": "Mod-Einstellungen",
+    "files": "Dateien",
+    "editor": "Einstellungen bearbeiten",
+    "refresh": "Liste neu laden",
+    "noFiles": "Diese Instanz hat noch keine Mod-Einstellungen. Starte das Spiel einmal, dann legen die Mods ihre Dateien an.",
+    "noMatches": "Keine Datei passt zur Suche.",
+    "pickTitle": "Datei auswählen",
+    "pickText": "Wähle links eine Datei. Über die Suche oben findest du Einstellungen auch in allen Dateien gleichzeitig.",
+    "changed": "geändert {when}",
+    "view": "Ansicht",
+    "form": "Formular",
+    "text": "Text",
+    "backups": "Sicherungen",
+    "noBackups": "Noch keine Sicherungen. Vor jedem Speichern wird automatisch eine angelegt.",
+    "reload": "Neu laden",
+    "reveal": "Im Explorer zeigen",
+    "discard": "Verwerfen",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardText": "Du hast ungespeicherte Änderungen in dieser Datei.",
+    "saved": "Gespeichert. Die alte Fassung liegt in den Sicherungen.",
+    "restore": "Wiederherstellen",
+    "restoreTitle": "Sicherung wiederherstellen?",
+    "restoreText": "Die Fassung von {when} ersetzt die aktuelle Datei. Die aktuelle Fassung wird vorher gesichert.",
+    "restored": "Sicherung wiederhergestellt.",
+    "running": "Die Instanz läuft gerade. Änderungen wirken erst nach einem Neustart, und manche Mods überschreiben ihre Datei beim Beenden.",
+    "filtered": "{shown} von {total} Einstellungen passen zur Suche.",
+    "showAll": "Alle zeigen",
+    "noEntries": "In dieser Datei gibt es keine Einstellungen, die sich als Formular zeigen lassen. Nutze die Textansicht.",
+    "default": "Auf Standard zurücksetzen ({value})",
+    "rawHint": "Dieser Wert lässt sich nur in der Textansicht bearbeiten",
+    "textOnly": "Diese Datei enthält Kommentare oder JSON5 und lässt sich nur als Text bearbeiten.",
+    "jsonBroken": "Das JSON ist gerade ungültig. Korrigiere es in der Textansicht, dann ist auch das Formular wieder da.",
+    "errors": {
+      "number": "Bitte eine Zahl eingeben.",
+      "integer": "Bitte eine ganze Zahl eingeben.",
+      "range": "Erlaubt sind Werte von {min} bis {max}.",
+      "min": "Der Wert muss mindestens {min} sein.",
+      "max": "Der Wert darf höchstens {max} sein.",
+      "list": "Eine Liste steht in eckigen Klammern, zum Beispiel [\"a\", \"b\"].",
+      "changed": "Die Datei wurde inzwischen geändert, zum Beispiel vom Spiel. Lade sie neu und ändere sie dann.",
+      "invalidJson": "Das JSON ist in Zeile {line} ungültig.",
+      "tooLarge": "Die Datei ist zu groß für den Editor.",
+      "backupFailed": "Die Sicherung konnte nicht angelegt werden, deshalb wurde nichts gespeichert."
     }
   }
 }

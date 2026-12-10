@@ -812,3 +812,32 @@ export interface ProjectDetails {
   clientSide: string | null;
   serverSide: string | null;
 }
+
+export interface ModConfigFile {
+  path: string;
+  format: 'toml' | 'json' | 'json5' | 'properties' | 'text';
+  size: number;
+  modified: string;
+  modName: string | null;
+  iconUrl: string | null;
+}
+
+export interface ModConfigDocument {
+  path: string;
+  format: ModConfigFile['format'];
+  text: string;
+  version: string;
+  modified: string;
+}
+
+export interface ModConfigBackup {
+  id: string;
+  at: string;
+  size: number;
+}
+
+export interface ModConfigHit {
+  path: string;
+  line: number;
+  text: string;
+}
