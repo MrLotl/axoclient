@@ -2562,7 +2562,6 @@
     "running": "Die Instanz läuft gerade. Änderungen wirken erst nach einem Neustart, und manche Mods überschreiben ihre Datei beim Beenden.",
     "filtered": "{shown} von {total} Einstellungen passen zur Suche.",
     "showAll": "Alle zeigen",
-    "noEntries": "In dieser Datei gibt es keine Einstellungen, die sich als Formular zeigen lassen. Nutze die Textansicht.",
     "default": "Auf Standard zurücksetzen ({value})",
     "rawHint": "Dieser Wert lässt sich nur in der Textansicht bearbeiten",
     "textOnly": "Diese Datei enthält Kommentare oder JSON5 und lässt sich nur als Text bearbeiten.",
@@ -2578,6 +2577,8 @@
       "invalidJson": "Das JSON ist in Zeile {line} ungültig.",
       "tooLarge": "Die Datei ist zu groß für den Editor.",
       "backupFailed": "Die Sicherung konnte nicht angelegt werden, deshalb wurde nichts gespeichert."
-    }
+    },
+    "otherFiles": "Weitere Dateien",
+    "fileCount": "{count} Dateien"
   }
 }

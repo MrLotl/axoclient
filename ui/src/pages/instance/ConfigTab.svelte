@@ -36,7 +36,8 @@
   const query = $derived(search.query.trim().toLowerCase());
 
   const running = $derived(app.running.includes(instanceId));
-  const model = $derived(doc ? parseConfig(doc.format, text) : null);
+  const parsed = $derived(doc ? parseConfig(doc.format, text) : null);
+  const model = $derived(parsed && parsed.entries.some((e) => e.editable) ? parsed : null);
   const dirty = $derived(!!doc && text !== doc.text);
   const invalid = $derived(Object.keys(drafts).length > 0);
   const current = $derived(doc ? files.find((f) => f.path === doc!.path) ?? null : null);
@@ -44,6 +45,47 @@
   const shownFiles = $derived(
     files.filter((f) => !query || f.path.toLowerCase().includes(query) || (f.modName ?? '').toLowerCase().includes(query) || hits.some((h) => h.path === f.path))
   );
+
+  interface FileGroup {
+    key: string;
+    title: string;
+    iconUrl: string | null;
+    mod: boolean;
+    files: ModConfigFile[];
+  }
+
+  let expanded = $state<Record<string, boolean>>({});
+
+  const fileGroups = $derived.by(() => {
+    const map = new Map<string, FileGroup>();
+    for (const file of shownFiles) {
+      const parts = file.path.split('/');
+      const folder = parts.length > 2 ? parts[1]! : null;
+      const key = file.modName ? `mod:${file.modName}` : folder ? `dir:${folder}` : 'other';
+      const title = file.modName ?? folder ?? t('modConfig.otherFiles');
+      const group = map.get(key) ?? { key, title, iconUrl: file.iconUrl, mod: !!file.modName, files: [] };
+      group.files.push(file);
+      map.set(key, group);
+    }
+    const rank = (g: FileGroup) => (g.mod ? 0 : g.key === 'other' ? 2 : 1);
+    return [...map.values()].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
+  });
+
+  function isExpanded(group: FileGroup) {
+    if (query) {
+      return true;
+    }
+    return expanded[group.key] ?? (group.files.length <= 3 || group.files.some((f) => f.path === doc?.path));
+  }
+
+  function toggleGroup(group: FileGroup) {
+    expanded[group.key] = !isExpanded(group);
+  }
+
+  function shortName(path: string) {
+    const parts = path.split('/');
+    return parts.length > 2 ? parts.slice(2).join('/') : parts.at(-1) ?? path;
+  }
 
   const shownEntries = $derived.by(() => {
     if (!model) {
@@ -329,6 +371,22 @@
   }
 </script>
 
+{#snippet groupIcon(group: { iconUrl: string | null; mod: boolean; key: string })}
+  {#if group.iconUrl}
+    <img class="file-icon" src={group.iconUrl} alt="" />
+  {:else}
+    <span class="file-icon none"><Icon name={group.mod ? 'puzzle' : group.key === 'other' ? 'wrench' : 'folder'} size={14} /></span>
+  {/if}
+{/snippet}
+
+{#snippet fileHits(file: ModConfigFile)}
+  {#each hitsFor(file.path).slice(0, 4) as hit (hit.line)}
+    <button class="hit" onclick={() => open(file.path, hit.line)}>
+      <span class="hit-line">{hit.line}</span><span class="hit-text truncate">{hit.text}</span>
+    </button>
+  {/each}
+{/snippet}
+
 <svelte:window onkeydown={onKey} onpointerdown={onPointer} />
 
 <div class="configs">
@@ -352,24 +410,40 @@
       <div class="empty small"><Icon name="search" size={22} /><span>{t('modConfig.noMatches')}</span></div>
     {:else}
       <div class="file-list">
-        {#each shownFiles as file (file.path)}
-          <button class="file" class:active={doc?.path === file.path} class:busy={opening === file.path} onclick={() => open(file.path)} title={file.path}>
-            {#if file.iconUrl}
-              <img class="file-icon" src={file.iconUrl} alt="" />
-            {:else}
-              <span class="file-icon none"><Icon name={file.modName ? 'puzzle' : 'wrench'} size={14} /></span>
-            {/if}
-            <span class="file-text">
-              <span class="file-name truncate">{file.modName ?? fileName(file.path)}</span>
-              <span class="file-path truncate">{file.modName ? fileName(file.path) : file.path.replace(/\/[^/]*$/, '')}</span>
-            </span>
-            <span class="chip">{file.format}</span>
-          </button>
-          {#each hitsFor(file.path).slice(0, 4) as hit (hit.line)}
-            <button class="hit" onclick={() => open(file.path, hit.line)}>
-              <span class="hit-line">{hit.line}</span><span class="hit-text truncate">{hit.text}</span>
+        {#each fileGroups as group (group.key)}
+          {#if group.files.length === 1}
+            {@const file = group.files[0]!}
+            <button class="file" class:active={doc?.path === file.path} class:busy={opening === file.path} onclick={() => open(file.path)} title={file.path}>
+              {@render groupIcon(group)}
+              <span class="file-text">
+                <span class="file-name truncate">{group.title}</span>
+                <span class="file-path truncate">{group.key === 'other' ? fileName(file.path) : shortName(file.path)}</span>
+              </span>
+              <span class="chip">{file.format}</span>
             </button>
-          {/each}
+            {@render fileHits(file)}
+          {:else}
+            {@const groupOpen = isExpanded(group)}
+            <button class="file group" aria-expanded={groupOpen} onclick={() => toggleGroup(group)} title={group.title}>
+              {@render groupIcon(group)}
+              <span class="file-text">
+                <span class="file-name truncate">{group.title}</span>
+                <span class="file-path">{t('modConfig.fileCount', { count: group.files.length })}</span>
+              </span>
+              <span class="chevron" class:open={groupOpen}><Icon name="chevronRight" size={14} /></span>
+            </button>
+            {#if groupOpen}
+              <div class="children">
+                {#each group.files as file (file.path)}
+                  <button class="child" class:active={doc?.path === file.path} class:busy={opening === file.path} onclick={() => open(file.path)} title={file.path}>
+                    <span class="child-name truncate">{group.key === 'other' ? fileName(file.path) : shortName(file.path)}</span>
+                    <span class="chip small">{file.format}</span>
+                  </button>
+                  {@render fileHits(file)}
+                {/each}
+              </div>
+            {/if}
+          {/if}
         {/each}
       </div>
     {/if}
@@ -436,9 +510,6 @@
               <button class="btn btn-flat sm" onclick={() => search.clear()}>{t('modConfig.showAll')}</button>
             </div>
           {/if}
-          {#if model.entries.length === 0}
-            <p class="hint">{t('modConfig.noEntries')}</p>
-          {/if}
           {#each groups as group (group.section)}
             <div class="group">
               {#if group.section}
@@ -489,9 +560,9 @@
           {/each}
         </div>
       {:else}
-        {#if !model && doc.format === 'json5'}
+        {#if !parsed && doc.format === 'json5'}
           <div class="notice soft"><Icon name="info" size={14} /><span>{t('modConfig.textOnly')}</span></div>
-        {:else if !model && doc.format === 'json'}
+        {:else if !parsed && doc.format === 'json'}
           <div class="notice soft"><Icon name="info" size={14} /><span>{t('modConfig.jsonBroken')}</span></div>
         {/if}
         <textarea class="code" bind:this={editor} bind:value={text} spellcheck="false" aria-label={t('modConfig.text')} onkeydown={onEditorKey}></textarea>
@@ -505,7 +576,7 @@
     flex-grow: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(240px, 300px) 1fr;
+    grid-template-columns: minmax(260px, 340px) 1fr;
     gap: 14px;
     padding-bottom: 18px;
   }
@@ -600,6 +671,61 @@
     font-size: 10.5px;
     color: var(--muted-2);
   }
+  .chevron {
+    display: inline-flex;
+    color: var(--muted-2);
+    transition: transform var(--dur-fast) ease;
+  }
+  .chevron.open {
+    transform: rotate(90deg);
+  }
+  .children {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0 0 4px 20px;
+    padding-left: 10px;
+    border-left: 1px solid var(--line);
+  }
+  .child {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: transparent;
+    color: var(--text-2);
+    text-align: left;
+    cursor: pointer;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .child:hover {
+    background: var(--hover);
+    color: var(--text-strong);
+  }
+  .child.active {
+    background: var(--accent-soft);
+    color: var(--text-strong);
+    box-shadow: inset 0 0 0 1px var(--accent-ring);
+  }
+  .child.busy {
+    opacity: 0.6;
+  }
+  .child-name {
+    flex-grow: 1;
+    min-width: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .chip.small {
+    height: 18px;
+    line-height: 18px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
   .hit {
     display: flex;
     align-items: baseline;
@@ -618,6 +744,9 @@
   .hit:hover {
     background: var(--hover);
     color: var(--text-strong);
+  }
+  .children .hit {
+    margin-left: 8px;
   }
   .hit-line {
     font-family: var(--mono);
