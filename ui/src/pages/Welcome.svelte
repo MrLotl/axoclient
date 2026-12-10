@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { call } from '../lib/bridge/bridge';
   import ColorPicker from '../lib/components/ColorPicker.svelte';
   import DropZone from '../lib/components/DropZone.svelte';
@@ -11,7 +11,7 @@
   import VersionPicker from '../lib/components/VersionPicker.svelte';
   import { t } from '../lib/i18n';
   import { app, applyAppearance } from '../lib/stores/app.svelte';
-  import type { AccountView, FileRef, Instance, LauncherSettings, LoaderType } from '../lib/types';
+  import type { AccountView, FileRef, ForeignLauncherView, Instance, LauncherSettings, LoaderType } from '../lib/types';
   import { isImportArchive, uploadImportDrop } from '../lib/util/importDrop';
   import { fadeSlide, DUR } from '../lib/util/motion';
 
@@ -39,6 +39,16 @@
   let minecraft = $state<string | null>(null);
   let loaderVersion = $state<string | null>(null);
   let nameInput: HTMLInputElement | undefined = $state();
+  let foreign = $state<ForeignLauncherView[]>([]);
+
+  const foundLaunchers = $derived(foreign.filter((l) => l.installed && l.instances.length > 0));
+  const foundCount = $derived(foundLaunchers.reduce((sum, l) => sum + l.instances.length, 0));
+
+  onMount(() => {
+    call<ForeignLauncherView[]>('import.scan')
+      .then((launchers) => (foreign = launchers))
+      .catch(() => (foreign = []));
+  });
 
   const index = $derived(STEPS.indexOf(step));
   const tracked = $derived(TRACKED.indexOf(step));
@@ -230,6 +240,35 @@
     }
   }
 
+  function typing(target: EventTarget | null): boolean {
+    const element = target as HTMLElement | null;
+    return !!element && (element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName));
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || app.dialog || busy) {
+      return;
+    }
+    if (e.key === 'Escape' && index > 0 && step !== 'done') {
+      setTimeout(() => {
+        if (!e.defaultPrevented && !app.dialog && !busy) {
+          void backward();
+        }
+      }, 0);
+      return;
+    }
+    if (e.key !== 'Enter' || typing(e.target) || (e.target as HTMLElement | null)?.closest('button, a, [role="radio"], [role="option"]')) {
+      return;
+    }
+    if (step === 'hello') {
+      e.preventDefault();
+      void forward();
+    } else if (step !== 'done' && !primaryDisabled) {
+      e.preventDefault();
+      primary();
+    }
+  }
+
   function primary() {
     if (step === 'instance') {
       if (instanceMode === 'create') {
@@ -258,6 +297,8 @@
   );
 </script>
 
+<svelte:window onkeydown={keydown} />
+
 <main class="intro">
   {#if preview}
     <div class="preview-bar" role="status">
@@ -277,7 +318,7 @@
           <li><span class="num">{i + 1}</span>{t(`intro.steps.${s}`)}</li>
         {/each}
       </ol>
-      <button class="btn btn-grad lg" onclick={forward}>{t('intro.start')}<Icon name="arrowRight" size={15} /></button>
+      <button class="btn btn-grad lg" aria-keyshortcuts="Enter" onclick={forward}>{t('intro.start')}<Icon name="arrowRight" size={15} /></button>
       <button class="btn btn-flat sm" disabled={busy} onclick={skipAll}>{t('intro.skipAll')}</button>
     </section>
   {:else if step === 'done'}
@@ -459,13 +500,23 @@
               <h2 id="intro-step-title">{t('intro.instance.title')}</h2>
               <p>{t('intro.instance.lead')}{app.instances.length ? ` ${t('intro.instance.existing', { count: app.instances.length })}` : ''}</p>
             </header>
+            {#if foundCount > 0}
+              <div class="found" in:fadeSlide={{ y: 6, duration: DUR.med }}>
+                <span class="found-icon"><Icon name="search" size={16} /></span>
+                <span class="text">
+                  <span class="name">{t('intro.instance.found', { count: foundCount })}</span>
+                  <span class="desc">{foundLaunchers.map((l) => `${l.name} (${l.instances.length})`).join(' · ')}</span>
+                </span>
+                <button class="btn btn-second sm" disabled={preview || busy} onclick={() => openImport()}>{t('intro.instance.adopt')}<Icon name="arrowRight" size={13} /></button>
+              </div>
+            {/if}
             <div class="modes" role="radiogroup" aria-label={t('intro.instance.title')}>
               {#each [{ id: 'create', icon: 'plus' }, { id: 'import', icon: 'import' }, { id: 'skip', icon: 'clock' }] as const as m (m.id)}
                 <button class="mode" class:on={instanceMode === m.id} role="radio" aria-checked={instanceMode === m.id} onclick={() => (instanceMode = m.id)}>
                   <span class="mode-icon"><Icon name={m.icon} size={16} /></span>
                   <span class="text">
                     <span class="name">{t(`intro.instance.${m.id}`)}</span>
-                    <span class="desc">{t(`intro.instance.${m.id}Text`)}</span>
+                    <span class="desc">{m.id === 'import' && foundCount > 0 ? t('intro.instance.importFound', { count: foundCount }) : t(`intro.instance.${m.id}Text`)}</span>
                   </span>
                 </button>
               {/each}
@@ -496,9 +547,9 @@
       {/key}
 
       <footer class="foot">
-        <button class="btn btn-ghost" disabled={busy} onclick={backward}><Icon name="chevronLeft" size={15} />{t('common.back')}</button>
+        <button class="btn btn-ghost" disabled={busy} title={t('intro.keys.back')} aria-keyshortcuts="Escape" onclick={backward}><Icon name="chevronLeft" size={15} />{t('common.back')}</button>
         <span class="count">{t('intro.stepOf', { n: tracked + 1, total: TRACKED.length })}</span>
-        <button class="btn btn-grad" disabled={primaryDisabled} onclick={primary}>
+        <button class="btn btn-grad" disabled={primaryDisabled} title={t('intro.keys.next')} aria-keyshortcuts="Enter" onclick={primary}>
           {#if busy && step === 'instance'}<span class="spinner"></span>{/if}{step === 'account' && !app.activeAccount ? t('intro.account.later') : primaryLabel}<Icon name="arrowRight" size={15} />
         </button>
       </footer>
@@ -1018,6 +1069,32 @@
   }
   .perks :global(svg) {
     color: var(--accent-text);
+  }
+  .found {
+    padding: 12px 12px 12px 14px;
+    border-radius: var(--radius-m);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-ring);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .found-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-s);
+    background: var(--accent-soft-strong);
+    color: var(--accent-text);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .found .text {
+    flex-grow: 1;
+    min-width: 0;
+  }
+  .found .btn {
+    flex-shrink: 0;
   }
   .modes {
     display: grid;

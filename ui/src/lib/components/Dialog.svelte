@@ -82,6 +82,7 @@
       return;
     }
     if (e.key === 'Escape' && onclose) {
+      e.preventDefault();
       e.stopPropagation();
       onclose();
     }

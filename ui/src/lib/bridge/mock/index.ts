@@ -137,7 +137,7 @@ export class MockBridge {
         return { instance: toInstance(summary), summary, worlds: 9, axoModSupported: summary.loader === 'fabric', effectiveMemoryMb: summary.modCount > 100 ? 8192 : 4096 };
       },
       'instances.create': (d: { name: string; minecraft: string; loader: InstanceSummary['loader']; loaderVersion: string | null }) => {
-        const id = `test-${Date.now().toString(36)}`;
+        const id = `test-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
         const summary: InstanceSummary = {
           ...createInstances()[3],
           id,
@@ -268,7 +268,11 @@ export class MockBridge {
       'localServers.list': empty,
       'import.scan': () => createForeignLaunchers(),
       'import.ownSources': () => ({ id: 'axoclient', name: 'AxoClient', installed: false, instances: [], problem: null }),
-      'import.run': (d: { items?: { name?: string }[] }) => (d.items ?? []).map((item) => ({ name: item.name ?? 'Instanz', instanceId: null, notes: [], error: null })),
+      'import.run': (d: { choices: { name: string; loader: InstanceSummary['loader']; minecraftVersion: string }[] }) =>
+        d.choices.map((choice) => {
+          const created = this.handlers['instances.create']({ name: choice.name, minecraft: choice.minecraftVersion, loader: choice.loader, loaderVersion: null }) as { id: string };
+          return { name: choice.name, instanceId: created.id, notes: [], error: null };
+        }),
 
       'social.state': () => ({ friends: [], inbox: [], me: this.accounts.length ? { uuid: account.uuid, name: account.name, role: 'admin' } : null, available: true }),
       'social.blocked': empty,

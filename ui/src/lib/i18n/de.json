@@ -1976,13 +1976,20 @@
       "createButton": "Erstellen",
       "importButton": "Datei oder Ordner wählen",
       "skipButton": "Ohne Instanz weiter",
-      "previewNote": "Im Testmodus wird nichts angelegt oder importiert."
+      "previewNote": "Im Testmodus wird nichts angelegt oder importiert.",
+      "found": "{count} Instanzen auf deinem PC gefunden",
+      "adopt": "Übernehmen",
+      "importFound": "{count} gefunden, dazu Dateien und Ordner"
     },
     "done": {
       "title": "Alles bereit",
       "noInstance": "Dein Launcher ist eingerichtet. Viel Spaß mit AxoClient!",
       "open": "Instanz öffnen",
       "launcher": "Zum Launcher"
+    },
+    "keys": {
+      "next": "Weiter (Enter)",
+      "back": "Zurück (Esc)"
     }
   },
   "welcomeBack": {

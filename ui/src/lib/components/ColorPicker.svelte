@@ -159,7 +159,12 @@
 </script>
 
 <svelte:window
-  onkeydown={(e) => e.key === 'Escape' && open && (open = false)}
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      open = false;
+    }
+  }}
   onpointerdown={(e) => open && !(e.target as HTMLElement).closest('.picker') && (open = false)} />
 
 <div class="picker" bind:this={root}>

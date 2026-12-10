@@ -65,7 +65,8 @@
     aria-label={label}
     onclick={() => (open = !open)}
     onkeydown={(e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && open) {
+        e.preventDefault();
         open = false;
       }
     }}>
@@ -93,6 +94,7 @@
                 choose(shown[0].value);
               }
               if (e.key === 'Escape') {
+                e.preventDefault();
                 open = false;
               }
             }} />
