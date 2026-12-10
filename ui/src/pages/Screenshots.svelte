@@ -25,9 +25,10 @@
   async function load() {
     try {
       shots = await call<ScreenshotInfo[]>('screenshots.all');
-      loaded = true;
     } catch (e) {
       app.error(e);
+    } finally {
+      loaded = true;
     }
   }
 
@@ -147,6 +148,15 @@
   </div>
   {#if loaded && shown.length === 0}
     <div class="empty"><Icon name="camera" size={24} /><span>{t('screenshots.empty')}</span></div>
+  {:else if !loaded}
+    <div class="scroll" aria-busy="true" aria-label={t('common.loading')}>
+      {#each [6, 4] as count, g (g)}
+        <span class="skeleton sk-day"></span>
+        <div class="grid">
+          {#each Array(count) as _, i (i)}<span class="shot skeleton" style="animation-delay: {(g * 6 + i) * 50}ms"></span>{/each}
+        </div>
+      {/each}
+    </div>
   {:else}
     <div class="scroll">
       {#each days as group (group.day)}
@@ -258,6 +268,14 @@
     overflow: hidden;
     background: var(--field);
     cursor: zoom-in;
+  }
+  .sk-day {
+    width: 120px;
+    height: 12px;
+    margin: 7px 0 11px;
+  }
+  .shot.skeleton {
+    cursor: default;
   }
   .shot img {
     width: 100%;

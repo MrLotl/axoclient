@@ -31,11 +31,13 @@
 
   async function load() {
     try {
-      worlds = await call<WorldInfo[]>('worlds.list', { id: instanceId });
-      backups = await call<BackupInfo[]>('worlds.backups', { id: instanceId });
-      loaded = true;
+      const [nextWorlds, nextBackups] = await Promise.all([call<WorldInfo[]>('worlds.list', { id: instanceId }), call<BackupInfo[]>('worlds.backups', { id: instanceId })]);
+      worlds = nextWorlds;
+      backups = nextBackups;
     } catch (e) {
       app.error(e);
+    } finally {
+      loaded = true;
     }
   }
 
@@ -145,6 +147,23 @@
 
   {#if loaded && worlds.length === 0}
     <div class="empty" in:fadeSlide={{ y: 10, duration: DUR.slow }}><Icon name="world" size={24} /><span>{t('worlds.empty')}</span></div>
+  {:else if !loaded}
+    <div class={view === 'grid' ? 'grid' : 'list'} style="--k: {cardSize.value}" aria-busy="true" aria-label={t('common.loading')}>
+      {#each Array(6) as _, i (i)}
+        <div class={view === 'grid' ? 'card' : 'row-card'}>
+          <span class="shot skeleton" style="animation-delay: {i * 60}ms"></span>
+          <div class="w-text">
+            <span class="skeleton sk-title" style="width: {[58, 44, 66, 50][i % 4]}%"></span>
+            <span class="skeleton sk-sub"></span>
+          </div>
+          <div class="w-actions">
+            {#each Array(instance ? 4 : 3) as _, n (n)}<span class="skeleton sk-icon"></span>{/each}
+            <div class="grow"></div>
+            <span class="skeleton sk-play"></span>
+          </div>
+        </div>
+      {/each}
+    </div>
   {:else}
     <div class={view === 'grid' ? 'grid' : 'list'} style="--k: {cardSize.value}">
       {#each shown as w, i (w.folder)}
@@ -311,6 +330,28 @@
   .sub {
     font-size: 12px;
     color: var(--muted-2);
+  }
+  .sk-title {
+    height: calc(13px + var(--k) * 4px);
+    margin: 2px 0;
+  }
+  .sk-sub {
+    width: 70%;
+    height: 12px;
+    margin: 1px 0;
+  }
+  .sk-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+  .sk-play {
+    width: 86px;
+    height: 32px;
+  }
+  .row-card .sk-play {
+    width: 110px;
   }
   .w-actions {
     display: flex;

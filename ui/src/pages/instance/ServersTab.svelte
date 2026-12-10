@@ -12,6 +12,7 @@
 
   let { instanceId, count = $bindable(null) }: { instanceId: string; count?: number | null } = $props();
   let servers = $state<ServerEntry[]>([]);
+  let loaded = $state(false);
   let status = $state<Record<string, ServerStatus | null>>({});
   const search = usePageSearch({ label: () => t('instance.tabs.servers') });
   const query = $derived(search.query);
@@ -23,6 +24,8 @@
       for (const s of servers) ping(s.address);
     } catch (e) {
       app.error(e);
+    } finally {
+      loaded = true;
     }
   }
 
@@ -165,6 +168,25 @@
     <button class="btn btn-tool" onclick={() => load()}><Icon name="refresh" />{t('servers.refresh')}</button>
     <button class="btn btn-tool" onclick={() => edit(null)}><Icon name="plus" stroke={1.8} />{t('servers.add')}</button>
   </div>
+  {#if !loaded}
+    <div class="list" aria-busy="true" aria-label={t('common.loading')}>
+      {#each Array(4) as _, i (i)}
+        <div class="row">
+          <span class="sk-grip"></span>
+          <span class="icon skeleton" style="animation-delay: {i * 60}ms"></span>
+          <div class="text">
+            <span class="skeleton sk-name" style="width: {[34, 26, 40, 30][i % 4]}%"></span>
+            <span class="skeleton sk-motd"></span>
+          </div>
+          <span class="skeleton sk-ping"></span>
+          <div class="actions">
+            {#each Array(3) as _, n (n)}<span class="skeleton sk-icon"></span>{/each}
+            <span class="skeleton sk-join"></span>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else}
   <div class="list" bind:this={listEl} class:dragging={drag?.active} class:settling>
     {#each shown as s, i (s.index)}
       {@const st = status[s.address]}
@@ -211,6 +233,7 @@
       <div class="empty"><Icon name="servers" size={24} /><span>{t('servers.empty')}</span></div>
     {/each}
   </div>
+  {/if}
 </div>
 
 <style>
@@ -323,6 +346,33 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .sk-grip {
+    width: 8px;
+    flex-shrink: 0;
+  }
+  .sk-name {
+    height: 15px;
+    margin: 1px 0;
+  }
+  .sk-motd {
+    width: 52%;
+    height: 12px;
+    margin: 2px 0;
+  }
+  .sk-ping {
+    width: 20px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+  .sk-icon {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+  }
+  .sk-join {
+    width: 92px;
+    height: 32px;
   }
   .icon-btn.small {
     width: 30px;
