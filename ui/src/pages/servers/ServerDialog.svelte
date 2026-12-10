@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Dialog from '../../lib/components/Dialog.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Select from '../../lib/components/Select.svelte';
@@ -19,16 +19,16 @@
     onsaved
   }: { server: ServerView | null; draft?: ServerImportDraft | null; onclose: () => void; onsaved: () => void } = $props();
 
-  const seed = draft?.info;
+  const seed = untrack(() => draft?.info);
 
-  let name = $state(server?.name ?? seed?.name ?? '');
-  let software = $state<ServerSoftware>(server?.software ?? seed?.software ?? 'paper');
-  let version = $state<string | null>(server?.version ?? seed?.version ?? null);
-  let port = $state(server?.port ?? seed?.port ?? 25565);
-  let maxPlayers = $state(server?.maxPlayers ?? seed?.maxPlayers ?? 10);
-  let memory = $state(server?.memoryMb ?? 4096);
-  let openToInternet = $state(server?.openToInternet ?? false);
-  let eula = $state(server?.eulaAccepted ?? seed?.eulaAccepted ?? false);
+  let name = $state(untrack(() => server?.name ?? seed?.name ?? ''));
+  let software = $state<ServerSoftware>(untrack(() => server?.software ?? seed?.software ?? 'paper'));
+  let version = $state<string | null>(untrack(() => server?.version ?? seed?.version ?? null));
+  let port = $state(untrack(() => server?.port ?? seed?.port ?? 25565));
+  let maxPlayers = $state(untrack(() => server?.maxPlayers ?? seed?.maxPlayers ?? 10));
+  let memory = $state(untrack(() => server?.memoryMb ?? 4096));
+  let openToInternet = $state(untrack(() => server?.openToInternet ?? false));
+  let eula = $state(untrack(() => server?.eulaAccepted ?? seed?.eulaAccepted ?? false));
   let snapshots = $state(false);
   let versions = $state<{ version: string; stable: boolean }[]>([]);
   let busy = $state(false);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Dialog from '../../lib/components/Dialog.svelte';
   import DropZone from '../../lib/components/DropZone.svelte';
   import Icon from '../../lib/components/Icon.svelte';
@@ -13,8 +13,8 @@
 
   let { skin = null, initialFile = null, onclose, onsaved }: { skin?: SkinView | null; initialFile?: File | null; onclose: () => void; onsaved: () => void } = $props();
 
-  let name = $state(skin?.name ?? '');
-  let model = $state<SkinModel>(skin?.model ?? 'classic');
+  let name = $state(untrack(() => skin?.name ?? ''));
+  let model = $state<SkinModel>(untrack(() => skin?.model ?? 'classic'));
   let file = $state<{ base64: string; url: string; name: string } | null>(null);
   let problem = $state<string | null>(null);
   let busy = $state(false);

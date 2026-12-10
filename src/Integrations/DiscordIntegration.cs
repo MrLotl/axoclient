@@ -83,7 +83,7 @@ namespace AxoClient.Integrations
                     var server = streamer ? null : _activity.JoinAddress;
                     var presence = new RichPresence
                     {
-                        Details = limit(_activity.InstanceName),
+                        Details = limit(_activity.InstanceName ?? AppInfo.Name),
                         State = limit(server != null ? $"Auf {server}" : $"Minecraft {_activity.Minecraft}"),
                         Timestamps = new Timestamps((_activity.StartedAt ?? DateTimeOffset.Now).UtcDateTime),
                         Assets = new Assets { LargeImageKey = ImageKey, LargeImageText = AppInfo.Name }

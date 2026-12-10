@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Dialog from '../../lib/components/Dialog.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Select from '../../lib/components/Select.svelte';
@@ -19,7 +19,7 @@
   let scale = $state(2);
   let tool = $state<Tool>('pen');
   let color = $state('#db2777');
-  let name = $state(cape?.name ?? '');
+  let name = $state(untrack(() => cape?.name ?? ''));
   let pixels = $state<string[]>([]);
   let layers = $state<Layer[]>([]);
   let selected = $state<number | null>(null);

@@ -6,7 +6,7 @@
   import { call } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
   import type { LaunchPrompt } from '../lib/types';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   let { prompt }: { prompt: LaunchPrompt } = $props();
 
@@ -14,7 +14,7 @@
   const canStartAnyway = $derived(prompt.issues.every((i) => i.canStartAnyway !== false));
   const instanceName = $derived(app.instances.find((i) => i.id === prompt.instanceId)?.name ?? '');
   let chosen = $state<Record<string, string>>({});
-  let silence = $state<Record<string, boolean>>(Object.fromEntries(prompt.issues.map((i) => [i.id, false])));
+  let silence = $state<Record<string, boolean>>(untrack(() => Object.fromEntries(prompt.issues.map((i) => [i.id, false]))));
 
   $effect(() => {
     for (const issue of prompt.issues) {

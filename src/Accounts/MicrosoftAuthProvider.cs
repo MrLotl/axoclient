@@ -152,9 +152,9 @@ namespace AxoClient.Accounts
         {
             private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback, object?)> _queue = new();
 
-            public override void Post(SendOrPostCallback callback, object? state) => _queue.TryAdd((callback, state));
+            public override void Post(SendOrPostCallback d, object? state) => _queue.TryAdd((d, state));
 
-            public override void Send(SendOrPostCallback callback, object? state) => callback(state);
+            public override void Send(SendOrPostCallback d, object? state) => d(state);
 
             public void Complete() => _queue.CompleteAdding();
 

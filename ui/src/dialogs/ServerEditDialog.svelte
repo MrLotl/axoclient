@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Dialog from '../lib/components/Dialog.svelte';
   import Icon from '../lib/components/Icon.svelte';
   import { app } from '../lib/stores/app.svelte';
@@ -13,8 +14,8 @@
     onclose
   }: { instanceId: string; server?: ServerEntry | null; onSaved?: () => void; onclose: () => void } = $props();
 
-  let name = $state(server?.name ?? '');
-  let address = $state(server?.address ?? '');
+  let name = $state(untrack(() => server?.name ?? ''));
+  let address = $state(untrack(() => server?.address ?? ''));
   let busy = $state(false);
   const valid = $derived(name.trim().length > 0 && /^[^\s/\\]{1,255}$/.test(address.trim()));
 

@@ -34,12 +34,12 @@
   const shared = $derived(app.packs.find((p) => p.instanceId === instanceId));
   const canSubscribe = $derived(!shared || shared.pack.role === 'owner');
 
-  let selected = $state<string[]>([...preselect]);
+  let selected = $state<string[]>(untrack(() => [...preselect]));
   let includeServers = $state(true);
   let includeOptions = $state(false);
   let includeModLock = $state(true);
   let busy = $state(false);
-  let inviteAddress = $state(server?.address ?? '');
+  let inviteAddress = $state(untrack(() => server?.address ?? ''));
 
   const instance = $derived(instanceId ? app.instances.find((i) => i.id === instanceId) : null);
   const title = $derived(

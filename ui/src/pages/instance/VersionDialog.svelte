@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Dialog from '../../lib/components/Dialog.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
   import { app } from '../../lib/stores/app.svelte';
@@ -12,7 +12,7 @@
   let versions = $state<ContentVersion[]>([]);
   let all = $state(false);
   let loading = $state(true);
-  let selected = $state<string | null>(item.versionId);
+  let selected = $state<string | null>(untrack(() => item.versionId));
 
   async function load() {
     loading = true;

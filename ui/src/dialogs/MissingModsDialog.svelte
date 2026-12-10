@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
@@ -16,7 +17,7 @@
     onclose
   }: { instanceId: string; friend: string | null; address: string; title?: string; mods: Mod[]; onclose: () => void } = $props();
 
-  let chosen = $state<Record<string, boolean>>(Object.fromEntries(mods.map((m) => [m.projectId, true])));
+  let chosen = $state<Record<string, boolean>>(untrack(() => Object.fromEntries(mods.map((m) => [m.projectId, true]))));
   let busy = $state(false);
 
   const instance = $derived(app.instances.find((i) => i.id === instanceId));

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
@@ -13,15 +14,17 @@
 
   let { details, onsaved, onrefresh }: { details: InstanceDetails; onsaved: () => void; onrefresh?: () => void } = $props();
 
-  const original = details.instance;
+  const original = untrack(() => details.instance);
+  const initialMemory = untrack(() => details.effectiveMemoryMb);
+  const initialAxoMod = untrack(() => details.axoModSupported);
   let name = $state(original.name);
   let loader = $state<LoaderType>(original.loader.type);
   let minecraft = $state<string | null>(original.minecraft.version);
   let loaderVersion = $state<string | null>(original.loader.version);
   let ownMemory = $state(original.memoryMb !== null);
-  let memory = $state(original.memoryMb ?? details.effectiveMemoryMb);
+  let memory = $state(original.memoryMb ?? initialMemory);
   let javaArgs = $state(original.javaArgs);
-  let axoMod = $state(original.axoMod && details.axoModSupported);
+  let axoMod = $state(original.axoMod && initialAxoMod);
   let syncSettings = $state(original.syncSettings ?? true);
   const axoSupported = $derived(
     minecraft === original.minecraft.version && loader === original.loader.type

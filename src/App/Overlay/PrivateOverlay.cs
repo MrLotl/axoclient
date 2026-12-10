@@ -223,9 +223,9 @@ namespace AxoClient.App.Overlay
                 }
             }
 
-            protected override void OnHandleCreated(EventArgs eventArgs)
+            protected override void OnHandleCreated(EventArgs e)
             {
-                base.OnHandleCreated(eventArgs);
+                base.OnHandleCreated(e);
                 if (!Native.SetWindowDisplayAffinity(Handle, Native.WdaExcludeFromCapture))
                 {
                     _appLog.Warn("Privates Overlay: Windows kann das Fenster nicht aus Aufnahmen heraushalten – es bleibt leer");
@@ -283,7 +283,7 @@ namespace AxoClient.App.Overlay
                 return front == game || front == Handle;
             }
 
-            private new void hide()
+            private void hide()
             {
                 if (!_visible)
                 {
