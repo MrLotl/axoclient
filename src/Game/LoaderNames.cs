@@ -5,7 +5,7 @@ namespace AxoClient.Game
 {
     public class LoaderNames : ILoaderNames
     {
-        public string Display(LoaderType type) => type switch
+        public Task<string> Display(LoaderType type) => Task.FromResult(type switch
         {
             LoaderType.Vanilla => "Vanilla",
             LoaderType.Fabric => "Fabric",
@@ -13,14 +13,14 @@ namespace AxoClient.Game
             LoaderType.NeoForge => "NeoForge",
             LoaderType.Quilt => "Quilt",
             _ => type.ToString()
-        };
+        });
 
-        public string ModrinthId(LoaderType type) => type switch
+        public Task<string> ModrinthId(LoaderType type) => Task.FromResult(type switch
         {
             LoaderType.NeoForge => "neoforge",
             _ => type.ToString().ToLowerInvariant()
-        };
+        });
 
-        public bool SupportsMods(LoaderType type) => type != LoaderType.Vanilla;
+        public Task<bool> SupportsMods(LoaderType type) => Task.FromResult(type != LoaderType.Vanilla);
     }
 }

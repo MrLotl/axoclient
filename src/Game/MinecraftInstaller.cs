@@ -28,19 +28,19 @@ namespace AxoClient.Game
             _gameVersionHelper = gameVersionHelper;
         }
 
-        public MinecraftPath PathFor(string gameDirectory) => new(gameDirectory)
+        public Task<MinecraftPath> PathFor(string gameDirectory) => Task.FromResult<MinecraftPath>(new(gameDirectory)
         {
             Library = _paths.Libraries,
             Versions = _paths.Versions,
             Resource = Path.Combine(gameDirectory, "resources"),
             Assets = _paths.Assets,
             Runtime = _paths.Java
-        };
+        });
 
-        public MinecraftLauncher CreateLauncher(MinecraftPath path) =>
-            new(MinecraftLauncherParameters.CreateDefault(path, _http));
+        public Task<MinecraftLauncher> CreateLauncher(MinecraftPath path) =>
+            Task.FromResult<MinecraftLauncher>(new(MinecraftLauncherParameters.CreateDefault(path, _http)));
 
-        public string? InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion)
+        public async Task<string?> InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion)
         {
             string? candidate = loader switch
             {
@@ -48,7 +48,7 @@ namespace AxoClient.Game
                 LoaderType.Fabric => loaderVersion != null ? $"fabric-loader-{loaderVersion}-{minecraftVersion}" : null,
                 LoaderType.Quilt => loaderVersion != null ? $"quilt-loader-{loaderVersion}-{minecraftVersion}" : null,
                 LoaderType.Forge => loaderVersion != null ? $"{minecraftVersion}-forge-{loaderVersion}" : null,
-                LoaderType.NeoForge => loaderVersion != null ? _gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion) : null,
+                LoaderType.NeoForge => loaderVersion != null ? await _gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion) : null,
                 _ => null
             };
             if (candidate != null && File.Exists(Path.Combine(_paths.Versions, candidate, candidate + ".json")))
@@ -67,12 +67,12 @@ namespace AxoClient.Game
             return null;
         }
 
-        public bool IsVersionPresent(string versionName)
+        public Task<bool> IsVersionPresent(string versionName)
         {
             var json = Path.Combine(_paths.Versions, versionName, versionName + ".json");
             if (!File.Exists(json))
             {
-                return false;
+                return Task.FromResult(false);
             }
 
             try
@@ -85,30 +85,38 @@ namespace AxoClient.Game
                     jarId = jarName;
                 }
 
-                return File.Exists(Path.Combine(_paths.Versions, jarId, jarId + ".jar"));
+                return Task.FromResult(File.Exists(Path.Combine(_paths.Versions, jarId, jarId + ".jar")));
             }
             catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException)
             {
-                return false;
+                return Task.FromResult(false);
             }
         }
 
         public async Task<string> Install(MinecraftPath path, string minecraftVersion, LoaderType loader, string? loaderVersion, JobContext job)
         {
-            var launcher = CreateLauncher(path);
-            var status = new Progress<string>(statusText =>
-            {
-                if (statusText.StartsWith("loader.installing:"))
+            var launcher = await CreateLauncher(path);
+            var status = new Progress<string>(statusText => {
+                _ = handle();
+
+                async Task handle()
                 {
-                    job.Status("pipeline.installingLoader", ("loader", statusText["loader.installing:".Length..]));
+                    if (statusText.StartsWith("loader.installing:"))
+                    {
+                        await job.Status("pipeline.installingLoader", ("loader", statusText["loader.installing:".Length..]));
+                    }
                 }
             });
-            var files = new Progress<InstallerProgressChangedEventArgs>(installerProgressChangedEventArgs =>
-            {
-                if (installerProgressChangedEventArgs.TotalTasks > 0)
+            var files = new Progress<InstallerProgressChangedEventArgs>(installerProgressChangedEventArgs => {
+                _ = handle();
+
+                async Task handle()
                 {
-                    job.Report(0.1 + 0.85 * installerProgressChangedEventArgs.ProgressedTasks / installerProgressChangedEventArgs.TotalTasks, new TextRef("pipeline.downloadingFiles",
-                        ("done", installerProgressChangedEventArgs.ProgressedTasks), ("total", installerProgressChangedEventArgs.TotalTasks)));
+                    if (installerProgressChangedEventArgs.TotalTasks > 0)
+                    {
+                        await job.Report(0.1 + 0.85 * installerProgressChangedEventArgs.ProgressedTasks / installerProgressChangedEventArgs.TotalTasks, new TextRef("pipeline.downloadingFiles",
+                            ("done", installerProgressChangedEventArgs.ProgressedTasks), ("total", installerProgressChangedEventArgs.TotalTasks)));
+                    }
                 }
             });
             var bytes = new Progress<ByteProgress>(_ => { });
@@ -116,14 +124,14 @@ namespace AxoClient.Game
             var versionName = minecraftVersion;
             if (loader != LoaderType.Vanilla)
             {
-                var installer = _loaders.For(loader) ?? throw new AxoException("game.loaderUnsupported",
-                    new() { ["loader"] = _loaderNames.Display(loader), ["version"] = minecraftVersion });
-                versionName = InstalledVersionName(minecraftVersion, loader, loaderVersion)
+                var installer = await _loaders.For(loader) ?? throw new AxoException("game.loaderUnsupported",
+                    new() { ["loader"] = await _loaderNames.Display(loader), ["version"] = minecraftVersion });
+                versionName = await InstalledVersionName(minecraftVersion, loader, loaderVersion)
                               ?? await installer.Install(new LoaderInstallContext(launcher, path, minecraftVersion, loaderVersion, status, files,
                                   bytes, job.Token));
             }
 
-            job.Status("pipeline.verifyingFiles");
+            await job.Status("pipeline.verifyingFiles");
             await launcher.InstallAsync(versionName, files, bytes, job.Token);
             return versionName;
         }

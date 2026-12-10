@@ -55,13 +55,13 @@ namespace AxoClient.App.Bridge
             {
                 TextHelper.RequireId(request.Id);
                 var quickPlay = request.World != null || request.Server != null ? new QuickPlay(request.World, request.Server) : null;
-                if (request.Server != null && !_serverPing.IsValidAddress(request.Server))
+                if (request.Server != null && !await _serverPing.IsValidAddress(request.Server))
                 {
                     throw new AxoException("servers.addressInvalid");
                 }
 
-                await _settings.UpdateState(state => state.LastInstance = request.Id);
-                return StartJob(launch(request.Id, quickPlay));
+                await _settings.UpdateState(state => { state.LastInstance = request.Id; return Task.CompletedTask; });
+                return await StartJob(launch(request.Id, quickPlay));
             });
 
             async Task launch(string instanceId, QuickPlay? quickPlay)
@@ -76,11 +76,11 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On("games.running", () => _games.Running);
+            router.On("games.running", () => Task.FromResult<object?>(_games.Running));
 
-            router.On<PromptIdData>("launch.promptShown", (request, _) => Task.FromResult<object?>(_prompt.Shown(request.PromptId)));
-            router.On<ResolveData>("launch.resolve", (request, _) => Task.FromResult<object?>(_prompt.Resolve(request.PromptId,
-                new PromptDecision(request.Choice, request.Actions, request.Silence))));
+            router.On<PromptIdData>("launch.promptShown", async (request, _) => await _prompt.Shown(request.PromptId));
+            router.On<ResolveData>("launch.resolve", async (request, _) => await _prompt.Resolve(request.PromptId,
+                new PromptDecision(request.Choice, request.Actions, request.Silence)));
 
             router.On<CrashActionData>("crash.action", async (request, _) =>
             {
@@ -88,20 +88,24 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On("console.sources", () => _processes.All.Select(process => new
+            router.On("console.sources", () => Task.FromResult<object?>(_processes.All.Select(process => new
             {
                 key = process.Key,
                 kind = process.Key.StartsWith("server:") ? "server" : "instance",
                 id = process.Key[(process.Key.IndexOf(':') + 1)..],
                 running = !process.HasExited,
                 startedAt = process.StartedAt
-            }).ToList());
+            }).ToList()));
 
-            router.On<ConsoleData>("console.lines", (request, _) => Task.FromResult<object?>(
-                _processes.GetIncludingExited(request.Key)?.Lines(Math.Clamp(request.Max, 1, 20_000)) ?? []));
+            router.On<ConsoleData>("console.lines", async (request, _) =>
+                await _processes.GetIncludingExited(request.Key) is { } process ? await process.Lines(Math.Clamp(request.Max, 1, 20_000)) : []);
 
-            router.On<ConsoleData>("console.copy", (request, _) => Task.FromResult<object?>(_logRedactor.RedactForSharing(
-                string.Join('\n', (_processes.GetIncludingExited(request.Key)?.Lines(Math.Clamp(request.Max, 1, 20_000)) ?? []).Select(logLine => logLine.Text)))));
+            router.On<ConsoleData>("console.copy", async (request, _) =>
+            {
+                var process = await _processes.GetIncludingExited(request.Key);
+                var lines = process == null ? [] : await process.Lines(Math.Clamp(request.Max, 1, 20_000));
+                return await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
+            });
 
             router.On<CommandData>("console.command", async (request, _) =>
             {

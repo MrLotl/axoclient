@@ -8,9 +8,9 @@ namespace AxoClient.Launch.Contract
     {
         Task<LaunchContext> Prepare(string instanceId, QuickPlay? quickPlay, JobContext job);
 
-        bool IsRepairIssue(CheckResult result, ContentDocument content);
+        Task<bool> IsRepairIssue(CheckResult result, ContentDocument content);
 
-        bool CanIgnore(CheckResult result);
+        Task<bool> CanIgnore(CheckResult result);
 
         Task Ignore(string instanceId, string checkId, int index, CancellationToken cancellationToken);
 

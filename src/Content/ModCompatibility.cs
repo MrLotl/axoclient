@@ -14,9 +14,9 @@ namespace AxoClient.Content
             _versionRange = versionRange;
         }
 
-        public bool LoaderFits(List<string> modLoaders, LoaderType loader, string minecraftVersion)
+        public Task<bool> LoaderFits(List<string> modLoaders, LoaderType loader, string minecraftVersion)
         {
-            return loader switch
+            return Task.FromResult(loader switch
             {
                 LoaderType.Quilt => modLoaders.Any(modLoader => modLoader is "quilt" or "fabric"),
                 LoaderType.Fabric => modLoaders.Contains("fabric"),
@@ -24,13 +24,13 @@ namespace AxoClient.Content
                 LoaderType.NeoForge => modLoaders.Contains("neoforge")
                                        || (modLoaders.Contains("forge") && _versionRange.Satisfies(minecraftVersion, "<1.20.5", unknown: false)),
                 _ => true
-            };
+            });
         }
 
-        public bool ModFits(ModMetadata meta, LoaderType loader, string minecraftVersion)
+        public async Task<bool> ModFits(ModMetadata meta, LoaderType loader, string minecraftVersion)
         {
-            return (meta.Loaders.Count == 0 || LoaderFits(meta.Loaders, loader, minecraftVersion))
-                   && (meta.MinecraftRange is not { } range || _versionRange.SatisfiesLoosely(minecraftVersion, range));
+            return (meta.Loaders.Count == 0 || await LoaderFits(meta.Loaders, loader, minecraftVersion))
+                   && (meta.MinecraftRange is not { } range || await _versionRange.SatisfiesLoosely(minecraftVersion, range));
         }
     }
 }

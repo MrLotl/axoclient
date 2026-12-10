@@ -44,7 +44,7 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On("chat.unread", () => _chat.Unread);
+            router.On("chat.unread", () => Task.FromResult<object?>(_chat.Unread));
             router.On<ChatLoadData>("chat.load", async (request, cancellationToken) => await _chat.Load(request.Friend, request.Before, cancellationToken));
             router.On<ChatSendData>("chat.send", async (request, cancellationToken) => await _chat.Send(request.Friend, request.Text, cancellationToken));
             router.On<ChatLoadData>("chat.read", async (request, cancellationToken) =>
@@ -53,7 +53,7 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On("party.state", () => _party.Current);
+            router.On("party.state", () => Task.FromResult<object?>(_party.Current));
             router.On<UuidListData>("party.invite", async (request, cancellationToken) =>
             {
                 await _party.Invite(request.Uuids, cancellationToken);

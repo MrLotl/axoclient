@@ -25,7 +25,7 @@ namespace AxoClient.Servers
             _gameVersionHelper = gameVersionHelper;
         }
 
-        public ServerImportInfo Inspect(string directory)
+        public async Task<ServerImportInfo> Inspect(string directory)
         {
             if (!Directory.Exists(directory))
             {
@@ -45,22 +45,22 @@ namespace AxoClient.Servers
                 : names.Contains("fabric") || Directory.Exists(Path.Combine(directory, ".fabric")) ? ServerSoftware.Fabric
                 : ServerSoftware.Vanilla;
 
-            var properties = readProperties(Path.Combine(directory, "server.properties"));
+            var properties = await readProperties(Path.Combine(directory, "server.properties"));
             var eula = File.Exists(Path.Combine(directory, "eula.txt"))
                        && File.ReadLines(Path.Combine(directory, "eula.txt")).Any(line => line.Trim().Equals("eula=true", StringComparison.OrdinalIgnoreCase));
             return new ServerImportInfo(
-                _textHelper.Clean(Path.GetFileName(directory.TrimEnd('\\', '/')), 60) is { Length: > 0 } folderName ? folderName : "Server",
+                await _textHelper.Clean(Path.GetFileName(directory.TrimEnd('\\', '/')), 60) is { Length: > 0 } folderName ? folderName : "Server",
                 software,
-                detectVersion(directory, jars),
+                await detectVersion(directory, jars),
                 int.TryParse(properties.GetValueOrDefault("server-port"), out var port) && port is >= 1024 and <= 65535 ? port : 25565,
                 int.TryParse(properties.GetValueOrDefault("max-players"), out var max) && max is >= 1 and <= 500 ? max : 20,
                 eula,
                 Directory.EnumerateDirectories(directory).Count(subDirectory => File.Exists(Path.Combine(subDirectory, "level.dat"))),
-                count(Path.Combine(directory, "plugins"), "*.jar"),
-                count(Path.Combine(directory, "mods"), "*.jar"));
+                await count(Path.Combine(directory, "plugins"), "*.jar"),
+                await count(Path.Combine(directory, "mods"), "*.jar"));
         }
 
-        private string? detectVersion(string directory, List<string> jars)
+        private async Task<string?> detectVersion(string directory, List<string> jars)
         {
             foreach (var jar in jars)
             {
@@ -71,7 +71,7 @@ namespace AxoClient.Servers
                     {
                         using var stream = entry.Open();
                         using var document = JsonDocument.Parse(stream);
-                        if (document.RootElement.TryGetProperty("id", out var id) && id.GetString() is { } version && _gameVersionHelper.IsSafeVersion(version))
+                        if (document.RootElement.TryGetProperty("id", out var id) && id.GetString() is { } version && await _gameVersionHelper.IsSafeVersion(version))
                         {
                             return version;
                         }
@@ -92,7 +92,7 @@ namespace AxoClient.Servers
             return null;
         }
 
-        public int CopyInto(string from, string to, JobContext job)
+        public async Task<int> CopyInto(string from, string to, JobContext job)
         {
             Directory.CreateDirectory(to);
             var entries = Directory.EnumerateFileSystemEntries(from).ToList();
@@ -100,7 +100,7 @@ namespace AxoClient.Servers
             for (var index = 0; index < entries.Count; index++)
             {
                 job.Token.ThrowIfCancellationRequested();
-                job.Report((double)index / Math.Max(1, entries.Count));
+                await job.Report((double)index / Math.Max(1, entries.Count));
                 var name = Path.GetFileName(entries[index]);
                 if (_skipped.Contains(name) || (File.Exists(entries[index]) && (name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)
                                                                             || name.EndsWith(".log", StringComparison.OrdinalIgnoreCase))))
@@ -108,16 +108,16 @@ namespace AxoClient.Servers
                     continue;
                 }
 
-                failed += copyEntry(entries[index], Path.Combine(to, name));
+                failed += await copyEntry(entries[index], Path.Combine(to, name));
             }
             return failed;
         }
 
-        private int copyEntry(string from, string to)
+        private async Task<int> copyEntry(string from, string to)
         {
             if (File.Exists(from))
             {
-                return tryCopy(from, to) ? 0 : 1;
+                return await tryCopy(from, to) ? 0 : 1;
             }
 
             if (new DirectoryInfo(from).LinkTarget != null)
@@ -131,20 +131,20 @@ namespace AxoClient.Servers
             {
                 if (!Path.GetFileName(entry).Equals("session.lock", StringComparison.OrdinalIgnoreCase))
                 {
-                    failed += copyEntry(entry, Path.Combine(to, Path.GetFileName(entry)));
+                    failed += await copyEntry(entry, Path.Combine(to, Path.GetFileName(entry)));
                 }
             }
 
             return failed;
         }
 
-        private bool tryCopy(string from, string to)
+        private async Task<bool> tryCopy(string from, string to)
         {
             try
             {
                 using var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var output = new FileStream(to, FileMode.Create, FileAccess.Write);
-                input.CopyTo(output);
+                await input.CopyToAsync(output);
                 return true;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -154,14 +154,14 @@ namespace AxoClient.Servers
             }
         }
 
-        private int count(string directory, string pattern) => Directory.Exists(directory) ? Directory.EnumerateFiles(directory, pattern).Count() : 0;
+        private Task<int> count(string directory, string pattern) => Task.FromResult(Directory.Exists(directory) ? Directory.EnumerateFiles(directory, pattern).Count() : 0);
 
-        private Dictionary<string, string> readProperties(string file)
+        private Task<Dictionary<string, string>> readProperties(string file)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (!File.Exists(file))
             {
-                return result;
+                return Task.FromResult(result);
             }
 
             foreach (var line in File.ReadLines(file))
@@ -172,7 +172,7 @@ namespace AxoClient.Servers
                     result[line[..equalsIndex].Trim()] = line[(equalsIndex + 1)..].Trim();
                 }
             }
-            return result;
+            return Task.FromResult(result);
         }
 
         [GeneratedRegex(@"(?:^|[-_.])(?:mc\.)?(\d+\.\d+(?:\.\d+)?)(?=[-_.])")]

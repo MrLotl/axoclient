@@ -13,13 +13,13 @@ namespace AxoClient.Common
             [], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
         ];
 
-        public bool[,] Encode(string text)
+        public async Task<bool[,]> Encode(string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);
             var version = 1;
             for (; version <= 10; version++)
             {
-                if (dataCapacity(version) * 8 >= 4 + countBits(version) + bytes.Length * 8)
+                if (await dataCapacity(version) * 8 >= 4 + await countBits(version) + bytes.Length * 8)
                 {
                     break;
                 }
@@ -30,31 +30,31 @@ namespace AxoClient.Common
             }
 
             var code = new Matrix(version);
-            drawFunctionPatterns(code);
-            code.Place(addEccAndInterleave(version, dataCodewords(version, bytes)));
+            await drawFunctionPatterns(code);
+            await code.Place(await addEccAndInterleave(version, await dataCodewords(version, bytes)));
 
             var bestMask = 0;
             var bestPenalty = int.MaxValue;
             for (var mask = 0; mask < 8; mask++)
             {
-                code.ApplyMask(mask);
-                drawFormatBits(code, mask);
-                var penalty = code.Penalty();
+                await code.ApplyMask(mask);
+                await drawFormatBits(code, mask);
+                var penalty = await code.Penalty();
                 if (penalty < bestPenalty)
                 {
                     bestPenalty = penalty;
                     bestMask = mask;
                 }
-                code.ApplyMask(mask);
+                await code.ApplyMask(mask);
             }
-            code.ApplyMask(bestMask);
-            drawFormatBits(code, bestMask);
+            await code.ApplyMask(bestMask);
+            await drawFormatBits(code, bestMask);
             return code.Modules;
         }
 
-        public string Svg(string text)
+        public async Task<string> Svg(string text)
         {
-            var modules = Encode(text);
+            var modules = await Encode(text);
             var size = modules.GetLength(0);
             const int quiet = 4;
             var path = new StringBuilder();
@@ -73,34 +73,36 @@ namespace AxoClient.Common
                    $"<rect width=\"{total}\" height=\"{total}\" fill=\"#fff\"/><path d=\"{path}\" fill=\"#000\"/></svg>";
         }
 
-        private int countBits(int version) => version <= 9 ? 8 : 16;
+        private Task<int> countBits(int version) => Task.FromResult(version <= 9 ? 8 : 16);
 
-        private int dataCapacity(int version) => _totalCodewords[version] - _eccPerBlock[version] * _blocks[version];
+        private Task<int> dataCapacity(int version) => Task.FromResult(_totalCodewords[version] - _eccPerBlock[version] * _blocks[version]);
 
-        private byte[] dataCodewords(int version, byte[] bytes)
+        private async Task<byte[]> dataCodewords(int version, byte[] bytes)
         {
             var bits = new List<bool>();
-            void append(int value, int length)
+            Task append(int value, int length)
             {
                 for (var i = length - 1; i >= 0; i--)
                 {
                     bits.Add(((value >> i) & 1) != 0);
                 }
+
+                return Task.CompletedTask;
             }
 
-            append(0b0100, 4);
-            append(bytes.Length, countBits(version));
+            await append(0b0100, 4);
+            await append(bytes.Length, await countBits(version));
             foreach (var value in bytes)
             {
-                append(value, 8);
+                await append(value, 8);
             }
 
-            var capacityBits = dataCapacity(version) * 8;
-            append(0, Math.Min(4, capacityBits - bits.Count));
-            append(0, (8 - bits.Count % 8) % 8);
+            var capacityBits = await dataCapacity(version) * 8;
+            await append(0, Math.Min(4, capacityBits - bits.Count));
+            await append(0, (8 - bits.Count % 8) % 8);
             for (var pad = 0xEC; bits.Count < capacityBits; pad ^= 0xEC ^ 0x11)
             {
-                append(pad, 8);
+                await append(pad, 8);
             }
 
             var result = new byte[bits.Count / 8];
@@ -114,21 +116,21 @@ namespace AxoClient.Common
             return result;
         }
 
-        private byte[] addEccAndInterleave(int version, byte[] data)
+        private async Task<byte[]> addEccAndInterleave(int version, byte[] data)
         {
             var blockCount = _blocks[version];
             var eccLength = _eccPerBlock[version];
             var raw = _totalCodewords[version];
             var shortBlocks = blockCount - raw % blockCount;
             var shortLength = raw / blockCount;
-            var divisor = reedSolomonDivisor(eccLength);
+            var divisor = await reedSolomonDivisor(eccLength);
             var blocks = new List<byte[]>();
             for (int i = 0, offset = 0; i < blockCount; i++)
             {
                 var length = shortLength - eccLength + (i < shortBlocks ? 0 : 1);
                 var block = data[offset..(offset + length)];
                 offset += length;
-                var ecc = reedSolomonRemainder(block, divisor);
+                var ecc = await reedSolomonRemainder(block, divisor);
                 blocks.Add([.. block, .. i < shortBlocks ? new byte[] { 0 } : [], .. ecc]);
             }
 
@@ -146,7 +148,7 @@ namespace AxoClient.Common
             return [.. result];
         }
 
-        private byte[] reedSolomonDivisor(int degree)
+        private async Task<byte[]> reedSolomonDivisor(int degree)
         {
             var result = new byte[degree];
             result[degree - 1] = 1;
@@ -155,18 +157,18 @@ namespace AxoClient.Common
             {
                 for (var j = 0; j < degree; j++)
                 {
-                    result[j] = multiply(result[j], root);
+                    result[j] = await multiply(result[j], root);
                     if (j + 1 < degree)
                     {
                         result[j] ^= result[j + 1];
                     }
                 }
-                root = multiply(root, 0x02);
+                root = await multiply(root, 0x02);
             }
             return result;
         }
 
-        private byte[] reedSolomonRemainder(byte[] data, byte[] divisor)
+        private async Task<byte[]> reedSolomonRemainder(byte[] data, byte[] divisor)
         {
             var result = new byte[divisor.Length];
             foreach (var value in data)
@@ -176,13 +178,13 @@ namespace AxoClient.Common
                 result[^1] = 0;
                 for (var i = 0; i < divisor.Length; i++)
                 {
-                    result[i] ^= multiply(divisor[i], factor);
+                    result[i] ^= await multiply(divisor[i], factor);
                 }
             }
             return result;
         }
 
-        internal byte multiply(byte x, byte y)
+        internal Task<byte> multiply(byte x, byte y)
         {
             var z = 0;
             for (var i = 7; i >= 0; i--)
@@ -190,21 +192,21 @@ namespace AxoClient.Common
                 z = (z << 1) ^ ((z >> 7) * 0x11D);
                 z ^= ((y >> i) & 1) * x;
             }
-            return (byte)z;
+            return Task.FromResult((byte)z);
         }
 
-        private void drawFunctionPatterns(Matrix code)
+        private async Task drawFunctionPatterns(Matrix code)
         {
             var size = code.Size;
             for (var i = 0; i < size; i++)
             {
-                code.SetFunction(6, i, i % 2 == 0);
-                code.SetFunction(i, 6, i % 2 == 0);
+                await code.SetFunction(6, i, i % 2 == 0);
+                await code.SetFunction(i, 6, i % 2 == 0);
             }
 
-            drawFinder(code, 3, 3);
-            drawFinder(code, size - 4, 3);
-            drawFinder(code, 3, size - 4);
+            await drawFinder(code, 3, 3);
+            await drawFinder(code, size - 4, 3);
+            await drawFinder(code, 3, size - 4);
 
             var positions = _alignment[code.Version];
             var last = positions.Length - 1;
@@ -221,13 +223,13 @@ namespace AxoClient.Common
                     {
                         for (var dx = -2; dx <= 2; dx++)
                         {
-                            code.SetFunction(positions[i] + dx, positions[j] + dy, Math.Max(Math.Abs(dx), Math.Abs(dy)) != 1);
+                            await code.SetFunction(positions[i] + dx, positions[j] + dy, Math.Max(Math.Abs(dx), Math.Abs(dy)) != 1);
                         }
                     }
                 }
             }
 
-            drawFormatBits(code, 0);
+            await drawFormatBits(code, 0);
             if (code.Version >= 7)
             {
                 var remainder = code.Version;
@@ -241,13 +243,13 @@ namespace AxoClient.Common
                     var dark = ((bits >> i) & 1) != 0;
                     var a = size - 11 + i % 3;
                     var b = i / 3;
-                    code.SetFunction(a, b, dark);
-                    code.SetFunction(b, a, dark);
+                    await code.SetFunction(a, b, dark);
+                    await code.SetFunction(b, a, dark);
                 }
             }
         }
 
-        private void drawFinder(Matrix code, int centerX, int centerY)
+        private async Task drawFinder(Matrix code, int centerX, int centerY)
         {
             for (var dy = -4; dy <= 4; dy++)
             {
@@ -257,13 +259,13 @@ namespace AxoClient.Common
                     if (x >= 0 && x < code.Size && y >= 0 && y < code.Size)
                     {
                         var distance = Math.Max(Math.Abs(dx), Math.Abs(dy));
-                        code.SetFunction(x, y, distance != 2 && distance != 4);
+                        await code.SetFunction(x, y, distance != 2 && distance != 4);
                     }
                 }
             }
         }
 
-        private void drawFormatBits(Matrix code, int mask)
+        private async Task drawFormatBits(Matrix code, int mask)
         {
             var data = (0b00 << 3) | mask;
             var remainder = data;
@@ -272,29 +274,29 @@ namespace AxoClient.Common
                 remainder = (remainder << 1) ^ ((remainder >> 9) * 0x537);
             }
             var bits = ((data << 10) | remainder) ^ 0x5412;
-            bool bit(int index) => ((bits >> index) & 1) != 0;
+            Task<bool> bit(int index) => Task.FromResult(((bits >> index) & 1) != 0);
 
             var size = code.Size;
             for (var i = 0; i <= 5; i++)
             {
-                code.SetFunction(8, i, bit(i));
+                await code.SetFunction(8, i, await bit(i));
             }
-            code.SetFunction(8, 7, bit(6));
-            code.SetFunction(8, 8, bit(7));
-            code.SetFunction(7, 8, bit(8));
+            await code.SetFunction(8, 7, await bit(6));
+            await code.SetFunction(8, 8, await bit(7));
+            await code.SetFunction(7, 8, await bit(8));
             for (var i = 9; i < 15; i++)
             {
-                code.SetFunction(14 - i, 8, bit(i));
+                await code.SetFunction(14 - i, 8, await bit(i));
             }
             for (var i = 0; i < 8; i++)
             {
-                code.SetFunction(size - 1 - i, 8, bit(i));
+                await code.SetFunction(size - 1 - i, 8, await bit(i));
             }
             for (var i = 8; i < 15; i++)
             {
-                code.SetFunction(8, size - 15 + i, bit(i));
+                await code.SetFunction(8, size - 15 + i, await bit(i));
             }
-            code.SetFunction(8, size - 8, true);
+            await code.SetFunction(8, size - 8, true);
         }
 
         private sealed class Matrix
@@ -313,13 +315,14 @@ namespace AxoClient.Common
             public int Size { get; }
             public bool[,] Modules { get; }
 
-            public void SetFunction(int x, int y, bool dark)
+            public Task SetFunction(int x, int y, bool dark)
             {
                 Modules[y, x] = dark;
                 _function[y, x] = true;
+                return Task.CompletedTask;
             }
 
-            public void Place(byte[] data)
+            public Task Place(byte[] data)
             {
                 var index = 0;
                 for (var right = Size - 1; right >= 1; right -= 2)
@@ -344,9 +347,11 @@ namespace AxoClient.Common
                         }
                     }
                 }
+
+                return Task.CompletedTask;
             }
 
-            public void ApplyMask(int mask)
+            public Task ApplyMask(int mask)
             {
                 for (var y = 0; y < Size; y++)
                 {
@@ -369,15 +374,17 @@ namespace AxoClient.Common
                         }
                     }
                 }
+
+                return Task.CompletedTask;
             }
 
-            public int Penalty()
+            public async Task<int> Penalty()
             {
                 var penalty = 0;
                 for (var line = 0; line < Size; line++)
                 {
-                    penalty += runPenalty(index => Modules[line, index]) + runPenalty(index => Modules[index, line]);
-                    penalty += finderPenalty(index => Modules[line, index]) + finderPenalty(index => Modules[index, line]);
+                    penalty += await runPenalty(index => Modules[line, index]) + await runPenalty(index => Modules[index, line]);
+                    penalty += await finderPenalty(index => Modules[line, index]) + await finderPenalty(index => Modules[index, line]);
                 }
                 var dark = 0;
                 for (var y = 0; y < Size; y++)
@@ -400,7 +407,7 @@ namespace AxoClient.Common
                 return penalty;
             }
 
-            private int runPenalty(Func<int, bool> at)
+            private Task<int> runPenalty(Func<int, bool> at)
             {
                 var penalty = 0;
                 var run = 1;
@@ -417,10 +424,10 @@ namespace AxoClient.Common
                     }
                     run = 1;
                 }
-                return penalty;
+                return Task.FromResult(penalty);
             }
 
-            private int finderPenalty(Func<int, bool> at)
+            private async Task<int> finderPenalty(Func<int, bool> at)
             {
                 bool[] pattern = [true, false, true, true, true, false, true];
                 var penalty = 0;
@@ -436,19 +443,19 @@ namespace AxoClient.Common
                         continue;
                     }
 
-                    bool light(int from, int count)
+                    Task<bool> light(int from, int count)
                     {
                         for (var k = from; k < from + count; k++)
                         {
                             if (k >= 0 && k < Size && at(k))
                             {
-                                return false;
+                                return Task.FromResult(false);
                             }
                         }
-                        return true;
+                        return Task.FromResult(true);
                     }
 
-                    if (light(start - 4, 4) || light(start + 7, 4))
+                    if (await light(start - 4, 4) || await light(start + 7, 4))
                     {
                         penalty += 40;
                     }

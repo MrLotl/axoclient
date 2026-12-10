@@ -16,13 +16,13 @@ namespace AxoClient.Common
         public async Task<ActivityLog> Load(string path) => await _jsonStoreFactory.Create<ActivityLog>(_fs, path).Load();
 
         public Task<ActivityLog> AddSession(string path, ActivitySessionKind kind, DateTimeOffset start, DateTimeOffset end) =>
-            _jsonStoreFactory.Create<ActivityLog>(_fs, path).Update(log => AddSession(log, kind, start, end));
+            _jsonStoreFactory.Create<ActivityLog>(_fs, path).Update(async log => await AddSession(log, kind, start, end));
 
-        internal void AddSession(ActivityLog log, ActivitySessionKind kind, DateTimeOffset start, DateTimeOffset end)
+        internal Task AddSession(ActivityLog log, ActivitySessionKind kind, DateTimeOffset start, DateTimeOffset end)
         {
             if (end <= start)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             var seconds = (long)(end - start).TotalSeconds;
@@ -55,6 +55,8 @@ namespace AxoClient.Common
             {
                 log.Days.Remove(old);
             }
+
+            return Task.CompletedTask;
         }
     }
 }

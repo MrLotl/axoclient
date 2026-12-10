@@ -9,8 +9,8 @@ namespace AxoClient.Launch.Contract
 
         IReadOnlyList<CrashRule> Rules { get; }
 
-        CrashAnalysis Analyze(CrashInput input, ContentDocument? content, bool server = false);
+        Task<CrashAnalysis> Analyze(CrashInput input, ContentDocument? content, bool server = false);
 
-        (string? CrashText, string? CrashFile, string? HsErr) CollectFiles(string gameDirectory, DateTimeOffset since);
+        Task<(string? CrashText, string? CrashFile, string? HsErr)> CollectFiles(string gameDirectory, DateTimeOffset since);
     }
 }

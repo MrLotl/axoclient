@@ -29,8 +29,8 @@ namespace AxoClient.Social
             _uuidHelper = uuidHelper;
             _events = events;
             _textHelper = textHelper;
-            social.Synced += sync => set(sync.Party);
-            social.Reset += () => set(null);
+            social.Synced += sync => _ = set(sync.Party);
+            social.Reset += () => _ = set(null);
         }
 
         public Party? Current { get; private set; }
@@ -44,18 +44,18 @@ namespace AxoClient.Social
 
             if (Current == null)
             {
-                set(await _client.Send<Party>(HttpMethod.Post, "/party", new { }, cancellationToken));
+                await set(await _client.Send<Party>(HttpMethod.Post, "/party", new { }, cancellationToken));
             }
 
             foreach (var uuid in uuids)
             {
-                set(await _client.Send<Party>(HttpMethod.Post, "/party/invites", new { uuid = _uuidHelper.RequireUuid(uuid) }, cancellationToken));
+                await set(await _client.Send<Party>(HttpMethod.Post, "/party/invites", new { uuid = _uuidHelper.RequireUuid(uuid) }, cancellationToken));
             }
         }
 
         public async Task Join(string partyId, CancellationToken cancellationToken)
         {
-            set(await _client.Send<Party>(HttpMethod.Post, $"/party/{_uuidHelper.RequireUuid(partyId)}/join", new { }, cancellationToken));
+            await set(await _client.Send<Party>(HttpMethod.Post, $"/party/{_uuidHelper.RequireUuid(partyId)}/join", new { }, cancellationToken));
             await _social.SyncNow(cancellationToken);
         }
 
@@ -68,27 +68,28 @@ namespace AxoClient.Social
         public async Task Leave(CancellationToken cancellationToken)
         {
             await _client.Send(HttpMethod.Delete, "/party", cancellationToken: cancellationToken);
-            set(null);
+            await set(null);
         }
 
         public async Task Kick(string uuid, CancellationToken cancellationToken) =>
-            set(await _client.Send<Party>(HttpMethod.Delete, $"/party/members/{_uuidHelper.RequireUuid(uuid)}", cancellationToken: cancellationToken));
+            await set(await _client.Send<Party>(HttpMethod.Delete, $"/party/members/{_uuidHelper.RequireUuid(uuid)}", cancellationToken: cancellationToken));
 
         public async Task Move(string address, string? minecraft, CancellationToken cancellationToken)
         {
-            if (!_serverPing.IsValidAddress(address))
+            if (!await _serverPing.IsValidAddress(address))
             {
                 throw new AxoException("servers.addressInvalid");
             }
 
-            await _client.Send(HttpMethod.Post, "/party/move", new { address = address.Trim(), minecraft = _textHelper.Clean(minecraft ?? "", 64) }, cancellationToken);
+            await _client.Send(HttpMethod.Post, "/party/move", new { address = address.Trim(), minecraft = await _textHelper.Clean(minecraft ?? "", 64) }, cancellationToken);
             await _social.SyncNow(cancellationToken);
         }
 
-        private void set(Party? party)
+        private Task set(Party? party)
         {
             Current = party;
             _events.Publish("party.changed", party);
+            return Task.CompletedTask;
         }
     }
 }

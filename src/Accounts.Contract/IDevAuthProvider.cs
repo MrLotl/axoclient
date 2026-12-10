@@ -6,6 +6,6 @@ namespace AxoClient.Accounts.Contract
 
         string PendingName { get; set; }
 
-        string OfflineUuid(string name);
+        Task<string> OfflineUuid(string name);
     }
 }

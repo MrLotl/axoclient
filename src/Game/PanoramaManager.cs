@@ -131,7 +131,7 @@ namespace AxoClient.Game
                     return null;
                 }
 
-                using var response = await _api.Send(() => new HttpRequestMessage(HttpMethod.Get, ResourcesHost + hash[..2] + "/" + hash), cancellationToken);
+                using var response = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Get, ResourcesHost + hash[..2] + "/" + hash)), cancellationToken);
                 await _api.EnsureSuccess(response, cancellationToken);
                 var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
                 if (bytes.Length > MaxBytes || !Convert.ToHexStringLower(SHA1.HashData(bytes)).Equals(hash, StringComparison.OrdinalIgnoreCase)

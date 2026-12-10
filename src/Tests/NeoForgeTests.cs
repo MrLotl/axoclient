@@ -10,29 +10,29 @@ namespace AxoClient.Tests
 {
     public class NeoForgeTests
     {
-        private XDocument maven(params string[] versions) =>
-            new(new XElement("metadata", new XElement("versioning", new XElement("versions",
-                versions.Select(version => new XElement("version", version))))));
+        private Task<XDocument> maven(params string[] versions) =>
+            Task.FromResult<XDocument>(new(new XElement("metadata", new XElement("versioning", new XElement("versions",
+                versions.Select(version => new XElement("version", version)))))));
 
         [Fact]
-        public void LegacyVersions_NewestFirst_WithoutForgeDuplicates()
+        public async Task LegacyVersions_NewestFirst_WithoutForgeDuplicates()
         {
-            var neoForge = maven("1.20.1-47.1.7", "1.20.1-47.1.5", "1.20.1-47.1.106", "1.20.1-47.1.99", "47.1.82");
-            var forge = maven("1.20.1-47.1.7", "1.20.1-47.4.0", "1.21.1-52.0.1");
+            var neoForge = await maven("1.20.1-47.1.7", "1.20.1-47.1.5", "1.20.1-47.1.106", "1.20.1-47.1.99", "47.1.82");
+            var forge = await maven("1.20.1-47.1.7", "1.20.1-47.4.0", "1.21.1-52.0.1");
 
-            Assert.Equal(["47.1.106", "47.1.99", "47.1.5"], new TestServices().Get<IEnumerable<ILoaderInstaller>>().OfType<NeoForgeLoader>().Single().LegacyVersions(neoForge, forge));
+            Assert.Equal(["47.1.106", "47.1.99", "47.1.5"], await new TestServices().Get<IEnumerable<ILoaderInstaller>>().OfType<NeoForgeLoader>().Single().LegacyVersions(neoForge, forge));
         }
 
         [Theory]
         [InlineData("1.20.1", "47.1.106", "1.20.1-forge-47.1.106")]
         [InlineData("1.21.1", "21.1.200", "neoforge-21.1.200")]
-        public void VersionId_MatchesInstallerProfile(string minecraftVersion, string loader, string expected) =>
-            Assert.Equal(expected, new TestServices().Get<IGameVersionHelper>().NeoForgeVersionId(minecraftVersion, loader));
+        public async Task VersionId_MatchesInstallerProfile(string minecraftVersion, string loader, string expected) =>
+            Assert.Equal(expected, await new TestServices().Get<IGameVersionHelper>().NeoForgeVersionId(minecraftVersion, loader));
 
         [Fact]
-        public void LegacyForgeVersion_PointsToNeoForgeMaven()
+        public async Task LegacyForgeVersion_PointsToNeoForgeMaven()
         {
-            var version = new TestServices().Get<IEnumerable<ILoaderInstaller>>().OfType<NeoForgeLoader>().Single().LegacyForgeVersion("1.20.1", "47.1.106");
+            var version = await new TestServices().Get<IEnumerable<ILoaderInstaller>>().OfType<NeoForgeLoader>().Single().LegacyForgeVersion("1.20.1", "47.1.106");
 
             Assert.Equal("https://maven.neoforged.net/releases/net/neoforged/forge/1.20.1-47.1.106/forge-1.20.1-47.1.106-installer.jar",
                 version.GetInstallerFile()?.DirectUrl);
@@ -42,7 +42,7 @@ namespace AxoClient.Tests
     public class LoaderDetectionTests
     {
         private readonly IModMetadataReader _modMetadataReader;
-        private ZipArchive jar(params (string Name, string Text)[] files)
+        private async Task<ZipArchive> jar(params (string Name, string Text)[] files)
         {
             var buffer = new MemoryStream();
             using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
@@ -50,7 +50,7 @@ namespace AxoClient.Tests
                 foreach (var (name, text) in files)
                 {
                     using var writer = new StreamWriter(zip.CreateEntry(name).Open());
-                    writer.Write(text);
+                    await writer.WriteAsync(text);
                 }
             }
 
@@ -71,24 +71,24 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void ForgeServiceJar_CountsAsForge()
+        public async Task ForgeServiceJar_CountsAsForge()
         {
-            using var zip = jar(("fabric.mod.json", """{ "id": "preloading_tricks" }"""),
+            using var zip = await jar(("fabric.mod.json", """{ "id": "preloading_tricks" }"""),
                 ("META-INF/neoforge.mods.toml", NeoToml),
                 ("META-INF/services/net.minecraftforge.forgespi.locating.IModLocator", "x.Locator"));
 
-            var meta = _modMetadataReader.Read(zip)!.Meta;
+            var meta = (await _modMetadataReader.Read(zip))!.Meta;
 
             Assert.Contains("forge", meta.Loaders);
-            Assert.True(new TestServices().Get<IModCompatibility>().LoaderFits(meta.Loaders, LoaderType.Forge, "1.20.1"));
+            Assert.True(await new TestServices().Get<IModCompatibility>().LoaderFits(meta.Loaders, LoaderType.Forge, "1.20.1"));
         }
 
         [Fact]
-        public void PreferForge_FallsBackToNeoForgeToml()
+        public async Task PreferForge_FallsBackToNeoForgeToml()
         {
-            using var zip = jar(("fabric.mod.json", """{ "id": "preloading_tricks" }"""), ("META-INF/neoforge.mods.toml", NeoToml));
+            using var zip = await jar(("fabric.mod.json", """{ "id": "preloading_tricks" }"""), ("META-INF/neoforge.mods.toml", NeoToml));
 
-            Assert.Equal("neoforge", _modMetadataReader.Read(zip, "forge")!.Meta.Loaders[0]);
+            Assert.Equal("neoforge", (await _modMetadataReader.Read(zip, "forge"))!.Meta.Loaders[0]);
         }
 
         [Theory]
@@ -96,12 +96,12 @@ namespace AxoClient.Tests
         [InlineData("1.20.4", true)]
         [InlineData("1.20.6", false)]
         [InlineData("1.21.1", false)]
-        public void NeoForge_AcceptsForgeModsUntil1_20_4(string minecraftVersion, bool fits) =>
-            Assert.Equal(fits, new TestServices().Get<IModCompatibility>().LoaderFits(["forge"], LoaderType.NeoForge, minecraftVersion));
+        public async Task NeoForge_AcceptsForgeModsUntil1_20_4(string minecraftVersion, bool fits) =>
+            Assert.Equal(fits, await new TestServices().Get<IModCompatibility>().LoaderFits(["forge"], LoaderType.NeoForge, minecraftVersion));
 
         [Fact]
-        public void NeoForgeOnlyMod_DoesNotFitForge() =>
-            Assert.False(new TestServices().Get<IModCompatibility>().LoaderFits(["neoforge"], LoaderType.Forge, "1.20.1"));
+        public async Task NeoForgeOnlyMod_DoesNotFitForge() =>
+            Assert.False(await new TestServices().Get<IModCompatibility>().LoaderFits(["neoforge"], LoaderType.Forge, "1.20.1"));
     }
 
     public class ModAdaptTests
@@ -111,11 +111,11 @@ namespace AxoClient.Tests
         [InlineData("neoforge", "[1.21.1,1.22)", LoaderType.Forge, "1.20.1", false)]
         [InlineData("forge", "[1.20.1,1.20.2)", LoaderType.Forge, "1.21.1", false)]
         [InlineData("fabric", null, LoaderType.Quilt, "1.21.1", true)]
-        public void LocalMod_FitsByLoaderAndVersion(string modLoader, string? range, LoaderType loader, string minecraftVersion, bool fits) =>
-            Assert.Equal(fits, new TestServices().Get<IModCompatibility>().ModFits(new ModMetadata { Loaders = [modLoader], MinecraftRange = range }, loader, minecraftVersion));
+        public async Task LocalMod_FitsByLoaderAndVersion(string modLoader, string? range, LoaderType loader, string minecraftVersion, bool fits) =>
+            Assert.Equal(fits, await new TestServices().Get<IModCompatibility>().ModFits(new ModMetadata { Loaders = [modLoader], MinecraftRange = range }, loader, minecraftVersion));
 
         [Fact]
-        public void LocalModWithoutLoaderInfo_IsKept() =>
-            Assert.True(new TestServices().Get<IModCompatibility>().ModFits(new ModMetadata(), LoaderType.Forge, "1.20.1"));
+        public async Task LocalModWithoutLoaderInfo_IsKept() =>
+            Assert.True(await new TestServices().Get<IModCompatibility>().ModFits(new ModMetadata(), LoaderType.Forge, "1.20.1"));
     }
 }

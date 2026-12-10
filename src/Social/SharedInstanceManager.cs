@@ -51,8 +51,8 @@ namespace AxoClient.Social
             _textHelper = textHelper;
             _appLog = appLog;
             social.Synced += onSynced;
-            social.Reset += () => setPacks([]);
-            games.GameExited += _ => onGameExited();
+            social.Reset += () => _ = setPacks([]);
+            games.GameExited += value => _ = onGameExited();
         }
 
         public async Task<IReadOnlyList<SharedPackView>> List(CancellationToken cancellationToken)
@@ -74,12 +74,12 @@ namespace AxoClient.Social
             }
 
             var recipe = await _recipes.Build(instanceId, includeServers: true, includeOptions: false, includeModLock: true, cancellationToken);
-            return link.Fingerprint != fingerprint(recipe);
+            return link.Fingerprint != await fingerprint(recipe);
         }
 
         public async Task Publish(string instanceId, string? note, CancellationToken cancellationToken)
         {
-            var account = requireAccount();
+            var account = await requireAccount();
             var instance = await _instances.Get(instanceId, cancellationToken);
             if (instance.Shared is { Owner: false })
             {
@@ -89,8 +89,8 @@ namespace AxoClient.Social
             var recipe = await _recipes.Build(instanceId, includeServers: true, includeOptions: false, includeModLock: true, cancellationToken);
             var existing = instance.Shared is { } link && link.Account == account && _packs.Any(pack => pack.Id == link.PackId) ? link.PackId : null;
             var members = _packs.FirstOrDefault(pack => pack.Id == existing)?.Members.Select(member => member.Uuid).ToList() ?? [];
-            var (envelope, _) = await _sealed.Seal(channelOf(account), _recipes.Serialize(recipe), members, cancellationToken);
-            var body = new { name = instance.Name, envelope, note = _textHelper.Clean(note, 300) };
+            var (envelope, _) = await _sealed.Seal(await channelOf(account), await _recipes.Serialize(recipe), members, cancellationToken);
+            var body = new { name = instance.Name, envelope, note = await _textHelper.Clean(note, 300) };
             var published = existing != null
                 ? await _client.Send<SharedPackRevision>(HttpMethod.Put, $"/packs/{existing}", body, cancellationToken)
                 : await _client.Send<SharedPackRevision>(HttpMethod.Post, "/packs", body, cancellationToken);
@@ -106,8 +106,8 @@ namespace AxoClient.Social
                 Account = account,
                 Owner = true,
                 Revision = published.Revision,
-                Items = [.. _recipes.ItemKeys(recipe)],
-                Fingerprint = fingerprint(recipe)
+                Items = [.. await _recipes.ItemKeys(recipe)],
+                Fingerprint = await fingerprint(recipe)
             };
             await _instances.Save(instance, cancellationToken);
             await _social.SyncNow(cancellationToken);
@@ -123,7 +123,7 @@ namespace AxoClient.Social
             var added = recipients.Select(_uuidHelper.RequireUuid).ToArray();
             var content = await fetch(packId, cancellationToken);
             var members = _packs.FirstOrDefault(pack => pack.Id == content.Id)?.Members.Select(member => member.Uuid) ?? [];
-            var (envelope, withoutKeys) = await _sealed.Seal(channelOf(requireAccount()), content.Payload!, [.. members.Concat(added).Distinct()],
+            var (envelope, withoutKeys) = await _sealed.Seal(await channelOf(await requireAccount()), content.Payload!, [.. members.Concat(added).Distinct()],
                 cancellationToken);
             if (withoutKeys.Intersect(added).ToList() is { Count: > 0 } missing)
             {
@@ -139,7 +139,7 @@ namespace AxoClient.Social
         {
             var member = _uuidHelper.RequireUuid(uuid);
             await _client.Send(HttpMethod.Delete, $"/packs/{_uuidHelper.RequireUuid(packId)}/members/{member}", cancellationToken: cancellationToken);
-            if (member == requireAccount())
+            if (member == await requireAccount())
             {
                 await unlink(packId, cancellationToken);
             }
@@ -156,20 +156,20 @@ namespace AxoClient.Social
 
         public async Task<string> Subscribe(string packId, CancellationToken cancellationToken)
         {
-            var account = requireAccount();
+            var account = await requireAccount();
             if ((await linkedInstances(cancellationToken)).TryGetValue(packId, out var known))
             {
                 return known.Id;
             }
 
             var content = await fetch(packId, cancellationToken);
-            var recipe = _recipes.Parse(content.Payload!);
-            var instanceId = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", _textHelper.Clean(content.Name, 60))),
+            var recipe = await _recipes.Parse(content.Payload!);
+            var instanceId = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", await _textHelper.Clean(content.Name, 60))),
                 async job =>
                 {
                     var id = await _recipes.Create(recipe, job);
                     var instance = await _instances.Get(id, job.Token);
-                    instance.Shared = linkOf(content, recipe, account);
+                    instance.Shared = await linkOf(content, recipe, account);
                     await _instances.Save(instance, job.Token);
                     return id;
                 }, outer: cancellationToken);
@@ -203,7 +203,7 @@ namespace AxoClient.Social
             {
                 await _updateLock.WaitAsync(cancellationToken);
                 _updateLock.Release();
-                if (_packs.FirstOrDefault(pack => pack.Id == link.PackId) is { } pack && needsUpdate(pack, link) && !_games.IsRunning(instanceId))
+                if (_packs.FirstOrDefault(pack => pack.Id == link.PackId) is { } pack && await needsUpdate(pack, link) && !await _games.IsRunning(instanceId))
                 {
                     await apply(instanceId, pack.Id, cancellationToken);
                 }
@@ -216,21 +216,31 @@ namespace AxoClient.Social
 
         private void onSynced(SyncResponse sync)
         {
-            if (sync.Packs == null)
-            {
-                return;
-            }
+            _ = handle();
 
-            setPacks(sync.Packs);
-            _ = updateAll();
+            async Task handle()
+            {
+                if (sync.Packs == null)
+                {
+                    return;
+                }
+
+                await setPacks(sync.Packs);
+                _ = updateAll();
+            }
         }
 
-        private void onGameExited() => _ = updateAll();
+        private Task onGameExited()
+        {
+            _ = updateAll();
+            return Task.CompletedTask;
+        }
 
-        private void setPacks(IReadOnlyList<SharedPack> packs)
+        private Task setPacks(IReadOnlyList<SharedPack> packs)
         {
             _packs = packs;
             _events.Publish("packs.changed");
+            return Task.CompletedTask;
         }
 
         private async Task updateAll()
@@ -240,7 +250,7 @@ namespace AxoClient.Social
                 var links = await linkedInstances(CancellationToken.None);
                 foreach (var pack in _packs)
                 {
-                    if (!links.TryGetValue(pack.Id, out var instance) || !needsUpdate(pack, instance.Shared!) || _games.IsRunning(instance.Id))
+                    if (!links.TryGetValue(pack.Id, out var instance) || !await needsUpdate(pack, instance.Shared!) || await _games.IsRunning(instance.Id))
                     {
                         continue;
                     }
@@ -268,14 +278,14 @@ namespace AxoClient.Social
             }
         }
 
-        private bool needsUpdate(SharedPack pack, SharedInstanceLink link) => !link.Owner && pack.Role == "subscribed" && link.Revision < pack.Revision;
+        private Task<bool> needsUpdate(SharedPack pack, SharedInstanceLink link) => Task.FromResult(!link.Owner && pack.Role == "subscribed" && link.Revision < pack.Revision);
 
         private async Task apply(string instanceId, string packId, CancellationToken cancellationToken)
         {
             await _updateLock.WaitAsync(cancellationToken);
             try
             {
-                if (_games.IsRunning(instanceId))
+                if (await _games.IsRunning(instanceId))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -292,12 +302,12 @@ namespace AxoClient.Social
                     return;
                 }
 
-                var recipe = _recipes.Parse(content.Payload!);
+                var recipe = await _recipes.Parse(content.Payload!);
                 await _jobs.Run("shared.update", new TextRef("packs.updating", ("name", instance.Name)), async job =>
                 {
                     await _recipes.Apply(instanceId, recipe, link.Items, job);
                     var updated = await _instances.Get(instanceId, job.Token);
-                    updated.Shared = linkOf(content, recipe, link.Account);
+                    updated.Shared = await linkOf(content, recipe, link.Account);
                     await _instances.Save(updated, job.Token);
                 }, instanceId, cancellationToken);
                 await reportInstalled(content, cancellationToken);
@@ -314,7 +324,7 @@ namespace AxoClient.Social
 
         public Task<SharedPackContent> Content(string packId, CancellationToken cancellationToken) => fetch(packId, cancellationToken);
 
-        private string channelOf(string owner) => "pack:" + owner;
+        private Task<string> channelOf(string owner) => Task.FromResult("pack:" + owner);
 
         private async Task<SharedPackContent> fetch(string packId, CancellationToken cancellationToken)
         {
@@ -325,7 +335,7 @@ namespace AxoClient.Social
                 return content.Payload != null ? content : throw new AxoException("packs.unreadable");
             }
 
-            var opened = await _sealed.Open(envelope, channelOf(content.Owner.Uuid), content.Owner.Uuid, cancellationToken);
+            var opened = await _sealed.Open(envelope, await channelOf(content.Owner.Uuid), content.Owner.Uuid, cancellationToken);
             return opened.Security switch
             {
                 ChatSecurity.Encrypted => content with { Payload = opened.Text },
@@ -346,12 +356,12 @@ namespace AxoClient.Social
             }
         }
 
-        private SharedInstanceLink linkOf(SharedPackContent content, InstanceRecipe recipe, string account) => new()
+        private async Task<SharedInstanceLink> linkOf(SharedPackContent content, InstanceRecipe recipe, string account) => new()
         {
             PackId = content.Id,
             Account = account,
             Revision = content.Revision,
-            Items = [.. _recipes.ItemKeys(recipe)]
+            Items = [.. await _recipes.ItemKeys(recipe)]
         };
 
         private async Task unlink(string packId, CancellationToken cancellationToken)
@@ -373,9 +383,9 @@ namespace AxoClient.Social
                 .ToDictionary(group => group.Key, group => group.First());
         }
 
-        private string requireAccount() => _social.Me?.Uuid ?? throw new AxoException("service.notSignedIn");
+        private Task<string> requireAccount() => Task.FromResult(_social.Me?.Uuid ?? throw new AxoException("service.notSignedIn"));
 
-        private string fingerprint(InstanceRecipe recipe) =>
-            _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(_recipes.Serialize(recipe)));
+        private async Task<string> fingerprint(InstanceRecipe recipe) =>
+            await _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(await _recipes.Serialize(recipe)));
     }
 }

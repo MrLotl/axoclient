@@ -5,9 +5,9 @@ namespace AxoClient.Servers.Contract
 {
     public interface ILocalServerManager
     {
-        string ProcessKey(string id);
+        Task<string> ProcessKey(string id);
 
-        IServerSoftware Software(ServerSoftware type);
+        Task<IServerSoftware> Software(ServerSoftware type);
 
         Task<IReadOnlyList<ServerVersionInfo>> Versions(ServerSoftware type, CancellationToken cancellationToken);
 
@@ -37,7 +37,7 @@ namespace AxoClient.Servers.Contract
 
         Task SendCommand(string id, string command);
 
-        IReadOnlyList<LogLine> LogOf(string id, int max = 5000);
+        Task<IReadOnlyList<LogLine>> LogOf(string id, int max = 5000);
 
         Task RunCrashAction(string id, string action, string? file);
 

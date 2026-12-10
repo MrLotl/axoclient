@@ -12,6 +12,6 @@ namespace AxoClient.Accounts.Contract
 
         Task SignOut(string uuid, CancellationToken cancellationToken);
 
-        bool HasStoredLogin(string uuid);
+        Task<bool> HasStoredLogin(string uuid);
     }
 }

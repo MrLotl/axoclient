@@ -18,21 +18,21 @@ namespace AxoClient.App
             _pathGuard = pathGuard;
         }
 
-        public string Add(string path)
+        public Task<string> Add(string path)
         {
             var id = Guid.NewGuid().ToString("N")[..16];
             _refs[id] = path;
-            return id;
+            return Task.FromResult(id);
         }
 
-        public string Resolve(string? id) =>
-            id != null && _refs.TryGetValue(id, out var path) ? path : throw new AxoException("errors.fileRefInvalid");
+        public Task<string> Resolve(string? id) =>
+            Task.FromResult(id != null && _refs.TryGetValue(id, out var path) ? path : throw new AxoException("errors.fileRefInvalid"));
 
-        public string NameOf(string id) => Path.GetFileName(Resolve(id));
+        public async Task<string> NameOf(string id) => Path.GetFileName(await Resolve(id));
 
         public async Task<string> Upload(string name, string base64, CancellationToken cancellationToken)
         {
-            var clean = _textHelper.Clean(Path.GetFileName(name), 120);
+            var clean = await _textHelper.Clean(Path.GetFileName(name), 120);
             if (!_pathGuard.IsSafeFileName(clean))
             {
                 throw new AxoException("errors.invalidFileName");
@@ -47,10 +47,10 @@ namespace AxoClient.App
             Directory.CreateDirectory(directory);
             var target = Path.Combine(directory, clean);
             await File.WriteAllBytesAsync(target, Convert.FromBase64String(base64), cancellationToken);
-            return Add(target);
+            return await Add(target);
         }
 
-        public void CleanUploads()
+        public Task CleanUploads()
         {
             var directory = Path.Combine(_paths.Tmp, "uploads");
             try
@@ -63,6 +63,8 @@ namespace AxoClient.App
             catch (IOException)
             {
             }
+
+            return Task.CompletedTask;
         }
     }
 }

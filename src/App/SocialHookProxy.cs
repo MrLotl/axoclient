@@ -8,14 +8,14 @@ namespace AxoClient.App
     {
         public IGameLaunchHook? Target { get; set; }
 
-        void IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
+        async Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
         {
-            Target?.OnStarted(context, process);
+            await (Target?.OnStarted(context, process)??Task.CompletedTask);
         }
 
-        void IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
+        async Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
         {
-            Target?.OnExited(context, process, exitCode, crashed);
+            await (Target?.OnExited(context, process, exitCode, crashed)??Task.CompletedTask);
         }
     }
 }

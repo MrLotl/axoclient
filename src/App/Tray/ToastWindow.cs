@@ -48,14 +48,14 @@ namespace AxoClient.App.Tray
             _hideAt = DateTime.UtcNow.AddSeconds(actions.Count > 0 ? 9 : 6);
             AdoptScaling(System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea.Location ?? Point.Empty);
             layout();
-            _timer.Tick += (_, _) => tick();
+            _timer.Tick += (_, _) => _ = tick();
         }
 
         public event Action<ToastWindow>? Gone;
 
         public int ToastHeight => Height - 2 * Px(Shadow);
 
-        public void Place(Rectangle area, int bottomOffset)
+        public Task Place(Rectangle area, int bottomOffset)
         {
             _target = new Point(area.Right - Width + Px(Shadow) - Px(14), area.Bottom - bottomOffset - Height + Px(Shadow));
             if (!Visible)
@@ -66,6 +66,7 @@ namespace AxoClient.App.Tray
                 _timer.Start();
             }
             present();
+            return Task.CompletedTask;
         }
 
         public void Dismiss()
@@ -117,7 +118,14 @@ namespace AxoClient.App.Tray
             }
 
             var button = _buttons.FirstOrDefault(candidate => candidate.Bounds.Contains(e.Location)).Action;
-            (button?.Run ?? _clicked)();
+            if (button != null)
+            {
+                _ = button.Run();
+            }
+            else
+            {
+                _clicked();
+            }
         }
 
         protected override void Dispose(bool disposing)
@@ -130,7 +138,7 @@ namespace AxoClient.App.Tray
             base.Dispose(disposing);
         }
 
-        private void tick()
+        private Task tick()
         {
             var now = DateTime.UtcNow;
             if (Bounds.Contains(System.Windows.Forms.Cursor.Position) && !_closing)
@@ -148,7 +156,7 @@ namespace AxoClient.App.Tray
                 _timer.Stop();
                 Hide();
                 Gone?.Invoke(this);
-                return;
+                return Task.CompletedTask;
             }
 
             if (_lift > 0)
@@ -170,6 +178,8 @@ namespace AxoClient.App.Tray
             {
                 _timer.Interval = 15;
             }
+
+            return Task.CompletedTask;
         }
 
         private void present()

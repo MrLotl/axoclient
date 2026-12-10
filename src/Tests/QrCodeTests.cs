@@ -12,17 +12,17 @@ namespace AxoClient.Tests
         [InlineData(15, 25)]
         [InlineData(110, 45)]
         [InlineData(213, 57)]
-        public void GroesseRichtetSichNachDerTextlaenge(int length, int size) =>
-            Assert.Equal(size, _qr.Encode(new string('x', length)).GetLength(0));
+        public async Task GroesseRichtetSichNachDerTextlaenge(int length, int size) =>
+            Assert.Equal(size, (await _qr.Encode(new string('x', length))).GetLength(0));
 
         [Fact]
-        public void ZuLangerTextIstEinFehler() =>
-            Assert.Throws<ArgumentException>(() => _qr.Encode(new string('x', 214)));
+        public async Task ZuLangerTextIstEinFehler() =>
+            await Assert.ThrowsAsync<ArgumentException>(async () => await _qr.Encode(new string('x', 214)));
 
         [Fact]
-        public void SuchmusterInDenDreiEcken()
+        public async Task SuchmusterInDenDreiEcken()
         {
-            var modules = _qr.Encode("otpauth://totp/AxoClient:Finn?secret=JBSWY3DPEHPK3PXP&issuer=AxoClient");
+            var modules = await _qr.Encode("otpauth://totp/AxoClient:Finn?secret=JBSWY3DPEHPK3PXP&issuer=AxoClient");
             var size = modules.GetLength(0);
             foreach (var (x, y) in new[] { (0, 0), (size - 7, 0), (0, size - 7) })
             {
@@ -32,17 +32,17 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void GaloisFeldMultiplikation()
+        public async Task GaloisFeldMultiplikation()
         {
-            Assert.Equal(0x02, _qr.multiply(0x01, 0x02));
-            Assert.Equal(0x1D, _qr.multiply(0x80, 0x02));
-            Assert.Equal(0x00, _qr.multiply(0x53, 0x00));
+            Assert.Equal(0x02, await _qr.multiply(0x01, 0x02));
+            Assert.Equal(0x1D, await _qr.multiply(0x80, 0x02));
+            Assert.Equal(0x00, await _qr.multiply(0x53, 0x00));
         }
 
         [Fact]
-        public void SvgEnthaeltRuhezoneUndModule()
+        public async Task SvgEnthaeltRuhezoneUndModule()
         {
-            var svg = _qr.Svg("HELLO");
+            var svg = await _qr.Svg("HELLO");
             Assert.StartsWith("<svg", svg);
             Assert.Contains("viewBox=\"0 0 29 29\"", svg);
         }

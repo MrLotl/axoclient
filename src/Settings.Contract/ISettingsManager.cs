@@ -14,8 +14,8 @@ namespace AxoClient.Settings.Contract
 
         Task Save(LauncherSettings settings);
 
-        Task Update(Action<LauncherSettings> change);
+        Task Update(Func<LauncherSettings, Task> change);
 
-        Task UpdateState(Action<UiState> change);
+        Task UpdateState(Func<UiState, Task> change);
     }
 }

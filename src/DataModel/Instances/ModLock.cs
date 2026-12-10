@@ -13,35 +13,35 @@ namespace AxoClient.DataModel.Instances
         [JsonIgnore]
         public bool Active => Level != ModLockLevel.Off;
 
-        public string KeyOf(ContentEntry entry) =>
-            entry.ProjectId is { Length: > 0 } project ? "project:" + project : "file:" + entry.File.ToLowerInvariant();
+        public Task<string> KeyOf(ContentEntry entry) =>
+            Task.FromResult(entry.ProjectId is { Length: > 0 } project ? "project:" + project : "file:" + entry.File.ToLowerInvariant());
 
-        public bool IsLocked(ContentEntry entry) => entry.Source != ContentSource.AxoClient && Level switch
+        public async Task<bool> IsLocked(ContentEntry entry) => entry.Source != ContentSource.AxoClient && Level switch
         {
             ModLockLevel.Full => true,
-            ModLockLevel.Pack => PackMods.Contains(KeyOf(entry)) || PackMods.Contains("file:" + entry.File.ToLowerInvariant()),
+            ModLockLevel.Pack => PackMods.Contains(await KeyOf(entry)) || PackMods.Contains("file:" + entry.File.ToLowerInvariant()),
             _ => false
         };
 
-        public bool CanAdd() => Level != ModLockLevel.Full;
+        public Task<bool> CanAdd() => Task.FromResult(Level != ModLockLevel.Full);
 
-        public void ThrowIfLocked(ContentEntry entry)
+        public async Task ThrowIfLocked(ContentEntry entry)
         {
-            if (IsLocked(entry))
+            if (await IsLocked(entry))
             {
                 throw new AxoException("content.modLock.locked", new() { ["name"] = entry.Name });
             }
         }
 
-        public void ThrowIfCannotAdd()
+        public async Task ThrowIfCannotAdd()
         {
-            if (!CanAdd())
+            if (!await CanAdd())
             {
                 throw new AxoException("content.modLock.full");
             }
         }
 
-        public void SetLevel(ModLockLevel level, IEnumerable<ContentEntry> currentMods, bool adoptCurrent = false)
+        public async Task SetLevel(ModLockLevel level, IEnumerable<ContentEntry> currentMods, bool adoptCurrent = false)
         {
             if (level == ModLockLevel.Off)
             {
@@ -49,7 +49,7 @@ namespace AxoClient.DataModel.Instances
             }
             else if (adoptCurrent || Level == ModLockLevel.Off || PackMods.Count == 0)
             {
-                PackMods = currentMods.Where(currentMod => currentMod.Source != ContentSource.AxoClient).Select(KeyOf).Distinct().Order().ToList();
+                PackMods = await currentMods.Where(currentMod => currentMod.Source != ContentSource.AxoClient).ToAsyncEnumerable().Select(async (ContentEntry item, CancellationToken _) => await KeyOf(item)).Distinct().Order().ToListAsync();
             }
 
             Level = level;

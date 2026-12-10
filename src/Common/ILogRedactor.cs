@@ -2,10 +2,10 @@ namespace AxoClient.Common
 {
     public interface ILogRedactor
     {
-        void RegisterPlayerName(string name);
+        Task RegisterPlayerName(string name);
 
         string Redact(string? text);
 
-        string RedactForSharing(string? text);
+        Task<string> RedactForSharing(string? text);
     }
 }

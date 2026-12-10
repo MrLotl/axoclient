@@ -30,18 +30,18 @@ namespace AxoClient.Content
         public string Source => "modrinth";
         public bool IsAvailable => true;
 
-        public string ProjectType(ProjectKind kind) => kind switch
+        public Task<string> ProjectType(ProjectKind kind) => Task.FromResult(kind switch
         {
             ProjectKind.Mod => "mod",
             ProjectKind.ResourcePack => "resourcepack",
             ProjectKind.ShaderPack => "shader",
             ProjectKind.DataPack => "datapack",
             _ => "modpack"
-        };
+        });
 
         public async Task<SearchPage> Search(SearchQuery query, CancellationToken cancellationToken)
         {
-            var projectType = ProjectType(query.Kind);
+            var projectType = await ProjectType(query.Kind);
             var facets = new List<string[]> { query.Kind == ProjectKind.DataPack ? ["categories:datapack"] : new[] { $"project_type:{projectType}" } };
             if (query.MinecraftVersion != null)
             {
@@ -50,7 +50,7 @@ namespace AxoClient.Content
 
             if (query.Loader is { } loader && loader != LoaderType.Vanilla && query.Kind is ProjectKind.Mod or ProjectKind.Modpack)
             {
-                facets.Add(LoaderCategories(loader).Select(category => $"categories:{category}").ToArray());
+                facets.Add((await LoaderCategories(loader)).Select(category => $"categories:{category}").ToArray());
             }
             else if (query.Kind == ProjectKind.Modpack)
             {
@@ -72,50 +72,50 @@ namespace AxoClient.Content
             };
             var pageSize = Math.Clamp(query.PageSize, 1, 100);
             var url = $"{Api}/search?limit={pageSize}&offset={Math.Max(0, query.Page) * pageSize}&index={index}" +
-                      $"&query={Uri.EscapeDataString(_textHelper.Clean(query.Text, 100))}" +
+                      $"&query={Uri.EscapeDataString(await _textHelper.Clean(query.Text, 100))}" +
                       $"&facets={Uri.EscapeDataString(JsonSerializer.Serialize(facets))}";
 
             using var json = JsonDocument.Parse(await _api.GetString(url, _searchCache, cancellationToken));
-            var items = json.RootElement.GetProperty("hits").EnumerateArray().Select(hit =>
+            var items = await json.RootElement.GetProperty("hits").EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement hit, CancellationToken _) =>
             {
-                var categories = strings(hit, "display_categories");
+                var categories = await strings(hit, "display_categories");
                 if (categories.Count == 0)
                 {
-                    categories = strings(hit, "categories");
+                    categories = await strings(hit, "categories");
                 }
 
                 var slug = hit.GetProperty("slug").GetString() ?? "";
                 return new ContentProject(Source,
                     hit.GetProperty("project_id").GetString()!,
                     slug,
-                    _textHelper.Clean(hit.GetProperty("title").GetString(), 100),
-                    _textHelper.Clean(readString(hit, "author"), 60),
-                    _textHelper.Clean(readString(hit, "description"), 400),
-                    _urlHelper.SafeUrl(readString(hit, "icon_url")),
-                    _urlHelper.SafeUrl(hit.TryGetProperty("featured_gallery", out var featuredGallery) && featuredGallery.ValueKind == JsonValueKind.String
+                    await _textHelper.Clean(hit.GetProperty("title").GetString(), 100),
+                    await _textHelper.Clean(await readString(hit, "author"), 60),
+                    await _textHelper.Clean(await readString(hit, "description"), 400),
+                    await _urlHelper.SafeUrl(await readString(hit, "icon_url")),
+                    await _urlHelper.SafeUrl(hit.TryGetProperty("featured_gallery", out var featuredGallery) && featuredGallery.ValueKind == JsonValueKind.String
                         ? featuredGallery.GetString()
-                        : strings(hit, "gallery").FirstOrDefault()),
+                        : (await strings(hit, "gallery")).FirstOrDefault()),
                     hit.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0,
-                    categories.Where(category => !isLoaderCategory(category)).ToList(),
-                    strings(hit, "categories").Where(isLoaderCategory).ToList(),
-                    strings(hit, "versions"),
+                    await categories.ToAsyncEnumerable().Where(async (string category, CancellationToken _) => !await isLoaderCategory(category)).ToListAsync(),
+                    await (await strings(hit, "categories")).ToAsyncEnumerable().Where(async (string item, CancellationToken _) => await isLoaderCategory(item)).ToListAsync(),
+                    await strings(hit, "versions"),
                     hit.TryGetProperty("date_modified", out var dateModified) && dateModified.ValueKind == JsonValueKind.String ? dateModified.GetDateTimeOffset() : null,
                     $"https://modrinth.com/{projectType}/{Uri.EscapeDataString(slug)}");
-            }).ToList();
+            }).ToListAsync();
             return new SearchPage(items, json.RootElement.GetProperty("total_hits").GetInt32());
         }
 
         public async Task<ContentProject> GetProject(string id, CancellationToken cancellationToken)
         {
             using var json = JsonDocument.Parse(await _api.GetString($"{Api}/project/{Uri.EscapeDataString(id)}", _versionCache, cancellationToken));
-            return parseProject(json.RootElement);
+            return await parseProject(json.RootElement);
         }
 
         public async Task<ProjectDetails> GetDetails(string id, CancellationToken cancellationToken)
         {
             using var json = JsonDocument.Parse(await _api.GetString($"{Api}/project/{Uri.EscapeDataString(id)}", _versionCache, cancellationToken));
             var root = json.RootElement;
-            var project = parseProject(root) with { Author = await owner(id, readString(root, "organization"), cancellationToken) };
+            var project = (await parseProject(root)) with { Author = await owner(id, await readString(root, "organization"), cancellationToken) };
 
             var gallery = new List<ProjectImage>();
             if (root.TryGetProperty("gallery", out var galleryElement) && galleryElement.ValueKind == JsonValueKind.Array)
@@ -125,10 +125,10 @@ namespace AxoClient.Content
                     .ThenBy(image => image.TryGetProperty("ordering", out var ordering) && ordering.ValueKind == JsonValueKind.Number ? ordering.GetInt64() : 0)
                     .Take(40))
                 {
-                    if (_urlHelper.SafeUrl(readString(image, "url")) is { } url)
+                    if (await _urlHelper.SafeUrl(await readString(image, "url")) is { } url)
                     {
-                        gallery.Add(new ProjectImage(url, nullIfEmpty(_textHelper.Clean(readString(image, "title"), 120)),
-                            nullIfEmpty(_textHelper.Clean(readString(image, "description"), 400))));
+                        gallery.Add(new ProjectImage(url, await nullIfEmpty(await _textHelper.Clean(await readString(image, "title"), 120)),
+                            await nullIfEmpty(await _textHelper.Clean(await readString(image, "description"), 400))));
                     }
                 }
             }
@@ -136,7 +136,7 @@ namespace AxoClient.Content
             var links = new List<ProjectLink>();
             foreach (var (kind, property) in new[] { ("source", "source_url"), ("issues", "issues_url"), ("wiki", "wiki_url"), ("discord", "discord_url") })
             {
-                if (_urlHelper.SafeUrl(readString(root, property)) is { } url)
+                if (await _urlHelper.SafeUrl(await readString(root, property)) is { } url)
                 {
                     links.Add(new ProjectLink(kind, url));
                 }
@@ -145,9 +145,9 @@ namespace AxoClient.Content
             {
                 foreach (var donation in donations.EnumerateArray().Take(5))
                 {
-                    if (_urlHelper.SafeUrl(readString(donation, "url")) is { } url)
+                    if (await _urlHelper.SafeUrl(await readString(donation, "url")) is { } url)
                     {
-                        links.Add(new ProjectLink("donation", url, nullIfEmpty(_textHelper.Clean(readString(donation, "platform"), 40))));
+                        links.Add(new ProjectLink("donation", url, await nullIfEmpty(await _textHelper.Clean(await readString(donation, "platform"), 40))));
                     }
                 }
             }
@@ -155,18 +155,18 @@ namespace AxoClient.Content
             string? license = null;
             if (root.TryGetProperty("license", out var licenseElement) && licenseElement.ValueKind == JsonValueKind.Object)
             {
-                var licenseId = readString(licenseElement, "id") ?? "";
+                var licenseId = await readString(licenseElement, "id") ?? "";
                 if (licenseId.StartsWith("LicenseRef-", StringComparison.Ordinal))
                 {
                     licenseId = licenseId["LicenseRef-".Length..].Replace('-', ' ');
                 }
-                license = nullIfEmpty(_textHelper.Clean(readString(licenseElement, "name"), 80)) ?? nullIfEmpty(_textHelper.Clean(licenseId, 80));
+                license = await nullIfEmpty(await _textHelper.Clean(await readString(licenseElement, "name"), 80)) ?? await nullIfEmpty(await _textHelper.Clean(licenseId, 80));
             }
 
-            return new ProjectDetails(project, _textHelper.CleanMultiline(readString(root, "body"), 300_000), false, gallery, links, license,
+            return new ProjectDetails(project, _textHelper.CleanMultiline(await readString(root, "body"), 300_000), false, gallery, links, license,
                 root.TryGetProperty("followers", out var followers) && followers.ValueKind == JsonValueKind.Number ? followers.GetInt64() : 0,
                 root.TryGetProperty("published", out var published) && published.ValueKind == JsonValueKind.String ? published.GetDateTimeOffset() : null,
-                readString(root, "client_side"), readString(root, "server_side"));
+                await readString(root, "client_side"), await readString(root, "server_side"));
         }
 
         private async Task<string> owner(string id, string? organizationId, CancellationToken cancellationToken)
@@ -177,7 +177,7 @@ namespace AxoClient.Content
                 {
                     using var organization = JsonDocument.Parse(await _api.GetString(
                         $"https://api.modrinth.com/v3/organization/{Uri.EscapeDataString(organizationId)}", _versionCache, cancellationToken));
-                    var name = _textHelper.Clean(readString(organization.RootElement, "name"), 60);
+                    var name = await _textHelper.Clean(await readString(organization.RootElement, "name"), 60);
                     if (name.Length > 0)
                     {
                         return name;
@@ -197,14 +197,14 @@ namespace AxoClient.Content
                 }
 
                 var members = json.RootElement.EnumerateArray().ToList();
-                var chosen = members.FirstOrDefault(member => readString(member, "role") == "Owner");
+                var chosen = await members.ToAsyncEnumerable().FirstOrDefaultAsync(async (JsonElement member, CancellationToken _) => await readString(member, "role") == "Owner");
                 if (chosen.ValueKind == JsonValueKind.Undefined && members.Count > 0)
                 {
                     chosen = members[0];
                 }
 
                 return chosen.ValueKind == JsonValueKind.Object && chosen.TryGetProperty("user", out var user)
-                    ? _textHelper.Clean(readString(user, "username"), 60)
+                    ? await _textHelper.Clean(await readString(user, "username"), 60)
                     : "";
             }
             catch (Exception exception) when (exception is AxoException or JsonException)
@@ -213,7 +213,7 @@ namespace AxoClient.Content
             }
         }
 
-        private string? nullIfEmpty(string text) => text.Length == 0 ? null : text;
+        private Task<string?> nullIfEmpty(string text) => Task.FromResult(text.Length == 0 ? null : text);
 
         public async Task<IReadOnlyDictionary<string, ContentProject>> GetProjects(IEnumerable<string> ids, CancellationToken cancellationToken)
         {
@@ -222,7 +222,7 @@ namespace AxoClient.Content
             {
                 using var json = JsonDocument.Parse(await _api.GetString(
                     $"{Api}/projects?ids={Uri.EscapeDataString(JsonSerializer.Serialize(chunk))}", _versionCache, cancellationToken));
-                foreach (var project in json.RootElement.EnumerateArray().Select(parseProject))
+                foreach (var project in await json.RootElement.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement item, CancellationToken _) => await parseProject(item)).ToListAsync())
                 {
                     result[project.Id] = project;
                 }
@@ -241,22 +241,22 @@ namespace AxoClient.Content
                 {
                     if (projectElement.TryGetProperty("id", out var id) && id.GetString() is { } key)
                     {
-                        result[key] = readString(projectElement, "server_side") ?? "unknown";
+                        result[key] = await readString(projectElement, "server_side") ?? "unknown";
                     }
                 }
             }
             return result;
         }
 
-        private ContentProject parseProject(JsonElement projectElement)
+        private async Task<ContentProject> parseProject(JsonElement projectElement)
         {
-            var type = readString(projectElement, "project_type") ?? "mod";
-            var slug = readString(projectElement, "slug") ?? "";
+            var type = await readString(projectElement, "project_type") ?? "mod";
+            var slug = await readString(projectElement, "slug") ?? "";
             return new ContentProject(Source, projectElement.GetProperty("id").GetString()!, slug,
-                _textHelper.Clean(readString(projectElement, "title"), 100), "", _textHelper.Clean(readString(projectElement, "description"), 400), _urlHelper.SafeUrl(readString(projectElement, "icon_url")),
+                await _textHelper.Clean(await readString(projectElement, "title"), 100), "", await _textHelper.Clean(await readString(projectElement, "description"), 400), await _urlHelper.SafeUrl(await readString(projectElement, "icon_url")),
                 null, projectElement.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0,
-                strings(projectElement, "categories").Where(category => !isLoaderCategory(category)).ToList(),
-                strings(projectElement, "loaders"), strings(projectElement, "game_versions"),
+                await (await strings(projectElement, "categories")).ToAsyncEnumerable().Where(async (string category, CancellationToken _) => !await isLoaderCategory(category)).ToListAsync(),
+                await strings(projectElement, "loaders"), await strings(projectElement, "game_versions"),
                 projectElement.TryGetProperty("updated", out var updated) && updated.ValueKind == JsonValueKind.String ? updated.GetDateTimeOffset() : null,
                 $"https://modrinth.com/{type}/{Uri.EscapeDataString(slug)}");
         }
@@ -272,7 +272,7 @@ namespace AxoClient.Content
 
             if (loader is { } loaderType && loaderType != LoaderType.Vanilla && kind is ProjectKind.Mod or ProjectKind.Modpack)
             {
-                url += $"&loaders={Uri.EscapeDataString(JsonSerializer.Serialize(LoaderCategories(loaderType)))}";
+                url += $"&loaders={Uri.EscapeDataString(JsonSerializer.Serialize(await LoaderCategories(loaderType)))}";
             }
             else if (kind == ProjectKind.DataPack)
             {
@@ -284,7 +284,7 @@ namespace AxoClient.Content
             }
 
             using var json = JsonDocument.Parse(await _api.GetString(url, _versionCache, cancellationToken));
-            return json.RootElement.EnumerateArray().Select(ParseVersion).OrderByDescending(version => version.Published).ToList();
+            return await json.RootElement.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement item, CancellationToken _) => await ParseVersion(item)).OrderByDescending(version => version.Published).ToListAsync();
         }
 
         public async Task<ContentVersion?> GetVersion(string versionId, CancellationToken cancellationToken)
@@ -293,7 +293,7 @@ namespace AxoClient.Content
             {
                 using var json = JsonDocument.Parse(await _api.GetString($"{Api}/version/{Uri.EscapeDataString(versionId)}",
                     _versionCache, cancellationToken));
-                return ParseVersion(json.RootElement);
+                return await ParseVersion(json.RootElement);
             }
             catch (AxoException exception) when (exception.Code == "errors.notFound")
             {
@@ -308,7 +308,7 @@ namespace AxoClient.Content
             {
                 using var json = JsonDocument.Parse(await _api.GetString(
                     $"{Api}/versions?ids={Uri.EscapeDataString(JsonSerializer.Serialize(chunk))}", _versionCache, cancellationToken));
-                foreach (var version in json.RootElement.EnumerateArray().Select(ParseVersion))
+                foreach (var version in await json.RootElement.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement item, CancellationToken _) => await ParseVersion(item)).ToListAsync())
                 {
                     result[version.Id] = version;
                 }
@@ -332,7 +332,7 @@ namespace AxoClient.Content
                     new { hashes = chunk, algorithm = "sha1" }, cancellationToken);
                 foreach (var (hash, version) in response ?? [])
                 {
-                    result[hash] = ParseVersion(version);
+                    result[hash] = await ParseVersion(version);
                 }
             }
             return result;
@@ -347,7 +347,7 @@ namespace AxoClient.Content
             }
 
             var loaders = loader is { } loaderType && loaderType != LoaderType.Vanilla && kind == ProjectKind.Mod
-                ? LoaderCategories(loaderType)
+                ? await LoaderCategories(loaderType)
                 : kind == ProjectKind.ShaderPack ? ["iris", "optifine"] : kind == ProjectKind.ResourcePack ? ["minecraft"] : [];
             var result = new Dictionary<string, ContentVersion>();
             foreach (var chunk in sha1.Distinct().Chunk(500))
@@ -358,13 +358,13 @@ namespace AxoClient.Content
                 var response = await _api.PostJson<Dictionary<string, JsonElement>>($"{Api}/version_files/update", body, cancellationToken);
                 foreach (var (hash, version) in response ?? [])
                 {
-                    result[hash] = ParseVersion(version);
+                    result[hash] = await ParseVersion(version);
                 }
             }
             return result;
         }
 
-        internal ContentVersion ParseVersion(JsonElement versionElement)
+        internal async Task<ContentVersion> ParseVersion(JsonElement versionElement)
         {
             var files = versionElement.GetProperty("files").EnumerateArray().Select(file =>
             {
@@ -377,40 +377,40 @@ namespace AxoClient.Content
             }).ToList();
 
             var otherDependencies = versionElement.TryGetProperty("dependencies", out var dependencies)
-                ? dependencies.EnumerateArray().Select(dependency => new ContentDependency(
-                    readString(dependency, "project_id"), readString(dependency, "version_id"),
-                    readString(dependency, "dependency_type") switch
+                ? await dependencies.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement dependency, CancellationToken _) => new ContentDependency(
+                    await readString(dependency, "project_id"), await readString(dependency, "version_id"),
+                    (await readString(dependency, "dependency_type")) switch
                     {
                         "required" => DependencyKind.Required,
                         "incompatible" => DependencyKind.Incompatible,
                         "embedded" => DependencyKind.Embedded,
                         _ => DependencyKind.Optional
-                    })).ToList()
+                    })).ToListAsync()
                 : [];
 
             return new ContentVersion(Source, versionElement.GetProperty("id").GetString()!, versionElement.GetProperty("project_id").GetString()!,
-                _textHelper.Clean(readString(versionElement, "name"), 120), _textHelper.Clean(readString(versionElement, "version_number"), 80), readString(versionElement, "version_type") ?? "release",
-                versionElement.GetProperty("date_published").GetDateTimeOffset(), strings(versionElement, "game_versions"),
-                strings(versionElement, "loaders").Select(loader => loader.ToLowerInvariant()).ToList(), files, otherDependencies,
-                _textHelper.CleanMultiline(readString(versionElement, "changelog"), 20_000) is { Length: > 0 } changelog ? changelog : null);
+                await _textHelper.Clean(await readString(versionElement, "name"), 120), await _textHelper.Clean(await readString(versionElement, "version_number"), 80), await readString(versionElement, "version_type") ?? "release",
+                versionElement.GetProperty("date_published").GetDateTimeOffset(), await strings(versionElement, "game_versions"),
+                (await strings(versionElement, "loaders")).Select(loader => loader.ToLowerInvariant()).ToList(), files, otherDependencies,
+                _textHelper.CleanMultiline(await readString(versionElement, "changelog"), 20_000) is { Length: > 0 } changelog ? changelog : null);
         }
 
-        public string[] LoaderCategories(LoaderType loader) => loader switch
+        public async Task<string[]> LoaderCategories(LoaderType loader) => loader switch
         {
             LoaderType.Quilt => ["quilt", "fabric"],
-            _ => [_loaderNames.ModrinthId(loader)]
+            _ => [await _loaderNames.ModrinthId(loader)]
         };
 
-        private bool isLoaderCategory(string category) =>
-            category is "fabric" or "forge" or "neoforge" or "quilt" or "liteloader" or "modloader" or "rift" or "iris" or "optifine"
-                or "canvas" or "vanilla" or "minecraft" or "bukkit" or "paper" or "spigot" or "velocity" or "datapack";
+        private Task<bool> isLoaderCategory(string category) =>
+            Task.FromResult(category is "fabric" or "forge" or "neoforge" or "quilt" or "liteloader" or "modloader" or "rift" or "iris" or "optifine"
+                or "canvas" or "vanilla" or "minecraft" or "bukkit" or "paper" or "spigot" or "velocity" or "datapack");
 
-        private string? readString(JsonElement element, string name) =>
-            element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null;
+        private Task<string?> readString(JsonElement element, string name) =>
+            Task.FromResult(element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null);
 
-        private List<string> strings(JsonElement element, string name) =>
-            element.TryGetProperty(name, out var arrayElement) && arrayElement.ValueKind == JsonValueKind.Array
+        private Task<List<string>> strings(JsonElement element, string name) =>
+            Task.FromResult(element.TryGetProperty(name, out var arrayElement) && arrayElement.ValueKind == JsonValueKind.Array
                 ? arrayElement.EnumerateArray().Where(arrayItem => arrayItem.ValueKind == JsonValueKind.String).Select(arrayItem => arrayItem.GetString()!).ToList()
-                : [];
+                : []);
     }
 }

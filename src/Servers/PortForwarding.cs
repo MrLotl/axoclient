@@ -28,12 +28,12 @@ namespace AxoClient.Servers
             _appLog = appLog;
         }
 
-        public string? LanIp()
+        public async Task<string?> LanIp()
         {
             try
             {
                 using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-                socket.Connect("8.8.8.8", 53);
+                await socket.ConnectAsync("8.8.8.8", 53);
                 return (socket.LocalEndPoint as IPEndPoint)?.Address.ToString();
             }
             catch (SocketException)
@@ -44,9 +44,9 @@ namespace AxoClient.Servers
 
         public async Task<PortMapping> Open(int port, string description, CancellationToken cancellationToken)
         {
-            var lanIp = LanIp() ?? throw new AxoException("servers.upnp.noNetwork");
+            var lanIp = await LanIp() ?? throw new AxoException("servers.upnp.noNetwork");
             var (controlUrl, serviceType) = await findGateway(cancellationToken) ?? throw new AxoException("servers.upnp.noRouter");
-            if (!isLocalUrl(controlUrl))
+            if (!await isLocalUrl(controlUrl))
             {
                 throw new AxoException("servers.upnp.noRouter");
             }
@@ -59,14 +59,14 @@ namespace AxoClient.Servers
                 ["NewInternalPort"] = port.ToString(),
                 ["NewInternalClient"] = lanIp,
                 ["NewEnabled"] = "1",
-                ["NewPortMappingDescription"] = _textHelper.Clean(description, 60),
+                ["NewPortMappingDescription"] = await _textHelper.Clean(description, 60),
                 ["NewLeaseDuration"] = "0"
             }, cancellationToken);
 
             var answer = await soap(controlUrl, serviceType, "GetExternalIPAddress", new(), cancellationToken);
             var publicIp = answer.Descendants().FirstOrDefault(element => element.Name.LocalName == "NewExternalIPAddress")?.Value.Trim() ?? "";
             var mapping = new PortMapping(controlUrl, serviceType, port, publicIp, lanIp);
-            if (!IPAddress.TryParse(publicIp, out var address) || IsPrivate(address))
+            if (!IPAddress.TryParse(publicIp, out var address) || await IsPrivate(address))
             {
                 await Close(mapping);
                 throw new AxoException("servers.upnp.noPublicIp");
@@ -91,21 +91,21 @@ namespace AxoClient.Servers
             }
         }
 
-        internal bool IsPrivate(IPAddress address)
+        internal Task<bool> IsPrivate(IPAddress address)
         {
             var addressBytes = address.GetAddressBytes();
-            return addressBytes.Length != 4 || addressBytes[0] == 10 || addressBytes[0] == 127 || (addressBytes[0] == 172 && addressBytes[1] >= 16 && addressBytes[1] <= 31) || (addressBytes[0] == 192 && addressBytes[1] == 168)
-                   || (addressBytes[0] == 100 && addressBytes[1] >= 64 && addressBytes[1] <= 127) || (addressBytes[0] == 169 && addressBytes[1] == 254) || addressBytes[0] == 0;
+            return Task.FromResult(addressBytes.Length != 4 || addressBytes[0] == 10 || addressBytes[0] == 127 || (addressBytes[0] == 172 && addressBytes[1] >= 16 && addressBytes[1] <= 31) || (addressBytes[0] == 192 && addressBytes[1] == 168)
+                   || (addressBytes[0] == 100 && addressBytes[1] >= 64 && addressBytes[1] <= 127) || (addressBytes[0] == 169 && addressBytes[1] == 254) || addressBytes[0] == 0);
         }
 
-        private bool isLocalUrl(string url) =>
-            Uri.TryCreate(url, UriKind.Absolute, out var uri) && IPAddress.TryParse(uri.Host, out var address) && IsPrivate(address);
+        private async Task<bool> isLocalUrl(string url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) && IPAddress.TryParse(uri.Host, out var address) && await IsPrivate(address);
 
         private async Task<(string ControlUrl, string ServiceType)?> findGateway(CancellationToken cancellationToken)
         {
             foreach (var location in await discover(cancellationToken))
             {
-                if (!isLocalUrl(location))
+                if (!await isLocalUrl(location))
                 {
                     continue;
                 }

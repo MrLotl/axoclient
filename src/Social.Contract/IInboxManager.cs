@@ -17,7 +17,7 @@ namespace AxoClient.Social.Contract
         Task SendScreenshot(string fileName, string imageBase64, DateTimeOffset takenAt, string? instanceName, IReadOnlyCollection<string> recipients,
         CancellationToken cancellationToken);
 
-        ScreenshotPayload ParseScreenshot(string payload);
+        Task<ScreenshotPayload> ParseScreenshot(string payload);
 
         Task<InboxContent> Fetch(string id, CancellationToken cancellationToken);
 

@@ -35,13 +35,13 @@ namespace AxoClient.Content
             _appLog = appLog;
         }
 
-        private string root(string instanceId) => Path.Combine(_paths.Instance(_textHelper.RequireId(instanceId)), "working");
+        private Task<string> root(string instanceId) => Task.FromResult(Path.Combine(_paths.Instance(_textHelper.RequireId(instanceId)), "working"));
 
-        private string stateFile(string instanceId, string slot) => Path.Combine(root(instanceId), slot + ".json");
+        private async Task<string> stateFile(string instanceId, string slot) => Path.Combine(await root(instanceId), slot + ".json");
 
-        private string configZip(string instanceId, string slot) => Path.Combine(root(instanceId), slot + "-config.zip");
+        private async Task<string> configZip(string instanceId, string slot) => Path.Combine(await root(instanceId), slot + "-config.zip");
 
-        private string blobs(string instanceId) => Path.Combine(root(instanceId), "files");
+        private async Task<string> blobs(string instanceId) => Path.Combine(await root(instanceId), "files");
 
         public async Task Save(string instanceId, CancellationToken cancellationToken = default)
         {
@@ -67,7 +67,7 @@ namespace AxoClient.Content
 
             var undo = await load(instanceId, UndoSlot, cancellationToken);
             var document = await _content.Sync(instanceId, cancellationToken);
-            var (added, removed, changed) = Compare(document.Mods.Where(isOwnMod).ToList(), state.Mods);
+            var (added, removed, changed) = await Compare(await document.Mods.ToAsyncEnumerable().Where(async (ContentEntry item, CancellationToken _) => await isOwnMod(item)).ToListAsync(), state.Mods);
             return new WorkingStateInfo(state.SavedAt, added.Count + removed.Count + changed.Count > 0, added, removed, changed, undo?.SavedAt);
         }
 
@@ -76,11 +76,11 @@ namespace AxoClient.Content
             await _lock.WaitAsync(job.Token);
             try
             {
-                requireStopped(instanceId);
+                await requireStopped(instanceId);
                 var state = await load(instanceId, StateSlot, job.Token) ?? throw new AxoException("working.none");
-                job.Status("working.saving");
+                await job.Status("working.saving");
                 await capture(instanceId, UndoSlot, job.Token);
-                job.Status("working.restoring");
+                await job.Status("working.restoring");
                 await apply(instanceId, state, StateSlot, job.Token);
             }
             finally
@@ -94,12 +94,12 @@ namespace AxoClient.Content
             await _lock.WaitAsync(job.Token);
             try
             {
-                requireStopped(instanceId);
+                await requireStopped(instanceId);
                 var undo = await load(instanceId, UndoSlot, job.Token) ?? throw new AxoException("working.none");
-                job.Status("working.restoring");
+                await job.Status("working.restoring");
                 await apply(instanceId, undo, UndoSlot, job.Token);
-                File.Delete(stateFile(instanceId, UndoSlot));
-                File.Delete(configZip(instanceId, UndoSlot));
+                File.Delete(await stateFile(instanceId, UndoSlot));
+                File.Delete(await configZip(instanceId, UndoSlot));
                 await collectGarbage(instanceId, job.Token);
             }
             finally
@@ -108,7 +108,7 @@ namespace AxoClient.Content
             }
         }
 
-        internal (List<string> Added, List<string> Removed, List<string> Changed) Compare(IReadOnlyList<ContentEntry> current, IReadOnlyList<ContentEntry> saved)
+        internal Task<(List<string> Added, List<string> Removed, List<string> Changed)> Compare(IReadOnlyList<ContentEntry> current, IReadOnlyList<ContentEntry> saved)
         {
             var then = saved.GroupBy(entry => entry.File, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
             var now = current.GroupBy(entry => entry.File, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
@@ -128,32 +128,32 @@ namespace AxoClient.Content
                 }
             }
 
-            return (added, removed, changed);
+            return Task.FromResult<(List<string> Added, List<string> Removed, List<string> Changed)>((added, removed, changed));
         }
 
-        private bool isOwnMod(ContentEntry entry) => entry.Source != ContentSource.AxoClient;
+        private Task<bool> isOwnMod(ContentEntry entry) => Task.FromResult(entry.Source != ContentSource.AxoClient);
 
-        private void requireStopped(string instanceId)
+        private async Task requireStopped(string instanceId)
         {
-            if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
+            if (await _processes.Get(await _instances.ProcessKey(instanceId)) != null)
             {
                 throw new AxoException("instances.running");
             }
         }
 
         private async Task<WorkingState?> load(string instanceId, string slot, CancellationToken cancellationToken) =>
-            File.Exists(stateFile(instanceId, slot))
-                ? await _jsonStoreFactory.Create<WorkingState>(_paths.Fs, stateFile(instanceId, slot)).Load(cancellationToken)
+            File.Exists(await stateFile(instanceId, slot))
+                ? await _jsonStoreFactory.Create<WorkingState>(_paths.Fs, await stateFile(instanceId, slot)).Load(cancellationToken)
                 : null;
 
         private async Task capture(string instanceId, string slot, CancellationToken cancellationToken)
         {
             var document = await _content.Sync(instanceId, cancellationToken);
-            var folder = _content.Folder(instanceId, ContentType.Mod);
-            var store = blobs(instanceId);
+            var folder = await _content.Folder(instanceId, ContentType.Mod);
+            var store = await blobs(instanceId);
             Directory.CreateDirectory(store);
             var mods = new List<ContentEntry>();
-            foreach (var mod in document.Mods.Where(isOwnMod))
+            foreach (var mod in await document.Mods.ToAsyncEnumerable().Where(async (ContentEntry item, CancellationToken _) => await isOwnMod(item)).ToListAsync())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var path = Path.Combine(folder, mod.DiskName);
@@ -166,7 +166,7 @@ namespace AxoClient.Content
                 if (sha1 == null)
                 {
                     await using var stream = File.OpenRead(path);
-                    sha1 = _textHelper.Sha1Hex(stream);
+                    sha1 = await _textHelper.Sha1Hex(stream);
                 }
 
                 var blob = Path.Combine(store, sha1 + ".jar");
@@ -176,20 +176,20 @@ namespace AxoClient.Content
                     File.Move(blob + ".tmp", blob, overwrite: true);
                 }
 
-                var copy = clone(mod);
+                var copy = await clone(mod);
                 copy.Hashes = new ContentHashes(sha1, mod.Hashes.Sha512);
                 mods.Add(copy);
             }
 
-            var hasConfig = writeConfig(instanceId, slot);
-            await _jsonStoreFactory.Create<WorkingState>(_paths.Fs, stateFile(instanceId, slot))
+            var hasConfig = await writeConfig(instanceId, slot);
+            await _jsonStoreFactory.Create<WorkingState>(_paths.Fs, await stateFile(instanceId, slot))
                 .Save(new WorkingState { SavedAt = DateTimeOffset.Now, Mods = mods, HasConfig = hasConfig }, cancellationToken);
         }
 
-        private bool writeConfig(string instanceId, string slot)
+        private async Task<bool> writeConfig(string instanceId, string slot)
         {
-            var configDirectory = Path.Combine(_instances.GameDirectory(instanceId), "config");
-            var target = configZip(instanceId, slot);
+            var configDirectory = Path.Combine(await _instances.GameDirectory(instanceId), "config");
+            var target = await configZip(instanceId, slot);
             if (!Directory.Exists(configDirectory))
             {
                 File.Delete(target);
@@ -225,8 +225,8 @@ namespace AxoClient.Content
 
         private async Task apply(string instanceId, WorkingState state, string slot, CancellationToken cancellationToken)
         {
-            var folder = _content.Folder(instanceId, ContentType.Mod);
-            var store = blobs(instanceId);
+            var folder = await _content.Folder(instanceId, ContentType.Mod);
+            var store = await blobs(instanceId);
             foreach (var mod in state.Mods)
             {
                 if (!File.Exists(Path.Combine(store, mod.Hashes.Sha1 + ".jar")))
@@ -240,7 +240,7 @@ namespace AxoClient.Content
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
             try
             {
-                foreach (var mod in document.Mods.Where(isOwnMod))
+                foreach (var mod in await document.Mods.ToAsyncEnumerable().Where(async (ContentEntry item, CancellationToken _) => await isOwnMod(item)).ToListAsync())
                 {
                     if (!wanted.TryGetValue(mod.File, out var keep) || keep.Hashes.Sha1 != mod.Hashes.Sha1)
                     {
@@ -264,15 +264,15 @@ namespace AxoClient.Content
                     }
                 }
 
-                if (state.HasConfig && File.Exists(configZip(instanceId, slot)))
+                if (state.HasConfig && File.Exists(await configZip(instanceId, slot)))
                 {
-                    var configDirectory = Path.Combine(_instances.GameDirectory(instanceId), "config");
+                    var configDirectory = Path.Combine(await _instances.GameDirectory(instanceId), "config");
                     if (Directory.Exists(configDirectory))
                     {
                         Directory.Delete(configDirectory, recursive: true);
                     }
 
-                    ZipFile.ExtractToDirectory(configZip(instanceId, slot), configDirectory);
+                    ZipFile.ExtractToDirectory(await configZip(instanceId, slot), configDirectory);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -280,15 +280,15 @@ namespace AxoClient.Content
                 throw new AxoException("working.fileInUse", null, exception);
             }
 
-            await _content.Change(instanceId, content =>
+            await _content.Change(instanceId, async content =>
             {
-                var launcherMods = content.Mods.Where(entry => !isOwnMod(entry)).ToList();
-                content.Mods = [.. launcherMods, .. state.Mods.Select(entry =>
+                var launcherMods = await content.Mods.ToAsyncEnumerable().Where(async (ContentEntry entry, CancellationToken _) => !await isOwnMod(entry)).ToListAsync();
+                content.Mods = [.. launcherMods, .. await state.Mods.ToAsyncEnumerable().Select(async (ContentEntry entry, CancellationToken _) =>
                 {
-                    var copy = clone(entry);
+                    var copy = await clone(entry);
                     copy.Modified = null;
                     return copy;
-                })];
+                }).ToListAsync()];
                 content.CheckedAt = null;
             }, cancellationToken);
             await _content.Sync(instanceId, cancellationToken);
@@ -305,7 +305,7 @@ namespace AxoClient.Content
                 }
             }
 
-            var store = blobs(instanceId);
+            var store = await blobs(instanceId);
             foreach (var file in Directory.Exists(store) ? Directory.EnumerateFiles(store).ToList() : [])
             {
                 if (!used.Contains(Path.GetFileName(file)))
@@ -321,7 +321,7 @@ namespace AxoClient.Content
             }
         }
 
-        private ContentEntry clone(ContentEntry entry) => new()
+        private Task<ContentEntry> clone(ContentEntry entry) => Task.FromResult<ContentEntry>(new()
         {
             File = entry.File,
             Name = entry.Name,
@@ -339,6 +339,6 @@ namespace AxoClient.Content
             Meta = entry.Meta,
             IconUrl = entry.IconUrl,
             Author = entry.Author
-        };
+        });
     }
 }

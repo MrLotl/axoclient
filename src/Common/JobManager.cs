@@ -18,17 +18,17 @@ namespace AxoClient.Common
 
         public IReadOnlyList<JobInfo> Active => _jobs.Values.Where(value => value.State == JobState.Running).Select(value => value.ToInfo()).ToList();
 
-        public bool IsRunning(string kind, string? subject = null) =>
-            _jobs.Values.Any(value => value.State == JobState.Running && value.Kind == kind && (subject == null || value.Subject == subject));
+        public Task<bool> IsRunning(string kind, string? subject = null) =>
+            Task.FromResult(_jobs.Values.Any(value => value.State == JobState.Running && value.Kind == kind && (subject == null || value.Subject == subject)));
 
-        public Task<T> Run<T>(string kind, TextRef title, Func<JobContext, Task<T>> work, string? subject = null,
+        public async Task<T> Run<T>(string kind, TextRef title, Func<JobContext, Task<T>> work, string? subject = null,
             CancellationToken outer = default)
         {
             var cts = CancellationTokenSource.CreateLinkedTokenSource(outer);
             var job = new Job(Guid.NewGuid().ToString("N")[..12], kind, title, subject, cts, publish);
             _jobs[job.Id] = job;
-            publish(job);
-            return execute(job, work);
+            await publish(job);
+            return await execute(job, work);
         }
 
         public Task Run(string kind, TextRef title, Func<JobContext, Task> work, string? subject = null,
@@ -39,14 +39,14 @@ namespace AxoClient.Common
                 return true;
             }, subject, outer);
 
-        public bool Cancel(string jobId)
+        public async Task<bool> Cancel(string jobId)
         {
             if (!_jobs.TryGetValue(jobId, out var job) || job.State != JobState.Running)
             {
                 return false;
             }
 
-            job.Cts.Cancel();
+            await job.Cts.CancelAsync();
             return true;
         }
 
@@ -66,7 +66,7 @@ namespace AxoClient.Common
             catch (Exception exception)
             {
                 job.State = JobState.Failed;
-                job.Error = _exceptionHelper.Describe(exception);
+                job.Error = await _exceptionHelper.Describe(exception);
                 if (exception is not AxoException)
                 {
                     _appLog.Error($"Job {job.Kind} fehlgeschlagen", exception);
@@ -76,13 +76,17 @@ namespace AxoClient.Common
             }
             finally
             {
-                publish(job);
+                await publish(job);
                 job.Cts.Dispose();
                 _ = Task.Delay(TimeSpan.FromMinutes(2)).ContinueWith(_ => _jobs.TryRemove(job.Id, out var _),
                     TaskScheduler.Default);
             }
         }
 
-        private void publish(Job job) => _events.Publish("job.changed", job.ToInfo());
+        private Task publish(Job job)
+        {
+            _events.Publish("job.changed", job.ToInfo());
+            return Task.CompletedTask;
+        }
     }
 }

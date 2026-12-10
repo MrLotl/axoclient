@@ -34,7 +34,7 @@ namespace AxoClient.Tests
 
             Assert.Equal("2026-12-01_20.00.00.jpg", first.File);
             Assert.Equal("2026-12-01_20.00.00 (2).jpg", second.File);
-            var listed = _screenshots.List(_screenshots.FriendsId);
+            var listed = await _screenshots.List(_screenshots.FriendsId);
             Assert.Equal(2, listed.Count);
             Assert.All(listed, shot =>
             {
@@ -58,8 +58,8 @@ namespace AxoClient.Tests
         public async Task RenameAndDeleteMoveTheSenderFile()
         {
             var saved = await _screenshots.SaveReceived(_jpeg, "a.jpg", _fromBen, CancellationToken.None);
-            _screenshots.Rename(_screenshots.FriendsId, saved.File, "Burg");
-            var renamed = Assert.Single(_screenshots.List(_screenshots.FriendsId));
+            await _screenshots.Rename(_screenshots.FriendsId, saved.File, "Burg");
+            var renamed = Assert.Single(await _screenshots.List(_screenshots.FriendsId));
             Assert.Equal("Burg.jpg", renamed.File);
             Assert.Equal("Ben", renamed.FromName);
             Assert.True(File.Exists(Path.Combine(_root, "screenshots-received", "Burg.jpg.json")));

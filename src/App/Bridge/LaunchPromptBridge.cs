@@ -33,7 +33,7 @@ namespace AxoClient.App.Bridge
             _appLog.Info($"Start {launchId}: Rückfrage ({phase}) mit {issues.Count} Punkt(en): {summary}");
             try
             {
-                if (!_events.TryPublish("launch.prompt", new { promptId, instanceId, phase, issues }))
+                if (!await _events.TryPublish("launch.prompt", new { promptId, instanceId, phase, issues }))
                 {
                     throw new AxoException("pipeline.promptFailed");
                 }
@@ -55,9 +55,9 @@ namespace AxoClient.App.Bridge
             }
         }
 
-        public bool Shown(string promptId) => _shown.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult();
+        public Task<bool> Shown(string promptId) => Task.FromResult(_shown.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult());
 
-        public bool Resolve(string promptId, PromptDecision decision) =>
-            _pending.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult(decision);
+        public Task<bool> Resolve(string promptId, PromptDecision decision) =>
+            Task.FromResult(_pending.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult(decision));
     }
 }

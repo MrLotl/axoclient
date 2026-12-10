@@ -76,8 +76,8 @@ namespace AxoClient.App
                 .SetFileSystemAccessEnabled(false)
                 .SetNotificationsEnabled(false)
                 .SetTemporaryFilesPath(Path.Combine(paths.Cache, "webview"))
-                .RegisterWebMessageReceivedHandler((_, message) => onWebMessage(message))
-                .RegisterWindowCreatedHandler((_, _) => onWindowCreated())
+                .RegisterWebMessageReceivedHandler((value, message) => _ = onWebMessage(message))
+                .RegisterWindowCreatedHandler((_, _) => _ = onWindowCreated())
                 .RegisterMaximizedHandler((_, _) => _router!.Emit("window.state", new { maximized = true }))
                 .RegisterRestoredHandler((_, _) => _router!.Emit("window.state", new { maximized = false }))
                 .RegisterWindowClosingHandler((_, _) => onClosing());
@@ -99,47 +99,59 @@ namespace AxoClient.App
                 handler.Register(_router, this);
             }
 
-            single.Activated += arguments =>
-            {
-                if (!launchFrom(arguments))
+            single.Activated += arguments => {
+                _ = handle1();
+
+                async Task handle1()
                 {
-                    Invoke(BringToFront);
+                    if (!await launchFrom(arguments))
+                    {
+                        await Invoke(BringToFront);
+                    }
                 }
             };
-            events.Published += (type, _) =>
-            {
-                if (type == "app.focus")
+            events.Published += (type, value) => {
+                _ = handle1();
+
+                async Task handle1()
                 {
-                    Invoke(BringToFront);
-                }
-                if (type == "launch.prompt" && windowChrome.IsHiddenOrMinimized(_window.WindowHandle))
-                {
-                    Invoke(BringToFront);
+                    if (type == "app.focus")
+                    {
+                        await Invoke(BringToFront);
+                    }
+                    if (type == "launch.prompt" && windowChrome.IsHiddenOrMinimized(_window.WindowHandle))
+                    {
+                        await Invoke(BringToFront);
+                    }
                 }
             };
-            games.GameStarted += game =>
-            {
-                if (settings.Current.Game.WindowMode == WindowMode.Maximized)
+            games.GameStarted += game => {
+                _ = handle1();
+
+                async Task handle1()
                 {
-                    gameWindow.MaximizeWhenShown(game.Pid);
+                    if (settings.Current.Game.WindowMode == WindowMode.Maximized)
+                    {
+                        await gameWindow.MaximizeWhenShown(game.Pid);
+                    }
+                    await Invoke(onGameStarted);
                 }
-                Invoke(onGameStarted);
             };
-            games.GameExited += _ => Invoke(afterGameExit);
+            games.GameExited += value => _ = Invoke(afterGameExit);
             notifications.IsInBackground = () => windowChrome.IsInBackground(_window.WindowHandle);
             notifications.IsPlaying = () => games.AnyRunning;
-            notifications.ShowToast = item => trayIcon.ShowToast(toastTexts.Title(item), toastTexts.Text(item), item);
-            trayIcon.OpenRequested += () => Invoke(BringToFront);
-            trayIcon.ExitRequested += () => Invoke(Exit);
-            trayIcon.NavigateRequested += (target, id) => Invoke(() =>
+            notifications.ShowToast = item => { _ = handle1(); async Task handle1() { await trayIcon.ShowToast(await toastTexts.Title(item), await toastTexts.Text(item), item); } };
+            trayIcon.OpenRequested += () => _ = Invoke(BringToFront);
+            trayIcon.ExitRequested += () => _ = Invoke(Exit);
+            trayIcon.NavigateRequested += (target, id) => _ = Invoke(async () =>
             {
-                BringToFront();
+                await BringToFront();
                 _router.Emit("app.navigate", new { target, id });
             });
             trayIcon.JoinRequested += address => _router.Emit("discord.join", new { address });
-            trayIcon.ToastClicked += item => Invoke(() =>
+            trayIcon.ToastClicked += item => _ = Invoke(async () =>
             {
-                BringToFront();
+                await BringToFront();
                 _router.Emit("notification.open", item);
             });
             discord.JoinRequested += (address, _) => _router.Emit("discord.join", new { address });
@@ -147,7 +159,7 @@ namespace AxoClient.App
 
         public IntPtr Handle => _window.WindowHandle;
 
-        private bool launchFrom(string[] arguments)
+        private async Task<bool> launchFrom(string[] arguments)
         {
             var index = Array.IndexOf(arguments, "--launch");
             if (index < 0 || index + 1 >= arguments.Length || arguments[index + 1] is not { Length: > 0 and <= 64 } instanceId)
@@ -155,7 +167,7 @@ namespace AxoClient.App
                 return false;
             }
 
-            _trayMenu.Launch(instanceId);
+            await _trayMenu.Launch(instanceId);
             return true;
         }
 
@@ -169,16 +181,20 @@ namespace AxoClient.App
             }
 
             _trayIcon.Start();
-            _ = _host.Start().ContinueWith(task =>
-            {
-                if (task.Exception != null)
-                {
-                    _appLog.Error("Dienste konnten nicht starten", task.Exception);
-                }
+            _ = _host.Start().ContinueWith(task => {
+                _ = handle1();
 
-                _router.Emit("app.ready", null);
-                launchFrom(arguments);
-                _jumpList.Start();
+                async Task handle1()
+                {
+                    if (task.Exception != null)
+                    {
+                        _appLog.Error("Dienste konnten nicht starten", task.Exception);
+                    }
+
+                    _router.Emit("app.ready", null);
+                    await launchFrom(arguments);
+                    await _jumpList.Start();
+                }
             }, TaskScheduler.Default);
             _taskbarProgress.Start(Invoke, () => _window.WindowHandle);
             _server.Start();
@@ -191,16 +207,16 @@ namespace AxoClient.App
             _server.Dispose();
         }
 
-        private void onWindowCreated()
+        private async Task onWindowCreated()
         {
-            _windowChrome.KeepTaskbarVisible(_window.WindowHandle);
+            await _windowChrome.KeepTaskbarVisible(_window.WindowHandle);
             if (_startHidden)
             {
                 _windowChrome.Hide(_window.WindowHandle);
             }
         }
 
-        private void send(string message)
+        private async Task send(string message)
         {
             lock (_pending)
             {
@@ -213,10 +229,10 @@ namespace AxoClient.App
                     return;
                 }
             }
-            post(message);
+            await post(message);
         }
 
-        private void onWebMessage(string message)
+        private async Task onWebMessage(string message)
         {
             string[] queued = [];
             lock (_pending)
@@ -230,38 +246,46 @@ namespace AxoClient.App
             }
             foreach (var queuedMessage in queued)
             {
-                post(queuedMessage);
+                await post(queuedMessage);
             }
-            _router.Handle(message);
+            await _router.Handle(message);
         }
 
-        private void post(string message)
+        private async Task post(string message)
         {
             try
             {
-                _window.SendWebMessage(message);
+                await _window.SendWebMessageAsync(message);
             }
             catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException or ApplicationException)
             {
             }
+
+            return;
         }
 
-        public void Invoke(Action action)
+        public async Task Invoke(Func<Task> action)
         {
+            Task? pending = null;
             try
             {
-                _window.Invoke(action);
+                _window.Invoke(() => pending = action());
             }
             catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException or ApplicationException)
             {
             }
+
+            if (pending != null)
+            {
+                await pending;
+            }
         }
 
-        public void Minimize() => Invoke(() => _window.SetMinimized(true));
+        public async Task Minimize() => await Invoke(() => { _window.SetMinimized(true); return Task.CompletedTask; });
 
-        public void ToggleMaximize() => Invoke(() => _window.SetMaximized(!_window.Maximized));
+        public async Task ToggleMaximize() => await Invoke(() => { _window.SetMaximized(!_window.Maximized); return Task.CompletedTask; });
 
-        public void Close() => Invoke(() =>
+        public async Task Close() => await Invoke(async () =>
         {
             if (_settings.Current.RunInBackground)
             {
@@ -269,62 +293,67 @@ namespace AxoClient.App
             }
             else
             {
-                exitNow();
+                await exitNow();
             }
         });
 
-        public void Exit() => Invoke(exitNow);
+        public async Task Exit() => await Invoke(exitNow);
 
-        private void exitNow()
+        private Task exitNow()
         {
             _exitRequested = true;
             _window.Close();
+            return Task.CompletedTask;
         }
 
-        public void Drag() => Invoke(() => _windowChrome.Drag(_window.WindowHandle));
+        public async Task Drag() => await Invoke(async () => await _windowChrome.Drag(_window.WindowHandle));
 
-        public void Resize(string edge) => Invoke(() => _windowChrome.Resize(_window.WindowHandle, edge));
+        public async Task Resize(string edge) => await Invoke(async () => await _windowChrome.Resize(_window.WindowHandle, edge));
 
-        public void BringToFront()
+        public async Task BringToFront()
         {
             _hiddenForGame = false;
-            _windowChrome.BringToFront(_window.WindowHandle);
+            await _windowChrome.BringToFront(_window.WindowHandle);
         }
 
         public bool IsMaximized => _window.Maximized;
 
-        public Task<string[]> OpenFile(string title, (string Name, string[] Extensions)[] filters, bool multi)
+        public async Task<string[]> OpenFile(string title, (string Name, string[] Extensions)[] filters, bool multi)
         {
             var completionSource = new TaskCompletionSource<string[]>();
-            Invoke(() =>
+            await Invoke(async () =>
             {
                 try
                 {
-                    completionSource.TrySetResult(_window.ShowOpenFile(title, null, multi, filters) ?? []);
+                    completionSource.TrySetResult(await _window.ShowOpenFileAsync(title, null, multi, filters) ?? []);
                 }
                 catch (Exception exception)
                 {
                     completionSource.TrySetException(exception);
                 }
+
+                return;
             });
-            return completionSource.Task;
+            return await completionSource.Task;
         }
 
-        public Task<string?> OpenFolder(string title)
+        public async Task<string?> OpenFolder(string title)
         {
             var completionSource = new TaskCompletionSource<string?>();
-            Invoke(() =>
+            await Invoke(async () =>
             {
                 try
                 {
-                    completionSource.TrySetResult(_window.ShowOpenFolder(title, null, false)?.FirstOrDefault());
+                    completionSource.TrySetResult((await _window.ShowOpenFolderAsync(title, null, false))?.FirstOrDefault());
                 }
                 catch (Exception exception)
                 {
                     completionSource.TrySetException(exception);
                 }
+
+                return;
             });
-            return completionSource.Task;
+            return await completionSource.Task;
         }
 
         public Task<string?> SaveFile(string title, string suggestedName, (string Name, string[] Extensions)[] filters)
@@ -357,7 +386,7 @@ namespace AxoClient.App
             return completionSource.Task;
         }
 
-        private void onGameStarted()
+        private Task onGameStarted()
         {
             switch (_settings.Current.AfterLaunch)
             {
@@ -376,9 +405,11 @@ namespace AxoClient.App
                     }
                     break;
             }
+
+            return Task.CompletedTask;
         }
 
-        private void afterGameExit()
+        private async Task afterGameExit()
         {
             if (_games.AnyRunning)
             {
@@ -390,13 +421,13 @@ namespace AxoClient.App
                 _hiddenForGame = false;
                 if (!_settings.Current.RunInBackground)
                 {
-                    exitNow();
+                    await exitNow();
                 }
                 return;
             }
             if (_hiddenForGame || _settings.Current.AfterLaunch == AfterLaunch.Minimize)
             {
-                BringToFront();
+                await BringToFront();
             }
         }
 
@@ -412,7 +443,7 @@ namespace AxoClient.App
             return false;
         }
 
-        public string Serialize(object? value) => JsonSerializer.Serialize(value, _jsonHelper.Compact);
+        public Task<string> Serialize(object? value) => Task.FromResult(JsonSerializer.Serialize(value, _jsonHelper.Compact));
 
         private string? windowIcon(string cacheDirectory)
         {
@@ -443,37 +474,37 @@ namespace AxoClient.App
 
     public class ToastTexts
     {
-        public string Title(NotificationItem item) =>
-            item.Type != "chatMessage" || item.Text.Params?.GetValueOrDefault("name")?.ToString() is not { Length: > 0 } name ? "AxoClient"
-            : item.Text.Code == "notifications.partyMessage" ? $"{name} (Gruppe)" : name;
+        public Task<string> Title(NotificationItem item) =>
+            Task.FromResult(item.Type != "chatMessage" || item.Text.Params?.GetValueOrDefault("name")?.ToString() is not { Length: > 0 } name ? "AxoClient"
+            : item.Text.Code == "notifications.partyMessage" ? $"{name} (Gruppe)" : name);
 
-        public string Text(NotificationItem item)
+        public async Task<string> Text(NotificationItem item)
         {
-            string parameter(string key) => item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? "";
+            Task<string> parameter(string key) => Task.FromResult(item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? "");
             return item.Type switch
             {
-                "friendRequest" => $"{parameter("name")} möchte mit dir befreundet sein.",
-                "friendAccepted" => $"{parameter("name")} hat deine Anfrage angenommen.",
-                "friendOnline" => $"{parameter("name")} ist online.",
-                "friendOnServer" => $"{parameter("name")} spielt auf {parameter("server")}.",
-                "friendOpenWorld" => $"{parameter("name")} hat eine Welt zum Nachjoinen geöffnet.",
-                "invite" => $"{parameter("name")} lädt dich ein.",
-                "chatMessage" => parameter("text"),
-                "partyInvite" => $"{parameter("name")} lädt dich in eine Gruppe ein.",
-                "partyMove" => $"{parameter("name")} holt die Gruppe auf {parameter("address")}.",
-                "packInvite" => $"{parameter("name")} teilt die Instanz „{parameter("title")}“ mit dir.",
-                "packUpdate" => $"{parameter("name")} hat „{parameter("title")}“ aktualisiert.",
-                "inbox" => $"{parameter("name")} hat dir etwas geschickt.",
-                "modUpdates" => $"Updates für {parameter("instance")} verfügbar.",
-                "modpackUpdates" => $"Modpack-Update für {parameter("instance")} verfügbar.",
-                "launcherUpdate" => $"AxoClient {parameter("version")} ist verfügbar.",
+                "friendRequest" => $"{await parameter("name")} möchte mit dir befreundet sein.",
+                "friendAccepted" => $"{await parameter("name")} hat deine Anfrage angenommen.",
+                "friendOnline" => $"{await parameter("name")} ist online.",
+                "friendOnServer" => $"{await parameter("name")} spielt auf {await parameter("server")}.",
+                "friendOpenWorld" => $"{await parameter("name")} hat eine Welt zum Nachjoinen geöffnet.",
+                "invite" => $"{await parameter("name")} lädt dich ein.",
+                "chatMessage" => await parameter("text"),
+                "partyInvite" => $"{await parameter("name")} lädt dich in eine Gruppe ein.",
+                "partyMove" => $"{await parameter("name")} holt die Gruppe auf {await parameter("address")}.",
+                "packInvite" => $"{await parameter("name")} teilt die Instanz „{await parameter("title")}“ mit dir.",
+                "packUpdate" => $"{await parameter("name")} hat „{await parameter("title")}“ aktualisiert.",
+                "inbox" => $"{await parameter("name")} hat dir etwas geschickt.",
+                "modUpdates" => $"Updates für {await parameter("instance")} verfügbar.",
+                "modpackUpdates" => $"Modpack-Update für {await parameter("instance")} verfügbar.",
+                "launcherUpdate" => $"AxoClient {await parameter("version")} ist verfügbar.",
                 "jobFinished" => "Download abgeschlossen.",
                 "authExpired" => "Bitte melde dich erneut an.",
                 "lowDiskSpace" => "Der Speicherplatz wird knapp.",
-                "serverCrashed" => $"Der Server {parameter("server")} wurde unerwartet beendet.",
-                "serverPlayerJoined" => $"{parameter("player")} ist auf {parameter("server")}.",
+                "serverCrashed" => $"Der Server {await parameter("server")} wurde unerwartet beendet.",
+                "serverPlayerJoined" => $"{await parameter("player")} ist auf {await parameter("server")}.",
                 "capeReview" => "Dein Cape wurde geprüft.",
-                "performanceDrop" => $"{parameter("name")} läuft seit der letzten Mod-Änderung etwa {parameter("percent")} % langsamer.",
+                "performanceDrop" => $"{await parameter("name")} läuft seit der letzten Mod-Änderung etwa {await parameter("percent")} % langsamer.",
                 _ => "Neue Benachrichtigung"
             };
         }

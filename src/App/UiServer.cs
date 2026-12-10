@@ -108,7 +108,7 @@ namespace AxoClient.App
 
             var url = "http://127.0.0.1" + target;
             var isAxo = target.StartsWith("/axo/", StringComparison.Ordinal);
-            using var body = isAxo ? _content.Axo(url, out var type) : _content.App(url, out type);
+            using var body = isAxo ? _content.Axo(url, out var type) : await _content.App(url, out type);
             var bytes = await readAll(body, cancellationToken);
             var status = isAxo && bytes.Length == 0 ? 404 : 200;
             var immutable = status == 200 && ((!isAxo && target.StartsWith("/assets/", StringComparison.Ordinal))

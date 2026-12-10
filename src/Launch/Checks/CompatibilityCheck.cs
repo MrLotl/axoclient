@@ -58,14 +58,14 @@ namespace AxoClient.Launch.Checks
         {
             if (!context.ContentChanged && !context.Settings.Game.CheckModsOnLaunch)
             {
-                return [Ok()];
+                return [await Ok()];
             }
 
             var results = new List<CheckResult>();
             var instance = context.Instance;
             var loader = instance.Loader.Type;
             var minecraftVersion = instance.Minecraft.Version;
-            useLoaderVariants(context, loader, minecraftVersion);
+            await useLoaderVariants(context, loader, minecraftVersion);
             var mods = context.Content.Mods.Where(mod => mod.Enabled && mod.Source != ContentSource.AxoClient).ToList();
             var provided = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var mod in mods.Where(mod => mod.Meta != null))
@@ -95,15 +95,15 @@ namespace AxoClient.Launch.Checks
                 var meta = mod.Meta;
                 var key = $"{mod.Meta?.ModId ?? mod.File}@{(mod.Hashes.Sha1 ?? "")[..Math.Min(8, mod.Hashes.Sha1?.Length ?? 0)]}";
 
-                if (meta is { Loaders.Count: > 0 } && loader != LoaderType.Vanilla && !_modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
+                if (meta is { Loaders.Count: > 0 } && loader != LoaderType.Vanilla && !await _modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
                 {
                     results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.wrongLoader", ("name", mod.Name),
-                            ("modLoader", loaderLabel(meta.Loaders[0])), ("loader", _loaderNames.Display(loader))),
-                        [DisableAction(_content, ContentType.Mod, mod.File)], Key: $"wrong-loader:{key}"));
+                            ("modLoader", await loaderLabel(meta.Loaders[0])), ("loader", await _loaderNames.Display(loader))),
+                        [await DisableAction(_content, ContentType.Mod, mod.File)], Key: $"wrong-loader:{key}"));
                     continue;
                 }
 
-                if (meta?.MinecraftRange is { } range && !_versionRange.SatisfiesLoosely(minecraftVersion, range))
+                if (meta?.MinecraftRange is { } range && !await _versionRange.SatisfiesLoosely(minecraftVersion, range))
                 {
                     var actions = new List<CheckAction>();
                     if (mod.ProjectId != null && mod.Source is ContentSource.Modrinth or ContentSource.CurseForge)
@@ -113,30 +113,30 @@ namespace AxoClient.Launch.Checks
                                 new InstallRequest(mod.Source == ContentSource.CurseForge ? "curseforge" : "modrinth", mod.ProjectId!), job), true));
                     }
 
-                    actions.Add(DisableAction(_content, ContentType.Mod, mod.File));
+                    actions.Add(await DisableAction(_content, ContentType.Mod, mod.File));
                     results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.wrongVersion", ("name", mod.Name),
-                        ("range", _textHelper.Clean(range, 40)), ("version", minecraftVersion)), actions, Key: $"version-mismatch:{key}"));
+                        ("range", await _textHelper.Clean(range, 40)), ("version", minecraftVersion)), actions, Key: $"version-mismatch:{key}"));
                 }
 
                 if (meta?.LoaderRange is { } loaderRange && instance.Loader.Version is { } loaderVersion
-                                                          && !_versionRange.Satisfies(stripMinecraftPrefix(loaderVersion, minecraftVersion), loaderRange))
+                                                          && !_versionRange.Satisfies(await stripMinecraftPrefix(loaderVersion, minecraftVersion), loaderRange))
                 {
                     results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.loaderTooOld", ("name", mod.Name),
-                            ("loader", _loaderNames.Display(loader))),
+                            ("loader", await _loaderNames.Display(loader))),
                         [new CheckAction("updateLoader", new TextRef("pipeline.action.updateLoader"), updateLoader, true)],
                         Key: $"loader-old:{key}"));
                 }
 
                 foreach (var other in meta?.Breaks.Where(id => hits(mods, provided, id, meta.BreakRanges, meta.Format)) ?? [])
                 {
-                    results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.breaks", ("name", mod.Name), ("other", nameOf(mods, other))),
-                        pairActions(mods, mod, other), Key: $"breaks:{key}:{other}"));
+                    results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.breaks", ("name", mod.Name), ("other", await nameOf(mods, other))),
+                        await pairActions(mods, mod, other), Key: $"breaks:{key}:{other}"));
                 }
 
                 foreach (var other in meta?.Conflicts.Where(id => hits(mods, provided, id, meta.ConflictRanges, meta.Format)) ?? [])
                 {
-                    results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.conflicts", ("name", mod.Name), ("other", nameOf(mods, other))),
-                        pairActions(mods, mod, other), Key: $"conflict:{key}:{other}"));
+                    results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.conflicts", ("name", mod.Name), ("other", await nameOf(mods, other))),
+                        await pairActions(mods, mod, other), Key: $"conflict:{key}:{other}"));
                 }
 
                 foreach (var dependency in meta?.Depends ?? [])
@@ -153,7 +153,7 @@ namespace AxoClient.Launch.Checks
                             [
                                 new CheckAction("enableDependency", new TextRef("pipeline.action.enableMod", ("name", off.Name)),
                                     (launchContext, job) => _content.SetEnabled(launchContext.Instance.Id, ContentType.Mod, off.File, true, job.Token), true),
-                                DisableAction(_content, ContentType.Mod, mod.File)
+                                await DisableAction(_content, ContentType.Mod, mod.File)
                             ], CanSilence: false));
                         continue;
                     }
@@ -164,14 +164,14 @@ namespace AxoClient.Launch.Checks
                 {
                     foreach (var projectId in mod.Dependencies.Where(dependency => !installedProjects.Contains(dependency)))
                     {
-                        results.Add(installDependency(mod, projectId, mod.Source == ContentSource.CurseForge ? "curseforge" : "modrinth", projectId));
+                        results.Add(await installDependency(mod, projectId, mod.Source == ContentSource.CurseForge ? "curseforge" : "modrinth", projectId));
                     }
                 }
             }
 
             if (loader is LoaderType.Forge or LoaderType.NeoForge)
             {
-                results.AddRange(libraryClashes(mods));
+                results.AddRange(await libraryClashes(mods));
             }
 
             if (missing.Count > 0)
@@ -180,9 +180,9 @@ namespace AxoClient.Launch.Checks
                 foreach (var (mod, dependency) in missing)
                 {
                     results.Add(found.GetValueOrDefault(dependency) is { } projectId
-                        ? installDependency(mod, dependency, "modrinth", projectId)
+                        ? await installDependency(mod, dependency, "modrinth", projectId)
                         : new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.dependencyUnavailable", ("name", mod.Name), ("dependency", dependency)),
-                            [DisableAction(_content, ContentType.Mod, mod.File)], Key: $"dependency-missing:{mod.File}:{dependency}"));
+                            [await DisableAction(_content, ContentType.Mod, mod.File)], Key: $"dependency-missing:{mod.File}:{dependency}"));
                 }
             }
 
@@ -198,13 +198,13 @@ namespace AxoClient.Launch.Checks
                     Key: "shader-without-mod"));
             }
 
-            return results.Count == 0 ? [Ok()] : results.DistinctBy(result => result.Message.ToString()).ToList();
+            return results.Count == 0 ? [await Ok()] : results.DistinctBy(result => result.Message.ToString()).ToList();
         }
 
         private async Task<Dictionary<string, string>> lookupDependencies(LaunchContext context, IEnumerable<string> dependencyIds,
             CancellationToken cancellationToken)
         {
-            var modrinth = _providers.Get("modrinth");
+            var modrinth = await _providers.Get("modrinth");
             var found = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             using var gate = new SemaphoreSlim(6);
             await Task.WhenAll(dependencyIds.Where(dependencyId => _textHelper.IsValidId(dependencyId.Replace('_', '-'))).Select(async dependencyId =>
@@ -232,12 +232,12 @@ namespace AxoClient.Launch.Checks
             return new Dictionary<string, string>(found, StringComparer.OrdinalIgnoreCase);
         }
 
-        private CheckResult installDependency(ContentEntry mod, string label, string source, string projectId) =>
+        private async Task<CheckResult> installDependency(ContentEntry mod, string label, string source, string projectId) =>
             new(Id, Severity.Warning, new TextRef("pipeline.compat.dependencyMissing", ("name", mod.Name), ("dependency", label)),
                 [
                     new CheckAction("installDependency", new TextRef("pipeline.action.installNamed", ("name", label)),
                         (context, job) => _content.Install(context.Instance.Id, ContentType.Mod, new InstallRequest(source, projectId), job), true),
-                    DisableAction(_content, ContentType.Mod, mod.File)
+                    await DisableAction(_content, ContentType.Mod, mod.File)
                 ], Key: $"dependency-missing:{mod.File}:{label}");
 
         private async Task updateLoader(LaunchContext context, JobContext job)
@@ -250,20 +250,20 @@ namespace AxoClient.Launch.Checks
                 context.VersionName = null;
                 return;
             }
-            job.Status("pipeline.compat.loaderSearching");
+            await job.Status("pipeline.compat.loaderSearching");
             var ranges = context.Content.Mods.Where(mod => mod.Enabled && mod.Meta?.LoaderRange is { Length: > 0 }).Select(mod => mod.Meta!.LoaderRange!).ToList();
-            var versions = (await _loaders.ListVersions(loader, minecraftVersion, job.Token))
-                .OrderByDescending(loaderVersion => stripMinecraftPrefix(loaderVersion.Version, minecraftVersion), Comparer<string>.Create(_versionRange.Compare)).ToList();
-            bool Fits(LoaderVersionInfo loaderVersion) => ranges.All(range => _versionRange.Satisfies(stripMinecraftPrefix(loaderVersion.Version, minecraftVersion), range));
-            var pick = versions.FirstOrDefault(version => version.Stable && Fits(version)) ?? versions.FirstOrDefault(Fits)
-                       ?? throw new AxoException("pipeline.compat.noLoaderVersion", new() { ["loader"] = _loaderNames.Display(loader) });
+            var versions = await (await _loaders.ListVersions(loader, minecraftVersion, job.Token)).ToAsyncEnumerable()
+                .OrderByDescending(async (LoaderVersionInfo loaderVersion, CancellationToken _) => await stripMinecraftPrefix(loaderVersion.Version, minecraftVersion), Comparer<string>.Create(_versionRange.Compare)).ToListAsync();
+            async Task<bool> Fits(LoaderVersionInfo loaderVersion) => await ranges.ToAsyncEnumerable().AllAsync(async (string range, CancellationToken _) => _versionRange.Satisfies(await stripMinecraftPrefix(loaderVersion.Version, minecraftVersion), range));
+            var pick = await versions.ToAsyncEnumerable().FirstOrDefaultAsync(async (LoaderVersionInfo version, CancellationToken _) => version.Stable && await Fits(version)) ?? await versions.ToAsyncEnumerable().FirstOrDefaultAsync(async (LoaderVersionInfo item, CancellationToken _) => await Fits(item))
+                       ?? throw new AxoException("pipeline.compat.noLoaderVersion", new() { ["loader"] = await _loaderNames.Display(loader) });
             _appLog.Info($"Loader für {context.Instance.Id}: {context.Instance.Loader.Version} → {pick.Version}");
             context.Instance = await _instances.Update(context.Instance.Id, new InstanceUpdate(Loader: loader, LoaderVersion: pick.Version),
                 job.Token);
             context.VersionName = null;
         }
 
-        private void useLoaderVariants(LaunchContext context, LoaderType loader, string minecraftVersion)
+        private async Task useLoaderVariants(LaunchContext context, LoaderType loader, string minecraftVersion)
         {
             if (loader == LoaderType.Vanilla)
             {
@@ -272,30 +272,30 @@ namespace AxoClient.Launch.Checks
 
             foreach (var mod in context.Content.Mods)
             {
-                if (mod.Meta is not { Loaders.Count: > 1 } meta || _modCompatibility.LoaderFits([meta.Loaders[0]], loader, minecraftVersion) || !_modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
+                if (mod.Meta is not { Loaders.Count: > 1 } meta || await _modCompatibility.LoaderFits([meta.Loaders[0]], loader, minecraftVersion) || !await _modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
                 {
                     continue;
                 }
 
                 var path = Path.Combine(context.GameDir, "mods", mod.DiskName);
-                if (File.Exists(path) && _modMetadataReader.Read(path, _loaderNames.ModrinthId(loader))?.Meta is { } variant)
+                if (File.Exists(path) && (await _modMetadataReader.Read(path, await _loaderNames.ModrinthId(loader)))?.Meta is { } variant)
                 {
                     mod.Meta = variant;
                 }
             }
         }
 
-        private string stripMinecraftPrefix(string loaderVersion, string minecraftVersion) =>
-            loaderVersion.StartsWith(minecraftVersion + "-", StringComparison.Ordinal) ? loaderVersion[(minecraftVersion.Length + 1)..] : loaderVersion;
+        private Task<string> stripMinecraftPrefix(string loaderVersion, string minecraftVersion) =>
+            Task.FromResult(loaderVersion.StartsWith(minecraftVersion + "-", StringComparison.Ordinal) ? loaderVersion[(minecraftVersion.Length + 1)..] : loaderVersion);
 
-        private string loaderLabel(string id) => id switch
+        private Task<string> loaderLabel(string id) => Task.FromResult(id switch
         {
             "neoforge" => "NeoForge",
             "fabric" => "Fabric",
             "forge" => "Forge",
             "quilt" => "Quilt",
             _ => id
-        };
+        });
 
         private bool hits(List<ContentEntry> mods, HashSet<string> provided, string modId, Dictionary<string, string> ranges, int format)
         {
@@ -314,10 +314,10 @@ namespace AxoClient.Launch.Checks
             return versions.Any(version => _versionRange.Satisfies(version, range, unknown: false));
         }
 
-        private IReadOnlyList<CheckAction> pairActions(List<ContentEntry> mods, ContentEntry mod, string otherId)
+        private async Task<IReadOnlyList<CheckAction>> pairActions(List<ContentEntry> mods, ContentEntry mod, string otherId)
         {
             var other = mods.FirstOrDefault(candidate => candidate != mod && idsOf(candidate).Contains(otherId, StringComparer.OrdinalIgnoreCase));
-            return other == null ? [DisableAction(_content, ContentType.Mod, mod.File)] : pairActions(mods, mod, other);
+            return other == null ? [await DisableAction(_content, ContentType.Mod, mod.File)] : pairActions(mods, mod, other);
         }
 
         private IReadOnlyList<CheckAction> pairActions(List<ContentEntry> mods, ContentEntry mod, ContentEntry other)
@@ -330,49 +330,53 @@ namespace AxoClient.Launch.Checks
             return otherFirst ? [disableOther, disableThis] : [disableThis, disableOther];
         }
 
-        private IEnumerable<CheckResult> libraryClashes(List<ContentEntry> mods)
+        private Task<IEnumerable<CheckResult>> libraryClashes(List<ContentEntry> mods)
         {
-            var owners = new Dictionary<string, List<(ContentEntry Mod, string Library)>>(StringComparer.Ordinal);
-            foreach (var mod in mods.Where(mod => mod.Meta != null))
+            return Task.FromResult(iterate());
+            IEnumerable<CheckResult> iterate()
             {
-                foreach (var (library, packages) in mod.Meta!.Libraries)
+                var owners = new Dictionary<string, List<(ContentEntry Mod, string Library)>>(StringComparer.Ordinal);
+                foreach (var mod in mods.Where(mod => mod.Meta != null))
                 {
-                    foreach (var package in packages)
+                    foreach (var (library, packages) in mod.Meta!.Libraries)
                     {
-                        if (!owners.TryGetValue(package, out var owner))
+                        foreach (var package in packages)
                         {
-                            owner = [];
-                            owners[package] = owner;
-                        }
+                            if (!owners.TryGetValue(package, out var owner))
+                            {
+                                owner = [];
+                                owners[package] = owner;
+                            }
 
-                        owner.Add((mod, library));
+                            owner.Add((mod, library));
+                        }
                     }
                 }
-            }
 
-            var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var owner in owners.Values.Where(owner => owner.Count > 1))
-            {
-                foreach (var first in owner)
+                var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var owner in owners.Values.Where(owner => owner.Count > 1))
                 {
-                    foreach (var second in owner)
+                    foreach (var first in owner)
                     {
-                        if (first.Mod == second.Mod || string.Equals(first.Library, second.Library, StringComparison.OrdinalIgnoreCase))
+                        foreach (var second in owner)
                         {
-                            continue;
-                        }
+                            if (first.Mod == second.Mod || string.Equals(first.Library, second.Library, StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
 
-                        var pairKey = string.CompareOrdinal(first.Mod.File, second.Mod.File) < 0
-                            ? $"{first.Mod.File}:{second.Mod.File}"
-                            : $"{second.Mod.File}:{first.Mod.File}";
-                        if (!reported.Add(pairKey))
-                        {
-                            continue;
-                        }
+                            var pairKey = string.CompareOrdinal(first.Mod.File, second.Mod.File) < 0
+                                ? $"{first.Mod.File}:{second.Mod.File}"
+                                : $"{second.Mod.File}:{first.Mod.File}";
+                            if (!reported.Add(pairKey))
+                            {
+                                continue;
+                            }
 
-                        yield return new CheckResult(Id, Severity.Blocker,
-                            new TextRef("pipeline.compat.libraryClash", ("name", first.Mod.Name), ("other", second.Mod.Name), ("library", first.Library)),
-                            pairActions(mods, first.Mod, second.Mod), Key: $"library-clash:{pairKey}");
+                            yield return new CheckResult(Id, Severity.Blocker,
+                                new TextRef("pipeline.compat.libraryClash", ("name", first.Mod.Name), ("other", second.Mod.Name), ("library", first.Library)),
+                                pairActions(mods, first.Mod, second.Mod), Key: $"library-clash:{pairKey}");
+                        }
                     }
                 }
             }
@@ -387,7 +391,7 @@ namespace AxoClient.Launch.Checks
             return ids.Count == 0 ? 0 : mods.Count(mod => mod != target && mod.Meta?.Depends.Any(ids.Contains) == true);
         }
 
-        private string nameOf(List<ContentEntry> mods, string modId) =>
-            mods.FirstOrDefault(mod => string.Equals(mod.Meta?.ModId, modId, StringComparison.OrdinalIgnoreCase))?.Name ?? modId;
+        private Task<string> nameOf(List<ContentEntry> mods, string modId) =>
+            Task.FromResult(mods.FirstOrDefault(mod => string.Equals(mod.Meta?.ModId, modId, StringComparison.OrdinalIgnoreCase))?.Name ?? modId);
     }
 }

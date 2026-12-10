@@ -9,7 +9,7 @@ namespace AxoClient.Updates.Contract
 
         bool IsInstalled { get; }
 
-        void StartBackgroundChecks();
+        Task StartBackgroundChecks();
 
         Task<UpdateView?> Check(CancellationToken cancellationToken = default);
 
@@ -21,6 +21,6 @@ namespace AxoClient.Updates.Contract
 
         Task RollBack();
 
-        void ApplyOnExitIfReady();
+        Task ApplyOnExitIfReady();
     }
 }

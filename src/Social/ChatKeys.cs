@@ -97,7 +97,7 @@ namespace AxoClient.Social
                 player.ImportPkcs8PrivateKey(certificate.PrivateKey, out _);
                 var agreement = Convert.ToBase64String(own.AgreementSpki);
                 var signing = Convert.ToBase64String(own.SigningSpki);
-                var signature = player.SignData(Encoding.UTF8.GetBytes(_crypto.BindingMessage(certificate.Uuid, agreement, signing)),
+                var signature = player.SignData(Encoding.UTF8.GetBytes(await _crypto.BindingMessage(certificate.Uuid, agreement, signing)),
                     HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
                 CryptographicOperations.ZeroMemory(certificate.PrivateKey);
                 await _client.Send(HttpMethod.Put, "/keys", new
@@ -131,12 +131,12 @@ namespace AxoClient.Social
             }
 
             var response = await _client.Send<DeviceKeysResponse>(HttpMethod.Get, "/keys/" + uuid, cancellationToken: cancellationToken);
-            return remember(uuid, response?.Keys ?? []);
+            return await remember(uuid, response?.Keys ?? []);
         }
 
-        private IReadOnlyList<DeviceKey> remember(string uuid, List<DeviceKey> keys)
+        private async Task<IReadOnlyList<DeviceKey>> remember(string uuid, List<DeviceKey> keys)
         {
-            var verified = keys.Where(key => isAuthentic(uuid, key)).ToList();
+            var verified = await keys.ToAsyncEnumerable().Where(async (DeviceKey key, CancellationToken _) => await isAuthentic(uuid, key)).ToListAsync();
             if (verified.Count < keys.Count)
             {
                 _appLog.Warn($"Chat: {keys.Count - verified.Count} Schlüssel von {uuid} ließen sich nicht prüfen und werden nicht verwendet");
@@ -149,7 +149,7 @@ namespace AxoClient.Social
             return verified;
         }
 
-        private bool isAuthentic(string uuid, DeviceKey key)
+        private async Task<bool> isAuthentic(string uuid, DeviceKey key)
         {
             var cacheKey = string.Join(":", uuid, key.Kid, key.Agreement, key.Signing, key.Signature, key.Certificate.Key, key.Certificate.Signature,
                 key.Certificate.ExpiresAt);
@@ -161,7 +161,7 @@ namespace AxoClient.Social
                 }
             }
 
-            var result = _crypto.IsAuthentic(uuid, key);
+            var result = await _crypto.IsAuthentic(uuid, key);
             lock (_lock)
             {
                 _verified[cacheKey] = result;

@@ -33,7 +33,7 @@ namespace AxoClient.Instances
         private string profileOptions => Path.Combine(_paths.Sync, "options.txt");
         private string profileServers => Path.Combine(_paths.Sync, "servers.json");
         private string profilePacks => Path.Combine(_paths.Sync, "resourcepacks");
-        private string snapshotFile(string instanceId) => Path.Combine(_paths.Sync, "snapshots", _textHelper.RequireId(instanceId) + ".json");
+        private Task<string> snapshotFile(string instanceId) => Task.FromResult(Path.Combine(_paths.Sync, "snapshots", _textHelper.RequireId(instanceId) + ".json"));
 
         public bool HasProfile => File.Exists(profileOptions) || File.Exists(profileServers);
 
@@ -50,36 +50,36 @@ namespace AxoClient.Instances
             {
                 var snapshot = new Snapshot();
                 var optionsFile = Path.Combine(context.GameDir, "options.txt");
-                var (profile, version) = readProfileOptions();
+                var (profile, version) = await readProfileOptions();
                 if (profile.Count > 0)
                 {
                     var current = File.Exists(optionsFile) ? await File.ReadAllTextAsync(optionsFile, cancellationToken) : null;
-                    await writeAtomic(optionsFile, _merge.ApplyOptions(current, profile, version, settings), cancellationToken);
+                    await writeAtomic(optionsFile, await _merge.ApplyOptions(current, profile, version, settings), cancellationToken);
                 }
                 if (File.Exists(optionsFile))
                 {
-                    snapshot.Options = sharedOptions(await File.ReadAllTextAsync(optionsFile, cancellationToken), settings);
+                    snapshot.Options = await sharedOptions(await File.ReadAllTextAsync(optionsFile, cancellationToken), settings);
                 }
 
                 if (settings.Servers)
                 {
-                    var instanceServers = serversOf(context.Instance.Id);
+                    var instanceServers = await serversOf(context.Instance.Id);
                     if (File.Exists(profileServers))
                     {
-                        await _servers.Replace(context.Instance.Id, _merge.ApplyServers(readProfileServers(), instanceServers));
+                        await _servers.Replace(context.Instance.Id, await _merge.ApplyServers(await readProfileServers(), instanceServers));
                     }
-                    snapshot.Servers = serversOf(context.Instance.Id).Select(server => new SyncedServer(server.Name, server.Address)).ToList();
+                    snapshot.Servers = (await serversOf(context.Instance.Id)).Select(server => new SyncedServer(server.Name, server.Address)).ToList();
                 }
 
                 if (settings.ResourcePacks)
                 {
                     var target = Path.Combine(context.GameDir, "resourcepacks");
-                    copyMissing(profilePacks, target);
-                    snapshot.Packs = filesIn(target);
+                    await copyMissing(profilePacks, target);
+                    snapshot.Packs = await filesIn(target);
                 }
 
-                Directory.CreateDirectory(Path.GetDirectoryName(snapshotFile(context.Instance.Id))!);
-                await writeAtomic(snapshotFile(context.Instance.Id), _jsonHelper.Serialize(snapshot), cancellationToken);
+                Directory.CreateDirectory(Path.GetDirectoryName(await snapshotFile(context.Instance.Id))!);
+                await writeAtomic(await snapshotFile(context.Instance.Id), _jsonHelper.Serialize(snapshot), cancellationToken);
             }
             finally
             {
@@ -87,11 +87,11 @@ namespace AxoClient.Instances
             }
         }
 
-        public void OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
+        public Task OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
         {
             if (!context.Settings.Sync.Enabled || !context.Instance.SyncSettings)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             _ = Task.Run(async () =>
@@ -105,6 +105,7 @@ namespace AxoClient.Instances
                     _appLog.Warn("Geteilte Einstellungen nach dem Spielen nicht übernommen", exception);
                 }
             });
+            return Task.CompletedTask;
         }
 
         public Task Seed(string instanceId, SyncSettings settings, CancellationToken cancellationToken) =>
@@ -115,18 +116,18 @@ namespace AxoClient.Instances
             await _lock.WaitAsync(cancellationToken);
             try
             {
-                var snapshot = seed ? new Snapshot { Options = [], Servers = [], Packs = [] } : readSnapshot(instanceId);
+                var snapshot = seed ? new Snapshot { Options = [], Servers = [], Packs = [] } : await readSnapshot(instanceId);
                 Directory.CreateDirectory(_paths.Sync);
 
                 var optionsFile = Path.Combine(gameDir, "options.txt");
                 if (File.Exists(optionsFile))
                 {
                     var text = await File.ReadAllTextAsync(optionsFile, cancellationToken);
-                    var (profile, _) = readProfileOptions();
-                    var instance = sharedOptions(text, settings);
-                    if (_merge.CaptureOptions(instance, snapshot?.Options, profile, settings) || seed)
+                    var (profile, _) = await readProfileOptions();
+                    var instance = await sharedOptions(text, settings);
+                    if (await _merge.CaptureOptions(instance, snapshot?.Options, profile, settings) || seed)
                     {
-                        var version = _merge.ParseOptions(text).FirstOrDefault(entry => entry.Key == "version").Value;
+                        var version = (await _merge.ParseOptions(text)).FirstOrDefault(entry => entry.Key == "version").Value;
                         var lines = (version != null ? new[] { "version:" + version } : [])
                             .Concat(profile.Select(entry => entry.Key + ":" + entry.Value));
                         await writeAtomic(profileOptions, string.Join('\n', lines) + "\n", cancellationToken);
@@ -137,8 +138,8 @@ namespace AxoClient.Instances
                 {
                     var atStart = seed ? null : snapshot?.Servers?.Select(server => (server.Name, server.Address)).ToList();
                     var merged = seed
-                        ? serversOf(instanceId)
-                        : _merge.CaptureServers(File.Exists(profileServers) ? readProfileServers() : [], atStart, serversOf(instanceId));
+                        ? await serversOf(instanceId)
+                        : await _merge.CaptureServers(File.Exists(profileServers) ? await readProfileServers() : [], atStart, await serversOf(instanceId));
                     await writeAtomic(profileServers, _jsonHelper.Serialize(merged.Select(server => new SyncedServer(server.Name, server.Address)).ToList()),
                         cancellationToken);
                 }
@@ -147,10 +148,10 @@ namespace AxoClient.Instances
                 {
                     var source = Path.Combine(gameDir, "resourcepacks");
                     var before = snapshot?.Packs?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-                    copyMissing(source, profilePacks, name => seed || !before.Contains(name));
+                    await copyMissing(source, profilePacks, name => seed || !before.Contains(name));
                 }
 
-                var file = snapshotFile(instanceId);
+                var file = await snapshotFile(instanceId);
                 if (File.Exists(file))
                 {
                     File.Delete(file);
@@ -162,28 +163,28 @@ namespace AxoClient.Instances
             }
         }
 
-        private Dictionary<string, string> sharedOptions(string text, SyncSettings settings) =>
-            _merge.ParseOptions(text).Where(entry => _merge.IsShared(entry.Key, settings))
-                .GroupBy(entry => entry.Key).ToDictionary(group => group.Key, group => group.Last().Value);
+        private async Task<Dictionary<string, string>> sharedOptions(string text, SyncSettings settings) =>
+            await (await _merge.ParseOptions(text)).ToAsyncEnumerable().Where(async (KeyValuePair<string, string> entry, CancellationToken _) => await _merge.IsShared(entry.Key, settings))
+                .GroupBy(entry => entry.Key).ToDictionaryAsync(group => group.Key, group => group.Last().Value);
 
-        private (Dictionary<string, string> Options, string? Version) readProfileOptions()
+        private async Task<(Dictionary<string, string> Options, string? Version)> readProfileOptions()
         {
             if (!File.Exists(profileOptions))
             {
                 return ([], null);
             }
 
-            var entries = _merge.ParseOptions(File.ReadAllText(profileOptions));
+            var entries = await _merge.ParseOptions(File.ReadAllText(profileOptions));
             var version = entries.FirstOrDefault(entry => entry.Key == "version").Value;
             return (entries.Where(entry => entry.Key != "version").GroupBy(entry => entry.Key).ToDictionary(group => group.Key, group => group.Last().Value),
                 version);
         }
 
-        private List<(string Name, string Address)> readProfileServers()
+        private async Task<List<(string Name, string Address)>> readProfileServers()
         {
             try
             {
-                return (_jsonHelper.Deserialize<List<SyncedServer>>(File.ReadAllText(profileServers)) ?? [])
+                return (await _jsonHelper.Deserialize<List<SyncedServer>>(File.ReadAllText(profileServers)) ?? [])
                     .Select(server => (server.Name, server.Address)).ToList();
             }
             catch (JsonException exception)
@@ -193,15 +194,15 @@ namespace AxoClient.Instances
             }
         }
 
-        private List<(string Name, string Address)> serversOf(string instanceId) =>
-            _servers.List(instanceId).Select(server => (server.Name, server.Address)).ToList();
+        private async Task<List<(string Name, string Address)>> serversOf(string instanceId) =>
+            (await _servers.List(instanceId)).Select(server => (server.Name, server.Address)).ToList();
 
-        private Snapshot? readSnapshot(string instanceId)
+        private async Task<Snapshot?> readSnapshot(string instanceId)
         {
-            var file = snapshotFile(instanceId);
+            var file = await snapshotFile(instanceId);
             try
             {
-                return File.Exists(file) ? _jsonHelper.Deserialize<Snapshot>(File.ReadAllText(file)) : null;
+                return File.Exists(file) ? await _jsonHelper.Deserialize<Snapshot>(File.ReadAllText(file)) : null;
             }
             catch (JsonException)
             {
@@ -209,14 +210,14 @@ namespace AxoClient.Instances
             }
         }
 
-        private List<string> filesIn(string directory) =>
-            Directory.Exists(directory) ? Directory.EnumerateFiles(directory).Select(Path.GetFileName).OfType<string>().ToList() : [];
+        private Task<List<string>> filesIn(string directory) =>
+            Task.FromResult(Directory.Exists(directory) ? Directory.EnumerateFiles(directory).Select(Path.GetFileName).OfType<string>().ToList() : []);
 
-        private void copyMissing(string from, string to, Func<string, bool>? include = null)
+        private Task copyMissing(string from, string to, Func<string, bool>? include = null)
         {
             if (!Directory.Exists(from))
             {
-                return;
+                return Task.CompletedTask;
             }
 
             Directory.CreateDirectory(to);
@@ -230,6 +231,8 @@ namespace AxoClient.Instances
 
                 File.Copy(file, Path.Combine(to, name));
             }
+
+            return Task.CompletedTask;
         }
 
         private async Task writeAtomic(string file, string text, CancellationToken cancellationToken)

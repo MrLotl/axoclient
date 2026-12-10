@@ -19,7 +19,11 @@ namespace AxoClient.App
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool IsZoomed(IntPtr hWnd);
 
-        public void MaximizeWhenShown(int processId) => _ = Task.Run(() => maximize(processId));
+        public Task MaximizeWhenShown(int processId)
+        {
+            _ = Task.Run(() => maximize(processId));
+            return Task.CompletedTask;
+        }
 
         private async Task maximize(int processId)
         {

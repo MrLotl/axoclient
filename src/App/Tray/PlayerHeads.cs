@@ -17,11 +17,11 @@ namespace AxoClient.App.Tray
             _appLog = appLog;
         }
 
-        public Bitmap? Cached(string uuid) => _heads.GetValueOrDefault(compact(uuid));
+        public async Task<Bitmap?> Cached(string uuid) => _heads.GetValueOrDefault(await compact(uuid));
 
         public async Task<Bitmap?> Load(string uuid, CancellationToken cancellationToken)
         {
-            var key = compact(uuid);
+            var key = await compact(uuid);
             if (_heads.TryGetValue(key, out var known))
             {
                 return known;
@@ -41,7 +41,7 @@ namespace AxoClient.App.Tray
                     return null;
                 }
 
-                var head = crop(skin);
+                var head = await crop(skin);
                 return _heads.GetOrAdd(key, head);
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException or ArgumentException or OperationCanceledException)
@@ -51,16 +51,16 @@ namespace AxoClient.App.Tray
             }
         }
 
-        private Bitmap crop(Bitmap skin)
+        private Task<Bitmap> crop(Bitmap skin)
         {
             var unit = skin.Width / 64;
             var head = new Bitmap(8 * unit, 8 * unit);
             using var graphics = Graphics.FromImage(head);
             graphics.DrawImage(skin, new Rectangle(0, 0, head.Width, head.Height), new Rectangle(8 * unit, 8 * unit, 8 * unit, 8 * unit), GraphicsUnit.Pixel);
             graphics.DrawImage(skin, new Rectangle(0, 0, head.Width, head.Height), new Rectangle(40 * unit, 8 * unit, 8 * unit, 8 * unit), GraphicsUnit.Pixel);
-            return head;
+            return Task.FromResult(head);
         }
 
-        private string compact(string uuid) => uuid.Replace("-", "").ToLowerInvariant();
+        private Task<string> compact(string uuid) => Task.FromResult(uuid.Replace("-", "").ToLowerInvariant());
     }
 }

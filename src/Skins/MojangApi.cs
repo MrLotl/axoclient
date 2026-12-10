@@ -37,12 +37,12 @@ namespace AxoClient.Skins
         public async Task<MojangProfile> GetOwnProfile(CancellationToken cancellationToken)
         {
             using var document = await sendProfile(HttpMethod.Get, "", null, cancellationToken);
-            return parseProfile(document.RootElement);
+            return await parseProfile(document.RootElement);
         }
 
         public async Task<MojangProfile> UploadSkin(byte[] png, SkinModel model, CancellationToken cancellationToken)
         {
-            if (!_skinFiles.IsValidSkin(png))
+            if (!await _skinFiles.IsValidSkin(png))
             {
                 throw new AxoException("skins.invalidImage");
             }
@@ -85,17 +85,17 @@ namespace AxoClient.Skins
                 var model = SkinModel.Classic;
                 if (all.TryGetProperty("SKIN", out var skin))
                 {
-                    skinUrl = httpsTexture(skin.GetProperty("url").GetString());
+                    skinUrl = await httpsTexture(skin.GetProperty("url").GetString());
                     model = skin.TryGetProperty("metadata", out var meta) && meta.TryGetProperty("model", out var modelElement) && modelElement.GetString() == "slim"
                         ? SkinModel.Slim
                         : SkinModel.Classic;
                 }
                 if (all.TryGetProperty("CAPE", out var cape))
                 {
-                    capeUrl = httpsTexture(cape.GetProperty("url").GetString());
+                    capeUrl = await httpsTexture(cape.GetProperty("url").GetString());
                 }
 
-                return new PlayerTextures(_uuidHelper.FormatUuid(compact), name, skinUrl, model, capeUrl);
+                return new PlayerTextures(await _uuidHelper.FormatUuid(compact), name, skinUrl, model, capeUrl);
             }
             catch (Exception exception) when (exception is JsonException or AxoException or HttpRequestException or InvalidOperationException or FormatException)
             {
@@ -114,7 +114,7 @@ namespace AxoClient.Skins
             try
             {
                 using var json = JsonDocument.Parse(await _api.GetString(LookupApi + Uri.EscapeDataString(clean), TimeSpan.FromHours(1), cancellationToken));
-                return (_uuidHelper.FormatUuid(json.RootElement.GetProperty("id").GetString()!),
+                return (await _uuidHelper.FormatUuid(json.RootElement.GetProperty("id").GetString()!),
                     json.RootElement.GetProperty("name").GetString()!);
             }
             catch (AxoException exception) when (exception.Code == "errors.notFound")
@@ -130,26 +130,26 @@ namespace AxoClient.Skins
                 throw new AxoException("errors.insecureUrl", new() { ["host"] = uri?.Host ?? "" });
             }
 
-            using var response = await _api.Send(() => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken);
+            using var response = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Get, url)), cancellationToken);
             await _api.EnsureSuccess(response, cancellationToken);
             return await response.Content.ReadAsByteArrayAsync(cancellationToken);
         }
 
-        private string? httpsTexture(string? url) =>
-            url == null ? null : url.StartsWith("http://textures.minecraft.net/") ? "https://" + url["http://".Length..] : url;
+        private Task<string?> httpsTexture(string? url) =>
+            Task.FromResult(url == null ? null : url.StartsWith("http://textures.minecraft.net/") ? "https://" + url["http://".Length..] : url);
 
-        private MojangProfile parseProfile(JsonElement root)
+        private async Task<MojangProfile> parseProfile(JsonElement root)
         {
             var skins = root.TryGetProperty("skins", out var skinsElement) ? skinsElement.EnumerateArray().ToList() : [];
             var active = skins.FirstOrDefault(skin => skin.GetProperty("state").GetString() == "ACTIVE");
             var capes = root.TryGetProperty("capes", out var capesElement)
-                ? capesElement.EnumerateArray().Select(capeElement => new MojangCape(capeElement.GetProperty("id").GetString()!,
-                    _textHelper.Clean(capeElement.TryGetProperty("alias", out var alias) ? alias.GetString() : "Cape", 60),
+                ? await capesElement.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement capeElement, CancellationToken _) => new MojangCape(capeElement.GetProperty("id").GetString()!,
+                    await _textHelper.Clean(capeElement.TryGetProperty("alias", out var alias) ? alias.GetString() : "Cape", 60),
                     capeElement.GetProperty("state").GetString() == "ACTIVE",
-                    httpsTexture(capeElement.TryGetProperty("url", out var url) ? url.GetString() : null))).ToList()
+                    await httpsTexture(capeElement.TryGetProperty("url", out var url) ? url.GetString() : null))).ToListAsync()
                 : [];
-            return new MojangProfile(_uuidHelper.FormatUuid(root.GetProperty("id").GetString()!), root.GetProperty("name").GetString()!,
-                active.ValueKind == JsonValueKind.Object ? httpsTexture(active.GetProperty("url").GetString()) : null,
+            return new MojangProfile(await _uuidHelper.FormatUuid(root.GetProperty("id").GetString()!), root.GetProperty("name").GetString()!,
+                active.ValueKind == JsonValueKind.Object ? await httpsTexture(active.GetProperty("url").GetString()) : null,
                 active.ValueKind == JsonValueKind.Object && active.TryGetProperty("variant", out var variant) && variant.GetString() == "SLIM"
                     ? SkinModel.Slim
                     : SkinModel.Classic,
@@ -164,8 +164,8 @@ namespace AxoClient.Skins
                 throw new AxoException("skins.devAccount");
             }
 
-            using var response = await _api.Send(() => new HttpRequestMessage(method, ProfileApi + path) { Content = content }, cancellationToken,
-                request => request.Headers.Authorization = _api.Bearer(session.AccessToken));
+            using var response = await _api.Send(() => Task.FromResult(new HttpRequestMessage(method, ProfileApi + path) { Content = content }), cancellationToken,
+                async request => request.Headers.Authorization = await _api.Bearer(session.AccessToken));
             await _api.EnsureSuccess(response, cancellationToken);
             var text = await response.Content.ReadAsStringAsync(cancellationToken);
             return JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);

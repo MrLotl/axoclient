@@ -9,9 +9,9 @@ namespace AxoClient.Common
             _logRedactor = logRedactor;
         }
 
-        public TextRef Describe(Exception exception)
+        public Task<TextRef> Describe(Exception exception)
         {
-            return exception switch
+            return Task.FromResult(exception switch
             {
                 AxoException axoException => axoException.Text,
                 OperationCanceledException => new TextRef("errors.cancelled"),
@@ -21,7 +21,7 @@ namespace AxoClient.Common
                 IOException ioException when ioException.HResult == unchecked((int)0x80070070) => new TextRef("errors.diskFull"),
                 IOException => new TextRef("errors.io", ("detail", _logRedactor.Redact(exception.Message))),
                 _ => new TextRef("errors.unexpected", ("detail", _logRedactor.Redact(exception.Message)))
-            };
+            });
         }
     }
 }

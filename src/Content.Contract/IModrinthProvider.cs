@@ -5,7 +5,7 @@ namespace AxoClient.Content.Contract
 {
     public interface IModrinthProvider : IContentProvider
     {
-        string ProjectType(ProjectKind kind);
+        Task<string> ProjectType(ProjectKind kind);
 
         Task<IReadOnlyDictionary<string, string>> ServerSides(IEnumerable<string> ids, CancellationToken cancellationToken);
 
@@ -14,6 +14,6 @@ namespace AxoClient.Content.Contract
         Task<IReadOnlyDictionary<string, ContentVersion>> LatestForHashes(IReadOnlyCollection<string> sha1,
         string minecraftVersion, LoaderType? loader, ProjectKind kind, CancellationToken cancellationToken);
 
-        string[] LoaderCategories(LoaderType loader);
+        Task<string[]> LoaderCategories(LoaderType loader);
     }
 }

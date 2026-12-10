@@ -21,12 +21,12 @@ namespace AxoClient.Launch.Checks
         public override string Id => "memory";
         public override LaunchPhase Phase => LaunchPhase.Resources;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
             var (total, free) = (_memory ?? _systemInfo.Memory)();
             var memoryMb = context.MemoryMb;
             var mods = context.Content.Mods.Count(mod => mod.Enabled);
-            var recommended = _systemInfo.RecommendedMemoryMb(mods, total);
+            var recommended = await _systemInfo.RecommendedMemoryMb(mods, total);
             var setRecommended = new CheckAction("setRecommended", new TextRef("pipeline.action.setRam", ("mb", recommended)),
                 async (launchContext, job) =>
                 {
@@ -51,13 +51,13 @@ namespace AxoClient.Launch.Checks
                         ], Key: "ram-not-free"));
                 }
 
-                if (memoryMb < _systemInfo.MinimumMemoryMb(mods))
+                if (memoryMb < await _systemInfo.MinimumMemoryMb(mods))
                 {
                     results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.ram.tooLow", ("mb", memoryMb), ("mods", mods)),
                         [setRecommended], Key: $"ram-low:{mods / 25}"));
                 }
             }
-            return Task.FromResult<IReadOnlyList<CheckResult>>(results.Count == 0 ? [Ok()] : results);
+            return results.Count == 0 ? [await Ok()] : results;
         }
     }
 }

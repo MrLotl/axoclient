@@ -13,11 +13,11 @@ namespace AxoClient.DataModel.Content
         public DateTimeOffset? ChangedAt { get; set; }
         public DateTimeOffset? CheckedAt { get; set; }
 
-        public List<ContentEntry> ListOf(ContentType type) => type switch
+        public Task<List<ContentEntry>> ListOf(ContentType type) => Task.FromResult(type switch
         {
             ContentType.Mod => Mods,
             ContentType.ResourcePack => Resourcepacks,
             _ => Shaderpacks
-        };
+        });
     }
 }

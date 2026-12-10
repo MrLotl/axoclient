@@ -14,7 +14,7 @@ namespace AxoClient.Accounts.Contract
 
         Task Load();
 
-        IReadOnlyList<AccountView> Views();
+        Task<IReadOnlyList<AccountView>> Views();
 
         Task<AccountEntry> Login(AccountType type, CancellationToken cancellationToken);
 

@@ -14,9 +14,9 @@ namespace AxoClient.Servers
         public override ServerSoftware Type => ServerSoftware.Velocity;
         public override bool IsProxy => true;
 
-        public override int RequiredJava(string version)
+        public override Task<int> RequiredJava(string version)
         {
-            return 21;
+            return Task.FromResult(21);
         }
     }
 }

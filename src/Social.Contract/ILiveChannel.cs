@@ -9,7 +9,7 @@ namespace AxoClient.Social.Contract
 
         event Action<string, JsonElement>? WorldReceived;
 
-        void SetServer(string? address);
+        Task SetServer(string? address);
 
         Task SendEmote(string? emote, string? otherAnimation = null, string? animation = null);
 

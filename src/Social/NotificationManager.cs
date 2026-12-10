@@ -46,7 +46,11 @@ namespace AxoClient.Social
         private Dictionary<string, object?>? plain(Dictionary<string, object?>? data) =>
             data?.ToDictionary(entry => entry.Key, entry => entry.Value is JsonElement { ValueKind: JsonValueKind.String } element ? element.GetString() : entry.Value);
 
-        private void save() => _ = saveNow();
+        private Task save()
+        {
+            _ = saveNow();
+            return Task.CompletedTask;
+        }
 
         private async Task saveNow()
         {
@@ -71,7 +75,7 @@ namespace AxoClient.Social
             }
         }
 
-        public IReadOnlyList<ServiceNotification> TakeUnprocessed(string account, IReadOnlyCollection<ServiceNotification> remote)
+        public async Task<IReadOnlyList<ServiceNotification>> TakeUnprocessed(string account, IReadOnlyCollection<ServiceNotification> remote)
         {
             var numbered = remote.Select(notification => (Number: long.TryParse(notification.Id, out var number) ? number : 0, Notification: notification))
                 .Where(item => item.Number > 0).OrderBy(item => item.Number).ToList();
@@ -89,11 +93,11 @@ namespace AxoClient.Social
 
                 _processed[account] = Math.Max(highest, last);
             }
-            save();
+            await save();
             return fresh;
         }
 
-        public void RemoveByPrefix(string prefix)
+        public async Task RemoveByPrefix(string prefix)
         {
             int removed;
             lock (_lock)
@@ -103,12 +107,12 @@ namespace AxoClient.Social
 
             if (removed > 0)
             {
-                save();
+                await save();
                 _events.Publish("notifications.changed", new { unread = UnreadCount });
             }
         }
 
-        public void ClearRemote()
+        public Task ClearRemote()
         {
             lock (_lock)
             {
@@ -116,6 +120,7 @@ namespace AxoClient.Social
             }
 
             _events.Publish("notifications.changed", new { unread = UnreadCount });
+            return Task.CompletedTask;
         }
 
         public Func<bool> IsInBackground { get; set; } = () => false;
@@ -145,7 +150,7 @@ namespace AxoClient.Social
             }
         }
 
-        public void Add(string type, TextRef text, Dictionary<string, object?>? data = null, string? dedupeKey = null)
+        public async Task Add(string type, TextRef text, Dictionary<string, object?>? data = null, string? dedupeKey = null)
         {
             var item = new NotificationItem(dedupeKey ?? Guid.NewGuid().ToString("N")[..12], type, text, DateTimeOffset.Now, false, data);
             if (showInBell(type))
@@ -163,14 +168,14 @@ namespace AxoClient.Social
                         _local.RemoveAt(0);
                     }
                 }
-                save();
-                publish(item);
+                await save();
+                await publish(item);
             }
 
-            showToastIfWanted(item);
+            await showToastIfWanted(item);
         }
 
-        public void ApplyRemote(IEnumerable<ServiceNotification> remote)
+        public async Task ApplyRemote(IEnumerable<ServiceNotification> remote)
         {
             var fresh = new List<NotificationItem>();
             lock (_lock)
@@ -193,11 +198,11 @@ namespace AxoClient.Social
             {
                 if (showInBell(item.Type))
                 {
-                    publish(item);
+                    await publish(item);
                     published = true;
                 }
 
-                showToastIfWanted(item);
+                await showToastIfWanted(item);
             }
 
             if (!published)
@@ -206,7 +211,7 @@ namespace AxoClient.Social
             }
         }
 
-        public void MarkAllRead()
+        public async Task MarkAllRead()
         {
             lock (_lock)
             {
@@ -217,55 +222,57 @@ namespace AxoClient.Social
 
                 _remote = _remote.Select(notification => notification with { Read = true }).ToList();
             }
-            save();
+            await save();
             _events.Publish("notifications.changed", new { unread = 0 });
         }
 
-        public void RemoveForInstance(string instanceId)
+        public async Task RemoveForInstance(string instanceId)
         {
             lock (_lock)
             {
                 _local.RemoveAll(notification => notification.Data?.GetValueOrDefault("instanceId") is string id && id == instanceId);
             }
 
-            save();
+            await save();
 
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
-        public void Remove(string id)
+        public async Task Remove(string id)
         {
             lock (_lock)
             {
                 _local.RemoveAll(notification => notification.Id == id);
                 _remote.RemoveAll(notification => notification.Id == id);
             }
-            save();
+            await save();
             _events.Publish("notifications.changed", new { unread = UnreadCount });
         }
 
         private bool showInBell(string type) => _settings.Current.Notifications.Types.IsEnabled(type);
 
-        private void publish(NotificationItem item)
+        private Task publish(NotificationItem item)
         {
             _events.Publish("notification.new", item);
             _events.Publish("notifications.changed", new { unread = UnreadCount });
+            return Task.CompletedTask;
         }
 
-        private void showToastIfWanted(NotificationItem item)
+        private Task showToastIfWanted(NotificationItem item)
         {
             var notifications = _settings.Current.Notifications;
             if (!notifications.WindowsToasts || !notifications.ToastTypes.IsEnabled(item.Type) || !IsInBackground())
             {
-                return;
+                return Task.CompletedTask;
             }
 
             if (notifications.QuietWhilePlaying && IsPlaying() && !(item.Type == "invite" && notifications.InvitesWhilePlaying))
             {
-                return;
+                return Task.CompletedTask;
             }
 
             ShowToast?.Invoke(item);
+            return Task.CompletedTask;
         }
     }
 }

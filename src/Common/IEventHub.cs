@@ -4,7 +4,7 @@ namespace AxoClient.Common
     {
         event Action<string, object?>? Published;
 
-        bool TryPublish(string type, object? data = null);
+        Task<bool> TryPublish(string type, object? data = null);
 
         void Publish(string type, object? data = null);
     }

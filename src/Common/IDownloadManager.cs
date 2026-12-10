@@ -7,6 +7,6 @@ namespace AxoClient.Common
 
         Task Download(DownloadRequest request, IProgress<double>? progress, CancellationToken cancellationToken);
 
-        bool HashMatches(string path, DownloadRequest request);
+        Task<bool> HashMatches(string path, DownloadRequest request);
     }
 }

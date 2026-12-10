@@ -73,7 +73,7 @@ namespace AxoClient.App.Bridge
             router.On<TransferData>("import.into", async (request, _) =>
             {
                 var target = TextHelper.RequireId(request.TargetId);
-                if (_games.IsRunning(target))
+                if (await _games.IsRunning(target))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -92,13 +92,13 @@ namespace AxoClient.App.Bridge
                     return null;
                 }
 
-                return _foreign.FromFolder(folder, Path.GetFileName(folder.TrimEnd('\\', '/'))).ToView();
+                return await (await _foreign.FromFolder(folder, Path.GetFileName(folder.TrimEnd('\\', '/')))).ToView();
             });
 
             router.On<FileRefData>("import.file", async (request, _) =>
             {
-                var path = _files.Resolve(request.FileRef);
-                if (isDirectImport(path))
+                var path = await _files.Resolve(request.FileRef);
+                if (await isDirectImport(path))
                 {
                     var instance = await _jobs.Run("instance.import", new TextRef("instances.importing", ("file", Path.GetFileName(path))),
                         job => _backups.Import(path, job));
@@ -106,22 +106,22 @@ namespace AxoClient.App.Bridge
                 }
                 var folder = await _jobs.Run("import.extract", new TextRef("import.extracting", ("file", Path.GetFileName(path))),
                     job => extract(path, Path.Combine(_paths.Cache, "import", Guid.NewGuid().ToString("N")[..10]), job));
-                var foreign = _foreign.FromFolder(folder, Path.GetFileNameWithoutExtension(path));
-                return new { kind = "foreign", foreign = foreign.ToView() };
+                var foreign = await _foreign.FromFolder(folder, Path.GetFileNameWithoutExtension(path));
+                return new { kind = "foreign", foreign = await foreign.ToView() };
             });
         }
 
-        private bool isDirectImport(string path)
+        private Task<bool> isDirectImport(string path)
         {
             if (path.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase))
             {
-                return true;
+                return Task.FromResult(true);
             }
 
             try
             {
                 using var zip = ZipFile.OpenRead(path);
-                return zip.GetEntry("modrinth.index.json") != null || zip.GetEntry("axoclient-backup.json") != null;
+                return Task.FromResult(zip.GetEntry("modrinth.index.json") != null || zip.GetEntry("axoclient-backup.json") != null);
             }
             catch (InvalidDataException)
             {
@@ -142,7 +142,7 @@ namespace AxoClient.App.Bridge
             for (var index = 0; index < files.Count; index++)
             {
                 job.Token.ThrowIfCancellationRequested();
-                var destination = _pathGuard.Combine(target, files[index].FullName);
+                var destination = await _pathGuard.Combine(target, files[index].FullName);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 await using (var from = files[index].Open())
                 await using (var to = File.Create(destination))
@@ -150,7 +150,7 @@ namespace AxoClient.App.Bridge
                     await from.CopyToAsync(to, job.Token);
                 }
 
-                job.Report((double)(index + 1) / files.Count);
+                await job.Report((double)(index + 1) / files.Count);
             }
             var root = target;
             while (Directory.GetFiles(root).Length == 0 && Directory.GetDirectories(root) is [var only])

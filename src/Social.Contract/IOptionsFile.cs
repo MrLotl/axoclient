@@ -2,6 +2,6 @@ namespace AxoClient.Social.Contract
 {
     public interface IOptionsFile
     {
-        string Filter(string text);
+        Task<string> Filter(string text);
     }
 }

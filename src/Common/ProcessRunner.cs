@@ -16,7 +16,7 @@ namespace AxoClient.Common
         public event Action<RunningProcess>? Started;
         public event Action<RunningProcess, int>? Exited;
 
-        public RunningProcess Start(string key, ProcessStartInfo processStartInfo)
+        public async Task<RunningProcess> Start(string key, ProcessStartInfo processStartInfo)
         {
             processStartInfo.UseShellExecute = false;
             processStartInfo.RedirectStandardOutput = true;
@@ -27,7 +27,7 @@ namespace AxoClient.Common
             processStartInfo.StandardErrorEncoding = System.Text.Encoding.UTF8;
 
             var running = new RunningProcess(key, new Process { StartInfo = processStartInfo }, _logRedactor);
-            running.Start();
+            await running.Start();
             lock (_lock)
             {
                 _running[key] = running;
@@ -38,19 +38,19 @@ namespace AxoClient.Common
             return running;
         }
 
-        public RunningProcess? Get(string key)
+        public Task<RunningProcess?> Get(string key)
         {
             lock (_lock)
             {
-                return _running.TryGetValue(key, out var value) && !value.HasExited ? value : null;
+                return Task.FromResult(_running.TryGetValue(key, out var value) && !value.HasExited ? value : null);
             }
         }
 
-        public RunningProcess? GetIncludingExited(string key)
+        public Task<RunningProcess?> GetIncludingExited(string key)
         {
             lock (_lock)
             {
-                return _running.GetValueOrDefault(key);
+                return Task.FromResult(_running.GetValueOrDefault(key));
             }
         }
 

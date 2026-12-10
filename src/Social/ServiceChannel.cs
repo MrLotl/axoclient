@@ -26,9 +26,9 @@ namespace AxoClient.Social
 
         protected abstract Task OnConnected(ClientWebSocket socket, CancellationToken cancellationToken);
 
-        protected abstract void OnDisconnected(ClientWebSocket socket);
+        protected abstract Task OnDisconnected(ClientWebSocket socket);
 
-        protected abstract void OnMessage(string text);
+        protected abstract Task OnMessage(string text);
 
         protected async Task Run(string path, CancellationToken cancellationToken)
         {
@@ -80,7 +80,7 @@ namespace AxoClient.Social
             }
             catch (WebSocketException) when (socket.HttpStatusCode == HttpStatusCode.Unauthorized)
             {
-                Client.ForgetToken();
+                await Client.ForgetToken();
                 socket.Dispose();
                 throw;
             }
@@ -109,13 +109,13 @@ namespace AxoClient.Social
 
                     if (text != "pong")
                     {
-                        OnMessage(text);
+                        await OnMessage(text);
                     }
                 }
             }
             finally
             {
-                OnDisconnected(socket);
+                await OnDisconnected(socket);
                 await pingCancellation.CancelAsync();
                 if (socket.State == WebSocketState.Open)
                 {

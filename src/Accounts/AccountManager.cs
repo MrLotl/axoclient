@@ -42,7 +42,7 @@ namespace AxoClient.Accounts
             _doc = await _store.Load();
             foreach (var account in _doc.Accounts)
             {
-                _logRedactor.RegisterPlayerName(account.Name);
+                await _logRedactor.RegisterPlayerName(account.Name);
             }
 
             if (_doc.Active == null || Active == null)
@@ -50,16 +50,16 @@ namespace AxoClient.Accounts
                 _doc.Active = _doc.Accounts.FirstOrDefault()?.Uuid;
             }
 
-            ActiveNeedsLogin = Active is { } activeAccount && !provider(activeAccount.Type).HasStoredLogin(activeAccount.Uuid);
+            ActiveNeedsLogin = Active is { } activeAccount && !await (await provider(activeAccount.Type)).HasStoredLogin(activeAccount.Uuid);
         }
 
-        public IReadOnlyList<AccountView> Views() => _doc.Accounts.Select(account => new AccountView(
+        public async Task<IReadOnlyList<AccountView>> Views() => await _doc.Accounts.ToAsyncEnumerable().Select(async (AccountEntry account, CancellationToken _) => new AccountView(
             account.Uuid, account.Name, account.Type, account.Uuid == _doc.Active, $"/axo/head/{account.Uuid.Replace("-", "")}",
-            account.Uuid == _doc.Active ? ActiveNeedsLogin : !provider(account.Type).HasStoredLogin(account.Uuid))).ToList();
+            account.Uuid == _doc.Active ? ActiveNeedsLogin : !await (await provider(account.Type)).HasStoredLogin(account.Uuid))).ToListAsync();
 
         public async Task<AccountEntry> Login(AccountType type, CancellationToken cancellationToken)
         {
-            var session = await provider(type).Login(cancellationToken);
+            var session = await (await provider(type)).Login(cancellationToken);
             await _sessionLock.WaitAsync(cancellationToken);
             try
             {
@@ -76,16 +76,17 @@ namespace AxoClient.Accounts
                     }
 
                     document.Active = session.Uuid;
+                    return Task.CompletedTask;
                 }, cancellationToken);
-                setSession(session);
+                await setSession(session);
                 ActiveNeedsLogin = false;
             }
             finally
             {
                 _sessionLock.Release();
             }
-            _logRedactor.RegisterPlayerName(session.Name);
-            raiseChanged();
+            await _logRedactor.RegisterPlayerName(session.Name);
+            await raiseChanged();
             return Active!;
         }
 
@@ -96,7 +97,7 @@ namespace AxoClient.Accounts
                 throw new AxoException("errors.notFound");
             }
 
-            _doc = await _store.Update(document => document.Active = uuid, cancellationToken);
+            _doc = await _store.Update(document => { document.Active = uuid; return Task.CompletedTask; }, cancellationToken);
             _session = null;
             ActiveNeedsLogin = false;
             try
@@ -107,7 +108,7 @@ namespace AxoClient.Accounts
             {
                 ActiveNeedsLogin = true;
             }
-            raiseChanged();
+            await raiseChanged();
         }
 
         public async Task Remove(string uuid, CancellationToken cancellationToken)
@@ -118,7 +119,7 @@ namespace AxoClient.Accounts
                 return;
             }
 
-            await provider(entry.Type).SignOut(uuid, cancellationToken);
+            await (await provider(entry.Type)).SignOut(uuid, cancellationToken);
             _doc = await _store.Update(document =>
             {
                 document.Accounts.RemoveAll(account => account.Uuid == uuid);
@@ -126,13 +127,15 @@ namespace AxoClient.Accounts
                 {
                     document.Active = document.Accounts.FirstOrDefault()?.Uuid;
                 }
+
+                return Task.CompletedTask;
             }, cancellationToken);
             if (_session?.Uuid == uuid)
             {
                 _session = null;
             }
 
-            raiseChanged();
+            await raiseChanged();
         }
 
         public async Task<GameSession> GetSession(CancellationToken cancellationToken, bool forceRefresh = false)
@@ -148,8 +151,8 @@ namespace AxoClient.Accounts
 
                 try
                 {
-                    var session = await provider(active.Type).Refresh(active.Uuid, cancellationToken);
-                    setSession(session);
+                    var session = await (await provider(active.Type)).Refresh(active.Uuid, cancellationToken);
+                    await setSession(session);
                     if (session.Name != active.Name)
                     {
                         _doc = await _store.Update(document =>
@@ -158,13 +161,15 @@ namespace AxoClient.Accounts
                             {
                                 existingAccount.Name = session.Name;
                             }
+
+                            return Task.CompletedTask;
                         }, cancellationToken);
-                        raiseChanged();
+                        await raiseChanged();
                     }
                     if (ActiveNeedsLogin)
                     {
                         ActiveNeedsLogin = false;
-                        raiseChanged();
+                        await raiseChanged();
                     }
                     return session;
                 }
@@ -172,7 +177,7 @@ namespace AxoClient.Accounts
                 {
                     ActiveNeedsLogin = true;
                     _events.Publish("notify", new { type = "authExpired", text = new TextRef("notifications.authExpired") });
-                    raiseChanged();
+                    await raiseChanged();
                     throw;
                 }
             }
@@ -192,23 +197,26 @@ namespace AxoClient.Accounts
                 {
                     change(existingAccount);
                 }
+
+                return Task.CompletedTask;
             });
-            raiseChanged();
+            await raiseChanged();
         }
 
-        private void setSession(GameSession session)
+        private Task setSession(GameSession session)
         {
             _session = session;
             _sessionAt = DateTimeOffset.UtcNow;
+            return Task.CompletedTask;
         }
 
-        private IAuthProvider provider(AccountType type) =>
-            _providers.TryGetValue(type, out var value) ? value : throw new AxoException("auth.failed");
+        private Task<IAuthProvider> provider(AccountType type) =>
+            Task.FromResult(_providers.TryGetValue(type, out var value) ? value : throw new AxoException("auth.failed"));
 
-        private void raiseChanged()
+        private async Task raiseChanged()
         {
             Changed?.Invoke();
-            _events.Publish("accounts.changed", Views());
+            _events.Publish("accounts.changed", await Views());
         }
     }
 }

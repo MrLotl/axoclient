@@ -38,7 +38,7 @@ namespace AxoClient.App.Bridge
                 var request = new ServerRequest(saveRequest.Name, saveRequest.Software, saveRequest.Version, saveRequest.Port, saveRequest.MaxPlayers, saveRequest.MemoryMb, saveRequest.OpenToInternet, saveRequest.EulaAccepted);
                 if (saveRequest.Id == null && saveRequest.ImportRef != null)
                 {
-                    var folder = _files.Resolve(saveRequest.ImportRef);
+                    var folder = await _files.Resolve(saveRequest.ImportRef);
                     return await _jobs.Run("server.import", new TextRef("localServers.import.title", ("name", request.Name)),
                         job => _localServers.Import(request, folder, job));
                 }
@@ -55,8 +55,8 @@ namespace AxoClient.App.Bridge
                     return null;
                 }
 
-                var serverImportInfo = _serverImport.Inspect(folder);
-                return new { folderRef = _files.Add(folder), info = serverImportInfo };
+                var serverImportInfo = await _serverImport.Inspect(folder);
+                return new { folderRef = await _files.Add(folder), info = serverImportInfo };
             });
 
             router.On<ServerImageData>("localServers.setImage", async (request, cancellationToken) =>
@@ -80,7 +80,7 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On<IdData>("localServers.start", (request, _) => Task.FromResult<object?>(StartJob(_localServers.Start(request.Id))));
+            router.On<IdData>("localServers.start", async (request, _) => await StartJob(_localServers.Start(request.Id)));
 
             router.On<IdData>("localServers.stop", async (request, _) =>
             {

@@ -11,17 +11,17 @@ namespace AxoClient.Instances
 
         public bool IsJpeg(ReadOnlySpan<byte> data) => data.Length > 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF;
 
-        public bool IsPngOrJpeg(ReadOnlySpan<byte> data) => IsPng(data) || IsJpeg(data);
+        public Task<bool> IsPngOrJpeg(ReadOnlySpan<byte> data) => Task.FromResult(IsPng(data) || IsJpeg(data));
 
-        public (int Width, int Height)? PngSize(ReadOnlySpan<byte> data)
+        public Task<(int Width, int Height)?> PngSize(ReadOnlySpan<byte> data)
         {
             if (!IsPng(data) || data.Length < 24)
             {
-                return null;
+                return Task.FromResult<(int Width, int Height)?>(null);
             }
 
-            return (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data[16..20]),
-                System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data[20..24]));
+            return Task.FromResult<(int Width, int Height)?>((System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data[16..20]),
+                System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data[20..24])));
         }
 
         public string MimeOf(ReadOnlySpan<byte> data) => IsPng(data) ? "image/png" : IsJpeg(data) ? "image/jpeg" : "application/octet-stream";

@@ -40,11 +40,11 @@ namespace AxoClient.Integrations
 
         public int Port { get; private set; }
 
-        public void Start()
+        public Task Start()
         {
             if (_listener != null)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             _listener = new TcpListener(IPAddress.Loopback, 0);
@@ -52,33 +52,36 @@ namespace AxoClient.Integrations
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _cts = new CancellationTokenSource();
             _ = acceptLoop(_cts.Token);
+            return Task.CompletedTask;
         }
 
-        IEnumerable<string> IGameLaunchHook.JvmArguments(LaunchContext context)
+        Task<IEnumerable<string>> IGameLaunchHook.JvmArguments(LaunchContext context)
         {
             if (!context.Instance.AxoMod || _listener == null)
             {
-                return [];
+                return Task.FromResult<IEnumerable<string>>([]);
             }
 
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
             _tokens[context.Instance.Id] = token;
             return
-            [
+            Task.FromResult<IEnumerable<string>>([
                 $"-Daxoclient.ipc=127.0.0.1:{Port}",
                 $"-Daxoclient.token={token}",
                 $"-Daxoclient.instance={context.Instance.Id}",
                 $"-Daxoclient.api={_appInfo.ServiceUrl}/v2"
-            ];
+            ]);
         }
 
-        void IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
+        Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
         {
             _tokens.TryRemove(context.Instance.Id, out _);
             if (_sockets.TryRemove(context.Instance.Id, out var socket))
             {
                 socket.Abort();
             }
+
+            return Task.CompletedTask;
         }
 
         public async Task Send(string? instanceId, string type, object? data)
@@ -112,7 +115,7 @@ namespace AxoClient.Integrations
 
         public IReadOnlyList<string> ConnectedInstances => _sockets.Where(socket => socket.Value.State == WebSocketState.Open).Select(socket => socket.Key).ToList();
 
-        public bool IsConnected(string instanceId) => _sockets.TryGetValue(instanceId, out var value) && value.State == WebSocketState.Open;
+        public Task<bool> IsConnected(string instanceId) => Task.FromResult(_sockets.TryGetValue(instanceId, out var value) && value.State == WebSocketState.Open);
 
         private async Task acceptLoop(CancellationToken cancellationToken)
         {
@@ -138,7 +141,7 @@ namespace AxoClient.Integrations
             try
             {
                 var request = await readHeaders(stream, cancellationToken);
-                var key = header(request, "Sec-WebSocket-Key");
+                var key = await header(request, "Sec-WebSocket-Key");
                 var path = request.Split("\r\n")[0].Split(' ').ElementAtOrDefault(1) ?? "";
                 var query = path.Contains('?') ? System.Web.HttpUtility.ParseQueryString(path[(path.IndexOf('?') + 1)..]) : null;
                 var instance = query?["instance"];
@@ -238,9 +241,9 @@ namespace AxoClient.Integrations
             return Encoding.ASCII.GetString(buffer, 0, total);
         }
 
-        private string? header(string request, string name) =>
-            request.Split("\r\n").Select(part => part.Split(':', 2)).FirstOrDefault(headerParts => headerParts.Length == 2 && headerParts[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
-                ?[1].Trim();
+        private Task<string?> header(string request, string name) =>
+            Task.FromResult(request.Split("\r\n").Select(part => part.Split(':', 2)).FirstOrDefault(headerParts => headerParts.Length == 2 && headerParts[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
+                ?[1].Trim());
 
         public async ValueTask DisposeAsync()
         {

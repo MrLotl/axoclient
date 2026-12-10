@@ -51,7 +51,7 @@ namespace AxoClient.Import
             {
                 job.Token.ThrowIfCancellationRequested();
                 var choice = choices[index];
-                job.Status("import.importing", ("name", choice.Name), ("index", index + 1), ("count", choices.Count));
+                await job.Status("import.importing", ("name", choice.Name), ("index", index + 1), ("count", choices.Count));
                 try
                 {
                     results.Add(await importOne(choice, job.Sub((double)index / choices.Count, (double)(index + 1) / choices.Count)));
@@ -67,13 +67,13 @@ namespace AxoClient.Import
                         exception is AxoException axoException ? axoException.Text : new TextRef("errors.unexpected", ("detail", exception.GetType().Name))));
                 }
             }
-            job.Report(1);
+            await job.Report(1);
             return results;
         }
 
         private async Task<ForeignImportResult> importOne(ForeignImportChoice choice, JobContext job)
         {
-            var source = _scanner.Get(choice.Id) ?? throw new AxoException("import.problem.gone");
+            var source = await _scanner.Get(choice.Id) ?? throw new AxoException("import.problem.gone");
             if (source.Problem != null)
             {
                 throw new AxoException(source.Problem.Code);
@@ -81,7 +81,7 @@ namespace AxoClient.Import
 
             var version = choice.MinecraftVersion.Trim();
             var sameSetup = source.Loader == choice.Loader && source.MinecraftVersion == version;
-            var loaderVersion = sameSetup && choice.Loader != LoaderType.Vanilla && _gameVersionHelper.IsSafeVersion(source.LoaderVersion)
+            var loaderVersion = sameSetup && choice.Loader != LoaderType.Vanilla && await _gameVersionHelper.IsSafeVersion(source.LoaderVersion)
                 ? source.LoaderVersion
                 : null;
             var modsFit = choice.Parts.Mods && choice.Loader != LoaderType.Vanilla
@@ -93,10 +93,10 @@ namespace AxoClient.Import
             var notes = new List<TextRef>();
             try
             {
-                var target = _instances.GameDirectory(instance.Id);
+                var target = await _instances.GameDirectory(instance.Id);
                 var parts = choice.Parts with { Mods = modsFit };
-                job.Status("import.copying", ("name", instance.Name));
-                var failed = await Task.Run(() => copy(source, target, parts, job.Sub(0, 0.7)), job.Token);
+                await job.Status("import.copying", ("name", instance.Name));
+                var failed = await Task.Run(async () => await copy(source, target, parts, job.Sub(0, 0.7)), job.Token);
                 if (failed > 0)
                 {
                     notes.Add(new TextRef("import.result.copyFailed", ("count", failed)));
@@ -111,7 +111,7 @@ namespace AxoClient.Import
             await _content.Sync(instance.Id, job.Token);
             if (modsFit && source.Mods > 0)
             {
-                job.Status("import.identifying");
+                await job.Status("import.identifying");
                 try
                 {
                     await _content.IdentifyLocal(instance.Id, job.Token);
@@ -144,7 +144,7 @@ namespace AxoClient.Import
             {
                 job.Token.ThrowIfCancellationRequested();
                 var mod = mods[index];
-                job.Status("import.downloadingMods", ("index", index + 1), ("count", mods.Count));
+                await job.Status("import.downloadingMods", ("index", index + 1), ("count", mods.Count));
                 try
                 {
                     var files = await _content.Install(instanceId, ContentType.Mod, new InstallRequest("modrinth", mod.ProjectId, mod.VersionId),
@@ -165,10 +165,10 @@ namespace AxoClient.Import
             }
         }
 
-        private string? category(string name)
+        private Task<string?> category(string name)
         {
             var lower = name.ToLowerInvariant();
-            return lower switch
+            return Task.FromResult<string?>(lower switch
             {
                 "saves" => "worlds",
                 "resourcepacks" or "shaderpacks" or "texturepacks" => "packs",
@@ -176,10 +176,10 @@ namespace AxoClient.Import
                 "servers.dat" or "servers.dat_old" => "settings",
                 _ when lower.StartsWith("options", StringComparison.Ordinal) && lower.EndsWith(".txt", StringComparison.Ordinal) => "settings",
                 _ => "mods"
-            };
+            });
         }
 
-        private bool wanted(string name, ForeignImportParts parts) => category(name) switch
+        private async Task<bool> wanted(string name, ForeignImportParts parts) => (await category(name)) switch
         {
             "worlds" => parts.Worlds,
             "packs" => parts.Packs,
@@ -188,27 +188,27 @@ namespace AxoClient.Import
             _ => parts.Mods
         };
 
-        private int copy(ForeignInstance source, string target, ForeignImportParts parts, JobContext job)
+        private async Task<int> copy(ForeignInstance source, string target, ForeignImportParts parts, JobContext job)
         {
             var failed = 0;
             var modsDirectory = source.ModsDir;
             if (source.Shared)
             {
-                var items = _sharedItems.Where(item => wanted(item, parts)).ToList();
+                var items = await _sharedItems.ToAsyncEnumerable().Where(async (string item, CancellationToken _) => await wanted(item, parts)).ToListAsync();
                 foreach (var directory in new[] { source.ExtraDataDir, source.GameDir }.OfType<string>())
                 {
                     foreach (var item in items)
                     {
-                        failed += copyEntry(Path.Combine(directory, item), Path.Combine(target, item), job);
+                        failed += await copyEntry(Path.Combine(directory, item), Path.Combine(target, item), job);
                     }
                 }
 
                 if (parts.Mods && modsDirectory != null)
                 {
                     failed += source.ExtraModsDir != null
-                        ? copyModFiles(modsDirectory, Path.Combine(target, "mods"))
-                        : copyEntry(modsDirectory, Path.Combine(target, "mods"), job);
-                    failed += copyEntry(source.ExtraConfigDir ?? Path.Combine(source.GameDir, "config"), Path.Combine(target, "config"), job);
+                        ? await copyModFiles(modsDirectory, Path.Combine(target, "mods"))
+                        : await copyEntry(modsDirectory, Path.Combine(target, "mods"), job);
+                    failed += await copyEntry(source.ExtraConfigDir ?? Path.Combine(source.GameDir, "config"), Path.Combine(target, "config"), job);
                 }
                 return failed;
             }
@@ -217,27 +217,27 @@ namespace AxoClient.Import
             for (var index = 0; index < entries.Count; index++)
             {
                 var name = Path.GetFileName(entries[index]);
-                job.Report((double)index / Math.Max(1, entries.Count));
-                if (_skipped.Contains(name) || name.EndsWith(".log", StringComparison.OrdinalIgnoreCase) || !wanted(name, parts)
+                await job.Report((double)index / Math.Max(1, entries.Count));
+                if (_skipped.Contains(name) || name.EndsWith(".log", StringComparison.OrdinalIgnoreCase) || !await wanted(name, parts)
                     || (name.Equals("mods", StringComparison.OrdinalIgnoreCase) && !source.GameDirMods))
                 {
                     continue;
                 }
 
-                failed += copyEntry(entries[index], Path.Combine(target, name), job);
+                failed += await copyEntry(entries[index], Path.Combine(target, name), job);
             }
             if (parts.Mods && source.ExtraModsDir != null)
             {
-                failed += copyModFiles(source.ExtraModsDir, Path.Combine(target, "mods"));
+                failed += await copyModFiles(source.ExtraModsDir, Path.Combine(target, "mods"));
                 if (source.ExtraConfigDir != null)
                 {
-                    failed += copyEntry(source.ExtraConfigDir, Path.Combine(target, "config"), job);
+                    failed += await copyEntry(source.ExtraConfigDir, Path.Combine(target, "config"), job);
                 }
             }
             return failed;
         }
 
-        private int copyModFiles(string from, string to)
+        private async Task<int> copyModFiles(string from, string to)
         {
             if (!Directory.Exists(from))
             {
@@ -245,16 +245,16 @@ namespace AxoClient.Import
             }
 
             Directory.CreateDirectory(to);
-            return Directory.EnumerateFiles(from).Where(_scanner.IsModFile)
-                .Count(file => !copyFile(file, Path.Combine(to, Path.GetFileName(file))));
+            return await Directory.EnumerateFiles(from).Where(_scanner.IsModFile).ToAsyncEnumerable()
+                .CountAsync(async (string file, CancellationToken _) => !await copyFile(file, Path.Combine(to, Path.GetFileName(file))));
         }
 
-        private int copyEntry(string from, string to, JobContext job)
+        private async Task<int> copyEntry(string from, string to, JobContext job)
         {
             job.Token.ThrowIfCancellationRequested();
             if (File.Exists(from))
             {
-                return copyFile(from, to) ? 0 : 1;
+                return await copyFile(from, to) ? 0 : 1;
             }
 
             if (!Directory.Exists(from))
@@ -266,20 +266,20 @@ namespace AxoClient.Import
             Directory.CreateDirectory(to);
             foreach (var file in Directory.EnumerateFiles(from))
             {
-                if (!Path.GetFileName(file).Equals("session.lock", StringComparison.OrdinalIgnoreCase) && !copyFile(file, Path.Combine(to, Path.GetFileName(file))))
+                if (!Path.GetFileName(file).Equals("session.lock", StringComparison.OrdinalIgnoreCase) && !await copyFile(file, Path.Combine(to, Path.GetFileName(file))))
                 {
                     failed++;
                 }
             }
             foreach (var directory in Directory.EnumerateDirectories(from).Where(directory => new DirectoryInfo(directory).LinkTarget == null))
             {
-                failed += copyEntry(directory, Path.Combine(to, Path.GetFileName(directory)), job);
+                failed += await copyEntry(directory, Path.Combine(to, Path.GetFileName(directory)), job);
             }
 
             return failed;
         }
 
-        private bool copyFile(string from, string to)
+        private async Task<bool> copyFile(string from, string to)
         {
             try
             {
@@ -291,7 +291,7 @@ namespace AxoClient.Import
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                 using var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write);
-                input.CopyTo(output);
+                await input.CopyToAsync(output);
                 return true;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

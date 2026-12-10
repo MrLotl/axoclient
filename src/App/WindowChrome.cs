@@ -108,11 +108,11 @@ namespace AxoClient.App
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
-        public void KeepTaskbarVisible(IntPtr hwnd)
+        public Task KeepTaskbarVisible(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero || _subclass != null)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             _subclass = (windowHandle, message, wParam, lParam, _, _) =>
@@ -150,11 +150,13 @@ namespace AxoClient.App
                 SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(wanted));
                 SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpFrameChanged | SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoOwnerZOrder | SwpNoActivate);
             }
+
+            return Task.CompletedTask;
         }
 
-        public void Drag(IntPtr hwnd) => nonClient(hwnd, HtCaption);
+        public async Task Drag(IntPtr hwnd) => await nonClient(hwnd, HtCaption);
 
-        public void Resize(IntPtr hwnd, string edge)
+        public async Task Resize(IntPtr hwnd, string edge)
         {
             var hit = edge switch
             {
@@ -170,26 +172,27 @@ namespace AxoClient.App
             };
             if (hit != 0)
             {
-                nonClient(hwnd, hit);
+                await nonClient(hwnd, hit);
             }
         }
 
-        private void nonClient(IntPtr hwnd, int hit)
+        private Task nonClient(IntPtr hwnd, int hit)
         {
             if (hwnd == IntPtr.Zero)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             ReleaseCapture();
             SendMessage(hwnd, WmNcLButtonDown, hit, IntPtr.Zero);
+            return Task.CompletedTask;
         }
 
-        public void BringToFront(IntPtr hwnd)
+        public Task BringToFront(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             if (IsIconic(hwnd) || !IsWindowVisible(hwnd))
@@ -198,6 +201,7 @@ namespace AxoClient.App
             }
 
             SetForegroundWindow(hwnd);
+            return Task.CompletedTask;
         }
 
         public void Hide(IntPtr hwnd) => ShowWindow(hwnd, 0);

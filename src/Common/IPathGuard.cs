@@ -4,11 +4,11 @@ namespace AxoClient.Common
     {
         string? SafeCombine(string baseDirectory, string? relative);
 
-        string Combine(string baseDirectory, string? relative);
+        Task<string> Combine(string baseDirectory, string? relative);
 
         string? ResolveInside(string parent, string relative);
 
-        bool IsInside(string parent, string path);
+        Task<bool> IsInside(string parent, string path);
 
         bool IsSafeFileName(string? name);
     }

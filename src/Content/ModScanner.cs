@@ -74,7 +74,7 @@ namespace AxoClient.Content
                 }
             }
 
-            var findings = await Task.Run(() => ScanFile(path), cancellationToken);
+            var findings = await Task.Run(async () => await ScanFile(path), cancellationToken);
             lock (cache)
             {
                 cache[sha1] = [.. findings];
@@ -83,13 +83,13 @@ namespace AxoClient.Content
             return findings;
         }
 
-        internal IReadOnlyList<ModScanFinding> ScanFile(string path)
+        internal async Task<IReadOnlyList<ModScanFinding>> ScanFile(string path)
         {
             var findings = new List<ModScanFinding>();
             try
             {
                 using var archive = ZipFile.OpenRead(path);
-                scanArchive(archive, "", 0, findings);
+                await scanArchive(archive, "", 0, findings);
             }
             catch (InvalidDataException)
             {
@@ -97,7 +97,7 @@ namespace AxoClient.Content
             return findings.DistinctBy(finding => finding.Code).ToList();
         }
 
-        private void scanArchive(ZipArchive archive, string prefix, int depth, List<ModScanFinding> findings)
+        private async Task scanArchive(ZipArchive archive, string prefix, int depth, List<ModScanFinding> findings)
         {
             foreach (var entry in archive.Entries)
             {
@@ -122,11 +122,11 @@ namespace AxoClient.Content
                             using var buffer = new MemoryStream();
                             using (var stream = entry.Open())
                             {
-                                stream.CopyTo(buffer);
+                                await stream.CopyToAsync(buffer);
                             }
                             buffer.Position = 0;
                             using var nested = new ZipArchive(buffer, ZipArchiveMode.Read);
-                            scanArchive(nested, prefix + name + "!/", depth + 1, findings);
+                            await scanArchive(nested, prefix + name + "!/", depth + 1, findings);
                         }
                         catch (InvalidDataException)
                         {
@@ -135,7 +135,7 @@ namespace AxoClient.Content
                     continue;
                 }
 
-                if (!isScanned(name))
+                if (!await isScanned(name))
                 {
                     continue;
                 }
@@ -144,32 +144,32 @@ namespace AxoClient.Content
                 using (var stream = entry.Open())
                 using (var buffer = new MemoryStream())
                 {
-                    stream.CopyTo(buffer);
+                    await stream.CopyToAsync(buffer);
                     bytes = buffer.ToArray();
                 }
-                findings.AddRange(ScanBytes(bytes, prefix + name));
+                findings.AddRange(await ScanBytes(bytes, prefix + name));
             }
         }
 
-        private bool isScanned(string name)
+        private Task<bool> isScanned(string name)
         {
             var extension = Path.GetExtension(name).ToLowerInvariant();
-            return extension is ".class" or "" or ".txt" or ".json" or ".properties" or ".cfg" or ".bin" or ".dat" or ".js" or ".kts";
+            return Task.FromResult(extension is ".class" or "" or ".txt" or ".json" or ".properties" or ".cfg" or ".bin" or ".dat" or ".js" or ".kts");
         }
 
-        internal List<ModScanFinding> ScanBytes(byte[] bytes, string where)
+        internal async Task<List<ModScanFinding>> ScanBytes(byte[] bytes, string where)
         {
             var findings = new List<ModScanFinding>();
             foreach (var (needle, code) in _severe)
             {
-                if (contains(bytes, needle))
+                if (await contains(bytes, needle))
                 {
                     findings.Add(new ModScanFinding(code, true, where));
                 }
             }
             foreach (var (code, needles) in _combined)
             {
-                if (needles.All(needle => contains(bytes, needle)))
+                if (await needles.ToAsyncEnumerable().AllAsync(async (string needle, CancellationToken _) => await contains(bytes, needle)))
                 {
                     findings.Add(new ModScanFinding(code, true, where));
                 }
@@ -177,25 +177,25 @@ namespace AxoClient.Content
             return findings;
         }
 
-        private bool contains(ReadOnlySpan<byte> haystack, string needle)
+        private Task<bool> contains(ReadOnlySpan<byte> haystack, string needle)
         {
             Span<byte> buffer = stackalloc byte[Encoding.UTF8.GetMaxByteCount(needle.Length)];
             var length = Encoding.UTF8.GetBytes(needle, buffer);
             if (haystack.IndexOf(buffer[..length]) >= 0)
             {
-                return true;
+                return Task.FromResult(true);
             }
 
             if (!needle.Contains('\\'))
             {
-                return false;
+                return Task.FromResult(false);
             }
 
             length = Encoding.UTF8.GetBytes(needle.Replace('\\', '/'), buffer);
-            return haystack.IndexOf(buffer[..length]) >= 0;
+            return Task.FromResult(haystack.IndexOf(buffer[..length]) >= 0);
         }
 
-        public IReadOnlyList<string> SystemIndicators()
+        public Task<IReadOnlyList<string>> SystemIndicators()
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -205,7 +205,7 @@ namespace AxoClient.Content
                 Path.Combine(home, ".config", ".data", "lib.jar"),
                 Path.Combine(home, ".config", "systemd", "user", "systemd-utility.service")
             ];
-            return candidates.Where(File.Exists).ToList();
+            return Task.FromResult<IReadOnlyList<string>>(candidates.Where(File.Exists).ToList());
         }
 
         private async Task<Dictionary<string, List<ModScanFinding>>> loadCache(CancellationToken cancellationToken)
@@ -222,7 +222,7 @@ namespace AxoClient.Content
                 {
                     try
                     {
-                        var stored = File.Exists(cacheFile) ? _jsonHelper.Deserialize<CacheDocument>(await File.ReadAllTextAsync(cacheFile, cancellationToken)) : null;
+                        var stored = File.Exists(cacheFile) ? await _jsonHelper.Deserialize<CacheDocument>(await File.ReadAllTextAsync(cacheFile, cancellationToken)) : null;
                         _cache = stored?.Version == RulesVersion ? stored.Files : [];
                     }
                     catch (Exception exception) when (exception is JsonException or IOException)

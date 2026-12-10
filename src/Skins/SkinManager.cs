@@ -50,16 +50,16 @@ namespace AxoClient.Skins
 
         public async Task<SkinView> Add(byte[] png, string name, SkinModel model, SkinOrigin? origin = null, CancellationToken cancellationToken = default)
         {
-            if (!_skinFiles.IsValidSkin(png))
+            if (!await _skinFiles.IsValidSkin(png))
             {
                 throw new AxoException("skins.invalidImage");
             }
 
-            var id = _skinFiles.IdOf(png);
+            var id = await _skinFiles.IdOf(png);
             var item = new SkinItem
             {
                 Id = id,
-                Name = _textHelper.Clean(name, 40) is { Length: > 0 } cleanName ? cleanName : "Skin",
+                Name = await _textHelper.Clean(name, 40) is { Length: > 0 } cleanName ? cleanName : "Skin",
                 File = id + ".png",
                 Model = model,
                 Origin = origin ?? new SkinOrigin()
@@ -91,11 +91,11 @@ namespace AxoClient.Skins
                 await Add(newPng, name ?? old.Name, model ?? old.Model, old.Origin, cancellationToken);
                 return;
             }
-            await _library.Update(id, skinItem =>
+            await _library.Update(id, async skinItem =>
             {
                 if (name != null)
                 {
-                    skinItem.Name = _textHelper.Clean(name, 40) is { Length: > 0 } cleanName ? cleanName : skinItem.Name;
+                    skinItem.Name = await _textHelper.Clean(name, 40) is { Length: > 0 } cleanName ? cleanName : skinItem.Name;
                 }
 
                 if (model != null)
@@ -115,7 +115,7 @@ namespace AxoClient.Skins
         public async Task<MojangProfile> Apply(string id, CancellationToken cancellationToken)
         {
             var item = await _library.Get(id, cancellationToken) ?? throw new AxoException("errors.notFound");
-            var png = await File.ReadAllBytesAsync(_library.FilePath(item), cancellationToken);
+            var png = await File.ReadAllBytesAsync(await _library.FilePath(item), cancellationToken);
             var profile = await _mojang.UploadSkin(png, item.Model, cancellationToken);
             if (_accounts.Active is { } account)
             {

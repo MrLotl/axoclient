@@ -78,22 +78,26 @@ namespace AxoClient.App
             _events.Published += onEvent;
         }
 
-        public void ShowToast(string title, string text, NotificationItem item) => _ = showToast(title, text, item);
+        public Task ShowToast(string title, string text, NotificationItem item)
+        {
+            _ = showToast(title, text, item);
+            return Task.CompletedTask;
+        }
 
         private async Task showToast(string title, string text, NotificationItem item)
         {
-            var sender = _toastBuilder.Sender(item);
+            var sender = await _toastBuilder.Sender(item);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
             var head = sender == null ? null : await _heads.Load(sender, timeout.Token);
-            runOnTrayThread(() =>
+            await runOnTrayThread(async () =>
             {
                 if (_fonts == null)
                 {
                     return;
                 }
 
-                var actions = _toastBuilder.Actions(item, address => JoinRequested?.Invoke(address), (target, id) => NavigateRequested?.Invoke(target, id));
-                _toasts.Show(new ToastWindow(_fonts, _theme, _icons, title, text, head, _toastBuilder.Icon(item), actions, () => ToastClicked?.Invoke(item)));
+                var actions = await _toastBuilder.Actions(item, address => JoinRequested?.Invoke(address), (target, id) => NavigateRequested?.Invoke(target, id));
+                await _toasts.Show(new ToastWindow(_fonts, _theme, _icons, title, text, head, await _toastBuilder.Icon(item), actions, () => ToastClicked?.Invoke(item)));
             });
         }
 
@@ -117,33 +121,39 @@ namespace AxoClient.App
 
         private void onEvent(string type, object? data)
         {
-            if (type is "notifications.changed" or "notification.new" or "chat.unread")
+            _ = handle1();
+
+            async Task handle1()
             {
-                runOnTrayThread(updateIcon);
+                if (type is "notifications.changed" or "notification.new" or "chat.unread")
+                {
+                    await runOnTrayThread(updateIcon);
+                }
             }
         }
 
-        private void updateIcon()
+        private Task updateIcon()
         {
             var unread = _chat.Unread;
             var messages = unread.Friends.Values.Sum() + unread.Party;
             var showUnread = messages > 0 || _notifications.UnreadCount > 0;
             if (_notifyIcon == null || showUnread == _showsUnread)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             _showsUnread = showUnread;
             _notifyIcon.Icon = showUnread ? _unreadIcon : _plainIcon;
             _notifyIcon.Text = showUnread ? "AxoClient – Neues für dich" : "AxoClient";
+            return Task.CompletedTask;
         }
 
-        private void runOnTrayThread(Action action)
+        private Task runOnTrayThread(Func<Task> action)
         {
             var dispatcher = _dispatcher;
             if (dispatcher == null || dispatcher.IsDisposed)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             try
@@ -153,48 +163,55 @@ namespace AxoClient.App
             catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
             {
             }
+
+            return Task.CompletedTask;
         }
 
         private void runMessageLoop()
         {
-            try
+            _ = handle1();
+
+            async Task handle1()
             {
-                _dispatcher = new System.Windows.Forms.Control();
-                _ = _dispatcher.Handle;
-                _fonts = new TrayFonts();
-                _menuWindow = new TrayMenuWindow(_fonts, _theme, _icons);
-                _plainIcon = loadIcon();
-                _unreadIcon = withDot(_plainIcon);
-                _notifyIcon = new System.Windows.Forms.NotifyIcon { Icon = _plainIcon, Text = "AxoClient", Visible = true };
-                _notifyIcon.MouseUp += (_, mouseEvent) =>
+                try
                 {
-                    if (mouseEvent.Button == System.Windows.Forms.MouseButtons.Left)
+                    _dispatcher = new System.Windows.Forms.Control();
+                    _ = _dispatcher.Handle;
+                    _fonts = new TrayFonts();
+                    _menuWindow = new TrayMenuWindow(_fonts, _theme, _icons);
+                    _plainIcon = await loadIcon();
+                    _unreadIcon = await withDot(_plainIcon);
+                    _notifyIcon = new System.Windows.Forms.NotifyIcon { Icon = _plainIcon, Text = "AxoClient", Visible = true };
+                    _notifyIcon.MouseUp += (_, mouseEvent) =>
                     {
-                        OpenRequested?.Invoke();
-                    }
-                    else if (mouseEvent.Button == System.Windows.Forms.MouseButtons.Right)
-                    {
-                        _ = openMenu(System.Windows.Forms.Cursor.Position);
-                    }
-                };
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                _appLog.Warn("Symbol im Infobereich", exception);
+                        if (mouseEvent.Button == System.Windows.Forms.MouseButtons.Left)
+                        {
+                            OpenRequested?.Invoke();
+                        }
+                        else if (mouseEvent.Button == System.Windows.Forms.MouseButtons.Right)
+                        {
+                            _ = openMenu(System.Windows.Forms.Cursor.Position);
+                        }
+                    };
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    _appLog.Warn("Symbol im Infobereich", exception);
+                    _ready.Set();
+                    return;
+                }
+
                 _ready.Set();
-                return;
+                System.Windows.Forms.Application.Run();
+
+                _notifyIcon.Visible = false;
+                _notifyIcon.Dispose();
+                _menuWindow.Dispose();
+                _unreadIcon.Dispose();
+                _plainIcon.Dispose();
+                _fonts.Dispose();
+                _dispatcher.Dispose();
             }
-
-            _ready.Set();
-            System.Windows.Forms.Application.Run();
-
-            _notifyIcon.Visible = false;
-            _notifyIcon.Dispose();
-            _menuWindow.Dispose();
-            _unreadIcon.Dispose();
-            _plainIcon.Dispose();
-            _fonts.Dispose();
-            _dispatcher.Dispose();
         }
 
         private async Task openMenu(Point cursor)
@@ -202,14 +219,14 @@ namespace AxoClient.App
             try
             {
                 var items = await Task.Run(() => _menu.Build(CancellationToken.None));
-                runOnTrayThread(() =>
+                await runOnTrayThread(async () =>
                 {
-                    _toasts.Clear();
-                    _menuWindow?.Open(items, cursor);
+                    await _toasts.Clear();
+                    await (_menuWindow?.Open(items, cursor)??Task.CompletedTask);
                 });
                 await Task.Delay(TimeSpan.FromMilliseconds(700));
                 var refreshed = await Task.Run(() => _menu.Build(CancellationToken.None));
-                runOnTrayThread(() => _menuWindow?.UpdateItems(refreshed));
+                await runOnTrayThread(async () => await (_menuWindow?.UpdateItems(refreshed)??Task.CompletedTask));
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -217,15 +234,15 @@ namespace AxoClient.App
             }
         }
 
-        private Icon loadIcon()
+        private Task<Icon> loadIcon()
         {
             using var stream = typeof(TrayIcon).Assembly.GetManifestResourceStream("axoclient.ico");
-            return stream == null
+            return Task.FromResult(stream == null
                 ? (Icon)SystemIcons.Application.Clone()
-                : new Icon(stream, System.Windows.Forms.SystemInformation.SmallIconSize);
+                : new Icon(stream, System.Windows.Forms.SystemInformation.SmallIconSize));
         }
 
-        private Icon withDot(Icon icon)
+        private Task<Icon> withDot(Icon icon)
         {
             using var bitmap = icon.ToBitmap();
             using (var graphics = Graphics.FromImage(bitmap))
@@ -242,7 +259,7 @@ namespace AxoClient.App
             try
             {
                 using var temporary = Icon.FromHandle(handle);
-                return (Icon)temporary.Clone();
+                return Task.FromResult((Icon)temporary.Clone());
             }
             finally
             {

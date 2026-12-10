@@ -5,8 +5,8 @@ namespace AxoClient.Servers.Contract
 {
     public interface IServerImport
     {
-        ServerImportInfo Inspect(string directory);
+        Task<ServerImportInfo> Inspect(string directory);
 
-        int CopyInto(string from, string to, JobContext job);
+        Task<int> CopyInto(string from, string to, JobContext job);
     }
 }

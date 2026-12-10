@@ -33,7 +33,7 @@ namespace AxoClient.Social
             switch (item.Kind)
             {
                 case "instance":
-                    return await fromRecipe("instance", item.Title, item.Sender, item.Security, _recipes.Parse(item.Payload), null, cancellationToken);
+                    return await fromRecipe("instance", item.Title, item.Sender, item.Security, await _recipes.Parse(item.Payload), null, cancellationToken);
                 case "mod":
                     {
                         var mod = JsonSerializer.Deserialize<RecipeContent>(item.Payload, _jsonHelper.Options) ?? throw new AxoException("inbox.invalid");
@@ -47,7 +47,7 @@ namespace AxoClient.Social
                     }
                 case "screenshot":
                     {
-                        var shot = _inbox.ParseScreenshot(item.Payload);
+                        var shot = await _inbox.ParseScreenshot(item.Payload);
                         var mime = shot.Image.StartsWith("iVBOR", StringComparison.Ordinal) ? "image/png" : "image/jpeg";
                         return new RecipePreview("screenshot", item.Title, item.Sender, item.Security, null, null, null, [], [], false, null,
                             shot.Instance, $"data:{mime};base64,{shot.Image}");
@@ -60,7 +60,7 @@ namespace AxoClient.Social
         public async Task<RecipePreview> Pack(string packId, CancellationToken cancellationToken)
         {
             var content = await _packs.Content(packId, cancellationToken);
-            return await fromRecipe("pack", content.Name, content.Owner, ChatSecurity.Encrypted, _recipes.Parse(content.Payload!), content.Note,
+            return await fromRecipe("pack", content.Name, content.Owner, ChatSecurity.Encrypted, await _recipes.Parse(content.Payload!), content.Note,
                 cancellationToken);
         }
 
@@ -76,7 +76,7 @@ namespace AxoClient.Social
             {
                 try
                 {
-                    var found = await _providers.Get(group.Key).GetProjects(group.Select(item => item.ProjectId).Distinct(), cancellationToken);
+                    var found = await (await _providers.Get(group.Key)).GetProjects(group.Select(item => item.ProjectId).Distinct(), cancellationToken);
                     foreach (var (id, project) in found)
                     {
                         projects[group.Key + ":" + id] = project;

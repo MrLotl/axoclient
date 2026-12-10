@@ -22,7 +22,7 @@ namespace AxoClient.Common
         public async Task DownloadAll(IReadOnlyCollection<DownloadRequest> requests, IProgress<double>? progress,
             CancellationToken cancellationToken)
         {
-            var todo = requests.Where(request => !isAlreadyValid(request)).ToList();
+            var todo = await requests.ToAsyncEnumerable().Where(async (DownloadRequest request, CancellationToken _) => !await isAlreadyValid(request)).ToListAsync();
             if (todo.Count == 0)
             {
                 progress?.Report(1);
@@ -32,18 +32,19 @@ namespace AxoClient.Common
             var totalBytes = todo.All(downloadRequest => downloadRequest.Size is > 0) ? todo.Sum(downloadRequest => downloadRequest.Size!.Value) : 0;
             long doneBytes = 0;
             var doneFiles = 0;
-            void Advance(long bytes, bool fileDone)
+            Task Advance(long bytes, bool fileDone)
             {
                 var total = Interlocked.Add(ref doneBytes, bytes);
                 var files = fileDone ? Interlocked.Increment(ref doneFiles) : Volatile.Read(ref doneFiles);
                 progress?.Report(totalBytes > 0 ? (double)total / totalBytes : (double)files / todo.Count);
+                return Task.CompletedTask;
             }
 
             await Parallel.ForEachAsync(todo, new ParallelOptions { MaxDegreeOfParallelism = _parallel, CancellationToken = cancellationToken },
                 async (request, token) =>
                 {
-                    await downloadOne(request, downloadedBytes => Advance(downloadedBytes, false), token);
-                    Advance(0, true);
+                    await downloadOne(request, async downloadedBytes => await Advance(downloadedBytes, false), token);
+                    await Advance(0, true);
                 });
             progress?.Report(1);
         }
@@ -51,7 +52,7 @@ namespace AxoClient.Common
         public Task Download(DownloadRequest request, IProgress<double>? progress, CancellationToken cancellationToken) =>
             DownloadAll([request], progress, cancellationToken);
 
-        private bool isAlreadyValid(DownloadRequest request)
+        private async Task<bool> isAlreadyValid(DownloadRequest request)
         {
             if (!_fs.File.Exists(request.TargetPath) || request.ExpectedHash == null)
             {
@@ -63,10 +64,10 @@ namespace AxoClient.Common
                 return false;
             }
 
-            return HashMatches(request.TargetPath, request);
+            return await HashMatches(request.TargetPath, request);
         }
 
-        private async Task downloadOne(DownloadRequest request, Action<long> onBytes, CancellationToken cancellationToken)
+        private async Task downloadOne(DownloadRequest request, Func<long, Task> onBytes, CancellationToken cancellationToken)
         {
             var directory = _fs.Path.GetDirectoryName(request.TargetPath)!;
             _fs.Directory.CreateDirectory(directory);
@@ -77,7 +78,7 @@ namespace AxoClient.Common
                 long received = 0;
                 try
                 {
-                    using (var response = await _api.Send(() => new HttpRequestMessage(HttpMethod.Get, request.Url), cancellationToken,
+                    using (var response = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Get, request.Url)), cancellationToken,
                                completion: HttpCompletionOption.ResponseHeadersRead))
                     {
                         await _api.EnsureSuccess(response, cancellationToken);
@@ -89,7 +90,7 @@ namespace AxoClient.Common
                         {
                             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                             received += read;
-                            onBytes(read);
+                            await onBytes(read);
                         }
                     }
 
@@ -98,7 +99,7 @@ namespace AxoClient.Common
                         throw new InvalidDataException("Größe stimmt nicht");
                     }
 
-                    if (request.ExpectedHash != null && !HashMatches(part, request))
+                    if (request.ExpectedHash != null && !await HashMatches(part, request))
                     {
                         throw new InvalidDataException("Hash stimmt nicht");
                     }
@@ -109,47 +110,47 @@ namespace AxoClient.Common
                 catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException
                                            && attempt < Attempts && !cancellationToken.IsCancellationRequested)
                 {
-                    onBytes(-received);
-                    tryDelete(part);
+                    await onBytes(-received);
+                    await tryDelete(part);
                     _appLog.Warn($"Download fehlgeschlagen (Versuch {attempt}): {request.Url}", exception);
                     await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), cancellationToken);
                 }
                 catch (InvalidDataException)
                 {
-                    tryDelete(part);
+                    await tryDelete(part);
                     throw new AxoException("errors.hashMismatch",
                         new() { ["file"] = _fs.Path.GetFileName(request.TargetPath) });
                 }
                 catch
                 {
-                    tryDelete(part);
+                    await tryDelete(part);
                     throw;
                 }
             }
         }
 
-        public bool HashMatches(string path, DownloadRequest request)
+        public Task<bool> HashMatches(string path, DownloadRequest request)
         {
             using var stream = _fs.File.OpenRead(path);
             if (request.Sha512 != null)
             {
-                return string.Equals(Convert.ToHexString(SHA512.HashData(stream)), request.Sha512, StringComparison.OrdinalIgnoreCase);
+                return Task.FromResult(string.Equals(Convert.ToHexString(SHA512.HashData(stream)), request.Sha512, StringComparison.OrdinalIgnoreCase));
             }
 
             if (request.Sha256 != null)
             {
-                return string.Equals(Convert.ToHexString(SHA256.HashData(stream)), request.Sha256, StringComparison.OrdinalIgnoreCase);
+                return Task.FromResult(string.Equals(Convert.ToHexString(SHA256.HashData(stream)), request.Sha256, StringComparison.OrdinalIgnoreCase));
             }
 
             if (request.Sha1 != null)
             {
-                return string.Equals(Convert.ToHexString(SHA1.HashData(stream)), request.Sha1, StringComparison.OrdinalIgnoreCase);
+                return Task.FromResult(string.Equals(Convert.ToHexString(SHA1.HashData(stream)), request.Sha1, StringComparison.OrdinalIgnoreCase));
             }
 
-            return true;
+            return Task.FromResult(true);
         }
 
-        private void tryDelete(string path)
+        private Task tryDelete(string path)
         {
             try
             {
@@ -161,6 +162,8 @@ namespace AxoClient.Common
             catch (IOException)
             {
             }
+
+            return Task.CompletedTask;
         }
     }
 }

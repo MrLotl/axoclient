@@ -110,13 +110,13 @@ namespace AxoClient.Social
         {
             var view = (await _capes.List(cancellationToken)).FirstOrDefault(capeView => capeView.Id == capeId) ?? throw new AxoException("errors.notFound");
             var png = await _capes.Read(capeId, cancellationToken);
-            if (!_skinFiles.IsValidCape(png))
+            if (!await _skinFiles.IsValidCape(png))
             {
                 throw new AxoException("capes.invalidImage");
             }
 
-            using var form = createCapeForm(view.Name, png);
-            addFormField(form, new StringContent(capeId), "localId");
+            using var form = await createCapeForm(view.Name, png);
+            await addFormField(form, new StringContent(capeId), "localId");
             using var _ = await _client.SendRaw(HttpMethod.Post, "/capes/submissions", form, cancellationToken);
             foreach (var other in (await _capes.List(cancellationToken)).Where(capeView => capeView.Status == CapeStatus.Pending && capeView.Id != capeId))
             {
@@ -159,32 +159,32 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<CapeSubmission>> Submissions(CancellationToken cancellationToken) =>
             await _client.Send<List<CapeSubmission>>(HttpMethod.Get, "/admin/submissions", cancellationToken: cancellationToken) ?? [];
 
-        public Task Review(string submissionId, bool approve, string? reason, CancellationToken cancellationToken) =>
-            _client.Send(HttpMethod.Post, $"/admin/submissions/{Uri.EscapeDataString(submissionId)}",
-                new { approve, reason = reason == null ? null : _textHelper.Clean(reason, 200) }, cancellationToken);
+        public async Task Review(string submissionId, bool approve, string? reason, CancellationToken cancellationToken) =>
+            await _client.Send(HttpMethod.Post, $"/admin/submissions/{Uri.EscapeDataString(submissionId)}",
+                new { approve, reason = reason == null ? null : await _textHelper.Clean(reason, 200) }, cancellationToken);
 
         public async Task UploadOfficial(string name, byte[] png, CancellationToken cancellationToken)
         {
-            if (!_skinFiles.IsValidCape(png))
+            if (!await _skinFiles.IsValidCape(png))
             {
                 throw new AxoException("capes.invalidImage");
             }
 
-            using var form = createCapeForm(_textHelper.Clean(name, 40), png);
+            using var form = await createCapeForm(await _textHelper.Clean(name, 40), png);
             using var _ = await _client.SendRaw(HttpMethod.Post, "/admin/capes", form, cancellationToken);
         }
 
-        private MultipartFormDataContent createCapeForm(string name, byte[] png)
+        private async Task<MultipartFormDataContent> createCapeForm(string name, byte[] png)
         {
             var form = new MultipartFormDataContent();
-            addFormField(form, new StringContent(name), "name");
+            await addFormField(form, new StringContent(name), "name");
             var file = new ByteArrayContent(png);
             file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            addFormField(form, file, "file", "cape.png");
+            await addFormField(form, file, "file", "cape.png");
             return form;
         }
 
-        private void addFormField(MultipartFormDataContent form, HttpContent content, string name, string? fileName = null)
+        private Task addFormField(MultipartFormDataContent form, HttpContent content, string name, string? fileName = null)
         {
             content.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")
             {
@@ -192,6 +192,7 @@ namespace AxoClient.Social
                 FileName = fileName == null ? null : $"\"{fileName}\""
             };
             form.Add(content);
+            return Task.CompletedTask;
         }
 
         public Task DeleteOfficial(string id, CancellationToken cancellationToken) =>

@@ -37,34 +37,34 @@ namespace AxoClient.Diagnostics
             foreach (var instance in await _instances.List(cancellationToken))
             {
                 var game = _paths.GameDirectory(instance.Id);
-                var worlds = _directoryHelper.Size(Path.Combine(game, "saves"));
-                var mods = _directoryHelper.Size(Path.Combine(game, "mods"));
-                var all = _directoryHelper.Size(_paths.Instance(instance.Id));
-                var instanceBackups = _directoryHelper.Size(_paths.InstanceBackups(instance.Id));
+                var worlds = await _directoryHelper.Size(Path.Combine(game, "saves"));
+                var mods = await _directoryHelper.Size(Path.Combine(game, "mods"));
+                var all = await _directoryHelper.Size(_paths.Instance(instance.Id));
+                var instanceBackups = await _directoryHelper.Size(await _paths.InstanceBackups(instance.Id));
                 backups += instanceBackups;
                 list.Add(new InstanceStorage(instance.Id, instance.Name, worlds, mods, Math.Max(0, all - worlds - mods - instanceBackups)));
-                gameLogs += oldGameLogs(instance.Id).Sum(file => file.Length);
+                gameLogs += (await oldGameLogs(instance.Id)).Sum(file => file.Length);
                 if (!instance.Running && (instance.LastPlayed ?? instance.CreatedAt) < cutoff)
                 {
                     inactive.Add(new InactiveInstance(instance.Id, instance.Name, all, instance.LastPlayed, instance.CreatedAt));
                 }
             }
-            var gameSize = _directoryHelper.Size(_paths.Game);
-            var java = _directoryHelper.Size(_paths.Java);
-            var cache = _directoryHelper.Size(_paths.Cache) + _directoryHelper.Size(_paths.Tmp);
-            var logs = _directoryHelper.Size(_paths.Logs);
-            var servers = _directoryHelper.Size(_paths.Servers);
+            var gameSize = await _directoryHelper.Size(_paths.Game);
+            var java = await _directoryHelper.Size(_paths.Java);
+            var cache = await _directoryHelper.Size(_paths.Cache) + await _directoryHelper.Size(_paths.Tmp);
+            var logs = await _directoryHelper.Size(_paths.Logs);
+            var servers = await _directoryHelper.Size(_paths.Servers);
             var total = list.Sum(instanceStorage => instanceStorage.Worlds + instanceStorage.Mods + instanceStorage.Rest) + backups + gameSize + java + cache + logs + servers;
             return new StorageOverview(list.OrderByDescending(instanceStorage => instanceStorage.Worlds + instanceStorage.Mods + instanceStorage.Rest).ToList(), backups, gameSize, java, cache, logs,
                 servers, total, gameLogs, inactive.OrderByDescending(inactiveInstance => inactiveInstance.Size).ToList());
         }
 
-        public long CleanGameLogs()
+        public async Task<long> CleanGameLogs()
         {
             long freed = 0;
-            foreach (var id in _instances.Ids())
+            foreach (var id in await _instances.Ids())
             {
-                foreach (var file in oldGameLogs(id))
+                foreach (var file in await oldGameLogs(id))
                 {
                     try
                     {
@@ -80,9 +80,9 @@ namespace AxoClient.Diagnostics
             return freed;
         }
 
-        private IReadOnlyList<FileInfo> oldGameLogs(string instanceId)
+        private async Task<IReadOnlyList<FileInfo>> oldGameLogs(string instanceId)
         {
-            if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
+            if (await _processes.Get(await _instances.ProcessKey(instanceId)) != null)
             {
                 return [];
             }
@@ -112,12 +112,12 @@ namespace AxoClient.Diagnostics
             return files;
         }
 
-        public long CleanBackups(int keepDays = 30)
+        public async Task<long> CleanBackups(int keepDays = 30)
         {
             long freed = 0;
-            foreach (var id in _instances.Ids())
+            foreach (var id in await _instances.Ids())
             {
-                var directory = _paths.InstanceBackups(id);
+                var directory = await _paths.InstanceBackups(id);
                 if (!Directory.Exists(directory))
                 {
                     continue;
@@ -160,18 +160,18 @@ namespace AxoClient.Diagnostics
                     continue;
                 }
 
-                freed += _directoryHelper.Size(directory);
+                freed += await _directoryHelper.Size(directory);
                 Directory.Delete(directory, recursive: true);
             }
             return freed;
         }
 
-        public long CleanJava()
+        public async Task<long> CleanJava()
         {
             long freed = 0;
             foreach (var directory in Directory.Exists(_paths.Java) ? Directory.EnumerateDirectories(_paths.Java).ToList() : [])
             {
-                freed += _directoryHelper.Size(directory);
+                freed += await _directoryHelper.Size(directory);
                 try
                 {
                     Directory.Delete(directory, recursive: true);
@@ -183,7 +183,7 @@ namespace AxoClient.Diagnostics
             return freed;
         }
 
-        public long CleanCache()
+        public Task<long> CleanCache()
         {
             long freed = 0;
             foreach (var directory in new[] { _paths.ApiCache, _paths.DownloadCache, _paths.ServerIcons, _paths.Tmp })
@@ -205,10 +205,10 @@ namespace AxoClient.Diagnostics
                     }
                 }
             }
-            return freed;
+            return Task.FromResult(freed);
         }
 
-        public long CleanLogs()
+        public Task<long> CleanLogs()
         {
             long freed = 0;
             foreach (var file in Directory.Exists(_paths.Logs) ? new DirectoryInfo(_paths.Logs).EnumerateFiles().ToList() : [])
@@ -221,7 +221,7 @@ namespace AxoClient.Diagnostics
                 freed += file.Length;
                 file.Delete();
             }
-            return freed;
+            return Task.FromResult(freed);
         }
     }
 }

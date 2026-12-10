@@ -25,14 +25,14 @@ namespace AxoClient.Launch.Checks
             if (custom == "auto")
             {
                 context.JavaOverride = null;
-                return [Ok()];
+                return [await Ok()];
             }
             context.JavaOverride = custom;
-            var required = _java.RequiredMajor(context.VersionName ?? context.Instance.Minecraft.Version);
+            var required = await _java.RequiredMajor(context.VersionName ?? context.Instance.Minecraft.Version);
             var major = File.Exists(custom) ? await _java.ReadMajor(custom, cancellationToken) : null;
-            if (major is { } majorVersion && _java.IsCompatible(majorVersion, required))
+            if (major is { } majorVersion && await _java.IsCompatible(majorVersion, required))
             {
-                return [Ok()];
+                return [await Ok()];
             }
 
             return [new CheckResult(Id, Severity.Warning,
@@ -43,7 +43,7 @@ namespace AxoClient.Launch.Checks
                     new CheckAction("auto", new TextRef("pipeline.action.javaAuto"), async (launchContext, _) =>
                     {
                         launchContext.JavaOverride = null;
-                        await _settings.Update(settings => settings.Defaults.Java = "auto");
+                        await _settings.Update(settings => { settings.Defaults.Java = "auto"; return Task.CompletedTask; });
                     }, true)
                 ], Key: $"java-mismatch:{required}")];
         }

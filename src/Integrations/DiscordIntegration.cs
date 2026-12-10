@@ -37,13 +37,14 @@ namespace AxoClient.Integrations
 
         public event Action<string, string?>? JoinRequested;
 
-        public void Start()
+        public Task Start()
         {
             lock (_lock)
             {
                 _started = true;
             }
             _ = Task.Run(update);
+            return Task.CompletedTask;
         }
 
         private void update()
@@ -153,10 +154,15 @@ namespace AxoClient.Integrations
 
         private void onJoin(object sender, JoinMessage arguments)
         {
-            var parts = arguments.Secret.Split('\n', 2);
-            if (parts[0].Length > 0 && _serverPing.IsValidAddress(parts[0]))
+            _ = handle();
+
+            async Task handle()
             {
-                JoinRequested?.Invoke(parts[0], parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null);
+                var parts = arguments.Secret.Split('\n', 2);
+                if (parts[0].Length > 0 && await _serverPing.IsValidAddress(parts[0]))
+                {
+                    JoinRequested?.Invoke(parts[0], parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null);
+                }
             }
         }
 

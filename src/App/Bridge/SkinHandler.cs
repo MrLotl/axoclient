@@ -47,7 +47,7 @@ namespace AxoClient.App.Bridge
 
             router.On<SkinAddData>("skins.add", async (request, cancellationToken) =>
             {
-                var bytes = request.FileRef != null ? await File.ReadAllBytesAsync(_files.Resolve(request.FileRef), cancellationToken)
+                var bytes = request.FileRef != null ? await File.ReadAllBytesAsync(await _files.Resolve(request.FileRef), cancellationToken)
                     : request.Base64 != null ? Convert.FromBase64String(request.Base64) : throw new AxoException("errors.invalidInput");
                 return await _skins.Add(bytes, request.Name, request.Model, cancellationToken: cancellationToken);
             });

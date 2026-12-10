@@ -8,11 +8,11 @@ namespace AxoClient.Common
 
         event Action<RunningProcess, int>? Exited;
 
-        RunningProcess Start(string key, ProcessStartInfo processStartInfo);
+        Task<RunningProcess> Start(string key, ProcessStartInfo processStartInfo);
 
-        RunningProcess? Get(string key);
+        Task<RunningProcess?> Get(string key);
 
-        RunningProcess? GetIncludingExited(string key);
+        Task<RunningProcess?> GetIncludingExited(string key);
 
         IReadOnlyList<RunningProcess> All { get; }
 

@@ -34,7 +34,7 @@ namespace AxoClient.App.Tray
             KeyPreview = true;
         }
 
-        public void Open(IReadOnlyList<TrayMenuItem> items, Point cursor)
+        public async Task Open(IReadOnlyList<TrayMenuItem> items, Point cursor)
         {
             _items = items;
             _open.Clear();
@@ -43,18 +43,19 @@ namespace AxoClient.App.Tray
             AdoptScaling(cursor);
             refresh();
             Show();
-            TakeFocus();
+            await TakeFocus();
         }
 
-        public void UpdateItems(IReadOnlyList<TrayMenuItem> items)
+        public Task UpdateItems(IReadOnlyList<TrayMenuItem> items)
         {
             if (!Visible)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             _items = items;
             refresh();
+            return Task.CompletedTask;
         }
 
         protected override void OnDeactivate(EventArgs e)

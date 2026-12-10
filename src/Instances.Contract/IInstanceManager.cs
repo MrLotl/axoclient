@@ -6,15 +6,15 @@ namespace AxoClient.Instances.Contract
 {
     public interface IInstanceManager
     {
-        JsonStore<Instance> StoreOf(string id);
+        Task<JsonStore<Instance>> StoreOf(string id);
 
-        JsonStore<ContentDocument> ContentOf(string id);
+        Task<JsonStore<ContentDocument>> ContentOf(string id);
 
-        string GameDirectory(string id);
+        Task<string> GameDirectory(string id);
 
-        string ProcessKey(string id);
+        Task<string> ProcessKey(string id);
 
-        IReadOnlyList<string> Ids();
+        Task<IReadOnlyList<string>> Ids();
 
         Task<IReadOnlyList<Instance>> LoadAll(CancellationToken cancellationToken = default);
 
@@ -41,6 +41,6 @@ namespace AxoClient.Instances.Contract
 
         string? ImagePath(string id, bool banner);
 
-        bool IsTransient(string relative);
+        Task<bool> IsTransient(string relative);
     }
 }

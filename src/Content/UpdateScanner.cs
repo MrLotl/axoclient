@@ -25,17 +25,17 @@ namespace AxoClient.Content
             var updates = new List<ContentUpdate>();
             foreach (var type in Enum.GetValues<ContentType>())
             {
-                var entries = document.ListOf(type)
-                    .Where(entry => entry.Source == ContentSource.Modrinth && entry.Hashes.Sha1 != null)
-                    .Where(entry => type != ContentType.Mod || !instance.ModLock.IsLocked(entry))
-                    .ToList();
+                var entries = await (await document.ListOf(type))
+                    .Where(entry => entry.Source == ContentSource.Modrinth && entry.Hashes.Sha1 != null).ToAsyncEnumerable()
+                    .Where(async (ContentEntry entry, CancellationToken _) => type != ContentType.Mod || !await instance.ModLock.IsLocked(entry))
+                    .ToListAsync();
                 if (entries.Count == 0)
                 {
                     continue;
                 }
 
                 var latest = await _modrinth.LatestForHashes(entries.Select(entry => entry.Hashes.Sha1!).ToList(),
-                    instance.Minecraft.Version, instance.Loader.Type, _content.ToKind(type), cancellationToken);
+                    instance.Minecraft.Version, instance.Loader.Type, await _content.ToKind(type), cancellationToken);
                 foreach (var entry in entries)
                 {
                     if (!latest.TryGetValue(entry.Hashes.Sha1!, out var version) || version.Id == entry.VersionId)
@@ -60,10 +60,10 @@ namespace AxoClient.Content
             for (var index = 0; index < updates.Count; index++)
             {
                 var update = updates[index];
-                job.Report((double)index / updates.Count, new TextRef("content.updating", ("name", update.Name)));
+                await job.Report((double)index / updates.Count, new TextRef("content.updating", ("name", update.Name)));
                 await _content.Install(instanceId, update.Type, new InstallRequest(update.Source, update.ProjectId, update.NewVersionId), job);
             }
-            job.Report(1);
+            await job.Report(1);
         }
     }
 }

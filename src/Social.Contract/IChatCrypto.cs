@@ -8,15 +8,15 @@ namespace AxoClient.Social.Contract
 
         string KeyId(byte[] agreementSpki);
 
-        string SignedText(string channel, string sender, long timestamp, string text);
+        Task<string> SignedText(string channel, string sender, long timestamp, string text);
 
-        string BindingMessage(string uuid, string agreement, string signing);
+        Task<string> BindingMessage(string uuid, string agreement, string signing);
 
-        string DirectChannel(string a, string b);
+        Task<string> DirectChannel(string a, string b);
 
-        string PartyChannel(string partyId);
+        Task<string> PartyChannel(string partyId);
 
-        string Clean(string text);
+        Task<string> Clean(string text);
 
         ChatDeviceKeys CreateKeys();
 
@@ -24,12 +24,12 @@ namespace AxoClient.Social.Contract
 
         (string Agreement, string Signing) ExportKeys(ChatDeviceKeys keys);
 
-        ChatEnvelope Seal(string channel, string sender, string text, long timestamp, ChatDeviceKeys me, IReadOnlyDictionary<string, byte[]> recipients);
+        Task<ChatEnvelope> Seal(string channel, string sender, string text, long timestamp, ChatDeviceKeys me, IReadOnlyDictionary<string, byte[]> recipients);
 
-        ChatPayload? Open(ChatEnvelope envelope, string channel, ChatDeviceKeys me);
+        Task<ChatPayload?> Open(ChatEnvelope envelope, string channel, ChatDeviceKeys me);
 
-        bool Verify(ChatPayload payload, string channel, string sender, byte[] signingSpki);
+        Task<bool> Verify(ChatPayload payload, string channel, string sender, byte[] signingSpki);
 
-        bool IsAuthentic(string uuid, DeviceKey key);
+        Task<bool> IsAuthentic(string uuid, DeviceKey key);
     }
 }

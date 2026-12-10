@@ -5,14 +5,14 @@ namespace AxoClient.Accounts
 {
     public class UuidHelper : IUuidHelper
     {
-        public string FormatUuid(string uuid)
+        public Task<string> FormatUuid(string uuid)
         {
             var compact = uuid.Replace("-", "").ToLowerInvariant();
             if (compact.Length == 32)
             {
-                return $"{compact[..8]}-{compact[8..12]}-{compact[12..16]}-{compact[16..20]}-{compact[20..]}";
+                return Task.FromResult($"{compact[..8]}-{compact[8..12]}-{compact[12..16]}-{compact[16..20]}-{compact[20..]}");
             }
-            return uuid;
+            return Task.FromResult(uuid);
         }
 
         public string RequireUuid(string uuid)

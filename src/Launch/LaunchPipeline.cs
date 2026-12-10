@@ -23,14 +23,14 @@ namespace AxoClient.Launch
         public async Task<LaunchContext> Prepare(string instanceId, QuickPlay? quickPlay, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
-            var gameDirectory = _instances.GameDirectory(instanceId);
+            var gameDirectory = await _instances.GameDirectory(instanceId);
             var context = new LaunchContext
             {
                 LaunchId = Guid.NewGuid().ToString("N")[..12],
                 Instance = instance,
-                Content = await _instances.ContentOf(instanceId).Load(job.Token),
+                Content = await (await _instances.ContentOf(instanceId)).Load(job.Token),
                 Settings = _settings.Current,
-                GamePath = _installer.PathFor(gameDirectory),
+                GamePath = await _installer.PathFor(gameDirectory),
                 GameDir = gameDirectory,
                 QuickPlay = quickPlay
             };
@@ -45,14 +45,14 @@ namespace AxoClient.Launch
                 }
             }
 
-            context.Content = await _instances.ContentOf(instanceId).Update(document => document.CheckedAt = DateTimeOffset.UtcNow, job.Token);
+            context.Content = await (await _instances.ContentOf(instanceId)).Update(document => { document.CheckedAt = DateTimeOffset.UtcNow; return Task.CompletedTask; }, job.Token);
             return context;
         }
 
         private readonly HashSet<string> _notARepair = ["account", "running", "internet", "disk", "gameFiles", "axomod", "joinRelay",
             "unknownFiles"];
 
-        public bool IsRepairIssue(CheckResult result, ContentDocument content)
+        public async Task<bool> IsRepairIssue(CheckResult result, ContentDocument content)
         {
             if (result.Severity == Severity.Ok || _notARepair.Contains(result.CheckId))
             {
@@ -68,33 +68,35 @@ namespace AxoClient.Launch
                 return false;
             }
 
-            return !(CanIgnore(result) && content.IgnoredWarnings.Contains(result.Key!));
+            return !(await CanIgnore(result) && content.IgnoredWarnings.Contains(result.Key!));
         }
 
-        public bool CanIgnore(CheckResult result) =>
+        public async Task<bool> CanIgnore(CheckResult result) =>
             result.CanSilence && result.Key != null
-            && (result.Severity == Severity.Warning || result.Severity == Severity.Blocker && phaseOf(result.CheckId) is { } phase && canStartAnyway(phase));
+            && (result.Severity == Severity.Warning || result.Severity == Severity.Blocker && await phaseOf(result.CheckId) is { } phase && await canStartAnyway(phase));
 
         public async Task Ignore(string instanceId, string checkId, int index, CancellationToken cancellationToken)
         {
             var (_, issues) = await collectIssues(instanceId, "ignore", cancellationToken);
-            if (index < 0 || index >= issues.Count || issues[index].CheckId != checkId || !CanIgnore(issues[index]))
+            if (index < 0 || index >= issues.Count || issues[index].CheckId != checkId || !await CanIgnore(issues[index]))
             {
                 throw new AxoException("content.issueGone");
             }
 
             var key = issues[index].Key!;
             _appLog.Info($"Meldung ausgeblendet: {checkId} ({key})");
-            await _instances.ContentOf(instanceId).Update(document =>
+            await (await _instances.ContentOf(instanceId)).Update(document =>
             {
                 if (!document.IgnoredWarnings.Contains(key))
                 {
                     document.IgnoredWarnings.Add(key);
                 }
+
+                return Task.CompletedTask;
             });
         }
 
-        private LaunchPhase? phaseOf(string checkId) => _checks.FirstOrDefault(check => check.Id == checkId)?.Phase;
+        private Task<LaunchPhase?> phaseOf(string checkId) => Task.FromResult(_checks.FirstOrDefault(check => check.Id == checkId)?.Phase);
 
         public async Task<IReadOnlyList<CheckResult>> Diagnose(string instanceId, CancellationToken cancellationToken) =>
             (await collectIssues(instanceId, "diagnose", cancellationToken)).Issues;
@@ -119,14 +121,14 @@ namespace AxoClient.Launch
             CancellationToken cancellationToken)
         {
             var instance = await _instances.Get(instanceId, cancellationToken);
-            var gameDirectory = _instances.GameDirectory(instanceId);
+            var gameDirectory = await _instances.GameDirectory(instanceId);
             var context = new LaunchContext
             {
                 LaunchId = launchId,
                 Instance = instance,
-                Content = await _instances.ContentOf(instanceId).Load(cancellationToken),
+                Content = await (await _instances.ContentOf(instanceId)).Load(cancellationToken),
                 Settings = _settings.Current,
-                GamePath = _installer.PathFor(gameDirectory),
+                GamePath = await _installer.PathFor(gameDirectory),
                 GameDir = gameDirectory
             };
             var results = new List<CheckResult>();
@@ -141,27 +143,27 @@ namespace AxoClient.Launch
                     _appLog.Warn($"Prüfung {check.Id} für die Diagnose fehlgeschlagen", exception);
                 }
             }
-            return (context, results.Where(result => IsRepairIssue(result, context.Content)).ToList());
+            return (context, await results.ToAsyncEnumerable().Where(async (CheckResult result, CancellationToken _) => await IsRepairIssue(result, context.Content)).ToListAsync());
         }
 
         public async Task<int> RepairAll(string instanceId, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
-            var gameDirectory = _instances.GameDirectory(instanceId);
+            var gameDirectory = await _instances.GameDirectory(instanceId);
             var context = new LaunchContext
             {
                 LaunchId = "repair",
                 Instance = instance,
-                Content = await _instances.ContentOf(instanceId).Load(job.Token),
+                Content = await (await _instances.ContentOf(instanceId)).Load(job.Token),
                 Settings = _settings.Current,
-                GamePath = _installer.PathFor(gameDirectory),
+                GamePath = await _installer.PathFor(gameDirectory),
                 GameDir = gameDirectory
             };
             var fixedCount = 0;
             foreach (var phase in new[] { LaunchPhase.Content, LaunchPhase.Compatibility, LaunchPhase.Resources })
             {
                 var results = await runPhase(context, phase, job.Token);
-                foreach (var result in results.Where(result => IsRepairIssue(result, context.Content) && result.Actions.Count > 0))
+                foreach (var result in await results.ToAsyncEnumerable().Where(async (CheckResult result, CancellationToken _) => await IsRepairIssue(result, context.Content) && result.Actions.Count > 0).ToListAsync())
                 {
                     var action = result.Actions.FirstOrDefault(candidateAction => candidateAction.Primary) ?? result.Actions[0];
                     if (action.Id is "switch" or "retry" or "login")
@@ -179,7 +181,7 @@ namespace AxoClient.Launch
                         _appLog.Warn($"Reparatur {result.CheckId}/{action.Id} fehlgeschlagen", exception);
                     }
                 }
-                context.Content = await _instances.ContentOf(instanceId).Load(job.Token);
+                context.Content = await (await _instances.ContentOf(instanceId)).Load(job.Token);
                 context.Instance = await _instances.Get(instanceId, job.Token);
             }
             return fixedCount;
@@ -194,7 +196,7 @@ namespace AxoClient.Launch
                 var phase = phases[phaseIndex];
                 var progressFrom = (double)phaseIndex / phases.Count;
                 var progressTo = (double)(phaseIndex + 1) / phases.Count;
-                job.Report(progressFrom, new TextRef($"pipeline.phase.{char.ToLowerInvariant(phase.ToString()[0])}{phase.ToString()[1..]}"));
+                await job.Report(progressFrom, new TextRef($"pipeline.phase.{char.ToLowerInvariant(phase.ToString()[0])}{phase.ToString()[1..]}"));
 
                 for (var round = 0; ; round++)
                 {
@@ -205,7 +207,7 @@ namespace AxoClient.Launch
                     {
                         try
                         {
-                            job.Report(progressFrom, fix.Message);
+                            await job.Report(progressFrom, fix.Message);
                             _appLog.Info($"Start {context.LaunchId}: Auto-Fix {fix.CheckId} ({fix.Message.Code})");
                             var sub = new JobContextScope(job, progressFrom, progressTo);
                             await fix.AutoFix!.Run(context, sub.Context);
@@ -219,21 +221,21 @@ namespace AxoClient.Launch
                             _appLog.Warn($"Auto-Fix {fix.CheckId} fehlgeschlagen", exception);
                             var severity = phase is LaunchPhase.Content or LaunchPhase.Compatibility ? Severity.Warning : Severity.Blocker;
                             failedFixes.Add(new CheckResult(fix.CheckId, severity,
-                                new TextRef("pipeline.autoFixFailed", ("what", fix.Message.Code), ("reason", _exceptionHelper.Describe(exception).Code)),
+                                new TextRef("pipeline.autoFixFailed", ("what", fix.Message.Code), ("reason", (await _exceptionHelper.Describe(exception)).Code)),
                                 [new CheckAction("retry", new TextRef("pipeline.action.retry"), (_, _) => Task.CompletedTask, true)],
-                                CanSilence: false, Detail: _exceptionHelper.Describe(exception)));
+                                CanSilence: false, Detail: await _exceptionHelper.Describe(exception)));
                         }
                     }
                     if (results.Any(result => result.Severity == Severity.AutoFix))
                     {
-                        context.Content = await _instances.ContentOf(context.Instance.Id).Load(job.Token);
+                        context.Content = await (await _instances.ContentOf(context.Instance.Id)).Load(job.Token);
                     }
 
                     var ignored = context.Content.IgnoredWarnings.ToHashSet();
-                    var issues = results
-                        .Where(result => !(CanIgnore(result) && ignored.Contains(result.Key!)))
-                        .Where(result => result.Severity == Severity.Blocker
-                                    || result.Severity == Severity.Warning && !answered.Contains(warningKey(result)))
+                    var issues = (await results.ToAsyncEnumerable()
+                        .Where(async (CheckResult result, CancellationToken _) => !(await CanIgnore(result) && ignored.Contains(result.Key!)))
+                        .Where(async (CheckResult result, CancellationToken _) => result.Severity == Severity.Blocker
+                                    || result.Severity == Severity.Warning && !answered.Contains(await warningKey(result))).ToListAsync())
                         .Concat(failedFixes)
                         .ToList();
                     if (issues.Count == 0)
@@ -246,7 +248,7 @@ namespace AxoClient.Launch
                         throw new AxoException("pipeline.blocked");
                     }
 
-                    var views = issues.Select((issue, index) => toView(issue, index, phase)).ToList();
+                    var views = await issues.ToAsyncEnumerable().Select(async (CheckResult issue, int index, CancellationToken _) => await toView(issue, index, phase)).ToListAsync();
                     var decision = await _prompt.Ask(context.LaunchId, context.Instance.Id, phase, views, job.Token);
                     if (decision.Choice == PromptChoice.Cancel)
                     {
@@ -255,10 +257,10 @@ namespace AxoClient.Launch
 
                     foreach (var warning in issues.Where(issue => issue.Severity == Severity.Warning))
                     {
-                        answered.Add(warningKey(warning));
+                        answered.Add(await warningKey(warning));
                     }
 
-                    var mustFix = issues.Any(issue => issue.Severity == Severity.Blocker && !canStartAnyway(phase));
+                    var mustFix = await issues.ToAsyncEnumerable().AnyAsync(async (CheckResult issue, CancellationToken _) => issue.Severity == Severity.Blocker && !await canStartAnyway(phase));
                     if (decision.Choice == PromptChoice.StartAnyway && !mustFix)
                     {
                         await silence(context, issues, views, decision.Silence);
@@ -269,7 +271,7 @@ namespace AxoClient.Launch
                     {
                         var issue = issues[index];
                         var actionId = decision.Actions?.GetValueOrDefault(views[index].Id);
-                        if (decision.Choice == PromptChoice.StartAnyway && (issue.Severity == Severity.Warning || canStartAnyway(phase)))
+                        if (decision.Choice == PromptChoice.StartAnyway && (issue.Severity == Severity.Warning || await canStartAnyway(phase)))
                         {
                             continue;
                         }
@@ -280,18 +282,18 @@ namespace AxoClient.Launch
                             continue;
                         }
 
-                        job.Report(progressFrom, action.Label);
+                        await job.Report(progressFrom, action.Label);
                         await action.Run(context, new JobContextScope(job, progressFrom, progressTo).Context);
                     }
                     await silence(context, issues, views, decision.Silence);
-                    context.Content = await _instances.ContentOf(context.Instance.Id).Load(job.Token);
+                    context.Content = await (await _instances.ContentOf(context.Instance.Id)).Load(job.Token);
                     context.Instance = await _instances.Get(context.Instance.Id, job.Token);
                 }
             }
-            job.Report(1, new TextRef("pipeline.phase.ready"));
+            await job.Report(1, new TextRef("pipeline.phase.ready"));
         }
 
-        private string warningKey(CheckResult result) => result.Key ?? $"{result.CheckId}:{result.Message.Code}";
+        private Task<string> warningKey(CheckResult result) => Task.FromResult(result.Key ?? $"{result.CheckId}:{result.Message.Code}");
 
         private readonly TimeSpan _checkTimeout = TimeSpan.FromSeconds(45);
 
@@ -344,29 +346,31 @@ namespace AxoClient.Launch
                 return;
             }
 
-            var keys = issues.Where((issue, index) => CanIgnore(issue) && silence.Contains(views[index].Id))
-                .Select(issue => issue.Key!).ToList();
+            var keys = await issues.ToAsyncEnumerable().Where(async (CheckResult issue, int index, CancellationToken _) => await CanIgnore(issue) && silence.Contains(views[index].Id))
+                .Select(issue => issue.Key!).ToListAsync();
             if (keys.Count == 0)
             {
                 return;
             }
 
-            await _instances.ContentOf(context.Instance.Id).Update(document =>
+            await (await _instances.ContentOf(context.Instance.Id)).Update(document =>
             {
                 foreach (var key in keys.Where(key => !document.IgnoredWarnings.Contains(key)))
                 {
                     document.IgnoredWarnings.Add(key);
                 }
+
+                return Task.CompletedTask;
             });
         }
 
-        private IssueView toView(CheckResult result, int index, LaunchPhase phase) => new(
+        private async Task<IssueView> toView(CheckResult result, int index, LaunchPhase phase) => new(
             $"{result.CheckId}-{index}", result.Severity, result.Message, result.Detail,
             result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(),
-            CanIgnore(result),
-            result.Severity != Severity.Blocker || canStartAnyway(phase));
+            await CanIgnore(result),
+            result.Severity != Severity.Blocker || await canStartAnyway(phase));
 
-        private bool canStartAnyway(LaunchPhase phase) => phase is LaunchPhase.Content or LaunchPhase.Compatibility;
+        private Task<bool> canStartAnyway(LaunchPhase phase) => Task.FromResult(phase is LaunchPhase.Content or LaunchPhase.Compatibility);
 
         private sealed class JobContextScope
         {

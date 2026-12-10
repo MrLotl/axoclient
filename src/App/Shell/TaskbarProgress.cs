@@ -12,7 +12,7 @@ namespace AxoClient.App.Shell
         private readonly IEventHub _events;
         private readonly IAppLog _appLog;
         private readonly Lock _lock = new();
-        private Action<Action>? _invoke;
+        private Func<Func<Task>, Task>? _invoke;
         private Func<IntPtr>? _window;
         private ITaskbarList3? _taskbar;
         private DateTime _lastUpdate;
@@ -25,7 +25,7 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        public void Start(Action<Action> invoke, Func<IntPtr> window)
+        public void Start(Func<Func<Task>, Task> invoke, Func<IntPtr> window)
         {
             _invoke = invoke;
             _window = window;
@@ -36,20 +36,25 @@ namespace AxoClient.App.Shell
 
         private void onEvent(string type, object? data)
         {
-            if (type == "job.changed")
+            _ = handle();
+
+            async Task handle()
             {
-                schedule();
+                if (type == "job.changed")
+                {
+                    await schedule();
+                }
             }
         }
 
-        private void schedule()
+        private Task schedule()
         {
             TimeSpan wait;
             lock (_lock)
             {
                 if (_scheduled)
                 {
-                    return;
+                    return Task.CompletedTask;
                 }
 
                 _scheduled = true;
@@ -64,8 +69,16 @@ namespace AxoClient.App.Shell
                     _lastUpdate = DateTime.UtcNow;
                 }
 
-                _invoke?.Invoke(update);
+                if (_invoke != null)
+                {
+                    _ = _invoke(() =>
+                    {
+                        update();
+                        return Task.CompletedTask;
+                    });
+                }
             }, TaskScheduler.Default);
+            return Task.CompletedTask;
         }
 
         private void update()

@@ -35,13 +35,13 @@ namespace AxoClient.Launch
 
         public IReadOnlyList<CrashRule> Rules => _rules.Select(rule => rule.Rule).ToList();
 
-        public CrashAnalysis Analyze(CrashInput input, ContentDocument? content, bool server = false)
+        public async Task<CrashAnalysis> Analyze(CrashInput input, ContentDocument? content, bool server = false)
         {
             var sources = new Dictionary<string, string>
             {
-                ["crash"] = trim(input.CrashReport),
-                ["hserr"] = trim(input.HsErr),
-                ["log"] = trim(input.LogTail)
+                ["crash"] = await trim(input.CrashReport),
+                ["hserr"] = await trim(input.HsErr),
+                ["log"] = await trim(input.LogTail)
             };
             var mods = content?.Mods.Where(entry => entry.Enabled && entry.Source != ContentSource.AxoClient).ToList() ?? [];
 
@@ -73,11 +73,11 @@ namespace AxoClient.Launch
                     var package = match.Groups["package"] is { Success: true } packageGroup ? packageGroup.Value : null;
                     var suspects = rule.FindMod switch
                     {
-                        "library" => FindByLibrary(package, mods),
-                        "mixin" => FindByMixin(allText, mods),
-                        "fabricResolution" => FindByResolution(allText, mods),
-                        "stacktrace" => FindByStacktrace(allText, mods),
-                        "forgeDependency" => FindByForgeDependency(allText, mods),
+                        "library" => await FindByLibrary(package, mods),
+                        "mixin" => await FindByMixin(allText, mods),
+                        "fabricResolution" => await FindByResolution(allText, mods),
+                        "stacktrace" => await FindByStacktrace(allText, mods),
+                        "forgeDependency" => await FindByForgeDependency(allText, mods),
                         _ => []
                     };
                     var file = match.Groups["file"] is { Success: true } fileGroup ? fileGroup.Value : null;
@@ -87,7 +87,7 @@ namespace AxoClient.Launch
                     }
                     if (suspects.Count == 0)
                     {
-                        suspects = FindForgeSuspects(sources["crash"], mods);
+                        suspects = await FindForgeSuspects(sources["crash"], mods);
                     }
                     var cause = rule.FindMod switch
                     {
@@ -95,26 +95,26 @@ namespace AxoClient.Launch
                         "library" when suspects.Count >= 2 => new TextRef("crash.cause.libraryClash", ("mod", suspects[0].Name), ("other", suspects[1].Name)),
                         _ => new TextRef(rule.Cause, ("file", file), ("mod", suspects.FirstOrDefault()?.Name), ("package", package))
                     };
-                    suspects = markRollback(suspects, mods);
+                    suspects = await markRollback(suspects, mods);
                     return new CrashAnalysis(true, cause,
-                        rule.Id, withRollback(rule.Actions, suspects), suspects, [], file, input.CrashReportFile, input.ExitCode);
+                        rule.Id, await withRollback(rule.Actions, suspects), suspects, [], file, input.CrashReportFile, input.ExitCode);
                 }
             }
 
-            var recent = markRollback(mods.OrderByDescending(mod => mod.AddedAt).Take(3).Select(mod => new CrashSuspect(mod.File, mod.Name)).ToList(), mods);
-            var stack = markRollback(FindByStacktrace(string.Join('\n', sources.Values), mods), mods);
+            var recent = await markRollback(mods.OrderByDescending(mod => mod.AddedAt).Take(3).Select(mod => new CrashSuspect(mod.File, mod.Name)).ToList(), mods);
+            var stack = await markRollback(await FindByStacktrace(string.Join('\n', sources.Values), mods), mods);
             return new CrashAnalysis(false, new TextRef("crash.cause.unknown"), null,
-                withRollback(mods.Count > 0 ? ["checkMods"] : [], stack.Count > 0 ? stack : recent), stack, recent,
+                await withRollback(mods.Count > 0 ? ["checkMods"] : [], stack.Count > 0 ? stack : recent), stack, recent,
                 null, input.CrashReportFile, input.ExitCode);
         }
 
-        private List<CrashSuspect> markRollback(List<CrashSuspect> suspects, List<ContentEntry> mods) =>
-            suspects.Select(suspect => suspect with { CanRollback = mods.Any(mod => mod.File == suspect.File && mod.Previous != null) }).ToList();
+        private Task<List<CrashSuspect>> markRollback(List<CrashSuspect> suspects, List<ContentEntry> mods) =>
+            Task.FromResult(suspects.Select(suspect => suspect with { CanRollback = mods.Any(mod => mod.File == suspect.File && mod.Previous != null) }).ToList());
 
-        private IReadOnlyList<string> withRollback(IReadOnlyList<string> actions, List<CrashSuspect> suspects) =>
-            suspects.Any(suspect => suspect.CanRollback) && !actions.Contains("rollbackMod") ? ["rollbackMod", .. actions] : actions;
+        private Task<IReadOnlyList<string>> withRollback(IReadOnlyList<string> actions, List<CrashSuspect> suspects) =>
+            Task.FromResult(suspects.Any(suspect => suspect.CanRollback) && !actions.Contains("rollbackMod") ? ["rollbackMod", .. actions] : actions);
 
-        internal List<CrashSuspect> FindByStacktrace(string text, List<ContentEntry> mods)
+        internal Task<List<CrashSuspect>> FindByStacktrace(string text, List<ContentEntry> mods)
         {
             var frames = Regex.Matches(text, @"at ([a-zA-Z_][\w$]*(?:\.[a-zA-Z_][\w$]*){2,})\.").Select(match => match.Groups[1].Value)
                 .Where(frame => !frame.StartsWith("java.") && !frame.StartsWith("jdk.") && !frame.StartsWith("sun.") && !frame.StartsWith("net.minecraft.")
@@ -136,10 +136,10 @@ namespace AxoClient.Launch
                     break;
                 }
             }
-            return hits;
+            return Task.FromResult(hits);
         }
 
-        internal List<CrashSuspect> FindByMixin(string text, List<ContentEntry> mods)
+        internal async Task<List<CrashSuspect>> FindByMixin(string text, List<ContentEntry> mods)
         {
             var errorLines = text.Split('\n')
                 .Where(part => !part.TrimStart().StartsWith("at ", StringComparison.Ordinal))
@@ -161,44 +161,46 @@ namespace AxoClient.Launch
             }
 
             var hits = new List<CrashSuspect>();
-            void Add(ContentEntry? mod)
+            Task Add(ContentEntry? mod)
             {
                 if (mod != null && hits.All(hit => hit.File != mod.File))
                 {
                     hits.Add(new CrashSuspect(mod.File, mod.Name));
                 }
+
+                return Task.CompletedTask;
             }
-            ContentEntry? ById(string id) => mods.FirstOrDefault(mod => mod.Meta != null
-                && (string.Equals(mod.Meta.ModId, id, StringComparison.OrdinalIgnoreCase) || mod.Meta.Provides.Contains(id, StringComparer.OrdinalIgnoreCase)));
-            ContentEntry? ByConfig(string config) => mods.FirstOrDefault(mod => mod.Meta?.Mixins.Contains(config, StringComparer.OrdinalIgnoreCase) == true);
-            ContentEntry? ByClass(string cls) => mods.FirstOrDefault(mod => mod.Meta?.Packages.Any(package => cls.StartsWith(package + ".", StringComparison.Ordinal)) == true);
+            Task<ContentEntry?> ById(string id) => Task.FromResult(mods.FirstOrDefault(mod => mod.Meta != null
+                && (string.Equals(mod.Meta.ModId, id, StringComparison.OrdinalIgnoreCase) || mod.Meta.Provides.Contains(id, StringComparer.OrdinalIgnoreCase))));
+            Task<ContentEntry?> ByConfig(string config) => Task.FromResult(mods.FirstOrDefault(mod => mod.Meta?.Mixins.Contains(config, StringComparer.OrdinalIgnoreCase) == true));
+            Task<ContentEntry?> ByClass(string cls) => Task.FromResult(mods.FirstOrDefault(mod => mod.Meta?.Packages.Any(package => cls.StartsWith(package + ".", StringComparison.Ordinal)) == true));
 
             foreach (var id in primary)
             {
-                Add(ById(id));
+                await Add(await ById(id));
             }
             foreach (var line in errorLines)
             {
                 foreach (Match match in Regex.Matches(line, @"Mixin \[([A-Za-z0-9_.\-]+\.mixins?\.json)"))
                 {
-                    Add(ByConfig(match.Groups[1].Value));
+                    await Add(await ByConfig(match.Groups[1].Value));
                 }
             }
             foreach (var line in errorLines)
             {
                 foreach (Match match in Regex.Matches(line, @"(?:merged by|already redirected by|conflicts? with) ([a-zA-Z_][\w$]*(?:\.[\w$]+){2,})"))
                 {
-                    Add(ByClass(match.Groups[1].Value) ?? ByConfig(match.Groups[1].Value));
+                    await Add(await ByClass(match.Groups[1].Value) ?? await ByConfig(match.Groups[1].Value));
                 }
 
                 foreach (Match match in Regex.Matches(line, @"([A-Za-z0-9_.\-]+\.mixins?\.json)"))
                 {
-                    Add(ByConfig(match.Groups[1].Value));
+                    await Add(await ByConfig(match.Groups[1].Value));
                 }
             }
             foreach (var id in others)
             {
-                Add(ById(id));
+                await Add(await ById(id));
             }
 
             return hits.Take(3).ToList();
@@ -207,50 +209,50 @@ namespace AxoClient.Launch
         [GeneratedRegex(@"FATAL|/ERROR|Mixin apply for mod|MixinApplyError|InvalidInjectionException|InvalidMixinException|@Redirect conflict|Caused by|cannot inject|merged by")]
         private partial Regex mixinErrorLine();
 
-        internal List<CrashSuspect> FindByResolution(string text, List<ContentEntry> mods)
+        internal Task<List<CrashSuspect>> FindByResolution(string text, List<ContentEntry> mods)
         {
             var ids = Regex.Matches(text, @"Mod '[^']+' \(([a-z0-9_\-]+)\)").Select(match => match.Groups[1].Value).ToHashSet();
-            return mods.Where(mod => mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)).Select(mod => new CrashSuspect(mod.File, mod.Name)).ToList();
+            return Task.FromResult(mods.Where(mod => mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)).Select(mod => new CrashSuspect(mod.File, mod.Name)).ToList());
         }
 
-        internal List<CrashSuspect> FindByForgeDependency(string text, List<ContentEntry> mods)
+        internal Task<List<CrashSuspect>> FindByForgeDependency(string text, List<ContentEntry> mods)
         {
             var ids = Regex.Matches(text, @"Requested by: '([a-z0-9_\-]+)'").Select(match => match.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var names = Regex.Matches(text, @"Mod (.+?) requires ").Select(match => match.Groups[1].Value.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            return mods.Where(mod => (mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)) || names.Contains(mod.Name))
-                .Select(mod => new CrashSuspect(mod.File, mod.Name)).Take(3).ToList();
+            return Task.FromResult(mods.Where(mod => (mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)) || names.Contains(mod.Name))
+                .Select(mod => new CrashSuspect(mod.File, mod.Name)).Take(3).ToList());
         }
 
-        internal List<CrashSuspect> FindByLibrary(string? package, List<ContentEntry> mods)
+        internal Task<List<CrashSuspect>> FindByLibrary(string? package, List<ContentEntry> mods)
         {
             if (package == null)
             {
-                return [];
+                return Task.FromResult<List<CrashSuspect>>([]);
             }
 
-            return mods.Where(mod => mod.Meta?.Libraries.Values.Any(packages => packages.Contains(package, StringComparer.Ordinal)) == true)
+            return Task.FromResult(mods.Where(mod => mod.Meta?.Libraries.Values.Any(packages => packages.Contains(package, StringComparer.Ordinal)) == true)
                 .OrderByDescending(mod => mod.AddedAt)
                 .Select(mod => new CrashSuspect(mod.File, mod.Name))
                 .Take(3)
-                .ToList();
+                .ToList());
         }
 
-        internal List<CrashSuspect> FindForgeSuspects(string crash, List<ContentEntry> mods)
+        internal Task<List<CrashSuspect>> FindForgeSuspects(string crash, List<ContentEntry> mods)
         {
             var line = Regex.Match(crash, @"Suspected Mods?:\s*(.+)");
             if (!line.Success || line.Groups[1].Value.Contains("NONE"))
             {
-                return [];
+                return Task.FromResult<List<CrashSuspect>>([]);
             }
 
             var ids = Regex.Matches(line.Groups[1].Value, @"\(([a-z0-9_\-]+)\)").Select(match => match.Groups[1].Value).ToHashSet();
-            return mods.Where(mod => mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)).Select(mod => new CrashSuspect(mod.File, mod.Name)).ToList();
+            return Task.FromResult(mods.Where(mod => mod.Meta?.ModId != null && ids.Contains(mod.Meta.ModId)).Select(mod => new CrashSuspect(mod.File, mod.Name)).ToList());
         }
 
-        private string trim(string? text) =>
-            string.IsNullOrEmpty(text) ? "" : text.Length > MaxText ? text[^MaxText..] : text;
+        private Task<string> trim(string? text) =>
+            Task.FromResult(string.IsNullOrEmpty(text) ? "" : text.Length > MaxText ? text[^MaxText..] : text);
 
-        public (string? CrashText, string? CrashFile, string? HsErr) CollectFiles(string gameDirectory, DateTimeOffset since)
+        public async Task<(string? CrashText, string? CrashFile, string? HsErr)> CollectFiles(string gameDirectory, DateTimeOffset since)
         {
             string? crashText = null, crashFile = null, hsErr = null;
             var reports = Path.Combine(gameDirectory, "crash-reports");
@@ -262,7 +264,7 @@ namespace AxoClient.Launch
                 if (newest != null)
                 {
                     crashFile = newest.Name;
-                    crashText = readLimited(newest.FullName);
+                    crashText = await readLimited(newest.FullName);
                 }
             }
             var crashLogFile = Directory.Exists(gameDirectory)
@@ -272,13 +274,13 @@ namespace AxoClient.Launch
                 : null;
             if (crashLogFile != null)
             {
-                hsErr = readLimited(crashLogFile.FullName);
+                hsErr = await readLimited(crashLogFile.FullName);
             }
 
             return (crashText, crashFile, hsErr);
         }
 
-        private string readLimited(string path)
+        private async Task<string> readLimited(string path)
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             if (stream.Length > MaxText)
@@ -287,7 +289,7 @@ namespace AxoClient.Launch
             }
 
             using var reader = new StreamReader(stream);
-            return reader.ReadToEnd();
+            return await reader.ReadToEndAsync();
         }
     }
 }

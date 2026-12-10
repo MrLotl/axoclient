@@ -15,13 +15,13 @@ namespace AxoClient.Content
 
         public IReadOnlyCollection<IContentProvider> All => _byName.Values;
 
-        public IContentProvider Get(string source) =>
-            _byName.TryGetValue(source, out var value) && value.IsAvailable
+        public Task<IContentProvider> Get(string source) =>
+            Task.FromResult(_byName.TryGetValue(source, out var value) && value.IsAvailable
                 ? value
-                : throw new AxoException("content.sourceUnavailable", new() { ["source"] = source });
+                : throw new AxoException("content.sourceUnavailable", new() { ["source"] = source }));
 
-        public IContentProvider Get(ContentSource source) => Get(source == ContentSource.CurseForge ? "curseforge" : "modrinth");
+        public async Task<IContentProvider> Get(ContentSource source) => await Get(source == ContentSource.CurseForge ? "curseforge" : "modrinth");
 
-        public bool IsAvailable(string source) => _byName.TryGetValue(source, out var value) && value.IsAvailable;
+        public Task<bool> IsAvailable(string source) => Task.FromResult(_byName.TryGetValue(source, out var value) && value.IsAvailable);
     }
 }

@@ -15,7 +15,7 @@ namespace AxoClient.Game
         protected override string MetaUrl => "https://meta.quiltmc.org/v3/versions/loader";
         protected override string ProfilePrefix => "quilt-loader";
 
-        protected override string? PickRecommended(string minecraftVersion, List<(string Version, bool Stable)> versions) =>
-            versions.FirstOrDefault(version => !version.Version.Contains('-')).Version ?? versions.FirstOrDefault().Version;
+        protected override Task<string?> PickRecommended(string minecraftVersion, List<(string Version, bool Stable)> versions) =>
+            Task.FromResult<string?>(versions.FirstOrDefault(version => !version.Version.Contains('-')).Version ?? versions.FirstOrDefault().Version);
     }
 }

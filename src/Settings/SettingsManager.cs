@@ -36,32 +36,32 @@ namespace AxoClient.Settings
         public async Task Load()
         {
             Current = await _launcher.Load();
-            validate(Current);
+            await validate(Current);
             State = await _state.Load();
         }
 
         public async Task Save(LauncherSettings settings)
         {
-            validate(settings);
+            await validate(settings);
             await _launcher.Save(settings);
             Current = settings;
             Changed?.Invoke(settings);
             _events.Publish("settings.changed", settings);
         }
 
-        public async Task Update(Action<LauncherSettings> change)
+        public async Task Update(Func<LauncherSettings, Task> change)
         {
-            var copy = _jsonHelper.Deserialize<LauncherSettings>(_jsonHelper.Serialize(Current))!;
-            change(copy);
+            var copy = (await _jsonHelper.Deserialize<LauncherSettings>(_jsonHelper.Serialize(Current)))!;
+            await change(copy);
             await Save(copy);
         }
 
-        public async Task UpdateState(Action<UiState> change)
+        public async Task UpdateState(Func<UiState, Task> change)
         {
             State = await _state.Update(change);
         }
 
-        private void validate(LauncherSettings settings)
+        private async Task validate(LauncherSettings settings)
         {
             settings.Defaults.MemoryMb = Math.Clamp(settings.Defaults.MemoryMb, 512, 65536);
             settings.Game.WindowSize = new Size2(Math.Clamp(settings.Game.WindowSize.W, 320, 7680), Math.Clamp(settings.Game.WindowSize.H, 240, 4320));
@@ -71,7 +71,7 @@ namespace AxoClient.Settings
                 settings.Defaults.Java = "auto";
             }
 
-            _appearance.Validate(settings.Appearance);
+            await _appearance.Validate(settings.Appearance);
         }
     }
 }

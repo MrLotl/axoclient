@@ -23,9 +23,9 @@ namespace AxoClient.Social.Contract
 
         bool Available { get; }
 
-        void Start();
+        Task Start();
 
-        void Stop();
+        Task Stop();
 
         Task GoOffline(CancellationToken cancellationToken);
 
@@ -35,7 +35,7 @@ namespace AxoClient.Social.Contract
 
         Task SyncNow(CancellationToken cancellationToken = default);
 
-        void SetJoinAddress(string? address);
+        Task SetJoinAddress(string? address);
 
         Task SendRequest(string name, CancellationToken cancellationToken);
 

@@ -62,26 +62,26 @@ namespace AxoClient.Launch
                         var document = await _content.Sync(instanceId, job.Token);
                         var (total, _) = _systemInfo.Memory();
                         await _instances.Update(instanceId,
-                            new InstanceUpdate(MemoryMb: _systemInfo.RecommendedMemoryMb(document.Mods.Count(mod => mod.Enabled), total)), job.Token);
+                            new InstanceUpdate(MemoryMb: await _systemInfo.RecommendedMemoryMb(document.Mods.Count(mod => mod.Enabled), total)), job.Token);
                         break;
                     }
                 case "javaAuto":
-                    await _settings.Update(settings => settings.Defaults.Java = "auto");
+                    await _settings.Update(settings => { settings.Defaults.Java = "auto"; return Task.CompletedTask; });
                     break;
                 case "repairInstance":
                 case "repairGameFiles":
                     await repair(instanceId, job);
                     break;
                 case "checkMods":
-                    await _content.Change(instanceId, document => document.CheckedAt = null, job.Token);
+                    await _content.Change(instanceId, document => { document.CheckedAt = null; return Task.CompletedTask; }, job.Token);
                     break;
                 case "disableMod":
-                    await _content.SetEnabled(instanceId, ContentType.Mod, requireFile(file), false, job.Token);
+                    await _content.SetEnabled(instanceId, ContentType.Mod, await requireFile(file), false, job.Token);
                     break;
                 case "updateMod":
                     {
                         var found = await _updates.Scan(instanceId, job.Token);
-                        var match = found.Where(contentUpdate => contentUpdate.File == requireFile(file)).ToList();
+                        var match = await found.ToAsyncEnumerable().Where(async (ContentUpdate contentUpdate, CancellationToken _) => contentUpdate.File == await requireFile(file)).ToListAsync();
                         if (match.Count == 0)
                         {
                             throw new AxoException("crash.noUpdate");
@@ -91,7 +91,7 @@ namespace AxoClient.Launch
                         break;
                     }
                 case "keepNewest":
-                    await _content.Change(instanceId, document => document.CheckedAt = null, job.Token);
+                    await _content.Change(instanceId, document => { document.CheckedAt = null; return Task.CompletedTask; }, job.Token);
                     break;
                 case "disableShaders":
                     {
@@ -100,7 +100,7 @@ namespace AxoClient.Launch
                         {
                             await _content.SetEnabled(instanceId, ContentType.ShaderPack, shader.File, false, job.Token);
                         }
-                        var iris = Path.Combine(_instances.GameDirectory(instanceId), "config", "iris.properties");
+                        var iris = Path.Combine(await _instances.GameDirectory(instanceId), "config", "iris.properties");
                         if (File.Exists(iris))
                         {
                             var lines = (await File.ReadAllLinesAsync(iris, job.Token))
@@ -111,8 +111,8 @@ namespace AxoClient.Launch
                     }
                 case "resetConfig":
                     {
-                        var configDirectory = Path.Combine(_instances.GameDirectory(instanceId), "config");
-                        var path = _pathGuard.Combine(configDirectory, requireFile(file));
+                        var configDirectory = Path.Combine(await _instances.GameDirectory(instanceId), "config");
+                        var path = await _pathGuard.Combine(configDirectory, await requireFile(file));
                         if (File.Exists(path))
                         {
                             File.Move(path, path + $".axoclient-backup-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true);
@@ -127,13 +127,13 @@ namespace AxoClient.Launch
                     await _workingStates.Undo(instanceId, job);
                     break;
                 case "rollbackMod":
-                    await _content.Rollback(instanceId, ContentType.Mod, requireFile(file), job.Token);
+                    await _content.Rollback(instanceId, ContentType.Mod, await requireFile(file), job.Token);
                     break;
                 case "cleanCache":
                     {
-                        _storage.CleanCache();
-                        _storage.CleanLogs();
-                        var root = Path.GetPathRoot(Path.GetFullPath(_instances.GameDirectory(instanceId)));
+                        await _storage.CleanCache();
+                        await _storage.CleanLogs();
+                        var root = Path.GetPathRoot(Path.GetFullPath(await _instances.GameDirectory(instanceId)));
                         if (root != null && new DriveInfo(root).AvailableFreeSpace < 1L << 30)
                         {
                             throw new AxoException("crash.diskStillFull");
@@ -149,11 +149,11 @@ namespace AxoClient.Launch
         private async Task repair(string instanceId, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
-            var path = _installer.PathFor(_instances.GameDirectory(instanceId));
+            var path = await _installer.PathFor(await _instances.GameDirectory(instanceId));
             await _installer.Install(path, instance.Minecraft.Version, instance.Loader.Type, instance.Loader.Version, job);
-            await _content.Change(instanceId, document =>
+            await _content.Change(instanceId, async document =>
             {
-                foreach (var entry in Enum.GetValues<ContentType>().SelectMany(document.ListOf))
+                foreach (var entry in await Enum.GetValues<ContentType>().ToAsyncEnumerable().SelectMany<ContentType, ContentEntry>(async (ContentType item, CancellationToken _) => await document.ListOf(item)).ToListAsync())
                 {
                     entry.Modified = null;
                 }
@@ -162,7 +162,7 @@ namespace AxoClient.Launch
             }, job.Token);
         }
 
-        private string requireFile(string? file) =>
-            _pathGuard.IsSafeFileName(file) ? file! : throw new AxoException("errors.invalidFileName");
+        private Task<string> requireFile(string? file) =>
+            Task.FromResult(_pathGuard.IsSafeFileName(file) ? file! : throw new AxoException("errors.invalidFileName"));
     }
 }

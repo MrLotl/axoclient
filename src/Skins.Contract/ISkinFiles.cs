@@ -2,10 +2,10 @@ namespace AxoClient.Skins.Contract
 {
     public interface ISkinFiles
     {
-        bool IsValidSkin(byte[] png);
+        Task<bool> IsValidSkin(byte[] png);
 
-        bool IsValidCape(byte[] png);
+        Task<bool> IsValidCape(byte[] png);
 
-        string IdOf(byte[] png);
+        Task<string> IdOf(byte[] png);
     }
 }

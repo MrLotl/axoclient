@@ -67,20 +67,20 @@ namespace AxoClient.Social
 
         private string? _bannedAccount;
 
-        private string tokenKey(string uuid) => "service:" + uuid.Replace("-", "");
+        private Task<string> tokenKey(string uuid) => Task.FromResult("service:" + uuid.Replace("-", ""));
 
         public bool CanUse => _accounts.Active is { Type: AccountType.Microsoft } && !Banned;
 
         public async Task<T?> Send<T>(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default)
         {
-            using var response = await SendRaw(method, path, body == null ? null : jsonContent(body), cancellationToken);
+            using var response = await SendRaw(method, path, body == null ? null : await jsonContent(body), cancellationToken);
             var text = await response.Content.ReadAsStringAsync(cancellationToken);
             return string.IsNullOrWhiteSpace(text) ? default : JsonSerializer.Deserialize<T>(text, _jsonHelper.Options);
         }
 
         public async Task Send(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default)
         {
-            using var _ = await SendRaw(method, path, body == null ? null : jsonContent(body), cancellationToken);
+            using var _ = await SendRaw(method, path, body == null ? null : await jsonContent(body), cancellationToken);
         }
 
         public async Task<HttpResponseMessage> SendRaw(HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken,
@@ -88,7 +88,7 @@ namespace AxoClient.Social
         {
             if (!allowAnonymous)
             {
-                requireUsable();
+                await requireUsable();
             }
 
             for (var attempt = 0; ; attempt++)
@@ -96,7 +96,7 @@ namespace AxoClient.Social
                 string? token = null;
                 if (!allowAnonymous)
                 {
-                    token = _tokens.GetString(tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
+                    token = await _tokens.GetString(await tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
                 }
 
                 HttpResponseMessage response;
@@ -113,12 +113,12 @@ namespace AxoClient.Social
                             request.Content.Headers.ContentType = contentType;
                         }
                         request.Headers.Add("X-AxoClient-Version", _appInfo.Version);
-                        return request;
-                    }, cancellationToken, request =>
+                        return Task.FromResult(request);
+                    }, cancellationToken, async request =>
                     {
                         if (token != null)
                         {
-                            request.Headers.Authorization = _api.Bearer(token);
+                            request.Headers.Authorization = await _api.Bearer(token);
                         }
                     });
                 }
@@ -132,7 +132,7 @@ namespace AxoClient.Social
                 if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 && !allowAnonymous)
                 {
                     response.Dispose();
-                    _tokens.Remove(tokenKey(_accounts.Active!.Uuid));
+                    await _tokens.Remove(await tokenKey(_accounts.Active!.Uuid));
                     continue;
                 }
                 if (response.IsSuccessStatusCode)
@@ -178,7 +178,7 @@ namespace AxoClient.Social
             try
             {
                 var account = _accounts.Active ?? throw new AxoException("service.notSignedIn");
-                if (_tokens.GetString(tokenKey(account.Uuid)) is { } existing)
+                if (await _tokens.GetString(await tokenKey(account.Uuid)) is { } existing)
                 {
                     return existing;
                 }
@@ -192,9 +192,9 @@ namespace AxoClient.Social
                 var signature = rsa.SignData(Encoding.UTF8.GetBytes($"axoclient:register:{uuid}:{timestamp}"),
                     HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
 
-                using var response = await _api.Send(() => new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/auth/register")
+                using var response = await _api.Send(async () => new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/auth/register")
                 {
-                    Content = jsonContent(new
+                    Content = await jsonContent(new
                     {
                         uuid,
                         name = session.Name,
@@ -203,7 +203,7 @@ namespace AxoClient.Social
                         expiresAt = certificate.ExpiresAt,
                         timestamp,
                         signature = Convert.ToBase64String(signature),
-                        device = _textHelper.Clean(Environment.MachineName, 40)
+                        device = await _textHelper.Clean(Environment.MachineName, 40)
                     })
                 }, cancellationToken);
                 if (!response.IsSuccessStatusCode)
@@ -213,7 +213,7 @@ namespace AxoClient.Social
 
                 using var answer = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
                 var token = answer.RootElement.GetProperty("token").GetString()!;
-                _tokens.Set(tokenKey(account.Uuid), token);
+                _tokens.Set(await tokenKey(account.Uuid), token);
                 return token;
             }
             catch (HttpRequestException exception)
@@ -230,19 +230,19 @@ namespace AxoClient.Social
         public async Task<PlayerCertificate> Certificate(CancellationToken cancellationToken)
         {
             var session = await _accounts.GetSession(cancellationToken);
-            using var certResponse = await _api.Send(() => new HttpRequestMessage(HttpMethod.Post, CertificatesUrl)
+            using var certResponse = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Post, CertificatesUrl)
             {
                 Content = new ByteArrayContent([]) { Headers = { ContentType = new MediaTypeHeaderValue("application/json") } }
-            }, cancellationToken, request => request.Headers.Authorization = _api.Bearer(session.AccessToken));
+            }), cancellationToken, async request => request.Headers.Authorization = await _api.Bearer(session.AccessToken));
             await _api.EnsureSuccess(certResponse, cancellationToken);
             using var cert = JsonDocument.Parse(await certResponse.Content.ReadAsStringAsync(cancellationToken));
             var root = cert.RootElement;
             var keyPair = root.GetProperty("keyPair");
             using var rsa = RSA.Create();
-            importPrivateKey(rsa, keyPair.GetProperty("privateKey").GetString()!);
+            await importPrivateKey(rsa, keyPair.GetProperty("privateKey").GetString()!);
             return new PlayerCertificate(
                 session.CompactUuid,
-                pemBody(keyPair.GetProperty("publicKey").GetString()!),
+                await pemBody(keyPair.GetProperty("publicKey").GetString()!),
                 root.GetProperty("publicKeySignatureV2").GetString()!,
                 DateTimeOffset.Parse(root.GetProperty("expiresAt").GetString()!, CultureInfo.InvariantCulture).ToUnixTimeMilliseconds(),
                 rsa.ExportPkcs8PrivateKey());
@@ -250,11 +250,11 @@ namespace AxoClient.Social
 
         public async Task<string> Token(CancellationToken cancellationToken)
         {
-            requireUsable();
-            return _tokens.GetString(tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
+            await requireUsable();
+            return await _tokens.GetString(await tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
         }
 
-        private void requireUsable()
+        private Task requireUsable()
         {
             if (Banned)
             {
@@ -265,37 +265,39 @@ namespace AxoClient.Social
             {
                 throw new AxoException("service.notSignedIn");
             }
+
+            return Task.CompletedTask;
         }
 
-        public void ForgetToken()
+        public async Task ForgetToken()
         {
             if (_accounts.Active is { } account)
             {
-                _tokens.Remove(tokenKey(account.Uuid));
+                await _tokens.Remove(await tokenKey(account.Uuid));
             }
         }
 
         public async Task SignOutDevice(string uuid, CancellationToken cancellationToken)
         {
-            if (_tokens.GetString(tokenKey(uuid)) is not { } token)
+            if (await _tokens.GetString(await tokenKey(uuid)) is not { } token)
             {
                 return;
             }
 
             try
             {
-                using var _ = await _api.Send(() => new HttpRequestMessage(HttpMethod.Delete, BaseUrl + "/auth/token"), cancellationToken,
-                    request => request.Headers.Authorization = _api.Bearer(token));
+                using var _ = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Delete, BaseUrl + "/auth/token")), cancellationToken,
+                    async request => request.Headers.Authorization = await _api.Bearer(token));
             }
             catch (Exception exception) when (exception is HttpRequestException or AxoException)
             {
             }
-            _tokens.Remove(tokenKey(uuid));
+            await _tokens.Remove(await tokenKey(uuid));
         }
 
-        private void importPrivateKey(RSA rsa, string pem)
+        private async Task importPrivateKey(RSA rsa, string pem)
         {
-            var der = Convert.FromBase64String(pemBody(pem));
+            var der = Convert.FromBase64String(await pemBody(pem));
             try
             {
                 rsa.ImportPkcs8PrivateKey(der, out _);
@@ -306,10 +308,10 @@ namespace AxoClient.Social
             }
         }
 
-        private string pemBody(string pem) =>
-            string.Concat(pem.Split('\n').Select(part => part.Trim()).Where(line => line.Length > 0 && !line.StartsWith("-----")));
+        private Task<string> pemBody(string pem) =>
+            Task.FromResult(string.Concat(pem.Split('\n').Select(part => part.Trim()).Where(line => line.Length > 0 && !line.StartsWith("-----"))));
 
-        private StringContent jsonContent(object body) =>
-            new(JsonSerializer.Serialize(body, _jsonHelper.Compact), Encoding.UTF8, "application/json");
+        private Task<StringContent> jsonContent(object body) =>
+            Task.FromResult<StringContent>(new(JsonSerializer.Serialize(body, _jsonHelper.Compact), Encoding.UTF8, "application/json"));
     }
 }

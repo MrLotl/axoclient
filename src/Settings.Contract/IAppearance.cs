@@ -6,14 +6,14 @@ namespace AxoClient.Settings.Contract
     {
         IReadOnlyDictionary<string, AccentGradient> Presets { get; }
 
-        bool IsColor(string? value);
+        Task<bool> IsColor(string? value);
 
-        void Validate(AppearanceSettings appearanceSettings);
+        Task Validate(AppearanceSettings appearanceSettings);
 
-        double MinContrastWithWhite(AccentGradient accent);
+        Task<double> MinContrastWithWhite(AccentGradient accent);
 
-        bool HasEnoughContrast(AccentGradient accent);
+        Task<bool> HasEnoughContrast(AccentGradient accent);
 
-        double ContrastWithWhite(string hex);
+        Task<double> ContrastWithWhite(string hex);
     }
 }

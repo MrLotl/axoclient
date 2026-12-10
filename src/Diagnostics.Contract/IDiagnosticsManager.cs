@@ -7,6 +7,6 @@ namespace AxoClient.Diagnostics.Contract
     {
         Task<IReadOnlyList<DiagnosticItem>> Run(JobContext job);
 
-        string Report(IReadOnlyList<DiagnosticItem> items, Func<TextRef, string> translate);
+        Task<string> Report(IReadOnlyList<DiagnosticItem> items, Func<TextRef, string> translate);
     }
 }

@@ -23,26 +23,26 @@ namespace AxoClient.Launch.Checks
         public override string Id => "joinRelay";
         public override LaunchPhase Phase => LaunchPhase.Content;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
             var wanted = context.Settings.Integrations.FriendJoinRelay
                          && context.Instance.Loader.Type is LoaderType.Fabric or LoaderType.Quilt or LoaderType.NeoForge or LoaderType.Forge
                          && !context.Content.Mods.Any(mod => mod.ProjectId == E4mcProject)
-                         && !isUnavailable(context);
+                         && !await isUnavailable(context);
             IReadOnlyList<CheckResult> results = wanted
                 ? [new CheckResult(Id, Severity.AutoFix, new TextRef("pipeline.relay.install"),
                     [new CheckAction("install", new TextRef("pipeline.action.install"), install, true)])]
-                : [Ok()];
-            return Task.FromResult(results);
+                : [await Ok()];
+            return results;
         }
 
         private string keyOf(LaunchContext context) => context.Instance.Minecraft.Version + "/" + context.Instance.Loader.Type;
 
-        private bool isUnavailable(LaunchContext context)
+        private Task<bool> isUnavailable(LaunchContext context)
         {
             lock (_unavailable)
             {
-                return _unavailable.Contains(keyOf(context));
+                return Task.FromResult(_unavailable.Contains(keyOf(context)));
             }
         }
 

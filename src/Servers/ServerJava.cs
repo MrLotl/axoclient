@@ -23,12 +23,12 @@ namespace AxoClient.Servers
             _pathGuard = pathGuard;
         }
 
-        private string folder(int major) => Path.Combine(_paths.Java, $"server-jre-{major}");
+        private Task<string> folder(int major) => Task.FromResult(Path.Combine(_paths.Java, $"server-jre-{major}"));
 
         public async Task<string> Ensure(int required, JobContext job)
         {
             var major = required == 16 ? 17 : required;
-            if (findOwn(major) is { } own)
+            if (await findOwn(major) is { } own)
             {
                 return own;
             }
@@ -45,7 +45,7 @@ namespace AxoClient.Servers
                 }
             }
 
-            job.Status("servers.downloadingJava", ("major", major));
+            await job.Status("servers.downloadingJava", ("major", major));
             using var assets = JsonDocument.Parse(await _api.GetString(
                 $"https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse",
                 TimeSpan.FromHours(6), job.Token));
@@ -59,16 +59,16 @@ namespace AxoClient.Servers
 
             var zip = Path.Combine(_paths.Tmp, $"server-jre-{major}.zip");
             await _downloads.Download(new DownloadRequest(package.GetProperty("link").GetString()!, zip,
-                Sha256: package.GetProperty("checksum").GetString(), Size: package.GetProperty("size").GetInt64()), job.Range(0, 0.9), job.Token);
+                Sha256: package.GetProperty("checksum").GetString(), Size: package.GetProperty("size").GetInt64()), await job.Range(0, 0.9), job.Token);
             try
             {
-                var target = folder(major);
+                var target = await folder(major);
                 if (Directory.Exists(target))
                 {
                     Directory.Delete(target, recursive: true);
                 }
 
-                job.Status("servers.extractingJava");
+                await job.Status("servers.extractingJava");
                 await Task.Run(() =>
                 {
                     using var archive = ZipFile.OpenRead(zip);
@@ -96,12 +96,12 @@ namespace AxoClient.Servers
             {
                 File.Delete(zip);
             }
-            return findOwn(major) ?? throw new AxoException("servers.javaUnavailable", new() { ["major"] = major });
+            return await findOwn(major) ?? throw new AxoException("servers.javaUnavailable", new() { ["major"] = major });
         }
 
-        private string? findOwn(int major)
+        private async Task<string?> findOwn(int major)
         {
-            var directory = folder(major);
+            var directory = await folder(major);
             return Directory.Exists(directory)
                 ? Directory.EnumerateFiles(directory, "java.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4 })
                     .FirstOrDefault()

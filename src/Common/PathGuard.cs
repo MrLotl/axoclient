@@ -40,9 +40,9 @@ namespace AxoClient.Common
             return ResolveInside(baseDirectory, normalized);
         }
 
-        public string Combine(string baseDirectory, string? relative) =>
+        public async Task<string> Combine(string baseDirectory, string? relative) =>
             SafeCombine(baseDirectory, relative) ?? throw new AxoException("errors.unsafePath",
-                new() { ["path"] = _textHelper.Clean(relative, 120) });
+                new() { ["path"] = await _textHelper.Clean(relative, 120) });
 
         public string? ResolveInside(string parent, string relative)
         {
@@ -58,16 +58,16 @@ namespace AxoClient.Common
             }
         }
 
-        public bool IsInside(string parent, string path)
+        public Task<bool> IsInside(string parent, string path)
         {
             try
             {
                 var root = Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+                return Task.FromResult(Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase));
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
             {
-                return false;
+                return Task.FromResult(false);
             }
         }
 

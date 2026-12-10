@@ -13,12 +13,12 @@ namespace AxoClient.Launch.Contract
 
         bool AnyRunning { get; }
 
-        bool IsRunning(string instanceId);
+        Task<bool> IsRunning(string instanceId);
 
         Task Launch(string instanceId, QuickPlay? quickPlay = null);
 
         Task Stop(string instanceId);
 
-        IReadOnlyList<LogLine> LogOf(string instanceId, int max = 5000);
+        Task<IReadOnlyList<LogLine>> LogOf(string instanceId, int max = 5000);
     }
 }

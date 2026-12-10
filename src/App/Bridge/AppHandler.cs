@@ -78,13 +78,13 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            router.On("app.init", () => new
+            router.On("app.init", async () => new
             {
                 version = _appInfo.Version,
                 shortVersion = _appInfo.ShortVersion,
                 settings = _settings.Current,
                 state = _settings.State,
-                accounts = _accounts.Views(),
+                accounts = await _accounts.Views(),
                 needsLogin = _accounts.Active == null || _accounts.ActiveNeedsLogin,
                 setupDone = _settings.Current.SetupDone,
                 devAuth = _devAuth.Enabled,
@@ -99,37 +99,37 @@ namespace AxoClient.App.Bridge
                 presets = _appearance.Presets
             });
 
-            router.On("window.minimize", () =>
+            router.On("window.minimize", async () =>
             {
-                window.Minimize();
+                await window.Minimize();
                 return null;
             });
-            router.On("window.toggleMaximize", () =>
+            router.On("window.toggleMaximize", async () =>
             {
-                window.ToggleMaximize();
+                await window.ToggleMaximize();
                 return null;
             });
-            router.On("window.close", () =>
+            router.On("window.close", async () =>
             {
-                window.Close();
+                await window.Close();
                 return null;
             });
-            router.On("window.drag", () =>
+            router.On("window.drag", async () =>
             {
-                window.Drag();
+                await window.Drag();
                 return null;
             });
-            router.On<EdgeData>("window.resize", (request, _) =>
+            router.On<EdgeData>("window.resize", async (request, _) =>
             {
-                window.Resize(request.Edge);
-                return Task.FromResult<object?>(null);
+                await window.Resize(request.Edge);
+                return null;
             });
-            router.On("window.state", () => new { maximized = window.IsMaximized });
+            router.On("window.state", () => Task.FromResult<object?>(new { maximized = window.IsMaximized }));
 
-            router.On<UrlData>("shell.openUrl", (request, _) =>
+            router.On<UrlData>("shell.openUrl", async (request, _) =>
             {
-                OpenUrl(request.Url);
-                return Task.FromResult<object?>(null);
+                await OpenUrl(request.Url);
+                return null;
             });
 
             router.On<FolderData>("shell.openFolder", async (request, cancellationToken) =>
@@ -140,8 +140,8 @@ namespace AxoClient.App.Bridge
                     "instance" => paths.GameDirectory(TextHelper.RequireId(request.Id)),
                     "instanceSub" when request.Sub is "mods" or "resourcepacks" or "shaderpacks" or "saves" or "screenshots" or "config" or "logs"
                         or "crash-reports" => Path.Combine(paths.GameDirectory(TextHelper.RequireId(request.Id)), request.Sub),
-                    "world" => _worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""),
-                    "worldDatapacks" => Directory.CreateDirectory(Path.Combine(_worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""), "datapacks")).FullName,
+                    "world" => await _worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""),
+                    "worldDatapacks" => Directory.CreateDirectory(Path.Combine(await _worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""), "datapacks")).FullName,
                     "server" => paths.ServerData(TextHelper.RequireId(request.Id)),
                     "serverSub" when request.Sub is "plugins" or "mods" or "logs" or "world" => Path.Combine(paths.ServerData(TextHelper.RequireId(request.Id)), request.Sub),
                     "servers" => paths.Servers,
@@ -151,13 +151,13 @@ namespace AxoClient.App.Bridge
                     _ => throw new AxoException("errors.invalidInput")
                 };
                 Directory.CreateDirectory(path);
-                OpenInExplorer(path);
+                await OpenInExplorer(path);
                 await Task.CompletedTask;
                 return null;
             });
 
-            router.On("jobs.list", () => _jobs.Active);
-            router.On<JobData>("jobs.cancel", (request, _) => Task.FromResult<object?>(_jobs.Cancel(request.Id)));
+            router.On("jobs.list", () => Task.FromResult<object?>(_jobs.Active));
+            router.On<JobData>("jobs.cancel", async (request, _) => await _jobs.Cancel(request.Id));
 
             router.On<OpenFileData>("dialog.openFile", async (request, _) =>
             {
@@ -179,8 +179,8 @@ namespace AxoClient.App.Bridge
                     "java" => "Java auswählen",
                     _ => "Datei auswählen"
                 }, filters, request.Multi);
-                return files.Where(File.Exists).Select(file => new { id = _files.Add(file), name = Path.GetFileName(file), size = new FileInfo(file).Length })
-                    .ToList();
+                return await files.Where(File.Exists).ToAsyncEnumerable().Select(async (string file, CancellationToken _) => new { id = await _files.Add(file), name = Path.GetFileName(file), size = new FileInfo(file).Length })
+                    .ToListAsync();
             });
 
             router.On("dialog.openImage", async cancellationToken =>
@@ -198,7 +198,7 @@ namespace AxoClient.App.Bridge
                 }
 
                 var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
-                if (!_imageFormats.IsPngOrJpeg(bytes))
+                if (!await _imageFormats.IsPngOrJpeg(bytes))
                 {
                     throw new AxoException("errors.invalidImage");
                 }
@@ -215,18 +215,18 @@ namespace AxoClient.App.Bridge
                     "log" => [("Textdatei (.txt)", ["*.txt"])],
                     _ => throw new AxoException("errors.invalidInput")
                 };
-                var name = TextHelper.Clean(request.Name, 80);
+                var name = await TextHelper.Clean(request.Name, 80);
                 var path = await window.SaveFile("Speichern unter", _pathGuard.IsSafeFileName(name) ? name : "AxoClient", filters);
-                return path == null ? null : new { id = _files.Add(path), name = Path.GetFileName(path) };
+                return path == null ? null : new { id = await _files.Add(path), name = Path.GetFileName(path) };
             });
 
             router.On<UploadData>("files.upload", async (request, cancellationToken) =>
             {
                 var id = await _files.Upload(request.Name, request.Base64, cancellationToken);
-                return new { id, name = _files.NameOf(id) };
+                return new { id, name = await _files.NameOf(id) };
             });
 
-            router.On<TextData>("text.redact", (request, _) => Task.FromResult<object?>(_logRedactor.RedactForSharing(request.Text)));
+            router.On<TextData>("text.redact", async (request, _) => await _logRedactor.RedactForSharing(request.Text));
 
             router.On<TextData>("clipboard.write", (request, _) =>
             {

@@ -94,32 +94,35 @@ namespace AxoClient.Social
         public bool Available => _client.Available && _client.CanUse;
         public bool Hidden => !_settings.Current.Social.ShowOnline;
 
-        public void Start()
+        public async Task Start()
         {
-            Stop();
+            await Stop();
             var account = _client.CanUse ? _accounts.Active?.Uuid : null;
             if (account != _account)
             {
                 _account = account;
                 _renamed = null;
-                forget();
+                await forget();
             }
 
             _loop = new CancellationTokenSource();
-            _push.Start();
+            await _push.Start();
             _ = loop(_loop.Token);
         }
 
-        public void Stop()
+        public async Task Stop()
         {
-            _push.Stop();
-            _loop?.Cancel();
+            await _push.Stop();
+            if (_loop != null)
+            {
+                await _loop.CancelAsync();
+            }
             _loop = null;
         }
 
         public async Task GoOffline(CancellationToken cancellationToken)
         {
-            Stop();
+            await Stop();
             if (!Available || Me == null)
             {
                 return;
@@ -136,23 +139,26 @@ namespace AxoClient.Social
 
         public async Task SetHidden(bool hidden)
         {
-            await _settings.Update(settings => settings.Social.ShowOnline = !hidden);
+            await _settings.Update(settings => { settings.Social.ShowOnline = !hidden; return Task.CompletedTask; });
             wake();
         }
 
-        private void forget()
+        private async Task forget()
         {
             Me = null;
             _friends = new();
             Inbox = [];
             Blocked = [];
-            _notifications.ClearRemote();
+            await _notifications.ClearRemote();
             Reset?.Invoke();
-            publish(available: false);
+            await publish(available: false);
         }
 
-        private void publish(bool available) =>
+        private Task publish(bool available)
+        {
             _events.Publish("social.changed", new { friends = Friends, inbox = Inbox, me = Me, available, hidden = Hidden });
+            return Task.CompletedTask;
+        }
 
         private void wake()
         {
@@ -170,16 +176,21 @@ namespace AxoClient.Social
 
         private void onPresence(PresenceUpdate update)
         {
-            lock (_duringSync)
-            {
-                _duringSync[update.Uuid] = update;
-            }
+            _ = handle();
 
-            var previous = _friends;
-            if (apply(update))
+            async Task handle()
             {
-                detectLocalNotifications(previous);
-                publish(available: true);
+                lock (_duringSync)
+                {
+                    _duringSync[update.Uuid] = update;
+                }
+
+                var previous = _friends;
+                if (apply(update))
+                {
+                    await detectLocalNotifications(previous);
+                    await publish(available: true);
+                }
             }
         }
 
@@ -214,7 +225,7 @@ namespace AxoClient.Social
                     _duringSync.Clear();
                 }
 
-                var sync = await _client.Send<SyncResponse>(HttpMethod.Post, "/sync", new { status = status() }, cancellationToken);
+                var sync = await _client.Send<SyncResponse>(HttpMethod.Post, "/sync", new { status = await status() }, cancellationToken);
                 if (sync == null || account != _accounts.Active?.Uuid)
                 {
                     return;
@@ -232,16 +243,16 @@ namespace AxoClient.Social
                 }
 
                 Inbox = sync.Inbox;
-                _notifications.ApplyRemote(sync.Notifications);
-                foreach (var notification in _notifications.TakeUnprocessed(sync.Me.Uuid, sync.Notifications))
+                await _notifications.ApplyRemote(sync.Notifications);
+                foreach (var notification in await _notifications.TakeUnprocessed(sync.Me.Uuid, sync.Notifications))
                 {
                     await raise(notification);
                 }
 
-                detectLocalNotifications(previous);
+                await detectLocalNotifications(previous);
                 Synced?.Invoke(sync);
-                publish(available: true);
-                refreshName(sync.Me);
+                await publish(available: true);
+                await refreshName(sync.Me);
             }
             finally
             {
@@ -257,12 +268,12 @@ namespace AxoClient.Social
             }
         }
 
-        private void refreshName(Me me)
+        private async Task refreshName(Me me)
         {
             if (_accounts.Active is { } account && account.Name != me.Name && _renamed != account.Name)
             {
                 _renamed = account.Name;
-                _client.ForgetToken();
+                await _client.ForgetToken();
                 wake();
             }
         }
@@ -285,7 +296,7 @@ namespace AxoClient.Social
                 }
                 try
                 {
-                    if (await _wake.WaitAsync(nextInterval(), cancellationToken))
+                    if (await _wake.WaitAsync(await nextInterval(), cancellationToken))
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken);
                     }
@@ -297,16 +308,16 @@ namespace AxoClient.Social
             }
         }
 
-        private TimeSpan nextInterval() =>
-            _push.Connected ? _pushInterval
+        private Task<TimeSpan> nextInterval() =>
+            Task.FromResult(_push.Connected ? _pushInterval
             : _state != PresenceState.Ingame && _notifications.IsInBackground() ? _backgroundInterval
-            : _interval;
+            : _interval);
 
-        private object status()
+        private Task<object> status()
         {
             var social = _settings.Current.Social;
             var ttl = _push.Connected ? (int)(_pushInterval * 2.6).TotalSeconds : 150;
-            return social.ShowOnline
+            return Task.FromResult<object>(social.ShowOnline
                 ? new
                 {
                     state = _state.ToString().ToLowerInvariant(),
@@ -314,19 +325,19 @@ namespace AxoClient.Social
                     join = social.AllowJoin && !_settings.Current.Integrations.StreamerMode ? _join : null,
                     ttl
                 }
-                : new { state = "offline", since = (long?)null, join = (string?)null, ttl };
+                : new { state = "offline", since = (long?)null, join = (string?)null, ttl });
         }
 
-        private Task heartbeat(CancellationToken cancellationToken) =>
-            _client.Send(HttpMethod.Put, "/status", status(), cancellationToken);
+        private async Task heartbeat(CancellationToken cancellationToken) =>
+            await _client.Send(HttpMethod.Put, "/status", await status(), cancellationToken);
 
-        public void SetJoinAddress(string? address)
+        public async Task SetJoinAddress(string? address)
         {
-            _join = address != null && _serverPing.IsValidAddress(address) ? address : null;
+            _join = address != null && await _serverPing.IsValidAddress(address) ? address : null;
             _ = heartbeatSafe();
         }
 
-        void IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
+        Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
         {
             _state = PresenceState.Ingame;
             _since = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -334,19 +345,21 @@ namespace AxoClient.Social
             _join = context.QuickPlay?.Server;
             _onServerNotified.Clear();
             _ = heartbeatSafe();
+            return Task.CompletedTask;
         }
 
-        void IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
+        Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
         {
             if (_games.AnyRunning)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             _state = PresenceState.Launcher;
             _since = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _join = null;
             _ = heartbeatSafe();
+            return Task.CompletedTask;
         }
 
         private async Task heartbeatSafe()
@@ -363,7 +376,7 @@ namespace AxoClient.Social
             }
         }
 
-        private void detectLocalNotifications(Dictionary<string, Friend> previous)
+        private async Task detectLocalNotifications(Dictionary<string, Friend> previous)
         {
             var scope = _settings.Current.Notifications.FriendOnServerScope;
             HashSet<string>? myServers = null;
@@ -372,7 +385,7 @@ namespace AxoClient.Social
                 previous.TryGetValue(friend.Uuid, out var before);
                 if (before != null && before.State == PresenceState.Offline && friend.State != PresenceState.Offline)
                 {
-                    _notifications.Add("friendOnline", new TextRef("notifications.friendOnline", ("name", friend.Name)),
+                    await _notifications.Add("friendOnline", new TextRef("notifications.friendOnline", ("name", friend.Name)),
                         new() { ["uuid"] = friend.Uuid }, $"online:{friend.Uuid}");
                 }
 
@@ -381,33 +394,33 @@ namespace AxoClient.Social
                     continue;
                 }
 
-                myServers ??= collectServers(scope);
-                var normalized = _serverPing.Normalize(friend.Join);
+                myServers ??= await collectServers(scope);
+                var normalized = await _serverPing.Normalize(friend.Join);
                 if (myServers.Contains(normalized) && _onServerNotified.Add($"{friend.Uuid}|{normalized}"))
                 {
-                    _notifications.Add("friendOnServer", new TextRef("notifications.friendOnServer", ("name", friend.Name), ("server", friend.Join)),
+                    await _notifications.Add("friendOnServer", new TextRef("notifications.friendOnServer", ("name", friend.Name), ("server", friend.Join)),
                         new() { ["uuid"] = friend.Uuid, ["address"] = friend.Join });
                 }
 
                 if (friend.Join.Contains(".e4mc.link", StringComparison.OrdinalIgnoreCase) && before?.Join != friend.Join)
                 {
-                    _notifications.Add("friendOpenWorld", new TextRef("notifications.friendOpenWorld", ("name", friend.Name)),
+                    await _notifications.Add("friendOpenWorld", new TextRef("notifications.friendOpenWorld", ("name", friend.Name)),
                         new() { ["uuid"] = friend.Uuid, ["address"] = friend.Join });
                 }
             }
         }
 
-        private HashSet<string> collectServers(FriendOnServerScope scope)
+        private async Task<HashSet<string>> collectServers(FriendOnServerScope scope)
         {
             var result = new HashSet<string>();
             try
             {
                 IReadOnlyList<string> ids = scope == FriendOnServerScope.All
-                    ? _instances.Ids()
+                    ? await _instances.Ids()
                     : _activeInstance != null ? [_activeInstance] : _settings.State.LastInstance is { } last ? [last] : [];
                 foreach (var id in ids)
                 {
-                    result.UnionWith(_serverLists.NormalizedAddresses(id));
+                    result.UnionWith(await _serverLists.NormalizedAddresses(id));
                 }
             }
             catch (Exception exception) when (exception is IOException or AxoException)
@@ -418,7 +431,7 @@ namespace AxoClient.Social
 
         public async Task SendRequest(string name, CancellationToken cancellationToken)
         {
-            var cleanName = _textHelper.Clean(name, 16);
+            var cleanName = await _textHelper.Clean(name, 16);
             (string Uuid, string Name)? player = null;
             try
             {
@@ -480,7 +493,7 @@ namespace AxoClient.Social
 
         public async Task MarkNotificationsRead(CancellationToken cancellationToken)
         {
-            _notifications.MarkAllRead();
+            await _notifications.MarkAllRead();
             if (_client.CanUse && _client.Available)
             {
                 await _client.Send(HttpMethod.Post, "/notifications/read", new { all = true }, cancellationToken);
@@ -489,10 +502,10 @@ namespace AxoClient.Social
 
         public async Task DeleteAccount(CancellationToken cancellationToken)
         {
-            Stop();
+            await Stop();
             await _client.Send(HttpMethod.Delete, "/me", cancellationToken: cancellationToken);
-            _client.ForgetToken();
-            forget();
+            await _client.ForgetToken();
+            await forget();
         }
     }
 }

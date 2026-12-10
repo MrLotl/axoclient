@@ -32,17 +32,17 @@ namespace AxoClient.Game
                 .Select(loaderElement => (Version: loaderElement.GetProperty("version").GetString()!,
                     Stable: !loaderElement.TryGetProperty("stable", out var stable) || stable.GetBoolean()))
                 .ToList();
-            var recommended = PickRecommended(minecraftVersion, list.Select(loader => (loader.Version, loader.Stable)).ToList());
+            var recommended = await PickRecommended(minecraftVersion, list.Select(loader => (loader.Version, loader.Stable)).ToList());
             return list.Select(loader => new LoaderVersionInfo(loader.Version, loader.Stable && !loader.Version.Contains('-'), loader.Version == recommended)).ToList();
         }
 
-        protected virtual string? PickRecommended(string minecraftVersion, List<(string Version, bool Stable)> versions) =>
-            versions.FirstOrDefault(version => version.Stable).Version ?? versions.FirstOrDefault().Version;
+        protected virtual Task<string?> PickRecommended(string minecraftVersion, List<(string Version, bool Stable)> versions) =>
+            Task.FromResult<string?>(versions.FirstOrDefault(version => version.Stable).Version ?? versions.FirstOrDefault().Version);
 
         public async Task<string> Install(LoaderInstallContext context)
         {
             var version = context.LoaderVersion;
-            if (!_gameVersionHelper.IsSafeVersion(version))
+            if (!await _gameVersionHelper.IsSafeVersion(version))
             {
                 version = (await ListVersions(context.MinecraftVersion, context.Token)).FirstOrDefault(loaderVersion => loaderVersion.Recommended)?.Version;
             }
@@ -50,23 +50,23 @@ namespace AxoClient.Game
             if (version == null)
             {
                 throw new AxoException("game.loaderUnsupported",
-                    new() { ["loader"] = _loaderNames.Display(Type), ["version"] = context.MinecraftVersion });
+                    new() { ["loader"] = await _loaderNames.Display(Type), ["version"] = context.MinecraftVersion });
             }
 
-            var id = profileId(context.MinecraftVersion, version);
+            var id = await profileId(context.MinecraftVersion, version);
             var jsonPath = context.Path.GetVersionJsonPath(id);
             if (File.Exists(jsonPath))
             {
                 return id;
             }
 
-            context.Status.Report($"loader.installing:{_loaderNames.Display(Type)}");
+            context.Status.Report($"loader.installing:{await _loaderNames.Display(Type)}");
             var profile = await _api.GetString(
                 $"{MetaUrl}/{Uri.EscapeDataString(context.MinecraftVersion)}/{Uri.EscapeDataString(version)}/profile/json",
                 cancellationToken: context.Token);
             using var profileJson = JsonDocument.Parse(profile);
             id = profileJson.RootElement.GetProperty("id").GetString()!;
-            if (!_gameVersionHelper.IsSafeVersion(id))
+            if (!await _gameVersionHelper.IsSafeVersion(id))
             {
                 throw new AxoException("errors.badResponse", new() { ["host"] = new Uri(MetaUrl).Host });
             }
@@ -77,9 +77,9 @@ namespace AxoClient.Game
             return id;
         }
 
-        public bool IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
-            loaderVersion != null && File.Exists(path.GetVersionJsonPath(profileId(minecraftVersion, loaderVersion)));
+        public async Task<bool> IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
+            loaderVersion != null && File.Exists(path.GetVersionJsonPath(await profileId(minecraftVersion, loaderVersion)));
 
-        private string profileId(string minecraftVersion, string loader) => $"{ProfilePrefix}-{loader}-{minecraftVersion}";
+        private Task<string> profileId(string minecraftVersion, string loader) => Task.FromResult($"{ProfilePrefix}-{loader}-{minecraftVersion}");
     }
 }

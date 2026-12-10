@@ -6,28 +6,28 @@ namespace AxoClient.Launch
 {
     public partial class JavaArgumentsHelper : IJavaArgumentsHelper
     {
-        public bool HasMemoryArgument(string arguments)
+        public Task<bool> HasMemoryArgument(string arguments)
         {
-            return memoryArgumentPattern().IsMatch(arguments);
+            return Task.FromResult(memoryArgumentPattern().IsMatch(arguments));
         }
 
-        public string StripMemory(string arguments)
+        public async Task<string> StripMemory(string arguments)
         {
-            return string.Join(' ', Split(arguments).Where(argument => !memoryArgumentPattern().IsMatch(argument)));
+            return string.Join(' ', (await Split(arguments)).Where(argument => !memoryArgumentPattern().IsMatch(argument)));
         }
 
-        public bool IsValid(string arguments)
+        public async Task<bool> IsValid(string arguments)
         {
             if (arguments.Count(character => character == '"') % 2 != 0 || arguments.Any(char.IsControl))
             {
                 return false;
             }
-            var parts = Split(arguments);
+            var parts = await Split(arguments);
             return parts.Count > 0 && parts.All(part => part.StartsWith('-') && part.Length > 1)
                                    && !parts.Any(part => part.StartsWith("-jar", StringComparison.Ordinal) || part is "-cp" or "-classpath");
         }
 
-        public List<string> Split(string arguments)
+        public Task<List<string>> Split(string arguments)
         {
             var result = new List<string>();
             var current = new StringBuilder();
@@ -55,7 +55,7 @@ namespace AxoClient.Launch
             {
                 result.Add(current.ToString());
             }
-            return result;
+            return Task.FromResult(result);
         }
 
         [GeneratedRegex(@"(^|\s)-Xm[xs]\d+[kKmMgG]?\b")]

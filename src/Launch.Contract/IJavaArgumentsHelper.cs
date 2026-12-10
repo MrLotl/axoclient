@@ -2,12 +2,12 @@ namespace AxoClient.Launch.Contract
 {
     public interface IJavaArgumentsHelper
     {
-        bool HasMemoryArgument(string arguments);
+        Task<bool> HasMemoryArgument(string arguments);
 
-        string StripMemory(string arguments);
+        Task<string> StripMemory(string arguments);
 
-        bool IsValid(string arguments);
+        Task<bool> IsValid(string arguments);
 
-        List<string> Split(string arguments);
+        Task<List<string>> Split(string arguments);
     }
 }

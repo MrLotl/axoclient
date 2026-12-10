@@ -32,7 +32,7 @@ namespace AxoClient.Instances
 
         private string savesDirectory(string id) => Path.Combine(_paths.GameDirectory(_textHelper.RequireId(id)), "saves");
 
-        public Task<IReadOnlyList<WorldInfo>> List(string instanceId, CancellationToken cancellationToken = default) => Task.Run(() =>
+        public Task<IReadOnlyList<WorldInfo>> List(string instanceId, CancellationToken cancellationToken = default) => Task.Run(async () =>
         {
             var saves = savesDirectory(instanceId);
             if (!Directory.Exists(saves))
@@ -40,17 +40,17 @@ namespace AxoClient.Instances
                 return (IReadOnlyList<WorldInfo>)[];
             }
 
-            return Directory.EnumerateDirectories(saves)
-                .Where(directory => File.Exists(Path.Combine(directory, "level.dat")))
-                .Select(directory => read(instanceId, directory))
+            return await Directory.EnumerateDirectories(saves)
+                .Where(directory => File.Exists(Path.Combine(directory, "level.dat"))).ToAsyncEnumerable()
+                .Select(async (string directory, CancellationToken _) => await read(instanceId, directory))
                 .OrderByDescending(worldInfo => worldInfo.LastPlayed ?? DateTimeOffset.MinValue)
-                .ToList();
+                .ToListAsync();
         }, cancellationToken);
 
-        public int Count(string savesDirectory) =>
-            Directory.Exists(savesDirectory) ? Directory.EnumerateDirectories(savesDirectory).Count(directory => File.Exists(Path.Combine(directory, "level.dat"))) : 0;
+        public Task<int> Count(string savesDirectory) =>
+            Task.FromResult(Directory.Exists(savesDirectory) ? Directory.EnumerateDirectories(savesDirectory).Count(directory => File.Exists(Path.Combine(directory, "level.dat"))) : 0);
 
-        private WorldInfo read(string instanceId, string directory)
+        private async Task<WorldInfo> read(string instanceId, string directory)
         {
             var folder = Path.GetFileName(directory);
             string name = folder, mode = "survival";
@@ -61,7 +61,7 @@ namespace AxoClient.Instances
             {
                 if (_nbtReader.ReadFile(Path.Combine(directory, "level.dat")).Get<NbtCompound>("Data") is { } data)
                 {
-                    name = data.Get<string>("LevelName") is { Length: > 0 } levelName ? _textHelper.Clean(levelName, 80) : folder;
+                    name = data.Get<string>("LevelName") is { Length: > 0 } levelName ? await _textHelper.Clean(levelName, 80) : folder;
                     if (data.TryGetValue("LastPlayed", out var lastPlayedValue) && lastPlayedValue is long milliseconds and > 0)
                     {
                         lastPlayed = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
@@ -80,7 +80,7 @@ namespace AxoClient.Instances
                 _appLog.Warn($"level.dat von {folder} nicht lesbar", exception);
             }
             var hasIcon = File.Exists(Path.Combine(directory, "icon.png"));
-            return new WorldInfo(folder, name, mode, hardcore, cheats, version, lastPlayed, _directoryHelper.Size(directory),
+            return new WorldInfo(folder, name, mode, hardcore, cheats, version, lastPlayed, await _directoryHelper.Size(directory),
                 hasIcon ? $"/axo/world-icon/{instanceId}/{Uri.EscapeDataString(folder)}" : null);
         }
 
@@ -96,15 +96,15 @@ namespace AxoClient.Instances
             return icon != null && File.Exists(icon) ? icon : null;
         }
 
-        public string WorldDirectory(string instanceId, string folder) =>
-            _pathGuard.SafeCombine(savesDirectory(instanceId), folder) is { } directory && Directory.Exists(directory)
+        public Task<string> WorldDirectory(string instanceId, string folder) =>
+            Task.FromResult(_pathGuard.SafeCombine(savesDirectory(instanceId), folder) is { } directory && Directory.Exists(directory)
                 ? directory
-                : throw new AxoException("worlds.notFound");
+                : throw new AxoException("worlds.notFound"));
 
         public async Task<BackupInfo> Backup(string instanceId, string folder, JobContext job)
         {
-            var directory = WorldDirectory(instanceId, folder);
-            var backups = _paths.InstanceBackups(instanceId);
+            var directory = await WorldDirectory(instanceId, folder);
+            var backups = await _paths.InstanceBackups(instanceId);
             Directory.CreateDirectory(backups);
             var file = $"{folder}-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.zip";
             var target = Path.Combine(backups, file);
@@ -121,7 +121,7 @@ namespace AxoClient.Instances
                     await using var source = new FileStream(files[index], FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                     await using var target2 = entry.Open();
                     await source.CopyToAsync(target2, job.Token);
-                    job.Report((double)(index + 1) / files.Count);
+                    await job.Report((double)(index + 1) / files.Count);
                 }
             }
             File.Move(target + ".tmp", target, overwrite: true);
@@ -139,9 +139,13 @@ namespace AxoClient.Instances
                 return 0;
             }
 
-            var backups = _paths.InstanceBackups(instanceId);
+            var backups = await _paths.InstanceBackups(instanceId);
             Directory.CreateDirectory(backups);
-            var needed = worlds.Sum(_directoryHelper.Size) + (512L << 20);
+            var needed = 512L << 20;
+            foreach (var world in worlds)
+            {
+                needed += await _directoryHelper.Size(world);
+            }
             var root = Path.GetPathRoot(Path.GetFullPath(backups));
             if (root != null && new DriveInfo(root).AvailableFreeSpace < needed)
             {
@@ -150,15 +154,15 @@ namespace AxoClient.Instances
 
             for (var index = 0; index < worlds.Count; index++)
             {
-                job.Status("worlds.backingUpOf", ("index", index + 1), ("count", worlds.Count));
+                await job.Status("worlds.backingUpOf", ("index", index + 1), ("count", worlds.Count));
                 await Backup(instanceId, Path.GetFileName(worlds[index]), job.Sub((double)index / worlds.Count, (double)(index + 1) / worlds.Count));
             }
             return worlds.Count;
         }
 
-        public IReadOnlyList<BackupInfo> ListBackups(string instanceId)
+        public async Task<IReadOnlyList<BackupInfo>> ListBackups(string instanceId)
         {
-            var directory = _paths.InstanceBackups(_textHelper.RequireId(instanceId));
+            var directory = await _paths.InstanceBackups(_textHelper.RequireId(instanceId));
             if (!Directory.Exists(directory))
             {
                 return [];
@@ -173,7 +177,7 @@ namespace AxoClient.Instances
 
         public async Task<string> RestoreBackup(string instanceId, string backupFile, JobContext job)
         {
-            var zipPath = _pathGuard.Combine(_paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
+            var zipPath = await _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
             var saves = savesDirectory(instanceId);
             Directory.CreateDirectory(saves);
             using var zip = ZipFile.OpenRead(zipPath);
@@ -190,7 +194,7 @@ namespace AxoClient.Instances
             {
                 job.Token.ThrowIfCancellationRequested();
                 var relative = target + entry.FullName[root.Length..];
-                var path = _pathGuard.Combine(saves, relative.TrimEnd('/'));
+                var path = await _pathGuard.Combine(saves, relative.TrimEnd('/'));
                 if (entry.FullName.EndsWith('/'))
                 {
                     Directory.CreateDirectory(path);
@@ -202,7 +206,7 @@ namespace AxoClient.Instances
                     await using var file = File.Create(path);
                     await source.CopyToAsync(file, job.Token);
                 }
-                job.Report((double)++done / count);
+                await job.Report((double)++done / count);
             }
             return target;
         }
@@ -236,7 +240,7 @@ namespace AxoClient.Instances
                         continue;
                     }
 
-                    var path = _pathGuard.Combine(saves, target + "/" + relative.TrimEnd('/'));
+                    var path = await _pathGuard.Combine(saves, target + "/" + relative.TrimEnd('/'));
                     if (relative.EndsWith('/'))
                     {
                         Directory.CreateDirectory(path);
@@ -248,7 +252,7 @@ namespace AxoClient.Instances
                         await using var file = File.Create(path);
                         await source.CopyToAsync(file, job.Token);
                     }
-                    job.Report((double)++done / entries.Count);
+                    await job.Report((double)++done / entries.Count);
                 }
             }
             catch
@@ -267,7 +271,7 @@ namespace AxoClient.Instances
 
         public async Task DeleteBackup(string instanceId, string backupFile, CancellationToken cancellationToken = default)
         {
-            var zipPath = _pathGuard.Combine(_paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
+            var zipPath = await _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
             if (!File.Exists(zipPath))
             {
                 throw new AxoException("errors.notFound");
@@ -280,7 +284,7 @@ namespace AxoClient.Instances
 
         public async Task Delete(string instanceId, string folder, CancellationToken cancellationToken = default)
         {
-            var directory = WorldDirectory(instanceId, folder);
+            var directory = await WorldDirectory(instanceId, folder);
             await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(directory,
                 Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                 Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin), cancellationToken);

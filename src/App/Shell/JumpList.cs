@@ -22,10 +22,11 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        public void Start()
+        public Task Start()
         {
             _events.Published += onEvent;
             _ = refresh();
+            return Task.CompletedTask;
         }
 
         public void Dispose() => _events.Published -= onEvent;
@@ -51,7 +52,7 @@ namespace AxoClient.App.Shell
                     return;
                 }
 
-                var thread = new Thread(() => write(items, exePath)) { IsBackground = true, Name = "AxoClient Sprungliste" };
+                var thread = new Thread(() => _ = write(items, exePath)) { IsBackground = true, Name = "AxoClient Sprungliste" };
                 thread.SetApartmentState(ApartmentState.STA);
                 thread.Start();
                 _shown = state;
@@ -66,7 +67,7 @@ namespace AxoClient.App.Shell
             }
         }
 
-        private void write(IReadOnlyList<(string Id, string Name)> items, string exePath)
+        private async Task write(IReadOnlyList<(string Id, string Name)> items, string exePath)
         {
             try
             {
@@ -78,7 +79,7 @@ namespace AxoClient.App.Shell
                     var collection = (IObjectCollection)new EnumerableObjectCollection();
                     foreach (var (id, name) in items)
                     {
-                        collection.AddObject(linkTo(id, name, exePath));
+                        collection.AddObject(await linkTo(id, name, exePath));
                     }
 
                     list.AppendCategory("Instanzen", collection);
@@ -91,7 +92,7 @@ namespace AxoClient.App.Shell
             }
         }
 
-        private IShellLink linkTo(string id, string name, string exePath)
+        private Task<IShellLink> linkTo(string id, string name, string exePath)
         {
             var link = (IShellLink)new ShellLink();
             link.SetPath(exePath);
@@ -111,7 +112,7 @@ namespace AxoClient.App.Shell
             {
                 Marshal.FreeCoTaskMem(value.Pointer);
             }
-            return link;
+            return Task.FromResult(link);
         }
 
         [StructLayout(LayoutKind.Sequential, Pack = 4)]

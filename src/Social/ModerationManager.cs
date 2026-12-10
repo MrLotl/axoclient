@@ -40,7 +40,7 @@ namespace AxoClient.Social
                     _appLog.Info($"Verlauf für die Meldung nicht verfügbar: {exception.Message}");
                 }
             }
-            await _client.Send(HttpMethod.Post, "/reports", new { uuid, kind, text = clean(text, 500), messages }, cancellationToken);
+            await _client.Send(HttpMethod.Post, "/reports", new { uuid, kind, text = await clean(text, 500), messages }, cancellationToken);
         }
 
         public async Task<TotpStatus> TotpStatus(CancellationToken cancellationToken) =>
@@ -49,7 +49,7 @@ namespace AxoClient.Social
         public async Task<TotpSetup> TotpSetup(CancellationToken cancellationToken)
         {
             var setup = await _client.Send<TotpSetup>(HttpMethod.Post, "/admin/totp", new { }, cancellationToken) ?? throw new AxoException("service.error");
-            return setup with { Qr = _qrCodes.Svg(setup.Uri) };
+            return setup with { Qr = await _qrCodes.Svg(setup.Uri) };
         }
 
         public async Task<TotpStatus> TotpVerify(string code, CancellationToken cancellationToken)
@@ -79,8 +79,8 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<BanEntry>> Bans(CancellationToken cancellationToken) =>
             await _client.Send<List<BanEntry>>(HttpMethod.Get, "/admin/bans", cancellationToken: cancellationToken) ?? [];
 
-        public Task Ban(string uuid, string? reason, int? days, CancellationToken cancellationToken) =>
-            _client.Send(HttpMethod.Put, $"/admin/bans/{_uuidHelper.RequireUuid(uuid)}", new { reason = clean(reason, 200), days }, cancellationToken);
+        public async Task Ban(string uuid, string? reason, int? days, CancellationToken cancellationToken) =>
+            await _client.Send(HttpMethod.Put, $"/admin/bans/{_uuidHelper.RequireUuid(uuid)}", new { reason = await clean(reason, 200), days }, cancellationToken);
 
         public Task Unban(string uuid, CancellationToken cancellationToken) =>
             _client.Send(HttpMethod.Delete, $"/admin/bans/{_uuidHelper.RequireUuid(uuid)}", cancellationToken: cancellationToken);
@@ -88,7 +88,7 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<AdminLogEntry>> Log(CancellationToken cancellationToken) =>
             await _client.Send<List<AdminLogEntry>>(HttpMethod.Get, "/admin/log", cancellationToken: cancellationToken) ?? [];
 
-        private string? clean(string? text, int maxLength) =>
-            text == null || _textHelper.Clean(text, maxLength) is not { Length: > 0 } cleaned ? null : cleaned;
+        private async Task<string?> clean(string? text, int maxLength) =>
+            text == null || await _textHelper.Clean(text, maxLength) is not { Length: > 0 } cleaned ? null : cleaned;
     }
 }

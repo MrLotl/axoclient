@@ -6,16 +6,16 @@ namespace AxoClient.Diagnostics.Contract
     {
         Task<StorageOverview> Scan(CancellationToken cancellationToken);
 
-        long CleanBackups(int keepDays = 30);
+        Task<long> CleanBackups(int keepDays = 30);
 
         Task<long> CleanVersions(CancellationToken cancellationToken);
 
-        long CleanJava();
+        Task<long> CleanJava();
 
-        long CleanCache();
+        Task<long> CleanCache();
 
-        long CleanLogs();
+        Task<long> CleanLogs();
 
-        long CleanGameLogs();
+        Task<long> CleanGameLogs();
     }
 }

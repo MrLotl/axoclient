@@ -16,14 +16,14 @@ namespace AxoClient.Launch.Checks
         public override string Id => "keyConflicts";
         public override LaunchPhase Phase => LaunchPhase.Content;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
-            var count = _conflicts.Find(context.Instance.Id).Count;
+            var count = (await _conflicts.Find(context.Instance.Id)).Count;
             if (count > 0)
             {
                 context.Hints.Add(new TextRef("pipeline.keyConflicts", ("count", count)));
             }
-            return Task.FromResult<IReadOnlyList<CheckResult>>([Ok()]);
+            return [await Ok()];
         }
     }
 }

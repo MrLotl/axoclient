@@ -16,7 +16,7 @@ namespace AxoClient.App.Bridge
 
         public abstract void Register(MessageRouter router, MainWindow window);
 
-        protected object StartJob(Task task)
+        protected Task<object> StartJob(Task task)
         {
             _ = task.ContinueWith(finishedTask =>
             {
@@ -25,10 +25,10 @@ namespace AxoClient.App.Bridge
                     AppLog.Error("Job fehlgeschlagen", exception);
                 }
             }, TaskScheduler.Default);
-            return new { started = true };
+            return Task.FromResult<object>(new { started = true });
         }
 
-        protected void OpenInExplorer(string path)
+        protected Task OpenInExplorer(string path)
         {
             if (Directory.Exists(path))
             {
@@ -42,13 +42,15 @@ namespace AxoClient.App.Bridge
             {
                 throw new AxoException("errors.notFound");
             }
+
+            return Task.CompletedTask;
         }
 
-        protected void OpenUrl(string url)
+        protected async Task OpenUrl(string url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             {
-                throw new AxoException("errors.insecureUrl", new() { ["host"] = TextHelper.Clean(url, 60) });
+                throw new AxoException("errors.insecureUrl", new() { ["host"] = await TextHelper.Clean(url, 60) });
             }
             Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }

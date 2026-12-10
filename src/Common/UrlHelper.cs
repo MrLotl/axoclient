@@ -2,13 +2,13 @@ namespace AxoClient.Common
 {
     public class UrlHelper : IUrlHelper
     {
-        public string? SafeUrl(string? url)
+        public Task<string?> SafeUrl(string? url)
         {
             if (url != null && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
             {
-                return url;
+                return Task.FromResult<string?>(url);
             }
-            return null;
+            return Task.FromResult<string?>(null);
         }
     }
 }

@@ -21,7 +21,7 @@ namespace AxoClient.App.Overlay
             }
         }
 
-        public Image? Render(JsonElement frame, int clientWidth, int clientHeight, McFont? font)
+        public async Task<Image?> Render(JsonElement frame, int clientWidth, int clientHeight, McFont? font)
         {
             if (!frame.TryGetProperty("guiWidth", out var guiWidthElement) || !guiWidthElement.TryGetSingle(out var guiWidth) || guiWidth <= 0
                 || !frame.TryGetProperty("cmds", out var commands) || commands.ValueKind != JsonValueKind.Array)
@@ -34,12 +34,12 @@ namespace AxoClient.App.Overlay
             float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
             foreach (var command in commands.EnumerateArray())
             {
-                var x = readNumber(command, "x");
-                var y = readNumber(command, "y");
-                var scale = readNumber(command, "s", 1);
-                var width = readNumber(command, "w") * scale;
-                var height = readString(command, "t") == "t" ? 10 * scale : readNumber(command, "h") * scale;
-                if (readString(command, "t") == "t")
+                var x = await readNumber(command, "x");
+                var y = await readNumber(command, "y");
+                var scale = await readNumber(command, "s", 1);
+                var width = await readNumber(command, "w") * scale;
+                var height = await readString(command, "t") == "t" ? 10 * scale : await readNumber(command, "h") * scale;
+                if (await readString(command, "t") == "t")
                 {
                     width += 2 * scale;
                 }
@@ -61,16 +61,16 @@ namespace AxoClient.App.Overlay
             var canvas = new Canvas(new uint[(right - left) * (bottom - top)], left, top, right - left, bottom - top);
             foreach (var command in commands.EnumerateArray())
             {
-                var type = readString(command, "t");
-                var x = readNumber(command, "x");
-                var y = readNumber(command, "y");
-                var scale = readNumber(command, "s", 1);
-                var color = readColor(command);
+                var type = await readString(command, "t");
+                var x = await readNumber(command, "x");
+                var y = await readNumber(command, "y");
+                var scale = await readNumber(command, "s", 1);
+                var color = await readColor(command);
                 if (type == "r")
                 {
-                    fill(canvas, x * pixelScale, y * pixelScale, (x + readNumber(command, "w") * scale) * pixelScale, (y + readNumber(command, "h") * scale) * pixelScale, color);
+                    await fill(canvas, x * pixelScale, y * pixelScale, (x + await readNumber(command, "w") * scale) * pixelScale, (y + await readNumber(command, "h") * scale) * pixelScale, color);
                 }
-                else if (type == "t" && readString(command, "v") is { Length: > 0 } text)
+                else if (type == "t" && await readString(command, "v") is { Length: > 0 } text)
                 {
                     if ((color & 0xFC000000) == 0)
                     {
@@ -80,30 +80,30 @@ namespace AxoClient.App.Overlay
                     if (command.TryGetProperty("sh", out var shadowElement) && shadowElement.ValueKind == JsonValueKind.True)
                     {
                         var shadow = (color & 0xFF000000) | ((color & 0xFCFCFC) >> 2);
-                        drawText(canvas, font, text, x + scale, y + scale, scale, pixelScale, shadow);
+                        await drawText(canvas, font, text, x + scale, y + scale, scale, pixelScale, shadow);
                     }
-                    drawText(canvas, font, text, x, y, scale, pixelScale, color);
+                    await drawText(canvas, font, text, x, y, scale, pixelScale, color);
                 }
             }
             return new Image(canvas.Pixels, left, top, canvas.Width, canvas.Height);
         }
 
-        private string? readString(JsonElement element, string name) =>
-            element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null;
+        private Task<string?> readString(JsonElement element, string name) =>
+            Task.FromResult(element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null);
 
-        private uint readColor(JsonElement element) =>
-            element.TryGetProperty("c", out var colorElement) && colorElement.ValueKind == JsonValueKind.Number && colorElement.TryGetInt64(out var parsed) ? (uint)(parsed & 0xFFFFFFFF) : 0;
+        private Task<uint> readColor(JsonElement element) =>
+            Task.FromResult(element.TryGetProperty("c", out var colorElement) && colorElement.ValueKind == JsonValueKind.Number && colorElement.TryGetInt64(out var parsed) ? (uint)(parsed & 0xFFFFFFFF) : 0);
 
-        private float readNumber(JsonElement element, string name, float fallback = 0) =>
-            element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.Number ? (float)valueElement.GetDouble() : fallback;
+        private Task<float> readNumber(JsonElement element, string name, float fallback = 0) =>
+            Task.FromResult(element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.Number ? (float)valueElement.GetDouble() : fallback);
 
-        private void drawText(Canvas canvas, McFont? font, string text, float x, float y, float scale, float pixelScale, uint color)
+        private async Task drawText(Canvas canvas, McFont? font, string text, float x, float y, float scale, float pixelScale, uint color)
         {
             var pen = x;
             for (var index = 0; index < text.Length; index += char.IsSurrogatePair(text, index) ? 2 : 1)
             {
                 var codepoint = char.IsSurrogate(text[index]) && !char.IsSurrogatePair(text, index) ? '?' : char.ConvertToUtf32(text, index);
-                var glyph = font?.Get(codepoint);
+                var glyph = font == null ? null : await font.Get(codepoint);
                 if (glyph != null)
                 {
                     var unit = scale * glyph.Scale;
@@ -119,7 +119,7 @@ namespace AxoClient.App.Overlay
                             }
 
                             var pixelColor = alpha == 255 ? color : ((color >> 24) * alpha / 255 << 24) | (color & 0xFFFFFF);
-                            fill(canvas, (pen + glyphX * unit) * pixelScale, (top + glyphY * unit) * pixelScale, (pen + (glyphX + 1) * unit) * pixelScale, (top + (glyphY + 1) * unit) * pixelScale, pixelColor);
+                            await fill(canvas, (pen + glyphX * unit) * pixelScale, (top + glyphY * unit) * pixelScale, (pen + (glyphX + 1) * unit) * pixelScale, (top + (glyphY + 1) * unit) * pixelScale, pixelColor);
                         }
                     }
 
@@ -127,26 +127,26 @@ namespace AxoClient.App.Overlay
                 }
                 else
                 {
-                    var advance = font?.Advance(codepoint) ?? 6;
+                    var advance = font == null ? 6 : await font.Advance(codepoint);
                     if (codepoint != ' ' && advance > 2)
                     {
                         var width = (advance - 1) * scale;
-                        fill(canvas, pen * pixelScale, y * pixelScale, (pen + width) * pixelScale, (y + scale) * pixelScale, color);
-                        fill(canvas, pen * pixelScale, (y + 7 * scale) * pixelScale, (pen + width) * pixelScale, (y + 8 * scale) * pixelScale, color);
-                        fill(canvas, pen * pixelScale, (y + scale) * pixelScale, (pen + scale) * pixelScale, (y + 7 * scale) * pixelScale, color);
-                        fill(canvas, (pen + width - scale) * pixelScale, (y + scale) * pixelScale, (pen + width) * pixelScale, (y + 7 * scale) * pixelScale, color);
+                        await fill(canvas, pen * pixelScale, y * pixelScale, (pen + width) * pixelScale, (y + scale) * pixelScale, color);
+                        await fill(canvas, pen * pixelScale, (y + 7 * scale) * pixelScale, (pen + width) * pixelScale, (y + 8 * scale) * pixelScale, color);
+                        await fill(canvas, pen * pixelScale, (y + scale) * pixelScale, (pen + scale) * pixelScale, (y + 7 * scale) * pixelScale, color);
+                        await fill(canvas, (pen + width - scale) * pixelScale, (y + scale) * pixelScale, (pen + width) * pixelScale, (y + 7 * scale) * pixelScale, color);
                     }
                     pen += advance * scale;
                 }
             }
         }
 
-        private void fill(Canvas canvas, float startX, float startY, float endX, float endY, uint argb)
+        private Task fill(Canvas canvas, float startX, float startY, float endX, float endY, uint argb)
         {
             var alpha = argb >> 24;
             if (alpha == 0)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             var left = Math.Max(canvas.X, (int)MathF.Round(startX)) - canvas.X;
@@ -155,7 +155,7 @@ namespace AxoClient.App.Overlay
             var bottom = Math.Min(canvas.Y + canvas.Height, (int)MathF.Round(endY)) - canvas.Y;
             if (left >= right || top >= bottom)
             {
-                return;
+                return Task.CompletedTask;
             }
             var red = ((argb >> 16) & 0xFF) * alpha / 255;
             var green = ((argb >> 8) & 0xFF) * alpha / 255;
@@ -177,6 +177,8 @@ namespace AxoClient.App.Overlay
                                        | ((green + ((existingPixel >> 8) & 0xFF) * inv / 255) << 8) | (blue + (existingPixel & 0xFF) * inv / 255);
                 }
             }
+
+            return Task.CompletedTask;
         }
     }
 }

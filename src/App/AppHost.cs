@@ -58,10 +58,10 @@ namespace AxoClient.App
             _systemInfo = systemInfo;
 
             socialHook.Target = social;
-            playActivity.JoinAddressChanged += address => social.SetJoinAddress(address);
+            playActivity.JoinAddressChanged += address => _ = social.SetJoinAddress(address);
             axoCapes.ActiveChanged += (uuid, cape) => _ = bridge.Send(null, "cape", new { uuid, cape });
             social.RemoteNotification += applyCapeReview;
-            playActivity.JoinAddressChanged += address => live.SetServer(address);
+            playActivity.JoinAddressChanged += address => _ = live.SetServer(address);
             events.Published += onEvent;
         }
 
@@ -70,11 +70,11 @@ namespace AxoClient.App
             await _settings.Load();
             await _accounts.Load();
             await _notifications.Load();
-            _discord.Start();
-            _bridge.Start();
-            _ingame.Start();
-            _social.Start();
-            _launcherUpdates.StartBackgroundChecks();
+            await _discord.Start();
+            await _bridge.Start();
+            await _ingame.Start();
+            await _social.Start();
+            await _launcherUpdates.StartBackgroundChecks();
             _ = dailyModUpdateCheck();
             _ = watchDiskSpace();
         }
@@ -86,32 +86,37 @@ namespace AxoClient.App
                 await _social.GoOffline(timeout.Token);
             }
 
-            _launcherUpdates.ApplyOnExitIfReady();
+            await _launcherUpdates.ApplyOnExitIfReady();
             _discord.Dispose();
             await _bridge.DisposeAsync();
         }
 
         private void onEvent(string type, object? data)
         {
-            if (type != "notify" || data == null)
+            _ = handle();
+
+            async Task handle()
             {
-                return;
-            }
-            try
-            {
-                var json = JsonSerializer.SerializeToElement(data, _jsonHelper.Options);
-                var kind = json.GetProperty("type").GetString() ?? "hint";
-                var text = JsonSerializer.Deserialize<TextRef>(json.GetProperty("text").GetRawText(), _jsonHelper.Options)!;
-                if (kind == "hint")
+                if (type != "notify" || data == null)
                 {
-                    _events.Publish("toast", new { text });
                     return;
                 }
-                _notifications.Add(kind, text);
-            }
-            catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
-            {
-                _appLog.Warn("Benachrichtigung konnte nicht gelesen werden", exception);
+                try
+                {
+                    var json = JsonSerializer.SerializeToElement(data, _jsonHelper.Options);
+                    var kind = json.GetProperty("type").GetString() ?? "hint";
+                    var text = JsonSerializer.Deserialize<TextRef>(json.GetProperty("text").GetRawText(), _jsonHelper.Options)!;
+                    if (kind == "hint")
+                    {
+                        _events.Publish("toast", new { text });
+                        return;
+                    }
+                    await _notifications.Add(kind, text);
+                }
+                catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+                {
+                    _appLog.Warn("Benachrichtigung konnte nicht gelesen werden", exception);
+                }
             }
         }
 
@@ -163,7 +168,7 @@ namespace AxoClient.App
             var updates = await _updates.Scan(instance.Id, CancellationToken.None);
             if (updates.Count > 0)
             {
-                _notifications.Add("modUpdates", new TextRef("notifications.modUpdates", ("count", updates.Count), ("instance", instance.Name)),
+                await _notifications.Add("modUpdates", new TextRef("notifications.modUpdates", ("count", updates.Count), ("instance", instance.Name)),
                     new() { ["instanceId"] = instance.Id }, $"modUpdates:{instance.Id}");
             }
             if (instance.Origin is { Type: OriginType.Modpack, Source: "modrinth", ProjectId: { } processId, VersionId: { } vid })
@@ -171,7 +176,7 @@ namespace AxoClient.App
                 var latest = (await _modrinth.GetVersions(processId, null, null, ProjectKind.Modpack, CancellationToken.None)).FirstOrDefault();
                 if (latest != null && latest.Id != vid)
                 {
-                    _notifications.Add("modpackUpdates", new TextRef("notifications.modpackUpdate", ("instance", instance.Name),
+                    await _notifications.Add("modpackUpdates", new TextRef("notifications.modpackUpdate", ("instance", instance.Name),
                         ("version", latest.VersionNumber)), new() { ["instanceId"] = instance.Id }, $"modpack:{instance.Id}");
                 }
             }
@@ -182,7 +187,7 @@ namespace AxoClient.App
             DateTimeOffset? lastWarning = null;
             while (true)
             {
-                var free = _systemInfo.FreeDiskBytes(_paths.Root);
+                var free = await _systemInfo.FreeDiskBytes(_paths.Root);
                 if (free >= 5L * 1024 * 1024 * 1024)
                 {
                     lastWarning = null;
@@ -190,7 +195,7 @@ namespace AxoClient.App
                 else if (lastWarning == null || DateTimeOffset.Now - lastWarning > TimeSpan.FromHours(24))
                 {
                     lastWarning = DateTimeOffset.Now;
-                    _notifications.Add("lowDiskSpace", new TextRef("notifications.lowDiskSpace", ("freeGb", free / 1024 / 1024 / 1024)),
+                    await _notifications.Add("lowDiskSpace", new TextRef("notifications.lowDiskSpace", ("freeGb", free / 1024 / 1024 / 1024)),
                         dedupeKey: "lowDisk");
                 }
                 await Task.Delay(TimeSpan.FromHours(1));

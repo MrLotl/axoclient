@@ -18,14 +18,14 @@ namespace AxoClient.Launch.Checks
         public override string Id => "running";
         public override LaunchPhase Phase => LaunchPhase.Environment;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
-            IReadOnlyList<CheckResult> result = _processes.Get(_instances.ProcessKey(context.Instance.Id)) == null
-                ? [Ok()]
+            IReadOnlyList<CheckResult> result = await _processes.Get(await _instances.ProcessKey(context.Instance.Id)) == null
+                ? [await Ok()]
                 : [new CheckResult(Id, Severity.Warning, new TextRef("pipeline.running.warning"),
                     [new CheckAction("switch", new TextRef("pipeline.action.switchToGame"), (_, _) =>
                         throw new LaunchAbortedException("switch"), true)], CanSilence: false)];
-            return Task.FromResult(result);
+            return result;
         }
     }
 }

@@ -34,6 +34,6 @@ namespace AxoClient.Common
         public string Serialize<T>(T value, bool indented = true) =>
             JsonSerializer.Serialize(value, indented ? Options : Compact);
 
-        public T? Deserialize<T>(string json) => JsonSerializer.Deserialize<T>(json, Options);
+        public Task<T?> Deserialize<T>(string json) => Task.FromResult(JsonSerializer.Deserialize<T>(json, Options));
     }
 }

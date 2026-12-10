@@ -26,7 +26,7 @@ namespace AxoClient.Integrations
             _settings = settings;
         }
 
-        void IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
+        async Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
         {
             _server = context.QuickPlay?.Server;
             _relay = null;
@@ -34,49 +34,55 @@ namespace AxoClient.Integrations
             Minecraft = context.Instance.Minecraft.Version;
             StartedAt = DateTimeOffset.Now;
             process.LineReceived += onLine;
-            raise();
+            await raise();
         }
 
-        void IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
+        async Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
         {
             process.LineReceived -= onLine;
             _server = null;
             _relay = null;
             InstanceName = null;
             StartedAt = null;
-            raise();
+            await raise();
         }
 
         private void onLine(LogLine line)
         {
-            var text = line.Text;
-            if (connecting().Match(text) is { Success: true } connect)
+            _ = handle();
+
+            async Task handle()
             {
-                var port = int.TryParse(connect.Groups[2].Value, out var parsed) ? parsed : 25565;
-                _server = port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}";
-                raise();
-            }
-            else if (text.Contains("Disconnecting from server", StringComparison.Ordinal) || text.Contains("Stopping singleplayer server")
-                     || text.Contains("[CHAT] Disconnected", StringComparison.Ordinal))
-            {
-                if (_server != null || _relay != null)
+                var text = line.Text;
+                if (connecting().Match(text) is { Success: true } connect)
                 {
-                    _server = null;
-                    _relay = null;
-                    raise();
+                    var port = int.TryParse(connect.Groups[2].Value, out var parsed) ? parsed : 25565;
+                    _server = port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}";
+                    await raise();
                 }
-            }
-            else if (_settings.Current.Integrations.FriendJoinRelay && domainAssigned().Match(text) is { Success: true } relay)
-            {
-                _relay = relay.Groups[1].Value;
-                raise();
+                else if (text.Contains("Disconnecting from server", StringComparison.Ordinal) || text.Contains("Stopping singleplayer server")
+                         || text.Contains("[CHAT] Disconnected", StringComparison.Ordinal))
+                {
+                    if (_server != null || _relay != null)
+                    {
+                        _server = null;
+                        _relay = null;
+                        await raise();
+                    }
+                }
+                else if (_settings.Current.Integrations.FriendJoinRelay && domainAssigned().Match(text) is { Success: true } relay)
+                {
+                    _relay = relay.Groups[1].Value;
+                    await raise();
+                }
             }
         }
 
-        private void raise()
+        private Task raise()
         {
             JoinAddressChanged?.Invoke(JoinAddress);
             Changed?.Invoke();
+            return Task.CompletedTask;
         }
 
         [GeneratedRegex(@"Connecting to ([A-Za-z0-9.\-]+), (\d{1,5})")]

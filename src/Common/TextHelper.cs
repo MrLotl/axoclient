@@ -6,11 +6,11 @@ namespace AxoClient.Common
 {
     public class TextHelper : ITextHelper
     {
-        public string Clean(string? text, int maxLength)
+        public Task<string> Clean(string? text, int maxLength)
         {
             if (string.IsNullOrEmpty(text))
             {
-                return "";
+                return Task.FromResult("");
             }
 
             var builder = new StringBuilder(Math.Min(text.Length, maxLength));
@@ -30,7 +30,7 @@ namespace AxoClient.Common
                     builder.Append(character);
                 }
             }
-            return builder.ToString().Trim();
+            return Task.FromResult(builder.ToString().Trim());
         }
 
         public string CleanMultiline(string? text, int maxLength)
@@ -56,14 +56,14 @@ namespace AxoClient.Common
             return builder.ToString().Trim();
         }
 
-        public string NewId(string name)
+        public async Task<string> NewId(string name)
         {
-            var slug = Slug(name);
+            var slug = await Slug(name);
             var suffix = Convert.ToHexString(RandomNumberGenerator.GetBytes(2)).ToLowerInvariant();
             return string.IsNullOrEmpty(slug) ? suffix : $"{slug}-{suffix}";
         }
 
-        public string Slug(string name)
+        public Task<string> Slug(string name)
         {
             var lowered = name.Trim().ToLowerInvariant()
                 .Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue").Replace("ß", "ss");
@@ -87,7 +87,7 @@ namespace AxoClient.Common
                     break;
                 }
             }
-            return builder.ToString().Trim('-');
+            return Task.FromResult(builder.ToString().Trim('-'));
         }
 
         public bool IsValidId(string? id) =>
@@ -97,8 +97,8 @@ namespace AxoClient.Common
         public string RequireId(string? id) =>
             IsValidId(id) ? id! : throw new AxoException("errors.invalidId");
 
-        public string Sha1Hex(Stream stream) => Convert.ToHexString(SHA1.HashData(stream)).ToLowerInvariant();
-        public string Sha512Hex(Stream stream) => Convert.ToHexString(SHA512.HashData(stream)).ToLowerInvariant();
-        public string Sha256Hex(byte[] data) => Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+        public Task<string> Sha1Hex(Stream stream) => Task.FromResult(Convert.ToHexString(SHA1.HashData(stream)).ToLowerInvariant());
+        public Task<string> Sha512Hex(Stream stream) => Task.FromResult(Convert.ToHexString(SHA512.HashData(stream)).ToLowerInvariant());
+        public Task<string> Sha256Hex(byte[] data) => Task.FromResult(Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant());
     }
 }

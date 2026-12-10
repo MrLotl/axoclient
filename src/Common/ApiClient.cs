@@ -45,7 +45,7 @@ namespace AxoClient.Common
         internal bool NoRetryDelay { get; set; }
 
         public async Task<T> GetJson<T>(string url, TimeSpan? cacheFor = null, CancellationToken cancellationToken = default,
-            Action<HttpRequestMessage>? configure = null)
+            Func<HttpRequestMessage, Task>? configure = null)
         {
             var text = await GetString(url, cacheFor, cancellationToken, configure);
             return JsonSerializer.Deserialize<T>(text, _jsonHelper.Options)
@@ -53,9 +53,9 @@ namespace AxoClient.Common
         }
 
         public async Task<string> GetString(string url, TimeSpan? cacheFor = null, CancellationToken cancellationToken = default,
-            Action<HttpRequestMessage>? configure = null)
+            Func<HttpRequestMessage, Task>? configure = null)
         {
-            var cacheFile = cacheFor.HasValue ? getCacheFile(url) : null;
+            var cacheFile = cacheFor.HasValue ? await getCacheFile(url) : null;
             if (cacheFile != null && _fs.File.Exists(cacheFile)
                                   && _time.GetUtcNow() - _fs.File.GetLastWriteTimeUtc(cacheFile) < cacheFor!.Value)
             {
@@ -64,7 +64,7 @@ namespace AxoClient.Common
 
             try
             {
-                using var response = await Send(() => new HttpRequestMessage(HttpMethod.Get, url), cancellationToken, configure);
+                using var response = await Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Get, url)), cancellationToken, configure);
                 await EnsureSuccess(response, cancellationToken);
                 var text = await response.Content.ReadAsStringAsync(cancellationToken);
                 if (cacheFile != null)
@@ -86,26 +86,26 @@ namespace AxoClient.Common
         }
 
         public async Task<TResponse?> PostJson<TResponse>(string url, object body, CancellationToken cancellationToken = default,
-            Action<HttpRequestMessage>? configure = null)
+            Func<HttpRequestMessage, Task>? configure = null)
         {
             var json = JsonSerializer.Serialize(body, _jsonHelper.Compact);
-            using var response = await Send(() => new HttpRequestMessage(HttpMethod.Post, url)
+            using var response = await Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Post, url)
             {
                 Content = new StringContent(json, Encoding.UTF8, "application/json")
-            }, cancellationToken, configure);
+            }), cancellationToken, configure);
             await EnsureSuccess(response, cancellationToken);
             var text = await response.Content.ReadAsStringAsync(cancellationToken);
             return string.IsNullOrWhiteSpace(text) ? default : JsonSerializer.Deserialize<TResponse>(text, _jsonHelper.Options);
         }
 
-        public async Task<HttpResponseMessage> Send(Func<HttpRequestMessage> createRequest, CancellationToken cancellationToken,
-            Action<HttpRequestMessage>? configure = null, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
+        public async Task<HttpResponseMessage> Send(Func<Task<HttpRequestMessage>> createRequest, CancellationToken cancellationToken,
+            Func<HttpRequestMessage, Task>? configure = null, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
         {
             for (var attempt = 1; ; attempt++)
             {
-                var request = createRequest();
-                requireHttps(request.RequestUri!);
-                configure?.Invoke(request);
+                var request = await createRequest();
+                await requireHttps(request.RequestUri!);
+                await (configure?.Invoke(request)??Task.CompletedTask);
 
                 HttpResponseMessage response;
                 try
@@ -144,7 +144,7 @@ namespace AxoClient.Common
                 }
 
                 var next = location.IsAbsoluteUri ? location : new Uri(request.RequestUri!, location);
-                requireHttps(next);
+                await requireHttps(next);
                 response.Dispose();
                 var follow = new HttpRequestMessage(request.Method == HttpMethod.Head ? HttpMethod.Head : HttpMethod.Get, next);
                 foreach (var header in request.Headers.Where(header => header.Key is not "Authorization" and not "x-api-key"))
@@ -158,12 +158,14 @@ namespace AxoClient.Common
             throw new AxoException("errors.tooManyRedirects");
         }
 
-        private void requireHttps(Uri uri)
+        private Task requireHttps(Uri uri)
         {
             if (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback)
             {
                 throw new AxoException("errors.insecureUrl", new() { ["host"] = uri.Host });
             }
+
+            return Task.CompletedTask;
         }
 
         public async Task EnsureSuccess(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -189,9 +191,9 @@ namespace AxoClient.Common
         private Task delay(TimeSpan wait, CancellationToken cancellationToken) =>
             NoRetryDelay ? Task.CompletedTask : Task.Delay(wait, cancellationToken);
 
-        private string getCacheFile(string url) =>
-            _fs.Path.Combine(_cacheDir, _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(url))[..32] + ".json");
+        private async Task<string> getCacheFile(string url) =>
+            _fs.Path.Combine(_cacheDir, (await _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(url)))[..32] + ".json");
 
-        public AuthenticationHeaderValue Bearer(string token) => new("Bearer", token);
+        public Task<AuthenticationHeaderValue> Bearer(string token) => Task.FromResult<AuthenticationHeaderValue>(new("Bearer", token));
     }
 }

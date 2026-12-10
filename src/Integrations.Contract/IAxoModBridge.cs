@@ -11,12 +11,12 @@ namespace AxoClient.Integrations.Contract
 
         int Port { get; }
 
-        void Start();
+        Task Start();
 
         Task Send(string? instanceId, string type, object? data);
 
         IReadOnlyList<string> ConnectedInstances { get; }
 
-        bool IsConnected(string instanceId);
+        Task<bool> IsConnected(string instanceId);
     }
 }

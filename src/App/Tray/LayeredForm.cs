@@ -69,10 +69,11 @@ namespace AxoClient.App.Tray
 
         protected Bitmap CreateCanvas(int width, int height) => new(Math.Max(1, width), Math.Max(1, height), PixelFormat.Format32bppPArgb);
 
-        protected void TakeFocus()
+        protected Task TakeFocus()
         {
             SetForegroundWindow(Handle);
             Activate();
+            return Task.CompletedTask;
         }
 
         [StructLayout(LayoutKind.Sequential)]

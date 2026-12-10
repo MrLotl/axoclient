@@ -27,9 +27,9 @@ namespace AxoClient.Tests
                                        "key_key.a:key.keyboard.unknown\nkey_key.b:key.keyboard.unknown\nkey_key.forge.x:key.keyboard.r:CONTROL\n";
 
         [Fact]
-        public void GleicheTasteIstEinKonfliktOhneTasteUndMitZusatztasteNicht()
+        public async Task GleicheTasteIstEinKonfliktOhneTasteUndMitZusatztasteNicht()
         {
-            var conflicts = _conflicts.FindIn(Options);
+            var conflicts = await _conflicts.FindIn(Options);
             Assert.Equal(["key.keyboard.1", "key.keyboard.r"], conflicts.Select(conflict => conflict.Key));
             var one = conflicts[0].Bindings;
             Assert.Equal([("key.hotbar.1", "minecraft"), ("key.xaero.map", "xaero")], one.Select(binding => (binding.Action, binding.Owner)));
@@ -45,7 +45,7 @@ namespace AxoClient.Tests
             await File.WriteAllTextAsync(Path.Combine(directory, "options.txt"), Options);
             await _conflicts.Resolve(id, [new KeyChange("key_key.jei.recipe", "key.keyboard.u"), new KeyChange("key_key.xaero.map", "key.keyboard.unknown")],
                 CancellationToken.None);
-            Assert.Empty(_conflicts.Find(id));
+            Assert.Empty(await _conflicts.Find(id));
             var text = await File.ReadAllTextAsync(Path.Combine(directory, "options.txt"));
             Assert.Contains("key_key.jei.recipe:key.keyboard.u\n", text);
             Assert.Contains("key_key.sodium.toggle:key.keyboard.r\n", text);

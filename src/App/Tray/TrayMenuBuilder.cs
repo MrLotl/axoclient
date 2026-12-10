@@ -71,9 +71,9 @@ namespace AxoClient.App.Tray
         public async Task<IReadOnlyList<TrayMenuItem>> Build(CancellationToken cancellationToken)
         {
             var items = new List<TrayMenuItem>();
-            items.AddRange(header());
+            items.AddRange(await header());
             await addInstances(items, cancellationToken);
-            addSocial(items);
+            await addSocial(items);
             await addServers(items, cancellationToken);
             if (_updates.Available is { } update)
             {
@@ -94,7 +94,7 @@ namespace AxoClient.App.Tray
             return items;
         }
 
-        private IEnumerable<TrayMenuItem> header()
+        private async Task<IEnumerable<TrayMenuItem>> header()
         {
             if (_accounts.Active is not { } account)
             {
@@ -107,7 +107,7 @@ namespace AxoClient.App.Tray
                 : _social.Hidden ? ("Unsichtbar", _theme.Muted)
                 : ("Online", _theme.Green);
             _ = _heads.Load(account.Uuid, CancellationToken.None);
-            return [new TrayMenuItem { Header = true, Text = account.Name, Detail = text, IconColor = color, Image = _heads.Cached(account.Uuid), Run = Open }];
+            return [new TrayMenuItem { Header = true, Text = account.Name, Detail = text, IconColor = color, Image = await _heads.Cached(account.Uuid), Run = Open }];
         }
 
         private async Task addInstances(List<TrayMenuItem> items, CancellationToken cancellationToken)
@@ -119,35 +119,35 @@ namespace AxoClient.App.Tray
                     Text = running.Name, Detail = "läuft", Icon = TrayIconKind.Dot, IconColor = _theme.Green,
                     Run = () => Navigate("instance", running.InstanceId)
                 });
-                items.Add(new TrayMenuItem { Text = "Spiel beenden", Icon = TrayIconKind.Stop, Danger = true, Run = () => run("Spiel beenden", () => _games.Stop(running.InstanceId)) });
+                items.Add(new TrayMenuItem { Text = "Spiel beenden", Icon = TrayIconKind.Stop, Danger = true, Run = () => _ = run("Spiel beenden", () => _games.Stop(running.InstanceId)) });
             }
 
             var instances = (await _instances.List(cancellationToken)).OrderByDescending(instance => instance.LastPlayed ?? instance.CreatedAt).ToList();
             var last = instances.FirstOrDefault(instance => instance.Id == _settings.State.LastInstance) ?? instances.FirstOrDefault();
-            if (last != null && !_games.IsRunning(last.Id))
+            if (last != null && !await _games.IsRunning(last.Id))
             {
                 items.Add(new TrayMenuItem
                 {
-                    Text = last.Name, Detail = last.MinecraftVersion, Icon = TrayIconKind.Play, IconColor = _theme.AccentLight, Strong = true, Run = () => Launch(last.Id)
+                    Text = last.Name, Detail = last.MinecraftVersion, Icon = TrayIconKind.Play, IconColor = _theme.AccentLight, Strong = true, Run = () => _ = Launch(last.Id)
                 });
             }
 
-            var others = instances.Where(instance => instance.Id != last?.Id && !_games.IsRunning(instance.Id)).Take(MaxInstances)
-                .Select(instance => new TrayMenuItem { Text = instance.Name, Detail = instance.MinecraftVersion, Icon = TrayIconKind.Play, Run = () => Launch(instance.Id) }).ToList();
+            var others = await instances.ToAsyncEnumerable().Where(async (DataModel.Instances.InstanceSummary instance, CancellationToken _) => instance.Id != last?.Id && !await _games.IsRunning(instance.Id)).Take(MaxInstances)
+                .Select(instance => new TrayMenuItem { Text = instance.Name, Detail = instance.MinecraftVersion, Icon = TrayIconKind.Play, Run = () => _ = Launch(instance.Id) }).ToListAsync();
             if (others.Count > 0)
             {
                 items.Add(new TrayMenuItem { Text = "Weitere Instanzen", Icon = TrayIconKind.Grid, Children = others });
             }
         }
 
-        public void Launch(string instanceId, QuickPlay? quickPlay = null) => run("Starten", async () =>
+        public async Task Launch(string instanceId, QuickPlay? quickPlay = null) => await run("Starten", async () =>
         {
-            await _settings.UpdateState(state => state.LastInstance = instanceId);
+            await _settings.UpdateState(state => { state.LastInstance = instanceId; return Task.CompletedTask; });
             await _packs.EnsureCurrent(instanceId, CancellationToken.None);
             await _games.Launch(instanceId, quickPlay);
         });
 
-        private void addSocial(List<TrayMenuItem> items)
+        private async Task addSocial(List<TrayMenuItem> items)
         {
             if (!_social.Available || _social.Me == null)
             {
@@ -167,16 +167,16 @@ namespace AxoClient.App.Tray
                 Text = "Freunde",
                 Icon = TrayIconKind.Friends,
                 Detail = online.Count == 0 ? "niemand online" : $"{online.Count} online",
-                Children = online.Select(friend => new TrayMenuItem
+                Children = await online.ToAsyncEnumerable().Select(async (Friend friend, CancellationToken _) => new TrayMenuItem
                 {
                     Text = friend.Name,
-                    Image = _heads.Cached(friend.Uuid),
+                    Image = await _heads.Cached(friend.Uuid),
                     Icon = TrayIconKind.Friends,
                     IconColor = friend.State == PresenceState.Ingame ? _theme.Green : _theme.Muted,
                     Detail = friend.Join != null ? "Beitreten" : friend.State == PresenceState.Ingame ? "im Spiel" : "im Launcher",
                     Badge = unread.Friends.GetValueOrDefault(friend.Uuid),
                     Run = friend.Join is { } address ? () => Join(address) : () => Navigate("chat", friend.Uuid)
-                }).ToList(),
+                }).ToListAsync(),
                 Run = () => Navigate("friends", null)
             });
             var messages = unread.Friends.Values.Sum() + unread.Party;
@@ -198,8 +198,8 @@ namespace AxoClient.App.Tray
                 Detail = _social.Hidden ? "Unsichtbar" : "Online",
                 Children =
                 [
-                    new TrayMenuItem { Text = "Online", Icon = _social.Hidden ? TrayIconKind.None : TrayIconKind.Check, IconColor = _theme.AccentLight, Run = () => run("Status", () => _social.SetHidden(false)) },
-                    new TrayMenuItem { Text = "Unsichtbar", Icon = _social.Hidden ? TrayIconKind.Check : TrayIconKind.None, IconColor = _theme.AccentLight, Run = () => run("Status", () => _social.SetHidden(true)) }
+                    new TrayMenuItem { Text = "Online", Icon = _social.Hidden ? TrayIconKind.None : TrayIconKind.Check, IconColor = _theme.AccentLight, Run = () => _ = run("Status", () => _social.SetHidden(false)) },
+                    new TrayMenuItem { Text = "Unsichtbar", Icon = _social.Hidden ? TrayIconKind.Check : TrayIconKind.None, IconColor = _theme.AccentLight, Run = () => _ = run("Status", () => _social.SetHidden(true)) }
                 ]
             });
         }
@@ -223,13 +223,15 @@ namespace AxoClient.App.Tray
                     Children =
                     [
                         new TrayMenuItem { Text = "Anzeigen", Icon = TrayIconKind.Window, Run = () => Navigate("servers", server.Id) },
-                        new TrayMenuItem { Text = "Server stoppen", Icon = TrayIconKind.Stop, Danger = true, Run = () => run("Server stoppen", () => _servers.Stop(server.Id)) }
+                        new TrayMenuItem { Text = "Server stoppen", Icon = TrayIconKind.Stop, Danger = true, Run = () => _ = run("Server stoppen", () => _servers.Stop(server.Id)) }
                     ]
                 });
             }
         }
 
-        private void run(string what, Func<Task> work) => _ = Task.Run(async () =>
+        private Task run(string what, Func<Task> work)
+        {
+            _ = Task.Run(async () =>
         {
             try
             {
@@ -240,5 +242,7 @@ namespace AxoClient.App.Tray
                 _appLog.Warn($"Menü im Infobereich: {what}", exception);
             }
         });
+            return Task.CompletedTask;
+        }
     }
 }

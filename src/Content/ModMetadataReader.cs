@@ -17,12 +17,12 @@ namespace AxoClient.Content
             "mixinextras"
         };
 
-        public ModMetadataResult? Read(string jarPath, string? preferLoader = null)
+        public async Task<ModMetadataResult?> Read(string jarPath, string? preferLoader = null)
         {
             try
             {
                 using var zip = ZipFile.OpenRead(jarPath);
-                return Read(zip, preferLoader);
+                return await Read(zip, preferLoader);
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException or JsonException)
             {
@@ -30,30 +30,30 @@ namespace AxoClient.Content
             }
         }
 
-        public ModMetadataResult? Read(ZipArchive zip, string? preferLoader = null)
+        public async Task<ModMetadataResult?> Read(ZipArchive zip, string? preferLoader = null)
         {
             var variants = new List<(string Loader, Func<ModMetadataResult?> Parse)>();
-            if (entry(zip, "fabric.mod.json") is { } fabric)
+            if (await entry(zip, "fabric.mod.json") is { } fabric)
             {
                 variants.Add(("fabric", () => readFabric(fabric)));
             }
 
-            if (entry(zip, "quilt.mod.json") is { } quilt)
+            if (await entry(zip, "quilt.mod.json") is { } quilt)
             {
                 variants.Add(("quilt", () => readQuilt(quilt)));
             }
 
-            if (entry(zip, "META-INF/neoforge.mods.toml") is { } neoForge)
+            if (await entry(zip, "META-INF/neoforge.mods.toml") is { } neoForge)
             {
                 variants.Add(("neoforge", () => readToml(neoForge, "neoforge")));
             }
 
-            if (entry(zip, "META-INF/mods.toml") is { } forge)
+            if (await entry(zip, "META-INF/mods.toml") is { } forge)
             {
                 variants.Add(("forge", () => readToml(forge, "forge")));
             }
 
-            if (variants.Count == 0 && entry(zip, "mcmod.info") is { } legacy)
+            if (variants.Count == 0 && await entry(zip, "mcmod.info") is { } legacy)
             {
                 variants.Add(("forge", () => readMcmodInfo(legacy)));
             }
@@ -75,10 +75,10 @@ namespace AxoClient.Content
             var result = chosen.Parse?.Invoke();
             if (result != null)
             {
-                result.Meta.Loaders = result.Meta.Loaders.Concat(variants.Select(variant => variant.Loader)).Concat(serviceLoaders(zip)).Distinct().ToList();
+                result.Meta.Loaders = result.Meta.Loaders.Concat(variants.Select(variant => variant.Loader)).Concat(await serviceLoaders(zip)).Distinct().ToList();
             }
 
-            var (nestedIds, libraries) = readNested(zip, 0);
+            var (nestedIds, libraries) = await readNested(zip, 0);
             if (result == null)
             {
                 var nestedOnly = nestedIds.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -88,12 +88,12 @@ namespace AxoClient.Content
                 }
 
                 var container = new ModMetadata { Format = ModMetadata.CurrentFormat, Provides = nestedOnly, Libraries = libraries };
-                container.Packages = packages(zip);
+                container.Packages = await packages(zip);
                 return new ModMetadataResult(container, null, null, null);
             }
             result.Meta.Format = ModMetadata.CurrentFormat;
             result.Meta.ModVersion = result.Version;
-            result.Meta.Packages = packages(zip);
+            result.Meta.Packages = await packages(zip);
             result.Meta.Provides.AddRange(nestedIds);
             result.Meta.Libraries = libraries;
             if (result.Meta.Mixins.Count == 0)
@@ -105,24 +105,28 @@ namespace AxoClient.Content
             return result;
         }
 
-        private IEnumerable<string> serviceLoaders(ZipArchive zip)
+        private Task<IEnumerable<string>> serviceLoaders(ZipArchive zip)
         {
-            const string services = "META-INF/services/";
-            foreach (var entry in zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith(services, StringComparison.Ordinal)))
+            return Task.FromResult(iterate());
+            IEnumerable<string> iterate()
             {
-                var name = entry.FullName[services.Length..];
-                if (name.StartsWith("net.minecraftforge.", StringComparison.Ordinal))
+                const string services = "META-INF/services/";
+                foreach (var entry in zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith(services, StringComparison.Ordinal)))
                 {
-                    yield return "forge";
-                }
-                else if (name.StartsWith("net.neoforged.", StringComparison.Ordinal))
-                {
-                    yield return "neoforge";
+                    var name = entry.FullName[services.Length..];
+                    if (name.StartsWith("net.minecraftforge.", StringComparison.Ordinal))
+                    {
+                        yield return "forge";
+                    }
+                    else if (name.StartsWith("net.neoforged.", StringComparison.Ordinal))
+                    {
+                        yield return "neoforge";
+                    }
                 }
             }
         }
 
-        private string? entry(ZipArchive zip, string name)
+        private async Task<string?> entry(ZipArchive zip, string name)
         {
             var entry = zip.GetEntry(name);
             if (entry == null || entry.Length > MaxMetaBytes)
@@ -131,7 +135,7 @@ namespace AxoClient.Content
             }
 
             using var reader = new StreamReader(entry.Open());
-            return reader.ReadToEnd();
+            return await reader.ReadToEndAsync();
         }
 
         private ModMetadataResult readFabric(string json)
@@ -278,11 +282,11 @@ namespace AxoClient.Content
             }, readString(first, "name"), readString(first, "version"), null);
         }
 
-        private (List<string> Ids, Dictionary<string, List<string>> Libraries) readNested(ZipArchive zip, int depth)
+        private async Task<(List<string> Ids, Dictionary<string, List<string>> Libraries)> readNested(ZipArchive zip, int depth)
         {
             var ids = new List<string>();
             var libraries = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            var moduleJars = forgeNestedPaths(zip);
+            var moduleJars = await forgeNestedPaths(zip);
             foreach (var entry in zip.Entries.Where(zipEntry => (zipEntry.FullName.StartsWith("META-INF/jars/") || zipEntry.FullName.StartsWith("META-INF/jarjar/"))
                                                          && zipEntry.Name.EndsWith(".jar") && zipEntry.Length < 32 * 1024 * 1024).Take(200))
             {
@@ -291,19 +295,19 @@ namespace AxoClient.Content
                     using var buffer = new MemoryStream();
                     using (var stream = entry.Open())
                     {
-                        stream.CopyTo(buffer);
+                        await stream.CopyToAsync(buffer);
                     }
 
                     buffer.Position = 0;
                     using var nested = new ZipArchive(buffer, ZipArchiveMode.Read);
                     var loadedByForge = moduleJars.Contains(entry.FullName);
-                    var ownPackages = loadedByForge ? fullPackages(nested) : [];
+                    var ownPackages = loadedByForge ? await fullPackages(nested) : [];
                     if (ownPackages.Count > 0)
                     {
-                        libraries.TryAdd(libraryName(entry.Name), ownPackages);
+                        libraries.TryAdd(await libraryName(entry.Name), ownPackages);
                     }
 
-                    var inner = Read(nested);
+                    var inner = await Read(nested);
                     if (inner is { Meta.ModId: { } id })
                     {
                         ids.Add(id);
@@ -311,7 +315,7 @@ namespace AxoClient.Content
                     }
 
                     var deeper = !loadedByForge ? []
-                        : inner?.Meta.Libraries ?? (depth < 3 ? readNested(nested, depth + 1).Libraries : []);
+                        : inner?.Meta.Libraries ?? (depth < 3 ? (await readNested(nested, depth + 1)).Libraries : []);
                     foreach (var (name, packages) in deeper)
                     {
                         libraries.TryAdd(name, packages);
@@ -324,11 +328,11 @@ namespace AxoClient.Content
             return (ids, libraries);
         }
 
-        private HashSet<string> forgeNestedPaths(ZipArchive zip)
+        private async Task<HashSet<string>> forgeNestedPaths(ZipArchive zip)
         {
             var paths = zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith("META-INF/jarjar/") && zipEntry.Name.EndsWith(".jar"))
                 .Select(zipEntry => zipEntry.FullName).ToHashSet(StringComparer.Ordinal);
-            if (entry(zip, "META-INF/jarjar/metadata.json") is not { } metadata)
+            if (await entry(zip, "META-INF/jarjar/metadata.json") is not { } metadata)
             {
                 return paths;
             }
@@ -353,29 +357,29 @@ namespace AxoClient.Content
             return paths;
         }
 
-        private string libraryName(string fileName)
+        private Task<string> libraryName(string fileName)
         {
             var name = Path.GetFileNameWithoutExtension(fileName);
             var versionStart = Regex.Match(name, @"-\d");
-            return (versionStart.Success ? name[..versionStart.Index] : name).ToLowerInvariant();
+            return Task.FromResult((versionStart.Success ? name[..versionStart.Index] : name).ToLowerInvariant());
         }
 
-        private List<string> fullPackages(ZipArchive zip) =>
-            zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/")
+        private Task<List<string>> fullPackages(ZipArchive zip) =>
+            Task.FromResult(zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/")
                                           && zipEntry.FullName.Contains('/'))
                 .Select(zipEntry => zipEntry.FullName[..zipEntry.FullName.LastIndexOf('/')].Replace('/', '.'))
                 .Distinct()
                 .Take(80)
-                .ToList();
+                .ToList());
 
-        private List<string> packages(ZipArchive zip) =>
-            zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/"))
+        private Task<List<string>> packages(ZipArchive zip) =>
+            Task.FromResult(zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/"))
                 .Select(zipEntry => zipEntry.FullName.Split('/'))
                 .Where(parts => parts.Length > 2)
                 .Select(parts => string.Join('.', parts.Take(Math.Min(3, parts.Length - 1))))
                 .Distinct()
                 .Take(30)
-                .ToList();
+                .ToList());
 
         private string? readString(JsonElement element, string name) =>
             element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null;

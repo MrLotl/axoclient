@@ -18,7 +18,7 @@ namespace AxoClient.Tests
 
         public void Dispose() => Directory.Delete(_directory, true);
 
-        private string jar(params (string Name, byte[] Data)[] entries)
+        private Task<string> jar(params (string Name, byte[] Data)[] entries)
         {
             var path = Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".jar");
             using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
@@ -27,43 +27,43 @@ namespace AxoClient.Tests
                 using var stream = archive.CreateEntry(name).Open();
                 stream.Write(data);
             }
-            return path;
+            return Task.FromResult(path);
         }
 
-        private byte[] classWith(params string[] strings) =>
-            [0xCA, 0xFE, 0xBA, 0xBE, .. strings.SelectMany(text => (byte[])[0x01, 0, (byte)text.Length, .. Encoding.UTF8.GetBytes(text)])];
+        private Task<byte[]> classWith(params string[] strings) =>
+            Task.FromResult<byte[]>([0xCA, 0xFE, 0xBA, 0xBE, .. strings.SelectMany(text => (byte[])[0x01, 0, (byte)text.Length, .. Encoding.UTF8.GetBytes(text)])]);
 
         [Fact]
-        public void GewoehnlicheModIstUnauffaellig()
+        public async Task GewoehnlicheModIstUnauffaellig()
         {
-            var path = jar(("fabric.mod.json", Encoding.UTF8.GetBytes("{\"id\":\"example\"}")),
-                ("com/example/Mod.class", classWith("net/minecraft/client/MinecraftClient", "https://modrinth.com/mod/example", "discord")));
-            Assert.Empty(_scanner.ScanFile(path));
+            var path = await jar(("fabric.mod.json", Encoding.UTF8.GetBytes("{\"id\":\"example\"}")),
+                ("com/example/Mod.class", await classWith("net/minecraft/client/MinecraftClient", "https://modrinth.com/mod/example", "discord")));
+            Assert.Empty(await _scanner.ScanFile(path));
         }
 
         [Fact]
-        public void TokenDiebMitWebhookUndLauncherKontenWirdErkannt()
+        public async Task TokenDiebMitWebhookUndLauncherKontenWirdErkannt()
         {
-            var path = jar(("a/b/C.class", classWith("https://discord.com/api/webhooks/123/abc", "\\.lunarclient\\settings\\game\\accounts.json")));
-            var codes = _scanner.ScanFile(path).Select(finding => finding.Code).ToList();
+            var path = await jar(("a/b/C.class", await classWith("https://discord.com/api/webhooks/123/abc", "\\.lunarclient\\settings\\game\\accounts.json")));
+            var codes = (await _scanner.ScanFile(path)).Select(finding => finding.Code).ToList();
             Assert.Contains("webhook", codes);
             Assert.Contains("launcherAccounts", codes);
-            Assert.All(_scanner.ScanFile(path), finding => Assert.True(finding.Severe));
+            Assert.All(await _scanner.ScanFile(path), finding => Assert.True(finding.Severe));
         }
 
         [Fact]
-        public void PfadeMitSchraegstrichStattBackslashZaehlenAuch()
+        public async Task PfadeMitSchraegstrichStattBackslashZaehlenAuch()
         {
-            var path = jar(("x.class", classWith("AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup")));
-            Assert.Contains(_scanner.ScanFile(path), finding => finding.Code == "autostart");
+            var path = await jar(("x.class", await classWith("AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup")));
+            Assert.Contains(await _scanner.ScanFile(path), finding => finding.Code == "autostart");
         }
 
         [Fact]
-        public void EingebetteteJarsUndProgrammeWerdenGeprueft()
+        public async Task EingebetteteJarsUndProgrammeWerdenGeprueft()
         {
-            var inner = File.ReadAllBytes(jar(("evil/Payload.class", classWith("https://api.telegram.org/bot123:abc/sendDocument"))));
-            var path = jar(("META-INF/jars/lib.jar", inner), ("tools/update.exe", [0x4D, 0x5A]));
-            var findings = _scanner.ScanFile(path);
+            var inner = File.ReadAllBytes(await jar(("evil/Payload.class", await classWith("https://api.telegram.org/bot123:abc/sendDocument"))));
+            var path = await jar(("META-INF/jars/lib.jar", inner), ("tools/update.exe", [0x4D, 0x5A]));
+            var findings = await _scanner.ScanFile(path);
             Assert.Contains(findings, finding => finding.Code == "telegram" && finding.Where == "META-INF/jars/lib.jar!/evil/Payload.class");
             Assert.Contains(findings, finding => finding.Code == "executable" && !finding.Severe);
         }
@@ -71,7 +71,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task ErgebnisseWerdenJeHashZwischengespeichert()
         {
-            var path = jar(("x.class", classWith("https://discordapp.com/api/webhooks/1/2")));
+            var path = await jar(("x.class", await classWith("https://discordapp.com/api/webhooks/1/2")));
             Assert.Single(await _scanner.Scan(path, "abc", CancellationToken.None));
             File.Delete(path);
             Assert.Single(await _scanner.Scan(path, "abc", CancellationToken.None));
@@ -79,11 +79,11 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void KaputteDateiIstKeinFund()
+        public async Task KaputteDateiIstKeinFund()
         {
             var path = Path.Combine(_directory, "broken.jar");
             File.WriteAllText(path, "kein zip");
-            Assert.Empty(_scanner.ScanFile(path));
+            Assert.Empty(await _scanner.ScanFile(path));
         }
     }
 }

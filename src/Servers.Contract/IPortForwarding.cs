@@ -4,7 +4,7 @@ namespace AxoClient.Servers.Contract
 {
     public interface IPortForwarding
     {
-        string? LanIp();
+        Task<string?> LanIp();
 
         Task<PortMapping> Open(int port, string description, CancellationToken cancellationToken);
 

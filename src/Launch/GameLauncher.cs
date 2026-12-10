@@ -85,19 +85,20 @@ namespace AxoClient.Launch
 
         public bool AnyRunning => _processes.AnyRunning(processKey => processKey.StartsWith("instance:"));
 
-        public bool IsRunning(string instanceId) => _processes.Get(_instances.ProcessKey(instanceId)) != null;
+        public async Task<bool> IsRunning(string instanceId) => await _processes.Get(await _instances.ProcessKey(instanceId)) != null;
 
-        public Task Launch(string instanceId, QuickPlay? quickPlay = null)
+        public async Task Launch(string instanceId, QuickPlay? quickPlay = null)
         {
-            if (_jobs.IsRunning("launch", instanceId))
+            if (await _jobs.IsRunning("launch", instanceId))
             {
                 throw new AxoException("launch.alreadyStarting");
             }
 
-            return _jobs.Run("launch", new TextRef("launch.title"), async job =>
+            {
+                await _jobs.Run("launch", new TextRef("launch.title"), async job =>
             {
                 var context = await _pipeline.Prepare(instanceId, quickPlay, job);
-                job.Status("launch.starting");
+                await job.Status("launch.starting");
                 foreach (var hook in _hooks)
                 {
                     try
@@ -116,7 +117,7 @@ namespace AxoClient.Launch
                     _contexts[instanceId] = context;
                 }
 
-                var running = _processes.Start(_instances.ProcessKey(instanceId), process.StartInfo);
+                var running = await _processes.Start(await _instances.ProcessKey(instanceId), process.StartInfo);
                 var key = running.Key;
                 running.LineReceived += line => _events.Publish("console.line", new { key, line });
                 foreach (var hint in context.Hints)
@@ -126,18 +127,20 @@ namespace AxoClient.Launch
 
                 foreach (var hook in _hooks)
                 {
-                    safeHook(() => hook.OnStarted(context, running));
+                    await safeHook(async () => await hook.OnStarted(context, running));
                 }
 
                 GameStarted?.Invoke(new RunningGame(instanceId, context.Instance.Name, running.StartedAt, running.Pid));
                 _events.Publish("game.started", new { instanceId });
                 _ = watch(context, running);
             }, instanceId);
+                return;
+            }
         }
 
         public async Task Stop(string instanceId)
         {
-            if (_processes.Get(_instances.ProcessKey(instanceId)) is { } running)
+            if (await _processes.Get(await _instances.ProcessKey(instanceId)) is { } running)
             {
                 await running.Stop();
             }
@@ -146,7 +149,7 @@ namespace AxoClient.Launch
         private async Task<System.Diagnostics.Process> buildProcess(LaunchContext context, CancellationToken cancellationToken)
         {
             var session = context.Session ?? throw new AxoException("auth.noAccount");
-            var launcher = _installer.CreateLauncher(context.GamePath);
+            var launcher = await _installer.CreateLauncher(context.GamePath);
             var option = new MLaunchOption
             {
                 Session = new MSession(session.Name, session.AccessToken, session.Uuid.Replace("-", ""))
@@ -170,9 +173,9 @@ namespace AxoClient.Launch
                 option.JavaPath = java;
             }
 
-            if (context.QuickPlay?.Server is { } server && _serverPing.IsValidAddress(server))
+            if (context.QuickPlay?.Server is { } server && await _serverPing.IsValidAddress(server))
             {
-                var (host, port) = _serverPing.ParseAddress(server);
+                var (host, port) = await _serverPing.ParseAddress(server);
                 option.ServerIp = host;
                 option.ServerPort = port;
             }
@@ -184,12 +187,12 @@ namespace AxoClient.Launch
             var jvmArguments = new List<MArgument>();
             if (!string.IsNullOrWhiteSpace(context.Instance.JavaArgs))
             {
-                jvmArguments.AddRange(_javaArgumentsHelper.Split(context.Instance.JavaArgs).Select(part => new MArgument(part)));
+                jvmArguments.AddRange((await _javaArgumentsHelper.Split(context.Instance.JavaArgs)).Select(part => new MArgument(part)));
             }
 
             foreach (var hook in _hooks)
             {
-                jvmArguments.AddRange(hook.JvmArguments(context).Select(jvmArgument => new MArgument(jvmArgument)));
+                jvmArguments.AddRange((await hook.JvmArguments(context)).Select(jvmArgument => new MArgument(jvmArgument)));
             }
 
             if (jvmArguments.Count > 0)
@@ -206,19 +209,19 @@ namespace AxoClient.Launch
             var end = DateTimeOffset.Now;
             try
             {
-                await _activity.AddSession(_paths.PlaytimeJson(context.Instance.Id), ActivitySessionKind.Playtime, running.StartedAt, end);
+                await _activity.AddSession(await _paths.PlaytimeJson(context.Instance.Id), ActivitySessionKind.Playtime, running.StartedAt, end);
             }
             catch (Exception exception) when (exception is IOException or AxoException)
             {
                 _appLog.Warn("Spielzeit konnte nicht gespeichert werden", exception);
             }
 
-            var (crashText, crashFile, hsErr) = _crashAnalyzer.CollectFiles(context.GameDir, running.StartedAt);
+            var (crashText, crashFile, hsErr) = await _crashAnalyzer.CollectFiles(context.GameDir, running.StartedAt);
             var crashed = !running.StopRequested && (exitCode != 0 || crashText != null || hsErr != null)
                           && (end - running.StartedAt).TotalSeconds > 1;
             foreach (var hook in _hooks)
             {
-                safeHook(() => hook.OnExited(context, running, exitCode, crashed));
+                await safeHook(async () => await hook.OnExited(context, running, exitCode, crashed));
             }
 
             GameExited?.Invoke(context.Instance.Id);
@@ -235,8 +238,8 @@ namespace AxoClient.Launch
                 return;
             }
 
-            var content = await _instances.ContentOf(context.Instance.Id).Load();
-            var analysis = _crashAnalyzer.Analyze(new CrashInput(exitCode, crashText, hsErr, running.Tail(), crashFile), content);
+            var content = await (await _instances.ContentOf(context.Instance.Id)).Load();
+            var analysis = await _crashAnalyzer.Analyze(new CrashInput(exitCode, crashText, hsErr, await running.Tail(), crashFile), content);
             analysis = await withWorkingState(context.Instance.Id, analysis);
             _appLog.Info($"Absturz erkannt ({context.Instance.Id}, Exit {exitCode}): {analysis.RuleId ?? "unbekannt"}");
             _events.Publish("game.crashed", new CrashEvent(context.Instance.Id, context.Instance.Name, analysis));
@@ -271,14 +274,14 @@ namespace AxoClient.Launch
             return analysis;
         }
 
-        public IReadOnlyList<LogLine> LogOf(string instanceId, int max = 5000) =>
-            _processes.GetIncludingExited(_instances.ProcessKey(instanceId))?.Lines(max) ?? [];
+        public async Task<IReadOnlyList<LogLine>> LogOf(string instanceId, int max = 5000) =>
+            await _processes.GetIncludingExited(await _instances.ProcessKey(instanceId)) is { } process ? await process.Lines(max) : [];
 
-        private void safeHook(Action action)
+        private async Task safeHook(Func<Task> action)
         {
             try
             {
-                action();
+                await action();
             }
             catch (Exception exception)
             {

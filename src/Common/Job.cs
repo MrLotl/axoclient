@@ -2,10 +2,10 @@ namespace AxoClient.Common
 {
     internal sealed class Job
     {
-        private readonly Action<Job> _changed;
+        private readonly Func<Job, Task> _changed;
         private DateTime _lastPublish;
 
-        public Job(string id, string kind, TextRef title, string? subject, CancellationTokenSource cts, Action<Job> changed)
+        public Job(string id, string kind, TextRef title, string? subject, CancellationTokenSource cts, Func<Job, Task> changed)
         {
             _changed = changed;
             Id = id;
@@ -25,7 +25,7 @@ namespace AxoClient.Common
         public TextRef? Status { get; private set; }
         public TextRef? Error { get; set; }
 
-        public void Update(double? progress, TextRef? status)
+        public async Task Update(double? progress, TextRef? status)
         {
             Progress = progress is { } knownProgress ? Math.Clamp(knownProgress, 0, 1) : null;
             var statusChanged = status != Status;
@@ -37,7 +37,7 @@ namespace AxoClient.Common
             }
 
             _lastPublish = now;
-            _changed(this);
+            await _changed(this);
         }
 
         public JobInfo ToInfo() => new(Id, Kind, Title, State, Progress, Status, Error, Subject);

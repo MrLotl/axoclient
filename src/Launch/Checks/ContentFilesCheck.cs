@@ -33,28 +33,28 @@ namespace AxoClient.Launch.Checks
         public override string Id => "contentFiles";
         public override LaunchPhase Phase => LaunchPhase.Content;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
             var results = new List<CheckResult>();
             var redownload = new List<(ContentType Type, ContentEntry Entry)>();
             foreach (var type in Enum.GetValues<ContentType>())
             {
-                foreach (var entry in context.Content.ListOf(type))
+                foreach (var entry in await context.Content.ListOf(type))
                 {
                     if (entry.Source == ContentSource.AxoClient)
                     {
                         continue;
                     }
 
-                    var path = Path.Combine(context.GameDir, _contentFolders.Of(type), entry.DiskName);
+                    var path = Path.Combine(context.GameDir, await _contentFolders.Of(type), entry.DiskName);
                     if (!File.Exists(path))
                     {
-                        if (Directory.Exists(Path.Combine(context.GameDir, _contentFolders.Of(type), entry.File)))
+                        if (Directory.Exists(Path.Combine(context.GameDir, await _contentFolders.Of(type), entry.File)))
                         {
                             continue;
                         }
 
-                        if (hasSource(entry))
+                        if (await hasSource(entry))
                         {
                             redownload.Add((type, entry));
                         }
@@ -76,7 +76,7 @@ namespace AxoClient.Launch.Checks
                     string sha1;
                     using (var stream = file.OpenRead())
                     {
-                        sha1 = _textHelper.Sha1Hex(stream);
+                        sha1 = await _textHelper.Sha1Hex(stream);
                     }
 
                     if (entry.Hashes.Sha1 == null || sha1.Equals(entry.Hashes.Sha1, StringComparison.OrdinalIgnoreCase))
@@ -84,14 +84,14 @@ namespace AxoClient.Launch.Checks
                         continue;
                     }
 
-                    if (hasSource(entry))
+                    if (await hasSource(entry))
                     {
                         redownload.Add((type, entry));
                     }
                     else if (type == ContentType.Mod && entry.Enabled)
                     {
                         results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.content.localChanged", ("name", entry.Name)),
-                        [DisableAction(_content, type, entry.File)], Key: $"hash:{entry.File}@{sha1[..8]}"));
+                        [await DisableAction(_content, type, entry.File)], Key: $"hash:{entry.File}@{sha1[..8]}"));
                     }
                 }
             }
@@ -102,29 +102,29 @@ namespace AxoClient.Launch.Checks
                     [new CheckAction("redownload", new TextRef("pipeline.action.redownload"), (launchContext, job) => redownloadFiles(launchContext, redownload, job), true)]));
             }
 
-            return Task.FromResult<IReadOnlyList<CheckResult>>(results.Count == 0 ? [Ok()] : results);
+            return results.Count == 0 ? [await Ok()] : results;
         }
 
-        private bool hasSource(ContentEntry entry) =>
-            entry.Source is ContentSource.Modrinth or ContentSource.CurseForge && entry.VersionId != null;
+        private Task<bool> hasSource(ContentEntry entry) =>
+            Task.FromResult(entry.Source is ContentSource.Modrinth or ContentSource.CurseForge && entry.VersionId != null);
 
         private async Task redownloadFiles(LaunchContext context, List<(ContentType Type, ContentEntry Entry)> items, JobContext job)
         {
             var requests = new List<DownloadRequest>();
             foreach (var (type, entry) in items)
             {
-                var version = await _providers.Get(entry.Source).GetVersion(entry.VersionId!, job.Token);
+                var version = await (await _providers.Get(entry.Source)).GetVersion(entry.VersionId!, job.Token);
                 var file = version?.Files.FirstOrDefault(candidateFile => candidateFile.FileName == entry.File) ?? version?.PrimaryFile;
                 if (file == null || string.IsNullOrEmpty(file.Url))
                 {
                     throw new AxoException("pipeline.content.redownloadFailed", new() { ["name"] = entry.Name });
                 }
 
-                requests.Add(new DownloadRequest(file.Url, _pathGuard.Combine(Path.Combine(context.GameDir, _contentFolders.Of(type)), entry.DiskName),
+                requests.Add(new DownloadRequest(file.Url, await _pathGuard.Combine(Path.Combine(context.GameDir, await _contentFolders.Of(type)), entry.DiskName),
                     file.Sha1, file.Sha512));
             }
-            job.Status("pipeline.content.downloading");
-            await _downloads.DownloadAll(requests, job.Range(0, 1), job.Token);
+            await job.Status("pipeline.content.downloading");
+            await _downloads.DownloadAll(requests, await job.Range(0, 1), job.Token);
         }
     }
 }

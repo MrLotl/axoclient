@@ -5,19 +5,19 @@ namespace AxoClient.Game.Contract
 {
     public interface IAxoModInstaller
     {
-        AxoModEntry? Find(string minecraftVersion, LoaderType loader);
+        Task<AxoModEntry?> Find(string minecraftVersion, LoaderType loader);
 
-        bool IsSupported(string minecraftVersion, LoaderType loader);
+        Task<bool> IsSupported(string minecraftVersion, LoaderType loader);
 
         IReadOnlyList<string> SupportedMinecraftVersions { get; }
 
         Task<byte[]> ReadJar(AxoModEntry entry, CancellationToken cancellationToken);
 
-        bool IsCurrent(AxoModEntry entry, string path);
+        Task<bool> IsCurrent(AxoModEntry entry, string path);
 
         Task<ContentEntry?> Sync(string modsDirectory, string minecraftVersion, LoaderType loader, bool enabled,
         CancellationToken cancellationToken);
 
-        bool IsAxoModFile(string fileName);
+        Task<bool> IsAxoModFile(string fileName);
     }
 }

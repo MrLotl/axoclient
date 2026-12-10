@@ -22,17 +22,17 @@ namespace AxoClient.Launch.Checks
         public override string Id => "disk";
         public override LaunchPhase Phase => LaunchPhase.Environment;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
-            var installed = _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type, context.Instance.Loader.Version);
+            var installed = await _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type, context.Instance.Loader.Version);
             var needed = (installed == null ? NewVersionBytes : 0) + Reserve;
-            var free = _systemInfo.FreeDiskBytes(_paths.Root);
+            var free = await _systemInfo.FreeDiskBytes(_paths.Root);
             IReadOnlyList<CheckResult> result = free >= needed
-                ? [Ok()]
+                ? [await Ok()]
                 : [new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.disk.tooLow",
                         ("needMb", needed / 1024 / 1024), ("freeMb", free / 1024 / 1024)),
                     [new CheckAction("retry", new TextRef("pipeline.action.retry"), (_, _) => Task.CompletedTask, true)], CanSilence: false)];
-            return Task.FromResult(result);
+            return result;
         }
     }
 }

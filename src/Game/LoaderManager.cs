@@ -20,10 +20,10 @@ namespace AxoClient.Game
             _installers = installers.ToDictionary(installer => installer.Type);
         }
 
-        public ILoaderInstaller? For(LoaderType type) => _installers.GetValueOrDefault(type);
+        public Task<ILoaderInstaller?> For(LoaderType type) => Task.FromResult(_installers.GetValueOrDefault(type));
 
-        public Task<IReadOnlyList<LoaderVersionInfo>> ListVersions(LoaderType type, string minecraftVersion, CancellationToken cancellationToken) =>
-            For(type)?.ListVersions(minecraftVersion, cancellationToken) ?? Task.FromResult<IReadOnlyList<LoaderVersionInfo>>([]);
+        public async Task<IReadOnlyList<LoaderVersionInfo>> ListVersions(LoaderType type, string minecraftVersion, CancellationToken cancellationToken) =>
+            await ((await For(type))?.ListVersions(minecraftVersion, cancellationToken) ?? Task.FromResult<IReadOnlyList<LoaderVersionInfo>>([]));
 
         public async Task<string?> ResolveVersion(LoaderType type, string minecraftVersion, string? wanted, CancellationToken cancellationToken)
         {
@@ -32,7 +32,7 @@ namespace AxoClient.Game
                 return null;
             }
 
-            if (_gameVersionHelper.IsSafeVersion(wanted))
+            if (await _gameVersionHelper.IsSafeVersion(wanted))
             {
                 return wanted;
             }
@@ -40,7 +40,7 @@ namespace AxoClient.Game
             var versions = await ListVersions(type, minecraftVersion, cancellationToken);
             return (versions.FirstOrDefault(version => version.Recommended) ?? versions.FirstOrDefault(version => version.Stable) ?? versions.FirstOrDefault())?.Version
                    ?? throw new AxoException("game.loaderUnsupported",
-                       new() { ["loader"] = _loaderNames.Display(type), ["version"] = minecraftVersion });
+                       new() { ["loader"] = await _loaderNames.Display(type), ["version"] = minecraftVersion });
         }
     }
 }

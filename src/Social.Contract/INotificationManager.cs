@@ -17,20 +17,20 @@ namespace AxoClient.Social.Contract
 
         int UnreadCount { get; }
 
-        void Add(string type, TextRef text, Dictionary<string, object?>? data = null, string? dedupeKey = null);
+        Task Add(string type, TextRef text, Dictionary<string, object?>? data = null, string? dedupeKey = null);
 
-        void ApplyRemote(IEnumerable<ServiceNotification> remote);
+        Task ApplyRemote(IEnumerable<ServiceNotification> remote);
 
-        IReadOnlyList<ServiceNotification> TakeUnprocessed(string account, IReadOnlyCollection<ServiceNotification> remote);
+        Task<IReadOnlyList<ServiceNotification>> TakeUnprocessed(string account, IReadOnlyCollection<ServiceNotification> remote);
 
-        void RemoveByPrefix(string prefix);
+        Task RemoveByPrefix(string prefix);
 
-        void ClearRemote();
+        Task ClearRemote();
 
-        void MarkAllRead();
+        Task MarkAllRead();
 
-        void RemoveForInstance(string instanceId);
+        Task RemoveForInstance(string instanceId);
 
-        void Remove(string id);
+        Task Remove(string id);
     }
 }

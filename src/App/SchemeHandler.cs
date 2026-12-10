@@ -52,12 +52,12 @@ namespace AxoClient.App
             _panoramas = panoramas;
         }
 
-        public Stream? App(string url, out string contentType)
+        public Task<Stream?> App(string url, out string contentType)
         {
             var path = new Uri(url).AbsolutePath.TrimStart('/');
             if (path.StartsWith("axo/", StringComparison.Ordinal))
             {
-                return Axo(url, out contentType);
+                return Task.FromResult(Axo(url, out contentType));
             }
 
             if (path.Length == 0 || !path.Contains('.'))
@@ -75,9 +75,9 @@ namespace AxoClient.App
             if (stream == null)
             {
                 contentType = "text/plain";
-                return new MemoryStream("UI fehlt. Bitte mit 'npm run build' im Ordner ui bauen."u8.ToArray());
+                return Task.FromResult<Stream?>(new MemoryStream("UI fehlt. Bitte mit 'npm run build' im Ordner ui bauen."u8.ToArray()));
             }
-            return stream;
+            return Task.FromResult<Stream?>(stream);
         }
 
         public Stream? Axo(string url, out string contentType)

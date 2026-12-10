@@ -38,7 +38,7 @@ namespace AxoClient.Social
                     recipients.TryAdd(key.Kid, Convert.FromBase64String(key.Agreement));
                 }
             }
-            var envelope = _crypto.Seal(channel, me, text, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), own, recipients);
+            var envelope = await _crypto.Seal(channel, me, text, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), own, recipients);
             return new SealResult(envelope, withoutKeys);
         }
 
@@ -70,7 +70,7 @@ namespace AxoClient.Social
             {
                 parsed = null;
             }
-            if (parsed?.K == null || _crypto.Open(parsed, channel, _keys.Own) is not { } payload)
+            if (parsed?.K == null || await _crypto.Open(parsed, channel, _keys.Own) is not { } payload)
             {
                 return new OpenedContent(null, ChatSecurity.Unreadable, null);
             }
@@ -85,7 +85,7 @@ namespace AxoClient.Social
             {
                 var key = (await _keys.KeysOf(sender, refresh: false, cancellationToken)).FirstOrDefault(entry => entry.Kid == payload.Kid)
                           ?? (await _keys.KeysOf(sender, refresh: true, cancellationToken)).FirstOrDefault(entry => entry.Kid == payload.Kid);
-                return key != null && _crypto.Verify(payload, channel, sender, Convert.FromBase64String(key.Signing));
+                return key != null && await _crypto.Verify(payload, channel, sender, Convert.FromBase64String(key.Signing));
             }
             catch (AxoException exception)
             {

@@ -66,7 +66,7 @@ namespace AxoClient.Social
         {
             await uploadQuietly();
             var page = await loadRaw(friend, before, cancellationToken);
-            var channel = channelOf(friend);
+            var channel = await channelOf(friend);
             var messages = new List<ChatMessage>(page.Messages.Count);
             foreach (var message in page.Messages)
             {
@@ -77,7 +77,7 @@ namespace AxoClient.Social
 
         public async Task<ChatMessage> Send(string? friend, string text, CancellationToken cancellationToken)
         {
-            text = _crypto.Clean(text);
+            text = await _crypto.Clean(text);
             if (text.Length == 0)
             {
                 throw new AxoException("service.invalid_request");
@@ -87,7 +87,7 @@ namespace AxoClient.Social
                 throw new AxoException("service.message_too_long");
             }
 
-            var channel = channelOf(friend);
+            var channel = await channelOf(friend);
             IReadOnlyCollection<string> members = friend == null
                 ? (_party.Current ?? throw new AxoException("service.no_party")).Members.Select(member => member.Uuid).ToList()
                 : [_uuidHelper.RequireUuid(friend)];
@@ -98,7 +98,7 @@ namespace AxoClient.Social
                 throw new AxoException("chat.noKeys", new() { ["name"] = name });
             }
 
-            var sent = await _client.Send<EncryptedChatMessage>(HttpMethod.Post, pathOf(friend), new { envelope }, cancellationToken)
+            var sent = await _client.Send<EncryptedChatMessage>(HttpMethod.Post, await pathOf(friend), new { envelope }, cancellationToken)
                        ?? throw new AxoException("service.error");
             await MarkRead(friend, cancellationToken);
             return new ChatMessage(sent.Id, sent.Sender, sent.Name, text, sent.Created);
@@ -107,7 +107,7 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<object>> Evidence(string friend, CancellationToken cancellationToken)
         {
             var page = await loadRaw(friend, null, cancellationToken);
-            var channel = channelOf(friend);
+            var channel = await channelOf(friend);
             var evidence = new List<object>();
             foreach (var message in page.Messages)
             {
@@ -135,16 +135,16 @@ namespace AxoClient.Social
                     _unread.Remove(key);
                 }
             }
-            _notifications.RemoveByPrefix(NotificationPrefix + key);
+            await _notifications.RemoveByPrefix(NotificationPrefix + key);
             if (!hadUnread)
             {
                 return;
             }
 
-            publishUnread();
+            await publishUnread();
             try
             {
-                await _client.Send(HttpMethod.Post, pathOf(friend) + "/read", new { }, cancellationToken);
+                await _client.Send(HttpMethod.Post, await pathOf(friend) + "/read", new { }, cancellationToken);
             }
             catch (AxoException exception)
             {
@@ -154,7 +154,7 @@ namespace AxoClient.Social
 
         private async Task<EncryptedChatPage> loadRaw(string? friend, long? before, CancellationToken cancellationToken)
         {
-            var path = pathOf(friend) + (before is { } beforeId ? $"?before={beforeId}" : "");
+            var path = await pathOf(friend) + (before is { } beforeId ? $"?before={beforeId}" : "");
             return await _client.Send<EncryptedChatPage>(HttpMethod.Get, path, cancellationToken: cancellationToken) ?? new EncryptedChatPage([], false);
         }
 
@@ -170,17 +170,17 @@ namespace AxoClient.Social
             return (new ChatMessage(message.Id, message.Sender, message.Name, opened.Text ?? "", message.Created, opened.Security), opened.Payload);
         }
 
-        private string channelOf(string? friend)
+        private async Task<string> channelOf(string? friend)
         {
             if (friend != null)
             {
-                return _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend));
+                return await _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend));
             }
 
-            return _crypto.PartyChannel(_party.Current?.Id ?? throw new AxoException("service.no_party"));
+            return await _crypto.PartyChannel(_party.Current?.Id ?? throw new AxoException("service.no_party"));
         }
 
-        private string pathOf(string? friend) => friend == null ? "/party/chat" : "/chat/" + _uuidHelper.RequireUuid(friend);
+        private Task<string> pathOf(string? friend) => Task.FromResult(friend == null ? "/party/chat" : "/chat/" + _uuidHelper.RequireUuid(friend));
 
         private async Task onReceived(EncryptedChatEvent encrypted)
         {
@@ -188,8 +188,8 @@ namespace AxoClient.Social
             try
             {
                 var channel = encrypted.Friend is { } friend
-                    ? _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend))
-                    : _crypto.PartyChannel(encrypted.Party ?? _party.Current?.Id ?? "");
+                    ? await _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend))
+                    : await _crypto.PartyChannel(encrypted.Party ?? _party.Current?.Id ?? "");
                 chatEvent = new ChatEvent(encrypted.Friend, encrypted.Party, (await open(encrypted.Message, channel, CancellationToken.None)).Message);
             }
             catch (Exception exception) when (exception is AxoException or InvalidOperationException)
@@ -215,40 +215,45 @@ namespace AxoClient.Social
                     _unreadParty++;
                 }
             }
-            publishUnread();
+            await publishUnread();
             var key = chatEvent.Friend ?? "party";
-            var preview = chatEvent.Message.Security == ChatSecurity.Unreadable ? "…" : shorten(chatEvent.Message.Text);
-            _notifications.Add("chatMessage",
+            var preview = chatEvent.Message.Security == ChatSecurity.Unreadable ? "…" : await shorten(chatEvent.Message.Text);
+            await _notifications.Add("chatMessage",
                 new TextRef(chatEvent.Friend != null ? "notifications.chatMessage" : "notifications.partyMessage",
                     ("name", chatEvent.Message.Name), ("text", preview)),
                 new() { ["chat"] = key }, NotificationPrefix + key);
         }
 
-        private string shorten(string text)
+        private Task<string> shorten(string text)
         {
             var line = text.ReplaceLineEndings(" ");
-            return line.Length <= 120 ? line : line[..119] + "…";
+            return Task.FromResult(line.Length <= 120 ? line : line[..119] + "…");
         }
 
         private void onSynced(SyncResponse sync)
         {
-            _ = uploadQuietly();
-            if (sync.Unread is not { } unread)
-            {
-                return;
-            }
+            _ = handle();
 
-            bool changed;
-            lock (_lock)
+            async Task handle()
             {
-                changed = _unreadParty != unread.Party || _unread.Count != unread.Friends.Count
-                          || _unread.Any(entry => unread.Friends.GetValueOrDefault(entry.Key) != entry.Value);
-                _unread = new Dictionary<string, int>(unread.Friends);
-                _unreadParty = unread.Party;
-            }
-            if (changed)
-            {
-                publishUnread();
+                _ = uploadQuietly();
+                if (sync.Unread is not { } unread)
+                {
+                    return;
+                }
+
+                bool changed;
+                lock (_lock)
+                {
+                    changed = _unreadParty != unread.Party || _unread.Count != unread.Friends.Count
+                              || _unread.Any(entry => unread.Friends.GetValueOrDefault(entry.Key) != entry.Value);
+                    _unread = new Dictionary<string, int>(unread.Friends);
+                    _unreadParty = unread.Party;
+                }
+                if (changed)
+                {
+                    await publishUnread();
+                }
             }
         }
 
@@ -266,15 +271,24 @@ namespace AxoClient.Social
 
         private void onReset()
         {
-            lock (_lock)
+            _ = handle();
+
+            async Task handle()
             {
-                _unread = [];
-                _unreadParty = 0;
+                lock (_lock)
+                {
+                    _unread = [];
+                    _unreadParty = 0;
+                }
+                await _notifications.RemoveByPrefix(NotificationPrefix);
+                await publishUnread();
             }
-            _notifications.RemoveByPrefix(NotificationPrefix);
-            publishUnread();
         }
 
-        private void publishUnread() => _events.Publish("chat.unread", Unread);
+        private Task publishUnread()
+        {
+            _events.Publish("chat.unread", Unread);
+            return Task.CompletedTask;
+        }
     }
 }

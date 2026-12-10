@@ -52,9 +52,9 @@ namespace AxoClient.Import
 
         public async Task<ForeignLauncherView> OwnSources(string exceptId, CancellationToken cancellationToken)
         {
-            var list = (await _instances.List(cancellationToken)).Where(instanceSummary => instanceSummary.Id != exceptId).Select(instanceSummary => new ForeignInstanceView(
+            var list = await (await _instances.List(cancellationToken)).Where(instanceSummary => instanceSummary.Id != exceptId).ToAsyncEnumerable().Select(async (InstanceSummary instanceSummary, CancellationToken _) => new ForeignInstanceView(
                 OwnPrefix + instanceSummary.Id, instanceSummary.Name, instanceSummary.Loader, instanceSummary.MinecraftVersion, instanceSummary.LoaderVersion,
-                _worlds.Count(Path.Combine(_instances.GameDirectory(instanceSummary.Id), "saves")), instanceSummary.ModCount, false, 0, null, null)).ToList();
+                await _worlds.Count(Path.Combine(await _instances.GameDirectory(instanceSummary.Id), "saves")), instanceSummary.ModCount, false, 0, null, null)).ToListAsync();
             return new ForeignLauncherView("axoclient", "AxoClient", true, list, null);
         }
 
@@ -62,20 +62,20 @@ namespace AxoClient.Import
         {
             var target = await _instances.Get(targetId, job.Token);
             var source = await resolve(sourceId, job.Token);
-            var to = _instances.GameDirectory(target.Id);
+            var to = await _instances.GameDirectory(target.Id);
             var notes = new List<TextRef>();
 
             if (parts.Worlds)
             {
-                job.Status("transfer.worlds");
-                var count = await Task.Run(() => copyWorlds(Path.Combine(source.GameDir, "saves"), Path.Combine(to, "saves")), job.Token);
+                await job.Status("transfer.worlds");
+                var count = await Task.Run(async () => await copyWorlds(Path.Combine(source.GameDir, "saves"), Path.Combine(to, "saves")), job.Token);
                 notes.Add(new TextRef("transfer.result.worlds", ("count", count)));
             }
 
             if (parts.Settings)
             {
-                job.Status("transfer.settings");
-                var copied = _optionFiles.Count(optionFile => copyWithBackup(Path.Combine(source.GameDir, optionFile), Path.Combine(to, optionFile)));
+                await job.Status("transfer.settings");
+                var copied = await _optionFiles.ToAsyncEnumerable().CountAsync(async (string optionFile, CancellationToken _) => await copyWithBackup(Path.Combine(source.GameDir, optionFile), Path.Combine(to, optionFile)));
                 notes.Add(new TextRef(copied > 0 ? "transfer.result.settings" : "transfer.result.noSettings"));
                 var added = await mergeServers(Path.Combine(source.GameDir, "servers.dat"), target.Id);
                 if (added > 0)
@@ -86,12 +86,12 @@ namespace AxoClient.Import
 
             if (parts.Packs)
             {
-                job.Status("transfer.packs");
-                var count = await Task.Run(() => copyMissing(Path.Combine(source.GameDir, "resourcepacks"), Path.Combine(to, "resourcepacks"))
-                                                 + copyMissing(Path.Combine(source.GameDir, "shaderpacks"), Path.Combine(to, "shaderpacks")), job.Token);
+                await job.Status("transfer.packs");
+                var count = await Task.Run(async () => await copyMissing(Path.Combine(source.GameDir, "resourcepacks"), Path.Combine(to, "resourcepacks"))
+                                                 + await copyMissing(Path.Combine(source.GameDir, "shaderpacks"), Path.Combine(to, "shaderpacks")), job.Token);
                 foreach (var file in _shaderConfigFiles)
                 {
-                    copyWithBackup(Path.Combine(source.GameDir, file), Path.Combine(to, file));
+                    await copyWithBackup(Path.Combine(source.GameDir, file), Path.Combine(to, file));
                 }
 
                 notes.Add(new TextRef("transfer.result.packs", ("count", count)));
@@ -99,7 +99,7 @@ namespace AxoClient.Import
 
             if (parts.Screenshots)
             {
-                var count = await Task.Run(() => copyMissing(Path.Combine(source.GameDir, "screenshots"), Path.Combine(to, "screenshots")), job.Token);
+                var count = await Task.Run(async () => await copyMissing(Path.Combine(source.GameDir, "screenshots"), Path.Combine(to, "screenshots")), job.Token);
                 notes.Add(new TextRef("transfer.result.screenshots", ("count", count)));
             }
 
@@ -109,7 +109,7 @@ namespace AxoClient.Import
             }
 
             await _content.Sync(target.Id, job.Token);
-            job.Report(1);
+            await job.Report(1);
             return new ForeignImportResult(target.Name, target.Id, notes, null);
         }
 
@@ -118,10 +118,10 @@ namespace AxoClient.Import
             if (id.StartsWith(OwnPrefix, StringComparison.Ordinal))
             {
                 var own = await _instances.Get(_textHelper.RequireId(id[OwnPrefix.Length..]), cancellationToken);
-                var directory = _instances.GameDirectory(own.Id);
+                var directory = await _instances.GameDirectory(own.Id);
                 return new Source(own.Name, directory, Path.Combine(directory, "mods"), Path.Combine(directory, "config"), own.Loader.Type, own.Minecraft.Version, own.Id, null);
             }
-            var foreign = _scanner.Get(id) ?? throw new AxoException("import.problem.gone");
+            var foreign = await _scanner.Get(id) ?? throw new AxoException("import.problem.gone");
             if (foreign.Problem != null)
             {
                 throw new AxoException(foreign.Problem.Code);
@@ -133,7 +133,7 @@ namespace AxoClient.Import
 
         private async Task transferMods(Source source, Instance target, JobContext job, List<TextRef> notes)
         {
-            if (!target.ModLock.CanAdd())
+            if (!await target.ModLock.CanAdd())
             {
                 notes.Add(new TextRef("transfer.result.modsLocked"));
                 return;
@@ -148,16 +148,16 @@ namespace AxoClient.Import
                 notes.Add(new TextRef("transfer.result.noMods"));
                 return;
             }
-            var to = _instances.GameDirectory(target.Id);
+            var to = await _instances.GameDirectory(target.Id);
             var sameSetup = (source.Loader == null || source.Loader == target.Loader.Type)
                             && (source.Version == null || source.Version == target.Minecraft.Version);
             if (sameSetup)
             {
-                job.Status("transfer.mods");
-                var copied = await Task.Run(() => copyMissing(source.ModsDir, Path.Combine(to, "mods"), _scanner.IsModFile), job.Token);
+                await job.Status("transfer.mods");
+                var copied = await Task.Run(async () => await copyMissing(source.ModsDir, Path.Combine(to, "mods"), file => Task.FromResult(_scanner.IsModFile(file))), job.Token);
                 if (source.ConfigDir != null)
                 {
-                    await Task.Run(() => copyMissing(source.ConfigDir, Path.Combine(to, "config")), job.Token);
+                    await Task.Run(async () => await copyMissing(source.ConfigDir, Path.Combine(to, "config")), job.Token);
                 }
 
                 await _content.Sync(target.Id, job.Token);
@@ -178,7 +178,7 @@ namespace AxoClient.Import
                 notes.Add(new TextRef("transfer.result.modsMismatch", ("loader", source.Loader?.ToString() ?? "?"), ("version", source.Version ?? "?")));
                 return;
             }
-            var document = await _instances.ContentOf(source.OwnId).Load(job.Token);
+            var document = await (await _instances.ContentOf(source.OwnId)).Load(job.Token);
             var installed = (await _content.Sync(target.Id, job.Token)).Mods.Where(mod => mod.ProjectId != null).Select(mod => mod.ProjectId!).ToHashSet();
             var known = document.Mods.Where(mod => mod.Source == ContentSource.Modrinth && mod.ProjectId != null && !installed.Contains(mod.ProjectId)).ToList();
             var unknown = document.Mods.Count(mod => mod.Source is ContentSource.Local or ContentSource.Friend);
@@ -186,7 +186,7 @@ namespace AxoClient.Import
             for (var index = 0; index < known.Count; index++)
             {
                 job.Token.ThrowIfCancellationRequested();
-                job.Status("transfer.modsInstalling", ("index", index + 1), ("count", known.Count));
+                await job.Status("transfer.modsInstalling", ("index", index + 1), ("count", known.Count));
                 try
                 {
                     var files = await _content.Install(target.Id, ContentType.Mod, new InstallRequest("modrinth", known[index].ProjectId!),
@@ -234,24 +234,24 @@ namespace AxoClient.Import
                 return 0;
             }
 
-            var known = _servers.NormalizedAddresses(targetId).ToHashSet();
+            var known = (await _servers.NormalizedAddresses(targetId)).ToHashSet();
             var added = 0;
             foreach (var entry in list.OfType<NbtCompound>())
             {
-                var address = _textHelper.Clean(entry.Get<string>("ip"), 255);
-                if (address.Length == 0 || !_serverPing.IsValidAddress(address) || !known.Add(_serverPing.Normalize(address)))
+                var address = await _textHelper.Clean(entry.Get<string>("ip"), 255);
+                if (address.Length == 0 || !await _serverPing.IsValidAddress(address) || !known.Add(await _serverPing.Normalize(address)))
                 {
                     continue;
                 }
 
-                var name = _textHelper.Clean(entry.Get<string>("name"), 80);
+                var name = await _textHelper.Clean(entry.Get<string>("name"), 80);
                 await _servers.Add(targetId, name.Length > 0 ? name : address, address);
                 added++;
             }
             return added;
         }
 
-        private int copyWorlds(string from, string to)
+        private async Task<int> copyWorlds(string from, string to)
         {
             if (!Directory.Exists(from))
             {
@@ -269,13 +269,13 @@ namespace AxoClient.Import
                     destination = Path.Combine(to, $"{name} ({index})");
                 }
 
-                copyDirectory(world, destination);
+                await copyDirectory(world, destination);
                 count++;
             }
             return count;
         }
 
-        private bool copyWithBackup(string from, string to)
+        private async Task<bool> copyWithBackup(string from, string to)
         {
             if (!File.Exists(from))
             {
@@ -290,11 +290,11 @@ namespace AxoClient.Import
 
             using var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var output = new FileStream(to, FileMode.Create, FileAccess.Write);
-            input.CopyTo(output);
+            await input.CopyToAsync(output);
             return true;
         }
 
-        private int copyMissing(string from, string to, Func<string, bool>? fileFilter = null)
+        private async Task<int> copyMissing(string from, string to, Func<string, Task<bool>>? fileFilter = null)
         {
             if (!Directory.Exists(from))
             {
@@ -306,12 +306,12 @@ namespace AxoClient.Import
             foreach (var file in Directory.EnumerateFiles(from))
             {
                 var destination = Path.Combine(to, Path.GetFileName(file));
-                if ((fileFilter != null && !fileFilter(file)) || File.Exists(destination) || Path.GetFileName(file).Equals("session.lock", StringComparison.OrdinalIgnoreCase))
+                if ((fileFilter != null && !await fileFilter(file)) || File.Exists(destination) || Path.GetFileName(file).Equals("session.lock", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
-                if (tryCopy(file, destination))
+                if (await tryCopy(file, destination))
                 {
                     count++;
                 }
@@ -329,36 +329,36 @@ namespace AxoClient.Import
                     continue;
                 }
 
-                copyDirectory(directory, destination);
+                await copyDirectory(directory, destination);
                 count++;
             }
             return count;
         }
 
-        private void copyDirectory(string from, string to)
+        private async Task copyDirectory(string from, string to)
         {
             Directory.CreateDirectory(to);
             foreach (var file in Directory.EnumerateFiles(from))
             {
                 if (!Path.GetFileName(file).Equals("session.lock", StringComparison.OrdinalIgnoreCase))
                 {
-                    tryCopy(file, Path.Combine(to, Path.GetFileName(file)));
+                    await tryCopy(file, Path.Combine(to, Path.GetFileName(file)));
                 }
             }
 
             foreach (var directory in Directory.EnumerateDirectories(from).Where(directory => new DirectoryInfo(directory).LinkTarget == null))
             {
-                copyDirectory(directory, Path.Combine(to, Path.GetFileName(directory)));
+                await copyDirectory(directory, Path.Combine(to, Path.GetFileName(directory)));
             }
         }
 
-        private bool tryCopy(string from, string to)
+        private async Task<bool> tryCopy(string from, string to)
         {
             try
             {
                 using var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write);
-                input.CopyTo(output);
+                await input.CopyToAsync(output);
                 return true;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

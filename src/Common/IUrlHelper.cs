@@ -2,6 +2,6 @@ namespace AxoClient.Common
 {
     public interface IUrlHelper
     {
-        string? SafeUrl(string? url);
+        Task<string?> SafeUrl(string? url);
     }
 }

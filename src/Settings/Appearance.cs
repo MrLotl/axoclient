@@ -18,18 +18,18 @@ namespace AxoClient.Settings
         public const int MaxCustomGradients = 12;
         public const string CustomPrefix = "custom:";
 
-        public bool IsColor(string? value) => value != null && hexColor().IsMatch(value);
+        public Task<bool> IsColor(string? value) => Task.FromResult(value != null && hexColor().IsMatch(value));
 
-        public void Validate(AppearanceSettings appearanceSettings)
+        public async Task Validate(AppearanceSettings appearanceSettings)
         {
-            appearanceSettings.CustomGradients = (appearanceSettings.CustomGradients ?? [])
-                .Where(customGradient => customGradient != null && !string.IsNullOrWhiteSpace(customGradient.Id) && customGradient.Id.Length <= 40 && IsColor(customGradient.From) && IsColor(customGradient.To))
+            appearanceSettings.CustomGradients = await (appearanceSettings.CustomGradients ?? []).ToAsyncEnumerable()
+                .Where(async (CustomGradient customGradient, CancellationToken _) => customGradient != null && !string.IsNullOrWhiteSpace(customGradient.Id) && customGradient.Id.Length <= 40 && await IsColor(customGradient.From) && await IsColor(customGradient.To))
                 .DistinctBy(customGradient => customGradient.Id)
                 .Take(MaxCustomGradients)
                 .Select(customGradient => customGradient with { Angle = Math.Clamp(customGradient.Angle, 0, 360) })
-                .ToList();
+                .ToListAsync();
 
-            if (!IsColor(appearanceSettings.LogoTint))
+            if (!await IsColor(appearanceSettings.LogoTint))
             {
                 appearanceSettings.LogoTint = "#a78bfa";
             }
@@ -37,7 +37,7 @@ namespace AxoClient.Settings
             appearanceSettings.CardSize =double.IsFinite(appearanceSettings.CardSize) ? Math.Clamp(appearanceSettings.CardSize, 0, 1) : 0.5;
 
             var accent = appearanceSettings.Accent;
-            if (accent == null || !IsColor(accent.From) || !IsColor(accent.To))
+            if (accent == null || !await IsColor(accent.From) || !await IsColor(accent.To))
             {
                 accent = Presets["axo"];
             }
@@ -70,26 +70,26 @@ namespace AxoClient.Settings
             appearanceSettings.Accent = Presets["axo"];
         }
 
-        public double MinContrastWithWhite(AccentGradient accent) =>
-            Math.Min(ContrastWithWhite(accent.From), ContrastWithWhite(accent.To));
+        public async Task<double> MinContrastWithWhite(AccentGradient accent) =>
+            Math.Min(await ContrastWithWhite(accent.From), await ContrastWithWhite(accent.To));
 
-        public bool HasEnoughContrast(AccentGradient accent) => MinContrastWithWhite(accent) >= 4.5;
+        public async Task<bool> HasEnoughContrast(AccentGradient accent) => await MinContrastWithWhite(accent) >= 4.5;
 
-        public double ContrastWithWhite(string hex)
+        public async Task<double> ContrastWithWhite(string hex)
         {
-            var luminance = relativeLuminance(hex);
+            var luminance = await relativeLuminance(hex);
             return 1.05 / (luminance + 0.05);
         }
 
-        private double relativeLuminance(string hex)
+        private async Task<double> relativeLuminance(string hex)
         {
             var value = int.Parse(hex.AsSpan(1), NumberStyles.HexNumber);
-            double Channel(int channelValue)
+            Task<double> Channel(int channelValue)
             {
                 var scaled = channelValue / 255.0;
-                return scaled <= 0.03928 ? scaled / 12.92 : Math.Pow((scaled + 0.055) / 1.055, 2.4);
+                return Task.FromResult(scaled <= 0.03928 ? scaled / 12.92 : Math.Pow((scaled + 0.055) / 1.055, 2.4));
             }
-            return 0.2126 * Channel((value >> 16) & 0xFF) + 0.7152 * Channel((value >> 8) & 0xFF) + 0.0722 * Channel(value & 0xFF);
+            return 0.2126 * await Channel((value >> 16) & 0xFF) + 0.7152 * await Channel((value >> 8) & 0xFF) + 0.0722 * await Channel(value & 0xFF);
         }
 
         [GeneratedRegex("^#[0-9a-fA-F]{6}$")]

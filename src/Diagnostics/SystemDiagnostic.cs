@@ -19,10 +19,10 @@ namespace AxoClient.Diagnostics
 
         public string Area => "system";
 
-        public Task<IReadOnlyList<DiagnosticItem>> Run(CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<DiagnosticItem>> Run(CancellationToken cancellationToken)
         {
             var (total, free) = _systemInfo.Memory();
-            var disk = _systemInfo.FreeDiskBytes(_paths.Root);
+            var disk = await _systemInfo.FreeDiskBytes(_paths.Root);
             var items = new List<DiagnosticItem>
             {
                 new(Area, DiagnosticStatus.Ok, new TextRef("diagnostics.windows", ("version", Environment.OSVersion.Version.ToString()))),
@@ -33,12 +33,12 @@ namespace AxoClient.Diagnostics
                     new TextRef("diagnostics.disk", ("freeGb", disk / 1024 / 1024 / 1024)),
                     Solution: disk < 5L * 1024 * 1024 * 1024 ? new TextRef("diagnostics.disk.solution") : null)
             };
-            foreach (var (name, version) in _systemInfo.GraphicsCards())
+            foreach (var (name, version) in await _systemInfo.GraphicsCards())
             {
-                items.Add(new DiagnosticItem(Area, DiagnosticStatus.Ok, new TextRef("diagnostics.gpu", ("name", _textHelper.Clean(name, 80)), ("driver", _textHelper.Clean(version, 40)))));
+                items.Add(new DiagnosticItem(Area, DiagnosticStatus.Ok, new TextRef("diagnostics.gpu", ("name", await _textHelper.Clean(name, 80)), ("driver", await _textHelper.Clean(version, 40)))));
             }
 
-            return Task.FromResult<IReadOnlyList<DiagnosticItem>>(items);
+            return items;
         }
     }
 }

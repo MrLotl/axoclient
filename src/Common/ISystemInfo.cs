@@ -4,14 +4,14 @@ namespace AxoClient.Common
     {
         (long TotalMb, long FreeMb) Memory();
 
-        long FreeDiskBytes(string path);
+        Task<long> FreeDiskBytes(string path);
 
-        int RecommendedMemoryMb(int modCount, long totalMb);
+        Task<int> RecommendedMemoryMb(int modCount, long totalMb);
 
-        int MinimumMemoryMb(int modCount);
+        Task<int> MinimumMemoryMb(int modCount);
 
         string WindowsVersion { get; }
 
-        IReadOnlyList<(string Name, string Driver)> GraphicsCards();
+        Task<IReadOnlyList<(string Name, string Driver)>> GraphicsCards();
     }
 }

@@ -37,7 +37,7 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            router.On("accounts.list", () => _accounts.Views());
+            router.On("accounts.list", async () => await _accounts.Views());
 
             router.On<LoginData>("accounts.login", async (request, cancellationToken) =>
             {
@@ -47,28 +47,28 @@ namespace AxoClient.App.Bridge
                     {
                         throw new AxoException("auth.failed");
                     }
-                    _devAuth.PendingName = TextHelper.Clean(request.DevName, 16) is { Length: >= 3 } devName ? devName : "Entwickler";
+                    _devAuth.PendingName = await TextHelper.Clean(request.DevName, 16) is { Length: >= 3 } devName ? devName : "Entwickler";
                 }
                 var account = await _accounts.Login(request.Type, cancellationToken);
                 _ = refreshOwnSkin();
-                _social.Start();
-                return new { uuid = account.Uuid, name = account.Name, accounts = _accounts.Views() };
+                await _social.Start();
+                return new { uuid = account.Uuid, name = account.Name, accounts = await _accounts.Views() };
             });
 
             router.On<UuidData>("accounts.switch", async (request, cancellationToken) =>
             {
                 await _accounts.Switch(request.Uuid, cancellationToken);
                 _ = refreshOwnSkin();
-                _social.Start();
-                return _accounts.Views();
+                await _social.Start();
+                return await _accounts.Views();
             });
 
             router.On<UuidData>("accounts.remove", async (request, cancellationToken) =>
             {
                 await _online.SignOutDevice(request.Uuid, cancellationToken);
                 await _accounts.Remove(request.Uuid, cancellationToken);
-                _social.Start();
-                return _accounts.Views();
+                await _social.Start();
+                return await _accounts.Views();
             });
         }
 

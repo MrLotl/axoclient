@@ -91,7 +91,7 @@ namespace AxoClient.App.Overlay
             }
         }
 
-        internal (JsonElement Frame, DateTime At, McFont? Font, IntPtr Game)? Current()
+        internal Task<(JsonElement Frame, DateTime At, McFont? Font, IntPtr Game)?> Current()
         {
             (string Instance, JsonElement Frame, DateTime At)? latest;
             lock (_lock)
@@ -100,13 +100,13 @@ namespace AxoClient.App.Overlay
             }
             if (latest is not { } latestFrame || DateTime.UtcNow - latestFrame.At > TimeSpan.FromSeconds(1))
             {
-                return null;
+                return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
             }
 
             var game = _games.Running.FirstOrDefault(runningGame => runningGame.InstanceId == latestFrame.Instance);
             if (game == null)
             {
-                return null;
+                return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
             }
 
             lock (_fonts)
@@ -116,14 +116,14 @@ namespace AxoClient.App.Overlay
                     _fonts[latestFrame.Instance] = null;
                     _loading.Add(latestFrame.Instance);
                     _ = loadFont(latestFrame.Instance);
-                    return null;
+                    return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
                 }
                 if (_loading.Contains(latestFrame.Instance))
                 {
-                    return null;
+                    return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>(null);
                 }
 
-                return (latestFrame.Frame, latestFrame.At, font, gameWindow(game.Pid));
+                return Task.FromResult<(JsonElement Frame, DateTime At, McFont? Font, nint Game)?>((latestFrame.Frame, latestFrame.At, font, gameWindow(game.Pid)));
             }
         }
 
@@ -136,7 +136,7 @@ namespace AxoClient.App.Overlay
             {
                 var version = (await _instances.Get(instance)).Minecraft.Version;
                 var jar = Path.Combine(_paths.Versions, version, version + ".jar");
-                font = await Task.Run(() => File.Exists(jar) ? _fontLoader.Load(jar) : null);
+                font = await Task.Run(async () => File.Exists(jar) ? await _fontLoader.Load(jar) : null);
                 if (font == null)
                 {
                     _appLog.Warn("Privates Overlay: Minecraft-Schrift nicht gefunden in " + jar);
@@ -207,7 +207,7 @@ namespace AxoClient.App.Overlay
                 Location = new System.Drawing.Point(-32000, -32000);
                 Size = new System.Drawing.Size(1, 1);
                 Text = "AxoClient Overlay";
-                _timer.Tick += (_, _) => tick();
+                _timer.Tick += (_, _) => _ = tick();
                 _timer.Start();
             }
 
@@ -245,13 +245,13 @@ namespace AxoClient.App.Overlay
 
             private (DateTime At, int X, int Y, int W, int H) _shown;
 
-            private void tick()
+            private async Task tick()
             {
-                var current = _owner.Current();
-                if (current is not { } currentFrame || currentFrame.Game == IntPtr.Zero || Native.IsIconic(currentFrame.Game) || !gameInFront(currentFrame.Game)
+                var current = await _owner.Current();
+                if (current is not { } currentFrame || currentFrame.Game == IntPtr.Zero || Native.IsIconic(currentFrame.Game) || !await gameInFront(currentFrame.Game)
                     || !Native.GetClientRect(currentFrame.Game, out var client) || client.Right <= 0 || client.Bottom <= 0)
                 {
-                    hide();
+                    await hide();
                     return;
                 }
                 var origin = new Native.Point();
@@ -263,13 +263,13 @@ namespace AxoClient.App.Overlay
                 }
 
                 _shown = state;
-                var image = _owner.Renderer.Render(currentFrame.Frame, client.Right, client.Bottom, currentFrame.Font);
+                var image = await _owner.Renderer.Render(currentFrame.Frame, client.Right, client.Bottom, currentFrame.Font);
                 if (image == null)
                 {
-                    hide();
+                    await hide();
                     return;
                 }
-                present(image.Pixels, origin.X + image.X, origin.Y + image.Y, image.Width, image.Height);
+                await present(image.Pixels, origin.X + image.X, origin.Y + image.Y, image.Width, image.Height);
                 if (!_visible)
                 {
                     Native.ShowWindow(Handle, Native.SwShowNoActivate);
@@ -277,25 +277,26 @@ namespace AxoClient.App.Overlay
                 }
             }
 
-            private bool gameInFront(IntPtr game)
+            private Task<bool> gameInFront(IntPtr game)
             {
                 var front = Native.GetForegroundWindow();
-                return front == game || front == Handle;
+                return Task.FromResult(front == game || front == Handle);
             }
 
-            private void hide()
+            private Task hide()
             {
                 if (!_visible)
                 {
-                    return;
+                    return Task.CompletedTask;
                 }
 
                 Native.ShowWindow(Handle, Native.SwHide);
                 _visible = false;
                 _shown = default;
+                return Task.CompletedTask;
             }
 
-            private void present(uint[] pixels, int x, int y, int width, int height)
+            private Task present(uint[] pixels, int x, int y, int width, int height)
             {
                 var screen = Native.GetDC(IntPtr.Zero);
                 var memory = Native.CreateCompatibleDC(screen);
@@ -306,7 +307,7 @@ namespace AxoClient.App.Overlay
                 {
                     if (bitmap == IntPtr.Zero || bits == IntPtr.Zero)
                     {
-                        return;
+                        return Task.CompletedTask;
                     }
 
                     Marshal.Copy((int[])(object)pixels, 0, bits, pixels.Length);
@@ -332,6 +333,8 @@ namespace AxoClient.App.Overlay
                     Native.DeleteDC(memory);
                     Native.ReleaseDC(IntPtr.Zero, screen);
                 }
+
+                return Task.CompletedTask;
             }
         }
 

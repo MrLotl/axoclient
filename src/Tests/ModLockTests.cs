@@ -6,55 +6,55 @@ namespace AxoClient.Tests
 {
     public class ModLockTests
     {
-        private ContentEntry mod(string file, string? project = null, ContentSource source = ContentSource.Modrinth) =>
-            new() { File = file, Name = file, ProjectId = project, Source = source };
+        private Task<ContentEntry> mod(string file, string? project = null, ContentSource source = ContentSource.Modrinth) =>
+            Task.FromResult<ContentEntry>(new() { File = file, Name = file, ProjectId = project, Source = source });
 
         [Fact]
-        public void OffLocksNothing()
+        public async Task OffLocksNothing()
         {
             var modLock = new ModLock();
-            Assert.False(modLock.IsLocked(mod("sodium.jar", "AANobbMI")));
-            Assert.True(modLock.CanAdd());
+            Assert.False(await modLock.IsLocked(await mod("sodium.jar", "AANobbMI")));
+            Assert.True(await modLock.CanAdd());
         }
 
         [Fact]
-        public void PackLocksOnlyModsPresentWhenEnabled()
+        public async Task PackLocksOnlyModsPresentWhenEnabled()
         {
             var modLock = new ModLock();
-            modLock.SetLevel(ModLockLevel.Pack, [mod("sodium.jar", "AANobbMI"), mod("own.jar", source: ContentSource.Local)]);
-            Assert.True(modLock.IsLocked(mod("sodium-0.6.jar", "AANobbMI")));
-            Assert.True(modLock.IsLocked(mod("own.jar", source: ContentSource.Local)));
-            Assert.False(modLock.IsLocked(mod("added-later.jar", "P7dR8mSH")));
-            Assert.True(modLock.CanAdd());
+            await modLock.SetLevel(ModLockLevel.Pack, [await mod("sodium.jar", "AANobbMI"), await mod("own.jar", source: ContentSource.Local)]);
+            Assert.True(await modLock.IsLocked(await mod("sodium-0.6.jar", "AANobbMI")));
+            Assert.True(await modLock.IsLocked(await mod("own.jar", source: ContentSource.Local)));
+            Assert.False(await modLock.IsLocked(await mod("added-later.jar", "P7dR8mSH")));
+            Assert.True(await modLock.CanAdd());
         }
 
         [Fact]
-        public void FullLocksEverythingButTheLauncherMod()
+        public async Task FullLocksEverythingButTheLauncherMod()
         {
             var modLock = new ModLock();
-            modLock.SetLevel(ModLockLevel.Full, []);
-            Assert.True(modLock.IsLocked(mod("anything.jar")));
-            Assert.False(modLock.IsLocked(mod("axoclient.jar", source: ContentSource.AxoClient)));
-            Assert.False(modLock.CanAdd());
-            Assert.Throws<AxoException>(modLock.ThrowIfCannotAdd);
+            await modLock.SetLevel(ModLockLevel.Full, []);
+            Assert.True(await modLock.IsLocked(await mod("anything.jar")));
+            Assert.False(await modLock.IsLocked(await mod("axoclient.jar", source: ContentSource.AxoClient)));
+            Assert.False(await modLock.CanAdd());
+            await Assert.ThrowsAsync<AxoException>(modLock.ThrowIfCannotAdd);
         }
 
         [Fact]
-        public void SwitchingBetweenLevelsKeepsPackList()
+        public async Task SwitchingBetweenLevelsKeepsPackList()
         {
             var modLock = new ModLock();
-            modLock.SetLevel(ModLockLevel.Pack, [mod("a.jar", "A")]);
-            modLock.SetLevel(ModLockLevel.Full, [mod("a.jar", "A"), mod("b.jar", "B")]);
-            modLock.SetLevel(ModLockLevel.Pack, [mod("a.jar", "A"), mod("b.jar", "B")]);
+            await modLock.SetLevel(ModLockLevel.Pack, [await mod("a.jar", "A")]);
+            await modLock.SetLevel(ModLockLevel.Full, [await mod("a.jar", "A"), await mod("b.jar", "B")]);
+            await modLock.SetLevel(ModLockLevel.Pack, [await mod("a.jar", "A"), await mod("b.jar", "B")]);
             Assert.Equal(["project:A"], modLock.PackMods);
         }
 
         [Fact]
-        public void OffClearsPackList()
+        public async Task OffClearsPackList()
         {
             var modLock = new ModLock();
-            modLock.SetLevel(ModLockLevel.Pack, [mod("a.jar", "A")]);
-            modLock.SetLevel(ModLockLevel.Off, []);
+            await modLock.SetLevel(ModLockLevel.Pack, [await mod("a.jar", "A")]);
+            await modLock.SetLevel(ModLockLevel.Off, []);
             Assert.Empty(modLock.PackMods);
         }
     }

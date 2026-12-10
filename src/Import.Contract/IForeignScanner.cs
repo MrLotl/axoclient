@@ -7,10 +7,10 @@ namespace AxoClient.Import.Contract
     {
         bool IsModFile(string file);
 
-        ForeignInstance? Get(string id);
+        Task<ForeignInstance?> Get(string id);
 
         Task<IReadOnlyList<ForeignLauncherView>> Scan(JobContext job);
 
-        ForeignInstance FromFolder(string root, string fallbackName);
+        Task<ForeignInstance> FromFolder(string root, string fallbackName);
     }
 }

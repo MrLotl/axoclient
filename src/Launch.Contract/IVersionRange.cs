@@ -4,7 +4,7 @@ namespace AxoClient.Launch.Contract
     {
         bool Satisfies(string version, string? range, bool unknown = true);
 
-        bool SatisfiesLoosely(string version, string? range);
+        Task<bool> SatisfiesLoosely(string version, string? range);
 
         int Compare(string firstVersion, string secondVersion);
     }

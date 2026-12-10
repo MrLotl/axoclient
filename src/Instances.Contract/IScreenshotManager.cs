@@ -4,15 +4,15 @@ namespace AxoClient.Instances.Contract
 {
     public interface IScreenshotManager
     {
-        IReadOnlyList<ScreenshotInfo> List(string instanceId);
+        Task<IReadOnlyList<ScreenshotInfo>> List(string instanceId);
 
         Task<IReadOnlyList<ScreenshotInfo>> All(CancellationToken cancellationToken);
 
         string? PathOf(string instanceId, string file);
 
-        void Rename(string instanceId, string file, string newName);
+        Task Rename(string instanceId, string file, string newName);
 
-        void Delete(string instanceId, string file);
+        Task Delete(string instanceId, string file);
 
         string FriendsId { get; }
 

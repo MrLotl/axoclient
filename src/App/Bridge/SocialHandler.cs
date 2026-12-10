@@ -31,7 +31,7 @@ namespace AxoClient.App.Bridge
         {
             ISocialManager social = _social;
 
-            router.On("social.state", () => new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available, hidden = social.Hidden });
+            router.On("social.state", () => Task.FromResult<object?>(new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available, hidden = social.Hidden }));
             router.On("social.sync", async cancellationToken =>
             {
                 await social.SyncNow(cancellationToken);
@@ -103,16 +103,16 @@ namespace AxoClient.App.Bridge
                 return social.Inbox;
             });
 
-            router.On("notifications.list", () => new { items = _notifications.All, unread = _notifications.UnreadCount });
+            router.On("notifications.list", () => Task.FromResult<object?>(new { items = _notifications.All, unread = _notifications.UnreadCount }));
             router.On("notifications.read", async cancellationToken =>
             {
                 await social.MarkNotificationsRead(cancellationToken);
                 return null;
             });
-            router.On<IdData>("notifications.remove", (request, _) =>
+            router.On<IdData>("notifications.remove", async (request, _) =>
             {
-                _notifications.Remove(request.Id);
-                return Task.FromResult<object?>(null);
+                await _notifications.Remove(request.Id);
+                return null;
             });
         }
     }

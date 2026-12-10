@@ -64,16 +64,16 @@ namespace AxoClient.Social
             {
                 Name = instance.Name,
                 Minecraft = instance.Minecraft.Version,
-                Loader = _loaderNames.ModrinthId(instance.Loader.Type),
+                Loader = await _loaderNames.ModrinthId(instance.Loader.Type),
                 LoaderVersion = instance.Loader.Version,
-                Content = Enum.GetValues<ContentType>().SelectMany(contentType => document.ListOf(contentType).Select(entry => (Type: contentType, Entry: entry)))
+                Content = await Enum.GetValues<ContentType>().ToAsyncEnumerable().SelectMany<ContentType, (ContentType Type, ContentEntry Entry)>(async (ContentType contentType, CancellationToken _) => (await document.ListOf(contentType)).Select(entry => (Type: contentType, Entry: entry)))
                     .Where(contentItem => contentItem.Entry.Enabled && contentItem.Entry.Source is ContentSource.Modrinth or ContentSource.CurseForge && contentItem.Entry.ProjectId != null
                                 && contentItem.Entry.VersionId != null)
-                    .Select(contentItem => new RecipeContent(contentItem.Type.ToString().ToLowerInvariant(),
+                    .Select(async ((ContentType Type, ContentEntry Entry) contentItem, CancellationToken _) => new RecipeContent(contentItem.Type.ToString().ToLowerInvariant(),
                         contentItem.Entry.Source == ContentSource.CurseForge ? "curseforge" : "modrinth", contentItem.Entry.ProjectId!, contentItem.Entry.VersionId!,
-                        includeModLock && contentItem.Type == ContentType.Mod && instance.ModLock.IsLocked(contentItem.Entry)))
-                    .ToList(),
-                Servers = includeServers ? _servers.List(instanceId).Select(server => new RecipeServer(server.Name, server.Address)).ToList() : [],
+                        includeModLock && contentItem.Type == ContentType.Mod && await instance.ModLock.IsLocked(contentItem.Entry)))
+                    .ToListAsync(),
+                Servers = includeServers ? (await _servers.List(instanceId)).Select(server => new RecipeServer(server.Name, server.Address)).ToList() : [],
                 Options = includeOptions ? await readOptions(instanceId, cancellationToken) : null,
                 ModLock = includeModLock && instance.ModLock.Active ? instance.ModLock.Level.ToString().ToLowerInvariant() : null
             };
@@ -81,8 +81,8 @@ namespace AxoClient.Social
 
         public async Task<string> Create(InstanceRecipe recipe, JobContext job)
         {
-            var instance = await _instances.Create(new CreateInstanceRequest(recipe.Name, recipe.Minecraft, loaderOf(recipe),
-                _gameVersionHelper.IsSafeVersion(recipe.LoaderVersion) ? recipe.LoaderVersion : null), OriginType.Import, job.Token);
+            var instance = await _instances.Create(new CreateInstanceRequest(recipe.Name, recipe.Minecraft, await loaderOf(recipe),
+                await _gameVersionHelper.IsSafeVersion(recipe.LoaderVersion) ? recipe.LoaderVersion : null), OriginType.Import, job.Token);
             await install(instance.Id, recipe.Content.Take(MaxItems).ToList(), job);
             await addServers(instance.Id, recipe);
             if (recipe.Options != null)
@@ -106,13 +106,13 @@ namespace AxoClient.Social
             await changeVersion(instance, recipe, job.Token);
 
             var wanted = recipe.Content.Take(MaxItems).ToList();
-            var wantedKeys = wanted.Select(keyOf).ToHashSet(StringComparer.Ordinal);
+            var wantedKeys = await wanted.ToAsyncEnumerable().Select(async (RecipeContent item, CancellationToken _) => await keyOf(item)).ToHashSetAsync(StringComparer.Ordinal);
             var document = await _content.Sync(instanceId, job.Token);
             foreach (var contentType in Enum.GetValues<ContentType>())
             {
-                var obsolete = document.ListOf(contentType)
-                    .Where(entry => entry.ProjectId != null && keyOf(contentType, entry.ProjectId) is var key && previousItems.Contains(key) && !wantedKeys.Contains(key))
-                    .Select(entry => entry.File).ToList();
+                var obsolete = await (await document.ListOf(contentType)).ToAsyncEnumerable()
+                    .Where(async (ContentEntry entry, CancellationToken _) => entry.ProjectId != null && await keyOf(contentType, entry.ProjectId) is var key && previousItems.Contains(key) && !wantedKeys.Contains(key))
+                    .Select(entry => entry.File).ToListAsync();
                 if (obsolete.Count > 0)
                 {
                     await _content.Remove(instanceId, contentType, obsolete, job.Token);
@@ -120,16 +120,16 @@ namespace AxoClient.Social
             }
 
             document = await _content.Sync(instanceId, job.Token);
-            var installed = Enum.GetValues<ContentType>()
-                .SelectMany(contentType => document.ListOf(contentType).Where(entry => entry.ProjectId != null).Select(entry => (Key: keyOf(contentType, entry.ProjectId!), Entry: entry)))
-                .GroupBy(item => item.Key).ToDictionary(group => group.Key, group => group.First().Entry);
-            var missing = wanted.Where(item => !installed.TryGetValue(keyOf(item), out var entry) || entry.VersionId != item.VersionId).ToList();
+            var installed = await Enum.GetValues<ContentType>().ToAsyncEnumerable()
+                .SelectMany<ContentType, (string Key, ContentEntry Entry)>(async (ContentType contentType, CancellationToken _) => await (await document.ListOf(contentType)).Where(entry => entry.ProjectId != null).ToAsyncEnumerable().Select(async (ContentEntry entry, CancellationToken _) => (Key: await keyOf(contentType, entry.ProjectId!), Entry: entry)).ToListAsync())
+                .GroupBy(item => item.Key).ToDictionaryAsync(group => group.Key, group => group.First().Entry);
+            var missing = await wanted.ToAsyncEnumerable().Where(async (RecipeContent item, CancellationToken _) => !installed.TryGetValue(await keyOf(item), out var entry) || entry.VersionId != item.VersionId).ToListAsync();
             await install(instanceId, missing, job);
 
-            foreach (var item in missing.Where(item => installed.TryGetValue(keyOf(item), out var entry) && !entry.Enabled))
+            foreach (var item in await missing.ToAsyncEnumerable().Where(async (RecipeContent item, CancellationToken _) => installed.TryGetValue(await keyOf(item), out var entry) && !entry.Enabled).ToListAsync())
             {
-                var contentType = ParseType(item.Type);
-                var updated = (await _content.Sync(instanceId, job.Token)).ListOf(contentType).FirstOrDefault(entry => entry.ProjectId == item.ProjectId);
+                var contentType = await ParseType(item.Type);
+                var updated = (await (await _content.Sync(instanceId, job.Token)).ListOf(contentType)).FirstOrDefault(entry => entry.ProjectId == item.ProjectId);
                 if (updated is { Enabled: true })
                 {
                     await _content.SetEnabled(instanceId, contentType, updated.File, false, job.Token);
@@ -147,10 +147,10 @@ namespace AxoClient.Social
 
         private async Task removeExtraMods(string instanceId, IReadOnlySet<string> wantedKeys, CancellationToken cancellationToken)
         {
-            var extras = (await _content.Sync(instanceId, cancellationToken)).Mods
-                .Where(entry => entry.Source != ContentSource.AxoClient && entry.ProjectId != E4mcProject
-                                && (entry.ProjectId == null || !wantedKeys.Contains(keyOf(ContentType.Mod, entry.ProjectId))))
-                .Select(entry => entry.File).ToList();
+            var extras = await (await _content.Sync(instanceId, cancellationToken)).Mods.ToAsyncEnumerable()
+                .Where(async (ContentEntry entry, CancellationToken _) => entry.Source != ContentSource.AxoClient && entry.ProjectId != E4mcProject
+                                && (entry.ProjectId == null || !wantedKeys.Contains(await keyOf(ContentType.Mod, entry.ProjectId))))
+                .Select(entry => entry.File).ToListAsync();
             if (extras.Count == 0)
             {
                 return;
@@ -160,15 +160,15 @@ namespace AxoClient.Social
             await _content.Remove(instanceId, ContentType.Mod, extras, cancellationToken);
         }
 
-        public IReadOnlyList<string> ItemKeys(InstanceRecipe recipe) => recipe.Content.Take(MaxItems).Select(keyOf).Distinct().ToList();
+        public async Task<IReadOnlyList<string>> ItemKeys(InstanceRecipe recipe) => await recipe.Content.Take(MaxItems).ToAsyncEnumerable().Select(async (RecipeContent item, CancellationToken _) => await keyOf(item)).Distinct().ToListAsync();
 
-        public string Serialize(InstanceRecipe recipe) => JsonSerializer.Serialize(recipe, _jsonHelper.Compact);
+        public Task<string> Serialize(InstanceRecipe recipe) => Task.FromResult(JsonSerializer.Serialize(recipe, _jsonHelper.Compact));
 
-        public InstanceRecipe Parse(string json)
+        public Task<InstanceRecipe> Parse(string json)
         {
             try
             {
-                return JsonSerializer.Deserialize<InstanceRecipe>(json, _jsonHelper.Options) ?? throw new AxoException("inbox.invalid");
+                return Task.FromResult(JsonSerializer.Deserialize<InstanceRecipe>(json, _jsonHelper.Options) ?? throw new AxoException("inbox.invalid"));
             }
             catch (JsonException exception)
             {
@@ -176,34 +176,34 @@ namespace AxoClient.Social
             }
         }
 
-        public ContentType ParseType(string type) => type switch
+        public Task<ContentType> ParseType(string type) => Task.FromResult(type switch
         {
             "mod" => ContentType.Mod,
             "resourcepack" => ContentType.ResourcePack,
             "shaderpack" => ContentType.ShaderPack,
             _ => throw new AxoException("inbox.invalid")
-        };
+        });
 
-        public string RequireSource(string source) =>
-            source is "modrinth" or "curseforge" ? source : throw new AxoException("inbox.invalid");
+        public Task<string> RequireSource(string source) =>
+            Task.FromResult(source is "modrinth" or "curseforge" ? source : throw new AxoException("inbox.invalid"));
 
-        private string keyOf(RecipeContent item) => item.Type + ":" + item.ProjectId;
+        private Task<string> keyOf(RecipeContent item) => Task.FromResult(item.Type + ":" + item.ProjectId);
 
-        private string keyOf(ContentType type, string projectId) => type.ToString().ToLowerInvariant() + ":" + projectId;
+        private Task<string> keyOf(ContentType type, string projectId) => Task.FromResult(type.ToString().ToLowerInvariant() + ":" + projectId);
 
-        private LoaderType loaderOf(InstanceRecipe recipe) => recipe.Loader switch
+        private Task<LoaderType> loaderOf(InstanceRecipe recipe) => Task.FromResult(recipe.Loader switch
         {
             "fabric" => LoaderType.Fabric,
             "forge" => LoaderType.Forge,
             "neoforge" => LoaderType.NeoForge,
             "quilt" => LoaderType.Quilt,
             _ => LoaderType.Vanilla
-        };
+        });
 
         private async Task changeVersion(Instance instance, InstanceRecipe recipe, CancellationToken cancellationToken)
         {
-            var loader = loaderOf(recipe);
-            var version = _gameVersionHelper.IsSafeVersion(recipe.LoaderVersion) ? recipe.LoaderVersion : null;
+            var loader = await loaderOf(recipe);
+            var version = await _gameVersionHelper.IsSafeVersion(recipe.LoaderVersion) ? recipe.LoaderVersion : null;
             if (instance.Minecraft.Version == recipe.Minecraft && instance.Loader.Type == loader && (version == null || instance.Loader.Version == version))
             {
                 return;
@@ -222,10 +222,10 @@ namespace AxoClient.Social
             for (var index = 0; index < items.Count; index++)
             {
                 var item = items[index];
-                job.Report((double)index / items.Count);
+                await job.Report((double)index / items.Count);
                 try
                 {
-                    await _content.Install(instanceId, ParseType(item.Type), new InstallRequest(RequireSource(item.Source), item.ProjectId, item.VersionId),
+                    await _content.Install(instanceId, await ParseType(item.Type), new InstallRequest(await RequireSource(item.Source), item.ProjectId, item.VersionId),
                         job.Sub((double)index / items.Count, (double)(index + 1) / items.Count), ignoreModLock: true);
                 }
                 catch (AxoException exception)
@@ -237,10 +237,10 @@ namespace AxoClient.Social
 
         private async Task addServers(string instanceId, InstanceRecipe recipe)
         {
-            var known = _servers.NormalizedAddresses(instanceId);
-            foreach (var server in recipe.Servers.Take(MaxServers).Where(server => _serverPing.IsValidAddress(server.Address) && !known.Contains(_serverPing.Normalize(server.Address))))
+            var known = await _servers.NormalizedAddresses(instanceId);
+            foreach (var server in await recipe.Servers.Take(MaxServers).ToAsyncEnumerable().Where(async (RecipeServer server, CancellationToken _) => await _serverPing.IsValidAddress(server.Address) && !known.Contains(await _serverPing.Normalize(server.Address))).ToListAsync())
             {
-                await _servers.Add(instanceId, _textHelper.Clean(server.Name, 80) is { Length: > 0 } name ? name : "Server", server.Address);
+                await _servers.Add(instanceId, await _textHelper.Clean(server.Name, 80) is { Length: > 0 } name ? name : "Server", server.Address);
             }
         }
 
@@ -262,11 +262,11 @@ namespace AxoClient.Social
 
         private async Task<string?> readOptions(string instanceId, CancellationToken cancellationToken)
         {
-            var path = Path.Combine(_instances.GameDirectory(instanceId), "options.txt");
-            return File.Exists(path) ? _optionsFile.Filter(await File.ReadAllTextAsync(path, cancellationToken)) : null;
+            var path = Path.Combine(await _instances.GameDirectory(instanceId), "options.txt");
+            return File.Exists(path) ? await _optionsFile.Filter(await File.ReadAllTextAsync(path, cancellationToken)) : null;
         }
 
         private async Task writeOptions(string instanceId, string options, CancellationToken cancellationToken) =>
-            await File.WriteAllTextAsync(Path.Combine(_instances.GameDirectory(instanceId), "options.txt"), _optionsFile.Filter(options), cancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(await _instances.GameDirectory(instanceId), "options.txt"), await _optionsFile.Filter(options), cancellationToken);
     }
 }

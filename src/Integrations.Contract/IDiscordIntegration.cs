@@ -4,6 +4,6 @@ namespace AxoClient.Integrations.Contract
     {
         event Action<string, string?>? JoinRequested;
 
-        void Start();
+        Task Start();
     }
 }

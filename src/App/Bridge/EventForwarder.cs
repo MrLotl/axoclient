@@ -15,7 +15,7 @@ namespace AxoClient.App.Bridge
             _events = events;
             _router = router;
             _events.Published += onEvent;
-            _timer = new Timer(_ => flush(), null, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
+            _timer = new Timer(value => _ = flush(), null, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
         }
 
         private void onEvent(string type, object? data)
@@ -37,11 +37,11 @@ namespace AxoClient.App.Bridge
             _router.Emit(type, data);
         }
 
-        private void flush()
+        private Task flush()
         {
             if (_lines.IsEmpty)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             var batch = new List<object>();
@@ -51,6 +51,7 @@ namespace AxoClient.App.Bridge
             }
 
             _router.Emit("console.lines", batch);
+            return Task.CompletedTask;
         }
 
         public void Dispose()

@@ -38,13 +38,13 @@ namespace AxoClient.Instances
             var instance = await _instances.Get(instanceId, cancellationToken);
             var modCount = await modCountOf(instanceId, cancellationToken);
             var (totalMb, _) = _systemInfo.Memory();
-            var graphics = _systemInfo.GraphicsCards().Select(card => card.Name).ToList();
-            var dedicated = graphics.FirstOrDefault(IsDedicated);
+            var graphics = (await _systemInfo.GraphicsCards()).Select(card => card.Name).ToList();
+            var dedicated = await graphics.ToAsyncEnumerable().FirstOrDefaultAsync(async (string item, CancellationToken _) => await IsDedicated(item));
             var settings = _settings.Current;
             var sharedVideo = settings.Sync.Enabled && settings.Sync.Video && instance.SyncSettings;
-            return new PerformanceAdvice(Recommend(totalMb, dedicated != null), instance.PerformanceProfile, totalMb, dedicated != null,
+            return new PerformanceAdvice(await Recommend(totalMb, dedicated != null), instance.PerformanceProfile, totalMb, dedicated != null,
                 dedicated ?? graphics.FirstOrDefault(), sharedVideo,
-                [Build(Quiet, modCount, totalMb, dedicated != null), Build(Balanced, modCount, totalMb, dedicated != null), Build(Max, modCount, totalMb, dedicated != null)]);
+                [await Build(Quiet, modCount, totalMb, dedicated != null), await Build(Balanced, modCount, totalMb, dedicated != null), await Build(Max, modCount, totalMb, dedicated != null)]);
         }
 
         public async Task<PerformanceAdvice> Apply(string instanceId, string profileId, CancellationToken cancellationToken = default)
@@ -54,7 +54,7 @@ namespace AxoClient.Instances
                 throw new AxoException("errors.invalidInput");
             }
 
-            if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
+            if (await _processes.Get(await _instances.ProcessKey(instanceId)) != null)
             {
                 throw new AxoException("instances.running");
             }
@@ -71,10 +71,10 @@ namespace AxoClient.Instances
 
             if (!advice.SharedVideo)
             {
-                var optionsFile = Path.Combine(_instances.GameDirectory(instanceId), "options.txt");
+                var optionsFile = Path.Combine(await _instances.GameDirectory(instanceId), "options.txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(optionsFile)!);
                 var current = File.Exists(optionsFile) ? await File.ReadAllTextAsync(optionsFile, cancellationToken) : null;
-                await File.WriteAllTextAsync(optionsFile, ApplyOptions(current, profile), cancellationToken);
+                await File.WriteAllTextAsync(optionsFile, await ApplyOptions(current, profile), cancellationToken);
             }
 
             await _instances.Update(instanceId, new InstanceUpdate(MemoryMb: profile.MemoryMb, JavaArgs: javaArgs, PerformanceProfile: profileId),
@@ -82,16 +82,16 @@ namespace AxoClient.Instances
             return advice with { Current = profileId };
         }
 
-        internal string Recommend(long totalMb, bool dedicatedGraphics) =>
-            totalMb < 6144 ? Quiet
+        internal Task<string> Recommend(long totalMb, bool dedicatedGraphics) =>
+            Task.FromResult(totalMb < 6144 ? Quiet
             : !dedicatedGraphics ? totalMb < 12288 ? Quiet : Balanced
             : totalMb >= 15360 ? Max
-            : Balanced;
+            : Balanced);
 
-        internal PerformanceProfile Build(string id, int modCount, long totalMb, bool dedicatedGraphics)
+        internal async Task<PerformanceProfile> Build(string id, int modCount, long totalMb, bool dedicatedGraphics)
         {
-            var recommended = _systemInfo.RecommendedMemoryMb(modCount, totalMb);
-            var minimum = _systemInfo.MinimumMemoryMb(modCount);
+            var recommended = await _systemInfo.RecommendedMemoryMb(modCount, totalMb);
+            var minimum = await _systemInfo.MinimumMemoryMb(modCount);
             var cap = (int)Math.Max(2048, totalMb / 2) / 512 * 512;
             return id switch
             {
@@ -101,7 +101,7 @@ namespace AxoClient.Instances
             };
         }
 
-        internal string ApplyOptions(string? text, PerformanceProfile profile)
+        internal async Task<string> ApplyOptions(string? text, PerformanceProfile profile)
         {
             var lines = (text ?? "").Replace("\r\n", "\n").Split('\n').ToList();
             if (lines.Count > 0 && lines[^1].Length == 0)
@@ -109,7 +109,7 @@ namespace AxoClient.Instances
                 lines.RemoveAt(lines.Count - 1);
             }
 
-            var existing = _syncMerge.ParseOptions(text ?? "").GroupBy(option => option.Key).ToDictionary(group => group.Key, group => group.First().Value);
+            var existing = (await _syncMerge.ParseOptions(text ?? "")).GroupBy(option => option.Key).ToDictionary(group => group.Key, group => group.First().Value);
             var values = new List<(string Key, string Value, bool Always)>
             {
                 ("renderDistance", profile.RenderDistance.ToString(), true),
@@ -124,7 +124,7 @@ namespace AxoClient.Instances
             {
                 if (existing.TryGetValue(key, out var old))
                 {
-                    if (!sameKind(old, value))
+                    if (!await sameKind(old, value))
                     {
                         continue;
                     }
@@ -141,23 +141,23 @@ namespace AxoClient.Instances
             return string.Join('\n', lines) + "\n";
         }
 
-        internal bool IsDedicated(string name) =>
-            name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)
+        internal Task<bool> IsDedicated(string name) =>
+            Task.FromResult(name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Radeon RX", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Radeon Pro", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Intel(R) Arc", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Intel Arc", StringComparison.OrdinalIgnoreCase);
+            || name.Contains("Intel Arc", StringComparison.OrdinalIgnoreCase));
 
-        private bool sameKind(string old, string value)
+        private Task<bool> sameKind(string old, string value)
         {
             var oldIsBool = old is "true" or "false";
             var newIsBool = value is "true" or "false";
-            return oldIsBool == newIsBool && (newIsBool || int.TryParse(old, out _));
+            return Task.FromResult(oldIsBool == newIsBool && (newIsBool || int.TryParse(old, out _)));
         }
 
         private async Task<int> modCountOf(string instanceId, CancellationToken cancellationToken)
         {
-            var content = await _instances.ContentOf(instanceId).Load(cancellationToken);
+            var content = await (await _instances.ContentOf(instanceId)).Load(cancellationToken);
             return content.Mods.Count(mod => mod.Enabled && mod.Source != ContentSource.AxoClient);
         }
     }

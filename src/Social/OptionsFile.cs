@@ -14,10 +14,10 @@ namespace AxoClient.Social
             "chatLinks", "reducedDebugInfo", "mipmapLevels", "cloudRange", "menuBackgroundBlurriness"
         ];
 
-        public string Filter(string text) =>
-            string.Join('\n', text.Split('\n').Select(part => part.TrimEnd('\r'))
+        public Task<string> Filter(string text) =>
+            Task.FromResult(string.Join('\n', text.Split('\n').Select(part => part.TrimEnd('\r'))
                 .Where(line => line.IndexOf(':') is > 0 and var colon && _allowedPrefixes.Any(allowedPrefix => line[..colon].StartsWith(allowedPrefix, StringComparison.Ordinal))
                             && line.Length < 200 && !line.Contains('\\') && !line.Contains('/'))
-                .Take(400));
+                .Take(400)));
     }
 }

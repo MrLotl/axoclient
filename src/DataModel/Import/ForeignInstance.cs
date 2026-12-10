@@ -34,7 +34,7 @@ namespace AxoClient.DataModel.Import
         public string Id => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{Launcher}|{GameDir}|{ExtraModsDir}|{Name}")))
             .ToLowerInvariant()[..16];
 
-        public ForeignInstanceView ToView() =>
-            new(Id, Name, Loader, MinecraftVersion, LoaderVersion, Worlds, Mods, Shared, ModrinthMods.Count, Hint, Problem);
+        public Task<ForeignInstanceView> ToView() =>
+            Task.FromResult<ForeignInstanceView>(new(Id, Name, Loader, MinecraftVersion, LoaderVersion, Worlds, Mods, Shared, ModrinthMods.Count, Hint, Problem));
     }
 }

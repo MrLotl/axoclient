@@ -34,16 +34,16 @@ namespace AxoClient.Social
 
         public string KeyId(byte[] agreementSpki) => Convert.ToHexStringLower(SHA256.HashData(agreementSpki))[..32];
 
-        public string SignedText(string channel, string sender, long timestamp, string text) =>
-            $"axoclient-chat-v1\n{channel}\n{sender}\n{timestamp}\n{text}";
+        public Task<string> SignedText(string channel, string sender, long timestamp, string text) =>
+            Task.FromResult($"axoclient-chat-v1\n{channel}\n{sender}\n{timestamp}\n{text}");
 
-        public string BindingMessage(string uuid, string agreement, string signing) => $"axoclient:keys:v1:{uuid}:{agreement}:{signing}";
+        public Task<string> BindingMessage(string uuid, string agreement, string signing) => Task.FromResult($"axoclient:keys:v1:{uuid}:{agreement}:{signing}");
 
-        public string DirectChannel(string a, string b) => string.CompareOrdinal(a, b) < 0 ? $"dm:{a}:{b}" : $"dm:{b}:{a}";
+        public Task<string> DirectChannel(string a, string b) => Task.FromResult(string.CompareOrdinal(a, b) < 0 ? $"dm:{a}:{b}" : $"dm:{b}:{a}");
 
-        public string PartyChannel(string partyId) => "party:" + partyId;
+        public Task<string> PartyChannel(string partyId) => Task.FromResult("party:" + partyId);
 
-        public string Clean(string text) => manyBreaks().Replace(controlCharacters().Replace(text.ReplaceLineEndings("\n"), ""), "\n\n").Trim();
+        public Task<string> Clean(string text) => Task.FromResult(manyBreaks().Replace(controlCharacters().Replace(text.ReplaceLineEndings("\n"), ""), "\n\n").Trim());
 
         public ChatDeviceKeys CreateKeys() =>
             keysOf(ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256), ECDsa.Create(ECCurve.NamedCurves.nistP256));
@@ -63,7 +63,7 @@ namespace AxoClient.Social
         private ChatDeviceKeys keysOf(ECDiffieHellman agreement, ECDsa signing) =>
             new(agreement, signing, KeyId(agreement.ExportSubjectPublicKeyInfo()));
 
-        public ChatEnvelope Seal(string channel, string sender, string text, long timestamp, ChatDeviceKeys me,
+        public async Task<ChatEnvelope> Seal(string channel, string sender, string text, long timestamp, ChatDeviceKeys me,
             IReadOnlyDictionary<string, byte[]> recipients)
         {
             if (recipients.Count == 0)
@@ -71,12 +71,12 @@ namespace AxoClient.Social
                 throw new ArgumentException("Keine Empfänger", nameof(recipients));
             }
 
-            var signature = me.Signing.SignData(Encoding.UTF8.GetBytes(SignedText(channel, sender, timestamp, text)), HashAlgorithmName.SHA256);
+            var signature = me.Signing.SignData(Encoding.UTF8.GetBytes(await SignedText(channel, sender, timestamp, text)), HashAlgorithmName.SHA256);
             var payload = JsonSerializer.SerializeToUtf8Bytes(new ChatPayload(text, timestamp, me.Kid, Convert.ToBase64String(signature)));
 
             var contentKey = RandomNumberGenerator.GetBytes(KeySize);
             var nonce = RandomNumberGenerator.GetBytes(NonceSize);
-            var content = encrypt(contentKey, nonce, payload, Encoding.UTF8.GetBytes(channel));
+            var content = await encrypt(contentKey, nonce, payload, Encoding.UTF8.GetBytes(channel));
             CryptographicOperations.ZeroMemory(payload);
 
             using var ephemeral = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
@@ -86,17 +86,17 @@ namespace AxoClient.Social
             {
                 using var recipient = ECDiffieHellman.Create();
                 recipient.ImportSubjectPublicKeyInfo(agreementSpki, out _);
-                var wrapKey = wrappingKey(ephemeral.DeriveRawSecretAgreement(recipient.PublicKey), ephemeralSpki, kid);
+                var wrapKey = await wrappingKey(ephemeral.DeriveRawSecretAgreement(recipient.PublicKey), ephemeralSpki, kid);
                 var wrapNonce = RandomNumberGenerator.GetBytes(NonceSize);
                 keys.Add(new ChatEnvelopeKey(kid, Convert.ToBase64String(wrapNonce),
-                    Convert.ToBase64String(encrypt(wrapKey, wrapNonce, contentKey, Encoding.UTF8.GetBytes(kid)))));
+                    Convert.ToBase64String(await encrypt(wrapKey, wrapNonce, contentKey, Encoding.UTF8.GetBytes(kid)))));
                 CryptographicOperations.ZeroMemory(wrapKey);
             }
             CryptographicOperations.ZeroMemory(contentKey);
             return new ChatEnvelope(Version, Convert.ToBase64String(ephemeralSpki), Convert.ToBase64String(nonce), Convert.ToBase64String(content), keys);
         }
 
-        public ChatPayload? Open(ChatEnvelope envelope, string channel, ChatDeviceKeys me)
+        public async Task<ChatPayload?> Open(ChatEnvelope envelope, string channel, ChatDeviceKeys me)
         {
             if (envelope.V != Version || envelope.K.FirstOrDefault(entry => entry.Id == me.Kid) is not { } entry)
             {
@@ -109,10 +109,10 @@ namespace AxoClient.Social
                 var ephemeralSpki = Convert.FromBase64String(envelope.E);
                 using var ephemeral = ECDiffieHellman.Create();
                 ephemeral.ImportSubjectPublicKeyInfo(ephemeralSpki, out _);
-                var wrapKey = wrappingKey(me.Agreement.DeriveRawSecretAgreement(ephemeral.PublicKey), ephemeralSpki, me.Kid);
-                contentKey = decrypt(wrapKey, Convert.FromBase64String(entry.N), Convert.FromBase64String(entry.W), Encoding.UTF8.GetBytes(me.Kid));
+                var wrapKey = await wrappingKey(me.Agreement.DeriveRawSecretAgreement(ephemeral.PublicKey), ephemeralSpki, me.Kid);
+                contentKey = await decrypt(wrapKey, Convert.FromBase64String(entry.N), Convert.FromBase64String(entry.W), Encoding.UTF8.GetBytes(me.Kid));
                 CryptographicOperations.ZeroMemory(wrapKey);
-                var payload = decrypt(contentKey, Convert.FromBase64String(envelope.N), Convert.FromBase64String(envelope.C), Encoding.UTF8.GetBytes(channel));
+                var payload = await decrypt(contentKey, Convert.FromBase64String(envelope.N), Convert.FromBase64String(envelope.C), Encoding.UTF8.GetBytes(channel));
                 return JsonSerializer.Deserialize<ChatPayload>(payload) is { Text: not null, Kid: not null, Signature: not null } result ? result : null;
             }
             catch (Exception exception) when (exception is CryptographicException or FormatException or JsonException or ArgumentException)
@@ -128,13 +128,13 @@ namespace AxoClient.Social
             }
         }
 
-        public bool Verify(ChatPayload payload, string channel, string sender, byte[] signingSpki)
+        public async Task<bool> Verify(ChatPayload payload, string channel, string sender, byte[] signingSpki)
         {
             try
             {
                 using var key = ECDsa.Create();
                 key.ImportSubjectPublicKeyInfo(signingSpki, out _);
-                return key.VerifyData(Encoding.UTF8.GetBytes(SignedText(channel, sender, payload.Timestamp, payload.Text)),
+                return key.VerifyData(Encoding.UTF8.GetBytes(await SignedText(channel, sender, payload.Timestamp, payload.Text)),
                     Convert.FromBase64String(payload.Signature), HashAlgorithmName.SHA256);
             }
             catch (Exception exception) when (exception is CryptographicException or FormatException)
@@ -143,7 +143,7 @@ namespace AxoClient.Social
             }
         }
 
-        public bool IsAuthentic(string uuid, DeviceKey key)
+        public async Task<bool> IsAuthentic(string uuid, DeviceKey key)
         {
             try
             {
@@ -166,7 +166,7 @@ namespace AxoClient.Social
 
                 using var player = RSA.Create();
                 player.ImportSubjectPublicKeyInfo(playerKey, out _);
-                return player.VerifyData(Encoding.UTF8.GetBytes(BindingMessage(uuid, key.Agreement, key.Signing)),
+                return player.VerifyData(Encoding.UTF8.GetBytes(await BindingMessage(uuid, key.Agreement, key.Signing)),
                     Convert.FromBase64String(key.Signature), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             }
             catch (Exception exception) when (exception is CryptographicException or FormatException or ArgumentException)
@@ -175,22 +175,22 @@ namespace AxoClient.Social
             }
         }
 
-        private byte[] wrappingKey(byte[] sharedSecret, byte[] ephemeralSpki, string kid)
+        private Task<byte[]> wrappingKey(byte[] sharedSecret, byte[] ephemeralSpki, string kid)
         {
             var key = HKDF.DeriveKey(HashAlgorithmName.SHA256, sharedSecret, KeySize, ephemeralSpki, Encoding.UTF8.GetBytes("axoclient-wrap-v1|" + kid));
             CryptographicOperations.ZeroMemory(sharedSecret);
-            return key;
+            return Task.FromResult(key);
         }
 
-        private byte[] encrypt(byte[] key, byte[] nonce, byte[] plaintext, byte[] associatedData)
+        private Task<byte[]> encrypt(byte[] key, byte[] nonce, byte[] plaintext, byte[] associatedData)
         {
             var output = new byte[plaintext.Length + TagSize];
             using var aes = new AesGcm(key, TagSize);
             aes.Encrypt(nonce, plaintext, output.AsSpan(0, plaintext.Length), output.AsSpan(plaintext.Length), associatedData);
-            return output;
+            return Task.FromResult(output);
         }
 
-        private byte[] decrypt(byte[] key, byte[] nonce, byte[] sealedData, byte[] associatedData)
+        private Task<byte[]> decrypt(byte[] key, byte[] nonce, byte[] sealedData, byte[] associatedData)
         {
             if (nonce.Length != NonceSize || sealedData.Length < TagSize)
             {
@@ -200,7 +200,7 @@ namespace AxoClient.Social
             var output = new byte[sealedData.Length - TagSize];
             using var aes = new AesGcm(key, TagSize);
             aes.Decrypt(nonce, sealedData.AsSpan(0, output.Length), sealedData.AsSpan(output.Length), output, associatedData);
-            return output;
+            return Task.FromResult(output);
         }
 
         [GeneratedRegex(@"[\p{Cc}-[\n]]")]

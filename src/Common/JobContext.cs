@@ -2,11 +2,11 @@ namespace AxoClient.Common
 {
     public sealed class JobContext
     {
-        private readonly Action<double?, TextRef?> _update;
+        private readonly Func<double?, TextRef?, Task> _update;
         private double? _progress;
         private TextRef? _status;
 
-        public JobContext(Action<double?, TextRef?> update, CancellationToken cancellationToken)
+        public JobContext(Func<double?, TextRef?, Task> update, CancellationToken cancellationToken)
         {
             _update = update;
             Token = cancellationToken;
@@ -17,37 +17,37 @@ namespace AxoClient.Common
         }
 
         public JobContext(CancellationToken cancellationToken = default)
-            : this((_, _) => { }, cancellationToken)
+            : this((_, _) => { return Task.CompletedTask; }, cancellationToken)
         {
         }
 
         public CancellationToken Token { get; }
 
-        public void Report(double? progress, TextRef? status = null)
+        public async Task Report(double? progress, TextRef? status = null)
         {
             _progress = progress;
             _status = status ?? _status;
-            _update(progress, _status);
+            await _update(progress, _status);
         }
 
-        public void Status(string code, params (string, object?)[] arguments) => Report(_progress, new TextRef(code, arguments));
+        public async Task Status(string code, params (string, object?)[] arguments) => await Report(_progress, new TextRef(code, arguments));
 
-        public IProgress<double> Range(double from, double to) =>
-            new SyncProgress(partProgress => Report(from + (to - from) * Math.Clamp(partProgress, 0, 1)));
+        public Task<IProgress<double>> Range(double from, double to) =>
+            Task.FromResult<IProgress<double>>(new SyncProgress(async partProgress => await Report(from + (to - from) * Math.Clamp(partProgress, 0, 1))));
 
         public JobContext Sub(double from, double to) =>
-            new((partProgress, textRef) => Report(partProgress is { } knownProgress ? from + (to - from) * Math.Clamp(knownProgress, 0, 1) : _progress, textRef), Token);
+            new(async (partProgress, textRef) => await Report(partProgress is { } knownProgress ? from + (to - from) * Math.Clamp(knownProgress, 0, 1) : _progress, textRef), Token);
 
         private sealed class SyncProgress : IProgress<double>
         {
-            private readonly Action<double> _report;
+            private readonly Func<double, Task> _report;
 
-            public SyncProgress(Action<double> report)
+            public SyncProgress(Func<double, Task> report)
             {
                 _report = report;
             }
 
-            public void Report(double value) => _report(value);
+            public void Report(double value) => _ = _report(value);
         }
     }
 }

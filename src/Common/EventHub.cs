@@ -10,17 +10,17 @@ namespace AxoClient.Common
             _appLog = appLog;
         }
 
-        public bool TryPublish(string type, object? data = null)
+        public Task<bool> TryPublish(string type, object? data = null)
         {
             try
             {
                 Published?.Invoke(type, data);
-                return true;
+                return Task.FromResult(true);
             }
             catch (Exception exception)
             {
                 _appLog.Error($"Ereignis {type} konnte nicht zugestellt werden", exception);
-                return false;
+                return Task.FromResult(false);
             }
         }
 

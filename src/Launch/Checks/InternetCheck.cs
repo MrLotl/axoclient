@@ -22,16 +22,16 @@ namespace AxoClient.Launch.Checks
         {
             if (await IsOnline(_api, cancellationToken))
             {
-                return [Ok()];
+                return [await Ok()];
             }
 
             context.Offline = true;
-            var installed = _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type,
+            var installed = await _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type,
                 context.Instance.Loader.Version);
-            if (installed != null && _installer.IsVersionPresent(installed))
+            if (installed != null && await _installer.IsVersionPresent(installed))
             {
                 context.VersionName = installed;
-                return [Ok()];
+                return [await Ok()];
             }
             return [new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.internet.missingFiles"),
                 [new CheckAction("retry", new TextRef("pipeline.action.retry"), (launchContext, _) =>

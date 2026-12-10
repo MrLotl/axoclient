@@ -9,21 +9,21 @@ namespace AxoClient.Tests
 {
     public class CrashRuleTests
     {
-        private CrashAnalysis analyze(string log, ContentDocument? content = null) =>
-            new TestServices().Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), content);
+        private async Task<CrashAnalysis> analyze(string log, ContentDocument? content = null) =>
+            await new TestServices().Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), content);
 
-        private ContentEntry mod(string file, string name, string id) => new()
+        private Task<ContentEntry> mod(string file, string name, string id) => Task.FromResult<ContentEntry>(new()
         {
             File = file,
             Name = name,
             Enabled = true,
             Meta = new ModMetadata { ModId = id }
-        };
+        });
 
         [Fact]
-        public void FabricJavaRequirementIsWrongJavaNotModConflict()
+        public async Task FabricJavaRequirementIsWrongJavaNotModConflict()
         {
-            var result = analyze(string.Join('\n',
+            var result = await analyze(string.Join('\n',
                 "Incompatible mods found!",
                 "net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!",
                 " - Mod 'Minecraft' (minecraft) 1.21.4 requires version 21 or later of mod 'OpenJDK 64-Bit Server VM' (java), but only the wrong version is present: 17!"));
@@ -33,10 +33,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void FabricModInNeoForgeNamesTheFile()
+        public async Task FabricModInNeoForgeNamesTheFile()
         {
-            var content = new ContentDocument { Mods = [mod("sodium-fabric-0.6.jar", "Sodium", "sodium"), mod("jei.jar", "JEI", "jei")] };
-            var result = analyze("[main/ERROR] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: File mods\\sodium-fabric-0.6.jar is a Fabric mod and cannot be loaded", content);
+            var content = new ContentDocument { Mods = [await mod("sodium-fabric-0.6.jar", "Sodium", "sodium"), await mod("jei.jar", "JEI", "jei")] };
+            var result = await analyze("[main/ERROR] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: File mods\\sodium-fabric-0.6.jar is a Fabric mod and cannot be loaded", content);
             Assert.Equal("wrongLoaderMod", result.RuleId);
             Assert.Equal("sodium-fabric-0.6.jar", result.ConfigFile);
             Assert.Equal(["Sodium"], result.Suspects.Select(suspect => suspect.Name).ToArray());
@@ -44,10 +44,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void ForgeMissingDependencyBlamesTheRequestingMod()
+        public async Task ForgeMissingDependencyBlamesTheRequestingMod()
         {
-            var content = new ContentDocument { Mods = [mod("rei.jar", "Roughly Enough Items", "roughlyenoughitems"), mod("jei.jar", "JEI", "jei")] };
-            var result = analyze(string.Join('\n',
+            var content = new ContentDocument { Mods = [await mod("rei.jar", "Roughly Enough Items", "roughlyenoughitems"), await mod("jei.jar", "JEI", "jei")] };
+            var result = await analyze(string.Join('\n',
                 "Missing or unsupported mandatory dependencies:",
                 "\tMod ID: 'architectury', Requested by: 'roughlyenoughitems', Expected range: '[13.0.0,)', Actual version: '[MISSING]'"), content);
             Assert.Equal("forgeMissingDependency", result.RuleId);
@@ -56,10 +56,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void NewerNeoForgeDependencyMessageFindsModByName()
+        public async Task NewerNeoForgeDependencyMessageFindsModByName()
         {
-            var content = new ContentDocument { Mods = [mod("create.jar", "Create", "create")] };
-            var result = analyze("Mod Create requires Flywheel 1.0.0 or above\nCurrently, Flywheel is not installed", content);
+            var content = new ContentDocument { Mods = [await mod("create.jar", "Create", "create")] };
+            var result = await analyze("Mod Create requires Flywheel 1.0.0 or above\nCurrently, Flywheel is not installed", content);
             Assert.Equal("forgeMissingDependency", result.RuleId);
             Assert.Equal(["Create"], result.Suspects.Select(suspect => suspect.Name).ToArray());
         }
@@ -68,17 +68,17 @@ namespace AxoClient.Tests
         [InlineData("java.io.IOException: No space left on device")]
         [InlineData("java.io.IOException: There is not enough space on the disk")]
         [InlineData("java.io.IOException: Auf dem Datenträger ist nicht genügend Speicherplatz verfügbar")]
-        public void DiskFullOffersCleanup(string log)
+        public async Task DiskFullOffersCleanup(string log)
         {
-            var result = analyze(log);
+            var result = await analyze(log);
             Assert.Equal("diskFull", result.RuleId);
             Assert.Equal(["cleanCache"], result.Actions);
         }
 
         [Fact]
-        public void CorruptWorldPointsToBackups()
+        public async Task CorruptWorldPointsToBackups()
         {
-            var result = analyze("[Server thread/ERROR]: Exception reading C:\\x\\saves\\Neue Welt\\level.dat\njava.util.zip.ZipException: invalid distance too far back");
+            var result = await analyze("[Server thread/ERROR]: Exception reading C:\\x\\saves\\Neue Welt\\level.dat\njava.util.zip.ZipException: invalid distance too far back");
             Assert.Equal("worldCorrupt", result.RuleId);
             Assert.Equal(["openWorlds"], result.Actions);
         }
@@ -114,9 +114,9 @@ namespace AxoClient.Tests
             var count = await manager.BackupAll("inst1", new JobContext());
 
             Assert.Equal(2, count);
-            var backups = manager.ListBackups("inst1");
+            var backups = await manager.ListBackups("inst1");
             Assert.Equal(2, backups.Count);
-            using var zip = ZipFile.OpenRead(Path.Combine(paths.InstanceBackups("inst1"), backups.Single(backup => backup.File.StartsWith("Welt A")).File));
+            using var zip = ZipFile.OpenRead(Path.Combine(await paths.InstanceBackups("inst1"), backups.Single(backup => backup.File.StartsWith("Welt A")).File));
             Assert.Contains(zip.Entries, zipEntry => zipEntry.FullName == "Welt A/region/r.0.0.mca");
         }
 

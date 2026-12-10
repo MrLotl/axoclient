@@ -35,19 +35,19 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<EmoteView>> List(CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
-            return document.Emotes.Where(emote => System.IO.File.Exists(filePath(emote)))
-                .Select(view).ToList();
+            return await document.Emotes.ToAsyncEnumerable().Where(async (EmoteItem emote, CancellationToken _) => System.IO.File.Exists(await filePath(emote)))
+                .Select(async (EmoteItem item, CancellationToken _) => await view(item)).ToListAsync();
         }
 
         public async Task<IReadOnlyList<string?>> Slots(CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
-            return normalize(document.Slots, document.Emotes);
+            return await normalize(document.Slots, document.Emotes);
         }
 
         public async Task SetSlots(IReadOnlyList<string?> slots, CancellationToken cancellationToken = default)
         {
-            await _store.Update(document => document.Slots = normalize(slots, document.Emotes).ToList(), cancellationToken);
+            await _store.Update(async document => document.Slots = (await normalize(slots, document.Emotes)).ToList(), cancellationToken);
             _events.Publish("emotes.changed");
         }
 
@@ -70,7 +70,7 @@ namespace AxoClient.Social
                 throw new AxoException("emotes.invalidFile");
             }
 
-            var baseName = _textHelper.Clean(Path.GetFileNameWithoutExtension(sourcePath), 24);
+            var baseName = await _textHelper.Clean(Path.GetFileNameWithoutExtension(sourcePath), 24);
             var found = new List<(string Name, string? Key, JsonObject Animation)>();
             if (root["animations"] is JsonObject animations && animations.Count > 0)
             {
@@ -86,12 +86,12 @@ namespace AxoClient.Social
                         ["format_version"] = root["format_version"]?.DeepClone() ?? "1.8.0",
                         ["animations"] = new JsonObject { [key] = value.DeepClone() }
                     };
-                    found.Add((niceName(key, animations.Count == 1 ? baseName : null), key, single));
+                    found.Add((await niceName(key, animations.Count == 1 ? baseName : null), key, single));
                 }
             }
             else if (root["emote"] is JsonObject)
             {
-                var name = root["name"]?.GetValueKind() == JsonValueKind.String ? _textHelper.Clean(root["name"]!.GetValue<string>(), 24) : baseName;
+                var name = root["name"]?.GetValueKind() == JsonValueKind.String ? await _textHelper.Clean(root["name"]!.GetValue<string>(), 24) : baseName;
                 found.Add((name is { Length: > 0 } ? name : baseName, null, (JsonObject)root.DeepClone()));
             }
             if (found.Count == 0)
@@ -109,9 +109,9 @@ namespace AxoClient.Social
                     throw new AxoException("emotes.tooLarge");
                 }
 
-                var id = "c_" + _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(compact))[..12];
+                var id = "c_" + (await _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(compact)))[..12];
                 await System.IO.File.WriteAllTextAsync(Path.Combine(_paths.Emotes, id + ".json"), compact, cancellationToken);
-                var (loop, moving) = Detect(animation);
+                var (loop, moving) = await Detect(animation);
                 added.Add(new EmoteItem { Id = id, Name = name is { Length: > 0 } ? name : "Emote", File = id + ".json", Animation = key, Loop = loop, Moving = moving });
             }
 
@@ -126,14 +126,16 @@ namespace AxoClient.Social
                 {
                     throw new AxoException("emotes.tooMany");
                 }
+
+                return Task.CompletedTask;
             }, cancellationToken);
             _events.Publish("emotes.changed");
-            return added.Select(view).ToList();
+            return await added.ToAsyncEnumerable().Select(async (EmoteItem item, CancellationToken _) => await view(item)).ToListAsync();
         }
 
         public async Task Rename(string id, string name, CancellationToken cancellationToken = default)
         {
-            var clean = _textHelper.Clean(name, 24);
+            var clean = await _textHelper.Clean(name, 24);
             if (clean.Length == 0)
             {
                 throw new AxoException("emotes.nameRequired");
@@ -143,6 +145,7 @@ namespace AxoClient.Social
             {
                 var item = document.Emotes.FirstOrDefault(emote => emote.Id == id) ?? throw new AxoException("errors.notFound");
                 item.Name = clean;
+                return Task.CompletedTask;
             }, cancellationToken);
             _events.Publish("emotes.changed");
         }
@@ -151,10 +154,10 @@ namespace AxoClient.Social
         {
             var document = await _store.Load(cancellationToken);
             var item = document.Emotes.FirstOrDefault(emote => emote.Id == id) ?? throw new AxoException("errors.notFound");
-            var path = filePath(item);
+            var path = await filePath(item);
             if (System.IO.File.Exists(path) && JsonNode.Parse(await System.IO.File.ReadAllTextAsync(path, cancellationToken)) is JsonObject root)
             {
-                ApplyLoop(root, loop);
+                await ApplyLoop(root, loop);
                 await System.IO.File.WriteAllTextAsync(path, root.ToJsonString(_jsonHelper.Compact), cancellationToken);
             }
             await _store.Update(emoteLibraryDocument =>
@@ -162,6 +165,7 @@ namespace AxoClient.Social
                 var stored = emoteLibraryDocument.Emotes.FirstOrDefault(emote => emote.Id == id) ?? throw new AxoException("errors.notFound");
                 stored.Loop = loop;
                 stored.Moving = moving;
+                return Task.CompletedTask;
             }, cancellationToken);
             _events.Publish("emotes.changed");
         }
@@ -183,10 +187,12 @@ namespace AxoClient.Social
                         }
                     }
                 }
+
+                return Task.CompletedTask;
             }, cancellationToken);
-            if (removed != null && System.IO.File.Exists(filePath(removed)))
+            if (removed != null && System.IO.File.Exists(await filePath(removed)))
             {
-                System.IO.File.Delete(filePath(removed));
+                System.IO.File.Delete(await filePath(removed));
             }
 
             _events.Publish("emotes.changed");
@@ -211,7 +217,7 @@ namespace AxoClient.Social
             _store = _jsonStoreFactory.Create<EmoteLibraryDocument>(paths.Fs, paths.EmoteLibrary);
         }
 
-        public string? BuiltInAnimations()
+        public async Task<string?> BuiltInAnimations()
         {
             if (_builtInJson != null)
             {
@@ -225,59 +231,59 @@ namespace AxoClient.Social
             }
 
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            return _builtInJson = reader.ReadToEnd();
+            return _builtInJson = await reader.ReadToEndAsync();
         }
 
         public async Task<(string Json, string? Animation)?> Animation(string id, CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
             var item = document.Emotes.FirstOrDefault(emote => emote.Id == id);
-            if (item == null || !System.IO.File.Exists(filePath(item)))
+            if (item == null || !System.IO.File.Exists(await filePath(item)))
             {
                 return null;
             }
 
-            return (await System.IO.File.ReadAllTextAsync(filePath(item), cancellationToken), item.Animation);
+            return (await System.IO.File.ReadAllTextAsync(await filePath(item), cancellationToken), item.Animation);
         }
 
         public async Task<IReadOnlyList<(EmoteItem Item, string Json)>> AllWithAnimations(CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
             var result = new List<(EmoteItem, string)>();
-            foreach (var item in document.Emotes.Where(emote => System.IO.File.Exists(filePath(emote))))
+            foreach (var item in await document.Emotes.ToAsyncEnumerable().Where(async (EmoteItem emote, CancellationToken _) => System.IO.File.Exists(await filePath(emote))).ToListAsync())
             {
-                result.Add((item, await System.IO.File.ReadAllTextAsync(filePath(item), cancellationToken)));
+                result.Add((item, await System.IO.File.ReadAllTextAsync(await filePath(item), cancellationToken)));
             }
 
             return result;
         }
 
-        private EmoteView view(EmoteItem emote) => new(emote.Id, emote.Name, "imported", emote.CreatedAt, emote.Loop, emote.Moving);
+        private Task<EmoteView> view(EmoteItem emote) => Task.FromResult<EmoteView>(new(emote.Id, emote.Name, "imported", emote.CreatedAt, emote.Loop, emote.Moving));
 
-        internal (bool Loop, bool Moving) Detect(JsonObject animation)
+        internal async Task<(bool Loop, bool Moving)> Detect(JsonObject animation)
         {
-            bool Truthy(JsonNode? node) => node is JsonValue jsonValue && (
+            Task<bool> Truthy(JsonNode? node) => Task.FromResult(node is JsonValue jsonValue && (
                 jsonValue.TryGetValue<bool>(out var value) && value
-                || jsonValue.TryGetValue<string>(out var text) && (text.Equals("true", StringComparison.OrdinalIgnoreCase) || text == "hold_on_last_frame"));
-            bool IsLeg(string bone) => bone.Contains("leg", StringComparison.OrdinalIgnoreCase);
+                || jsonValue.TryGetValue<string>(out var text) && (text.Equals("true", StringComparison.OrdinalIgnoreCase) || text == "hold_on_last_frame")));
+            Task<bool> IsLeg(string bone) => Task.FromResult(bone.Contains("leg", StringComparison.OrdinalIgnoreCase));
 
             if (animation["animations"] is JsonObject animations)
             {
                 var otherAnimations = animations.Select(animationPair => animationPair.Value).OfType<JsonObject>().ToList();
-                var loop = otherAnimations.Any(animationObject => Truthy(animationObject["loop"]));
-                var legs = otherAnimations.Any(animationObject => animationObject["bones"] is JsonObject bones && bones.Any(bone => IsLeg(bone.Key)));
+                var loop = await otherAnimations.ToAsyncEnumerable().AnyAsync(async (JsonObject animationObject, CancellationToken _) => await Truthy(animationObject["loop"]));
+                var legs = await otherAnimations.ToAsyncEnumerable().AnyAsync(async (JsonObject animationObject, CancellationToken _) => animationObject["bones"] is JsonObject bones && await bones.ToAsyncEnumerable().AnyAsync(async (KeyValuePair<string, JsonNode?> bone, CancellationToken _) => await IsLeg(bone.Key)));
                 return (loop, !legs);
             }
             if (animation["emote"] is JsonObject emote)
             {
-                var loop = Truthy(emote["isLoop"]);
-                var legs = emote["moves"] is JsonArray moves && moves.OfType<JsonObject>().Any(move => move.Any(pair => IsLeg(pair.Key)));
+                var loop = await Truthy(emote["isLoop"]);
+                var legs = emote["moves"] is JsonArray moves && await moves.OfType<JsonObject>().ToAsyncEnumerable().AnyAsync(async (JsonObject move, CancellationToken _) => await move.ToAsyncEnumerable().AnyAsync(async (KeyValuePair<string, JsonNode?> pair, CancellationToken _) => await IsLeg(pair.Key)));
                 return (loop, !legs);
             }
             return (false, false);
         }
 
-        internal void ApplyLoop(JsonObject animation, bool loop)
+        internal Task ApplyLoop(JsonObject animation, bool loop)
         {
             if (animation["animations"] is JsonObject animations)
             {
@@ -298,15 +304,17 @@ namespace AxoClient.Social
             {
                 emote["isLoop"] = loop;
             }
+
+            return Task.CompletedTask;
         }
 
-        private string filePath(EmoteItem item) => _pathGuard.Combine(_paths.Emotes, item.File);
+        private async Task<string> filePath(EmoteItem item) => await _pathGuard.Combine(_paths.Emotes, item.File);
 
-        private IReadOnlyList<string?> normalize(IReadOnlyList<string?>? slots, IEnumerable<EmoteItem> imported)
+        private Task<IReadOnlyList<string?>> normalize(IReadOnlyList<string?>? slots, IEnumerable<EmoteItem> imported)
         {
             if (slots == null)
             {
-                return _defaultSlots;
+                return Task.FromResult(_defaultSlots);
             }
 
             var known = BuiltIn.Select(builtInEmote => builtInEmote.Id).Concat(imported.Select(emote => emote.Id)).ToHashSet();
@@ -320,10 +328,10 @@ namespace AxoClient.Social
                 }
             }
 
-            return result;
+            return Task.FromResult<IReadOnlyList<string?>>(result);
         }
 
-        private string niceName(string key, string? fallback)
+        private async Task<string> niceName(string key, string? fallback)
         {
             if (fallback is { Length: > 0 })
             {
@@ -336,7 +344,7 @@ namespace AxoClient.Social
                 return "Emote";
             }
 
-            return _textHelper.Clean(char.ToUpperInvariant(last[0]) + last[1..], 24);
+            return await _textHelper.Clean(char.ToUpperInvariant(last[0]) + last[1..], 24);
         }
     }
 }

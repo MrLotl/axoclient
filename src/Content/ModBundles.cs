@@ -87,21 +87,21 @@ namespace AxoClient.Content
             };
         }
 
-        public IReadOnlyList<BundleModDefinition> Catalog(string bundle) =>
-            _catalogs.GetValueOrDefault(bundle) ?? throw new AxoException("errors.invalidInput");
+        public Task<IReadOnlyList<BundleModDefinition>> Catalog(string bundle) =>
+            Task.FromResult(_catalogs.GetValueOrDefault(bundle) ?? throw new AxoException("errors.invalidInput"));
 
         public async Task<ModBundlePreview> Preview(string instanceId, string bundle, CancellationToken cancellationToken = default)
         {
-            var catalog = Catalog(bundle);
+            var catalog = await Catalog(bundle);
             var instance = await _instances.Get(instanceId, cancellationToken);
             var loader = instance.Loader.Type.ToString().ToLowerInvariant();
-            if (!_content.SupportsMods(instance))
+            if (!await _content.SupportsMods(instance))
             {
                 return new ModBundlePreview(bundle, false, false, instance.Minecraft.Version, loader, []);
             }
 
             var document = await _content.Sync(instanceId, cancellationToken);
-            var provider = _providers.Get(Source);
+            var provider = await _providers.Get(Source);
             var lookups = catalog.Select(async definition => (definition.Key, Version: await bestVersion(definition, instance, cancellationToken)));
             var versions = (await Task.WhenAll(lookups)).ToDictionary(lookup => lookup.Key, lookup => lookup.Version);
 
@@ -116,8 +116,8 @@ namespace AxoClient.Content
                 projects = new Dictionary<string, ContentProject>();
             }
 
-            return new ModBundlePreview(bundle, true, !instance.ModLock.CanAdd(), instance.Minecraft.Version, loader,
-                Evaluate(catalog, document.Mods, versions, projects));
+            return new ModBundlePreview(bundle, true, !await instance.ModLock.CanAdd(), instance.Minecraft.Version, loader,
+                await Evaluate(catalog, document.Mods, versions, projects));
         }
 
         public async Task<ModBundleResult> Install(string instanceId, string bundle, IReadOnlyCollection<string> keys, JobContext job)
@@ -140,7 +140,7 @@ namespace AxoClient.Content
             for (var index = 0; index < chosen.Count; index++)
             {
                 var option = chosen[index];
-                job.Status("modBundles.installing", ("name", option.Name));
+                await job.Status("modBundles.installing", ("name", option.Name));
                 try
                 {
                     if (option.State == Disabled)
@@ -162,11 +162,11 @@ namespace AxoClient.Content
                 }
             }
 
-            job.Report(1);
+            await job.Report(1);
             return new ModBundleResult(installed, failed);
         }
 
-        internal IReadOnlyList<BundleModOption> Evaluate(IReadOnlyList<BundleModDefinition> catalog, IReadOnlyList<ContentEntry> mods,
+        internal async Task<IReadOnlyList<BundleModOption>> Evaluate(IReadOnlyList<BundleModDefinition> catalog, IReadOnlyList<ContentEntry> mods,
             IReadOnlyDictionary<string, ContentVersion?> versions, IReadOnlyDictionary<string, ContentProject> projects)
         {
             var options = new Dictionary<string, BundleModOption>();
@@ -175,12 +175,12 @@ namespace AxoClient.Content
                 var version = versions.GetValueOrDefault(definition.Key);
                 var project = projects.GetValueOrDefault(version?.ProjectId ?? definition.ProjectIds[0]);
                 var name = project?.Title ?? definition.Name;
-                var existing = mods.FirstOrDefault(mod => provides(definition, mod));
+                var existing = await mods.ToAsyncEnumerable().FirstOrDefaultAsync(async (ContentEntry mod, CancellationToken _) => await provides(definition, mod));
                 var excludes = catalog.Where(other => other.Key != definition.Key && other.ModIds.Intersect(definition.Conflicts, StringComparer.OrdinalIgnoreCase).Any())
                     .Select(other => other.Key).ToList();
-                var blocker = mods.FirstOrDefault(mod => mod.Enabled && (conflicts(definition, mod)
-                    || catalog.Any(other => excludes.Contains(other.Key) && provides(other, mod))
-                    || rejects(mod, definition)
+                var blocker = await mods.ToAsyncEnumerable().FirstOrDefaultAsync(async (ContentEntry mod, CancellationToken _) => mod.Enabled && (await conflicts(definition, mod)
+                    || await catalog.ToAsyncEnumerable().AnyAsync(async (BundleModDefinition other, CancellationToken _) => excludes.Contains(other.Key) && await provides(other, mod))
+                    || await rejects(mod, definition)
                     || version?.Dependencies.Any(dependency => dependency.Kind == DependencyKind.Incompatible
                                                                && dependency.ProjectId != null && dependency.ProjectId == mod.ProjectId) == true));
                 var option = new BundleModOption(definition.Key, name, definition.Group, definition.Preselected, Available, version?.ProjectId, version?.Id,
@@ -218,7 +218,7 @@ namespace AxoClient.Content
 
         private async Task<ContentVersion?> bestVersion(BundleModDefinition definition, Instance instance, CancellationToken cancellationToken)
         {
-            var provider = _providers.Get(Source);
+            var provider = await _providers.Get(Source);
             foreach (var projectId in definition.ProjectIds)
             {
                 IReadOnlyList<ContentVersion> versions;
@@ -243,17 +243,17 @@ namespace AxoClient.Content
             return null;
         }
 
-        private bool rejects(ContentEntry mod, BundleModDefinition definition) =>
-            mod.Meta is { } meta && meta.Breaks.Concat(meta.Conflicts).Any(id => definition.ModIds.Contains(id, StringComparer.OrdinalIgnoreCase));
+        private Task<bool> rejects(ContentEntry mod, BundleModDefinition definition) =>
+            Task.FromResult(mod.Meta is { } meta && meta.Breaks.Concat(meta.Conflicts).Any(id => definition.ModIds.Contains(id, StringComparer.OrdinalIgnoreCase)));
 
-        private bool provides(BundleModDefinition definition, ContentEntry mod) =>
-            (mod.ProjectId != null && definition.ProjectIds.Contains(mod.ProjectId)) || modIds(mod).Overlaps(definition.ModIds);
+        private async Task<bool> provides(BundleModDefinition definition, ContentEntry mod) =>
+            (mod.ProjectId != null && definition.ProjectIds.Contains(mod.ProjectId)) || (await modIds(mod)).Overlaps(definition.ModIds);
 
-        private bool conflicts(BundleModDefinition definition, ContentEntry mod) =>
-            modIds(mod).Overlaps(definition.Conflicts)
+        private async Task<bool> conflicts(BundleModDefinition definition, ContentEntry mod) =>
+            (await modIds(mod)).Overlaps(definition.Conflicts)
             || definition.Conflicts.Any(conflict => mod.File.Contains(conflict, StringComparison.OrdinalIgnoreCase));
 
-        private HashSet<string> modIds(ContentEntry mod)
+        private Task<HashSet<string>> modIds(ContentEntry mod)
         {
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (mod.Meta?.ModId is { Length: > 0 } modId)
@@ -262,7 +262,7 @@ namespace AxoClient.Content
             }
 
             ids.UnionWith(mod.Meta?.Provides ?? []);
-            return ids;
+            return Task.FromResult(ids);
         }
     }
 }

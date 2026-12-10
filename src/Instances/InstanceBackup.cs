@@ -47,10 +47,10 @@ namespace AxoClient.Instances
         {
             var instance = await _instances.Get(instanceId, job.Token);
             var root = _paths.Instance(instanceId);
-            var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-                .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
-                .Where(relativePath => !relativePath.StartsWith("backups/") && !relativePath.StartsWith("working/") && !_instances.IsTransient(relativePath.StartsWith("minecraft/") ? relativePath["minecraft/".Length..] : relativePath))
-                .ToList();
+            var files = await Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/')).ToAsyncEnumerable()
+                .Where(async (string relativePath, CancellationToken _) => !relativePath.StartsWith("backups/") && !relativePath.StartsWith("working/") && !await _instances.IsTransient(relativePath.StartsWith("minecraft/") ? relativePath["minecraft/".Length..] : relativePath))
+                .ToListAsync();
             var temporary = targetPath + ".tmp";
             await using (var stream = File.Create(temporary))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
@@ -68,7 +68,7 @@ namespace AxoClient.Instances
                     await using var source = new FileStream(Path.Combine(root, files[index]), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                     await using var target = entry.Open();
                     await source.CopyToAsync(target, job.Token);
-                    job.Report((double)(index + 1) / files.Count);
+                    await job.Report((double)(index + 1) / files.Count);
                 }
             }
             File.Move(temporary, targetPath, overwrite: true);
@@ -98,8 +98,8 @@ namespace AxoClient.Instances
                 source = await JsonSerializer.DeserializeAsync<Instance>(stream, _jsonHelper.Options, job.Token) ?? throw new AxoException("import.unknownFormat");
             }
 
-            var instance = await _instances.Create(new CreateInstanceRequest(_instanceRules.CleanName(source.Name), source.Minecraft.Version,
-                source.Loader.Type, _gameVersionHelper.IsSafeVersion(source.Loader.Version) ? source.Loader.Version : null,
+            var instance = await _instances.Create(new CreateInstanceRequest(await _instanceRules.CleanName(source.Name), source.Minecraft.Version,
+                source.Loader.Type, await _gameVersionHelper.IsSafeVersion(source.Loader.Version) ? source.Loader.Version : null,
                 source.MemoryMb), OriginType.Import, job.Token);
             var root = _paths.Instance(instance.Id);
             var entries = zip.Entries.Where(zipEntry => !zipEntry.FullName.EndsWith('/') && zipEntry.FullName is not (ManifestName or "instance.json")).ToList();
@@ -108,12 +108,12 @@ namespace AxoClient.Instances
                 for (var index = 0; index < entries.Count; index++)
                 {
                     job.Token.ThrowIfCancellationRequested();
-                    var target = _pathGuard.Combine(root, entries[index].FullName);
+                    var target = await _pathGuard.Combine(root, entries[index].FullName);
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     await using var from = entries[index].Open();
                     await using var to = File.Create(target);
                     await from.CopyToAsync(to, job.Token);
-                    job.Report((double)(index + 1) / entries.Count);
+                    await job.Report((double)(index + 1) / entries.Count);
                 }
             }
             catch
@@ -129,7 +129,7 @@ namespace AxoClient.Instances
             instance.ModLock = new ModLock { Level = source.ModLock.Level, PackMods = [.. source.ModLock.PackMods.Take(5000)] };
             instance.Images = new InstanceImages
             {
-                Icon = File.Exists(Path.Combine(root, "icon.png")) && _imageFormats.IsPngOrJpeg(await File.ReadAllBytesAsync(Path.Combine(root, "icon.png"), job.Token)) ? "icon.png" : null,
+                Icon = File.Exists(Path.Combine(root, "icon.png")) && await _imageFormats.IsPngOrJpeg(await File.ReadAllBytesAsync(Path.Combine(root, "icon.png"), job.Token)) ? "icon.png" : null,
                 Banner = File.Exists(Path.Combine(root, "banner.png")) ? "banner.png" : null,
                 BannerAuto = source.Images.BannerAuto
             };

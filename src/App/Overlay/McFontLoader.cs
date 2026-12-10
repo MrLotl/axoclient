@@ -13,18 +13,18 @@ namespace AxoClient.App.Overlay
             _appLog = appLog;
         }
 
-        public McFont? Load(string jarPath)
+        public Task<McFont?> Load(string jarPath)
         {
             try
             {
                 using var zip = ZipFile.OpenRead(jarPath);
                 var font = new McFont(zip);
-                return font.IsEmpty ? null : font;
+                return Task.FromResult(font.IsEmpty ? null : font);
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
             {
                 _appLog.Warn("Minecraft-Schrift für das private Overlay nicht lesbar: " + jarPath, exception);
-                return null;
+                return Task.FromResult<McFont?>(null);
             }
         }
     }

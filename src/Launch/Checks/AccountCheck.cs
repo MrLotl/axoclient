@@ -28,14 +28,14 @@ namespace AxoClient.Launch.Checks
             try
             {
                 context.Session = await _accounts.GetSession(cancellationToken);
-                return [Ok()];
+                return [await Ok()];
             }
             catch (AxoException exception) when (exception.Code == "errors.offline")
             {
                 context.Session = _accounts.CachedSession;
                 context.Offline = true;
                 return context.Session != null
-                    ? [Ok()]
+                    ? [await Ok()]
                     : [new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.account.offlineNoSession"),
                         [new CheckAction("retry", new TextRef("pipeline.action.retry"), (_, _) => Task.CompletedTask, true)], CanSilence: false)];
             }

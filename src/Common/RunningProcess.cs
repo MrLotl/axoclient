@@ -30,26 +30,26 @@ namespace AxoClient.Common
 
         public event Action<LogLine>? LineReceived;
 
-        public IReadOnlyList<LogLine> Lines(int max = MaxLines)
+        public Task<IReadOnlyList<LogLine>> Lines(int max = MaxLines)
         {
             lock (_lock)
             {
-                return _lines.Skip(Math.Max(0, _lines.Count - max)).ToList();
+                return Task.FromResult<IReadOnlyList<LogLine>>(_lines.Skip(Math.Max(0, _lines.Count - max)).ToList());
             }
         }
 
-        public string Tail(int count = 400)
+        public Task<string> Tail(int count = 400)
         {
             lock (_lock)
             {
-                return string.Join('\n', _lines.Skip(Math.Max(0, _lines.Count - count)).Select(line => line.Text));
+                return Task.FromResult(string.Join('\n', _lines.Skip(Math.Max(0, _lines.Count - count)).Select(line => line.Text)));
             }
         }
 
-        internal void Start()
+        internal Task Start()
         {
-            _process.OutputDataReceived += (_, dataReceivedEventArgs) => add(dataReceivedEventArgs.Data, false);
-            _process.ErrorDataReceived += (_, dataReceivedEventArgs) => add(dataReceivedEventArgs.Data, true);
+            _process.OutputDataReceived += (value, dataReceivedEventArgs) => _ = add(dataReceivedEventArgs.Data, false);
+            _process.ErrorDataReceived += (value, dataReceivedEventArgs) => _ = add(dataReceivedEventArgs.Data, true);
             _process.EnableRaisingEvents = true;
             _process.Exited += (_, _) =>
             {
@@ -67,6 +67,7 @@ namespace AxoClient.Common
             _process.Start();
             _process.BeginOutputReadLine();
             _process.BeginErrorReadLine();
+            return Task.CompletedTask;
         }
 
         public async Task WriteLine(string line)
@@ -109,7 +110,7 @@ namespace AxoClient.Common
             }
         }
 
-        private void add(string? text, bool stdErr)
+        private async Task add(string? text, bool stdErr)
         {
             if (text == null)
             {
@@ -117,8 +118,8 @@ namespace AxoClient.Common
             }
 
             text = _logRedactor.Redact(text);
-            var line = new LogLine(Interlocked.Increment(ref _seq), DateTimeOffset.Now, DetectLevel(text, stdErr),
-                detectThread(text), text, stdErr);
+            var line = new LogLine(Interlocked.Increment(ref _seq), DateTimeOffset.Now, await DetectLevel(text, stdErr),
+                await detectThread(text), text, stdErr);
             lock (_lock)
             {
                 _lines.AddLast(line);
@@ -130,37 +131,37 @@ namespace AxoClient.Common
             LineReceived?.Invoke(line);
         }
 
-        internal LogLevel DetectLevel(string text, bool stdErr)
+        internal Task<LogLevel> DetectLevel(string text, bool stdErr)
         {
             if (text.Contains("/ERROR]") || text.Contains("/FATAL]") || text.Contains(" ERROR ") || text.StartsWith("Exception")
                 || text.StartsWith("\tat ") || text.StartsWith("Caused by:"))
             {
-                return LogLevel.Error;
+                return Task.FromResult(LogLevel.Error);
             }
 
             if (text.Contains("/WARN]") || text.Contains(" WARN "))
             {
-                return LogLevel.Warn;
+                return Task.FromResult(LogLevel.Warn);
             }
 
             if (text.Contains("/DEBUG]"))
             {
-                return LogLevel.Debug;
+                return Task.FromResult(LogLevel.Debug);
             }
 
-            return stdErr ? LogLevel.Warn : LogLevel.Info;
+            return Task.FromResult(stdErr ? LogLevel.Warn : LogLevel.Info);
         }
 
-        private string detectThread(string text)
+        private Task<string> detectThread(string text)
         {
             var open = text.IndexOf("] [", StringComparison.Ordinal);
             if (open < 0)
             {
-                return "";
+                return Task.FromResult("");
             }
 
             var slash = text.IndexOf('/', open + 3);
-            return slash > open ? text[(open + 3)..slash] : "";
+            return Task.FromResult(slash > open ? text[(open + 3)..slash] : "");
         }
 
         public ValueTask DisposeAsync()

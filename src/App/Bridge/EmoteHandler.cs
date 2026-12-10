@@ -22,11 +22,11 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            object Builtin() => _emotes.BuiltIn.Select(builtInEmote => new { id = builtInEmote.Id, name = builtInEmote.Name, source = "axoclient" }).ToList();
+            Task<object> Builtin() => Task.FromResult<object>(_emotes.BuiltIn.Select(builtInEmote => new { id = builtInEmote.Id, name = builtInEmote.Name, source = "axoclient" }).ToList());
 
             router.On("emotes.list", async cancellationToken => new
             {
-                builtin = Builtin(),
+                builtin = await Builtin(),
                 imported = await _emotes.List(cancellationToken),
                 slots = await _emotes.Slots(cancellationToken)
             });
@@ -35,7 +35,7 @@ namespace AxoClient.App.Bridge
                 var added = new List<EmoteView>();
                 foreach (var fileReference in request.FileRefs.Take(20))
                 {
-                    added.AddRange(await _emotes.Import(_files.Resolve(fileReference), cancellationToken));
+                    added.AddRange(await _emotes.Import(await _files.Resolve(fileReference), cancellationToken));
                 }
 
                 return added;
@@ -59,7 +59,7 @@ namespace AxoClient.App.Bridge
             {
                 if (_emotes.BuiltIn.Any(builtInEmote => builtInEmote.Id == request.Id))
                 {
-                    return _emotes.BuiltInAnimations() is { } json ? new { json, animation = (string?)request.Id } : null;
+                    return await _emotes.BuiltInAnimations() is { } json ? new { json, animation = (string?)request.Id } : null;
                 }
 
                 var own = await _emotes.Animation(request.Id, cancellationToken);
@@ -71,8 +71,8 @@ namespace AxoClient.App.Bridge
                 return await _emotes.Slots(cancellationToken);
             });
 
-            router.On<InstallMissingData>("ingame.installMissing", (request, _) => Task.FromResult<object?>(StartJob(
-                _ingame.InstallMissing(request.InstanceId, request.Address, request.Mods.Select(mod => (mod.Source, mod.ProjectId, mod.VersionId)).ToList()))));
+            router.On<InstallMissingData>("ingame.installMissing", async (request, _) => await StartJob(
+                _ingame.InstallMissing(request.InstanceId, request.Address, request.Mods.Select(mod => (mod.Source, mod.ProjectId, mod.VersionId)).ToList())));
         }
     }
 }

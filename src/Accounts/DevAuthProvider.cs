@@ -22,15 +22,15 @@ namespace AxoClient.Accounts
 
         public string PendingName { get; set; } = "Entwickler";
 
-        public Task<GameSession> Login(CancellationToken cancellationToken)
+        public async Task<GameSession> Login(CancellationToken cancellationToken)
         {
             if (!Enabled)
             {
                 throw new AxoException("auth.failed");
             }
 
-            var name = _textHelper.Clean(PendingName, 16);
-            return Task.FromResult(new GameSession(OfflineUuid(name), name, "0", null, AccountType.Dev));
+            var name = await _textHelper.Clean(PendingName, 16);
+            return new GameSession(await OfflineUuid(name), name, "0", null, AccountType.Dev);
         }
 
         public Task<GameSession> Refresh(string uuid, CancellationToken cancellationToken) =>
@@ -38,14 +38,14 @@ namespace AxoClient.Accounts
 
         public Task SignOut(string uuid, CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public bool HasStoredLogin(string uuid) => Enabled;
+        public Task<bool> HasStoredLogin(string uuid) => Task.FromResult(Enabled);
 
-        public string OfflineUuid(string name)
+        public async Task<string> OfflineUuid(string name)
         {
             var hash = MD5.HashData(Encoding.UTF8.GetBytes("OfflinePlayer:" + name));
             hash[6] = (byte)((hash[6] & 0x0f) | 0x30);
             hash[8] = (byte)((hash[8] & 0x3f) | 0x80);
-            return _uuidHelper.FormatUuid(Convert.ToHexString(hash));
+            return await _uuidHelper.FormatUuid(Convert.ToHexString(hash));
         }
     }
 }

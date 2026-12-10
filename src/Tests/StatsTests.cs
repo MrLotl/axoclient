@@ -14,7 +14,7 @@ namespace AxoClient.Tests
     {
         private readonly TestServices _services = new();
 
-        private (Instance, ActivityLog) instance(string id, params (string Day, long Seconds)[] days)
+        private Task<(Instance, ActivityLog)> instance(string id, params (string Day, long Seconds)[] days)
         {
             var log = new ActivityLog { TotalSeconds = days.Sum(day => day.Seconds), FirstPlayed = days.Select(day => day.Day).Order().FirstOrDefault() };
             foreach (var (day, seconds) in days)
@@ -22,20 +22,20 @@ namespace AxoClient.Tests
                 log.Days[day] = seconds;
             }
 
-            return (new Instance { Id = id, Name = id.ToUpperInvariant() }, log);
+            return Task.FromResult<(Instance, ActivityLog)>((new Instance { Id = id, Name = id.ToUpperInvariant() }, log));
         }
 
         [Fact]
-        public void SummarizeAddsDaysAcrossInstancesAndCountsStreaks()
+        public async Task SummarizeAddsDaysAcrossInstancesAndCountsStreaks()
         {
             var stats = _services.Create<PlaytimeStats>();
             var logs = new[]
             {
-                instance("a", ("2026-12-01", 3600), ("2026-12-02", 600), ("2026-11-20", 7200)),
-                instance("b", ("2026-12-02", 1200), ("2026-12-03", 30), ("2025-06-01", 999))
+                await instance("a", ("2026-12-01", 3600), ("2026-12-02", 600), ("2026-11-20", 7200)),
+                await instance("b", ("2026-12-02", 1200), ("2026-12-03", 30), ("2025-06-01", 999))
             };
 
-            var overview = stats.Summarize(logs, [], new DateTime(2026, 12, 3));
+            var overview = await stats.Summarize(logs, [], new DateTime(2026, 12, 3));
 
             Assert.Equal(3600 + 600 + 7200 + 1200 + 30 + 999, overview.TotalSeconds);
             Assert.Equal(1800, overview.Days["2026-12-02"]);
@@ -57,19 +57,19 @@ namespace AxoClient.Tests
     {
         private readonly PerformanceTracker _tracker = new TestServices().Create<PerformanceTracker>();
 
-        private PerformanceSession session(string modSet, int fps, int minutes = 10, string? profile = null) =>
-            new() { ModSet = modSet, AverageFps = fps, Minutes = minutes, Profile = profile };
+        private Task<PerformanceSession> session(string modSet, int fps, int minutes = 10, string? profile = null) =>
+            Task.FromResult<PerformanceSession>(new() { ModSet = modSet, AverageFps = fps, Minutes = minutes, Profile = profile });
 
         [Fact]
-        public void FirstSessionAfterModChangeThatIsMuchSlowerIsReported()
+        public async Task FirstSessionAfterModChangeThatIsMuchSlowerIsReported()
         {
             var log = new PerformanceLog();
-            _tracker.Add(log, session("old", 120), ["Sodium"]);
-            _tracker.Add(log, session("old", 110), ["Sodium"]);
-            var latest = session("new", 60);
-            _tracker.Add(log, latest, ["Sodium", "Heavy Shaders"]);
+            await _tracker.Add(log, await session("old", 120), ["Sodium"]);
+            await _tracker.Add(log, await session("old", 110), ["Sodium"]);
+            var latest = await session("new", 60);
+            await _tracker.Add(log, latest, ["Sodium", "Heavy Shaders"]);
 
-            var drop = _tracker.FindDrop(log, latest);
+            var drop = await _tracker.FindDrop(log, latest);
 
             Assert.NotNull(drop);
             Assert.Equal(120, drop.BeforeFps);
@@ -79,32 +79,32 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void NoReportForSmallDropsSameModsOrOtherProfile()
+        public async Task NoReportForSmallDropsSameModsOrOtherProfile()
         {
             var log = new PerformanceLog();
-            _tracker.Add(log, session("old", 100), []);
-            var small = session("new", 90);
-            _tracker.Add(log, small, []);
-            Assert.Null(_tracker.FindDrop(log, small));
+            await _tracker.Add(log, await session("old", 100), []);
+            var small = await session("new", 90);
+            await _tracker.Add(log, small, []);
+            Assert.Null(await _tracker.FindDrop(log, small));
 
-            var again = session("new", 40);
-            _tracker.Add(log, again, []);
-            Assert.Null(_tracker.FindDrop(log, again));
+            var again = await session("new", 40);
+            await _tracker.Add(log, again, []);
+            Assert.Null(await _tracker.FindDrop(log, again));
 
             var other = new PerformanceLog();
-            _tracker.Add(other, session("old", 100, profile: "balanced"), []);
-            var maxProfile = session("new", 40, profile: "max");
-            _tracker.Add(other, maxProfile, []);
-            Assert.Null(_tracker.FindDrop(other, maxProfile));
+            await _tracker.Add(other, await session("old", 100, profile: "balanced"), []);
+            var maxProfile = await session("new", 40, profile: "max");
+            await _tracker.Add(other, maxProfile, []);
+            Assert.Null(await _tracker.FindDrop(other, maxProfile));
         }
 
         [Fact]
-        public void OldSessionsAndUnusedModSetsAreDropped()
+        public async Task OldSessionsAndUnusedModSetsAreDropped()
         {
             var log = new PerformanceLog();
             for (var index = 0; index < 35; index++)
             {
-                _tracker.Add(log, session("set" + index, 100), ["mod" + index]);
+                await _tracker.Add(log, await session("set" + index, 100), ["mod" + index]);
             }
 
             Assert.Equal(30, log.Sessions.Count);
@@ -113,19 +113,19 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void PercentileAndFingerprint()
+        public async Task PercentileAndFingerprint()
         {
-            Assert.Equal(10, _tracker.Percentile([50, 10, 40, 30, 20], 5));
-            Assert.Equal(30, _tracker.Percentile([50, 10, 40, 30, 20], 50));
+            Assert.Equal(10, await _tracker.Percentile([50, 10, 40, 30, 20], 5));
+            Assert.Equal(30, await _tracker.Percentile([50, 10, 40, 30, 20], 50));
 
             var content = new ContentDocument();
             content.Mods.Add(new ContentEntry { File = "a.jar", Hashes = new ContentHashes("aaa", null) });
             content.Mods.Add(new ContentEntry { File = "axo.jar", Source = ContentSource.AxoClient, Hashes = new ContentHashes("zzz", null) });
-            var first = _tracker.Fingerprint(content);
+            var first = await _tracker.Fingerprint(content);
             content.Mods.Add(new ContentEntry { File = "b.jar", Enabled = false, Hashes = new ContentHashes("bbb", null) });
-            Assert.Equal(first, _tracker.Fingerprint(content));
+            Assert.Equal(first, await _tracker.Fingerprint(content));
             content.Mods[2].Enabled = true;
-            Assert.NotEqual(first, _tracker.Fingerprint(content));
+            Assert.NotEqual(first, await _tracker.Fingerprint(content));
         }
     }
 
@@ -134,12 +134,12 @@ namespace AxoClient.Tests
         private readonly PerformanceProfiles _profiles = new TestServices().Create<PerformanceProfiles>();
 
         [Fact]
-        public void ApplyOptionsKeepsOtherLinesAndOnlyTouchesKnownFormats()
+        public async Task ApplyOptionsKeepsOtherLinesAndOnlyTouchesKnownFormats()
         {
             var text = "version:3955\nrenderDistance:32\ngraphicsMode:2\nparticles:\"all\"\nkey_key.jump:key.keyboard.space\n";
-            var profile = _profiles.Build(PerformanceProfiles.Quiet, 10, 16384, true);
+            var profile = await _profiles.Build(PerformanceProfiles.Quiet, 10, 16384, true);
 
-            var result = _profiles.ApplyOptions(text, profile);
+            var result = await _profiles.ApplyOptions(text, profile);
 
             Assert.Contains("version:3955\n", result);
             Assert.Contains("renderDistance:8\n", result);
@@ -152,23 +152,23 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void RecommendationFollowsHardware()
+        public async Task RecommendationFollowsHardware()
         {
-            Assert.Equal(PerformanceProfiles.Quiet, _profiles.Recommend(4096, true));
-            Assert.Equal(PerformanceProfiles.Quiet, _profiles.Recommend(8192, false));
-            Assert.Equal(PerformanceProfiles.Balanced, _profiles.Recommend(16384, false));
-            Assert.Equal(PerformanceProfiles.Balanced, _profiles.Recommend(8192, true));
-            Assert.Equal(PerformanceProfiles.Max, _profiles.Recommend(32768, true));
-            Assert.True(_profiles.IsDedicated("NVIDIA GeForce RTX 4070"));
-            Assert.True(_profiles.IsDedicated("AMD Radeon RX 7800 XT"));
-            Assert.False(_profiles.IsDedicated("AMD Radeon(TM) Graphics"));
-            Assert.False(_profiles.IsDedicated("Intel(R) UHD Graphics 620"));
+            Assert.Equal(PerformanceProfiles.Quiet, await _profiles.Recommend(4096, true));
+            Assert.Equal(PerformanceProfiles.Quiet, await _profiles.Recommend(8192, false));
+            Assert.Equal(PerformanceProfiles.Balanced, await _profiles.Recommend(16384, false));
+            Assert.Equal(PerformanceProfiles.Balanced, await _profiles.Recommend(8192, true));
+            Assert.Equal(PerformanceProfiles.Max, await _profiles.Recommend(32768, true));
+            Assert.True(await _profiles.IsDedicated("NVIDIA GeForce RTX 4070"));
+            Assert.True(await _profiles.IsDedicated("AMD Radeon RX 7800 XT"));
+            Assert.False(await _profiles.IsDedicated("AMD Radeon(TM) Graphics"));
+            Assert.False(await _profiles.IsDedicated("Intel(R) UHD Graphics 620"));
         }
 
         [Fact]
-        public void MaxProfileNeverTakesMoreThanHalfTheRam()
+        public async Task MaxProfileNeverTakesMoreThanHalfTheRam()
         {
-            var profile = _profiles.Build(PerformanceProfiles.Max, 250, 8192, true);
+            var profile = await _profiles.Build(PerformanceProfiles.Max, 250, 8192, true);
             Assert.True(profile.MemoryMb <= 4096);
             Assert.True(profile.TunedJava);
         }
@@ -181,17 +181,17 @@ namespace AxoClient.Tests
         {
             var states = Services.Get<IWorkingStates>();
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            var mods = Content.Folder(instance.Id, ContentType.Mod);
-            var config = Path.Combine(Instances.GameDirectory(instance.Id), "config");
-            WriteZip(Path.Combine(mods, "sodium.jar"), "sodium");
-            WriteZip(Path.Combine(mods, "lithium.jar"), "lithium");
+            var mods = await Content.Folder(instance.Id, ContentType.Mod);
+            var config = Path.Combine(await Instances.GameDirectory(instance.Id), "config");
+            await WriteZip(Path.Combine(mods, "sodium.jar"), "sodium");
+            await WriteZip(Path.Combine(mods, "lithium.jar"), "lithium");
             Directory.CreateDirectory(config);
             await File.WriteAllTextAsync(Path.Combine(config, "sodium.json"), "good");
 
             await states.Save(instance.Id);
             Assert.False((await states.Info(instance.Id))!.Differs);
 
-            WriteZip(Path.Combine(mods, "broken.jar"), "broken");
+            await WriteZip(Path.Combine(mods, "broken.jar"), "broken");
             File.Delete(Path.Combine(mods, "lithium.jar"));
             await Content.Sync(instance.Id);
             await Content.SetEnabled(instance.Id, ContentType.Mod, "sodium.jar", false);
@@ -226,10 +226,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void UpdatedModCountsAsChangedNotAddedAndRemoved()
+        public async Task UpdatedModCountsAsChangedNotAddedAndRemoved()
         {
             var states = Services.Create<WorkingStates>();
-            var (added, removed, changed) = states.Compare(
+            var (added, removed, changed) = await states.Compare(
                 [new ContentEntry { File = "sodium-2.jar", Name = "Sodium", ProjectId = "AANobbMI" }],
                 [new ContentEntry { File = "sodium-1.jar", Name = "Sodium", ProjectId = "AANobbMI" }]);
 

@@ -31,29 +31,33 @@ namespace AxoClient.Social
 
         protected override string ChannelName => "Push-Kanal";
 
-        public void Start()
+        public Task Start()
         {
             lock (_lock)
             {
-                _cancellation?.Cancel();
+                _ = _cancellation?.CancelAsync();
                 _cancellation = null;
                 if (!Client.CanUse)
                 {
-                    return;
+                    return Task.CompletedTask;
                 }
 
                 _cancellation = new CancellationTokenSource();
                 _ = Run("/push", _cancellation.Token);
             }
+
+            return Task.CompletedTask;
         }
 
-        public void Stop()
+        public Task Stop()
         {
             lock (_lock)
             {
-                _cancellation?.Cancel();
+                _ = _cancellation?.CancelAsync();
                 _cancellation = null;
             }
+
+            return Task.CompletedTask;
         }
 
         protected override Task OnConnected(ClientWebSocket socket, CancellationToken cancellationToken)
@@ -63,16 +67,18 @@ namespace AxoClient.Social
             return Task.CompletedTask;
         }
 
-        protected override void OnDisconnected(ClientWebSocket socket)
+        protected override Task OnDisconnected(ClientWebSocket socket)
         {
             if (_socket == socket)
             {
                 _socket = null;
                 ConnectionChanged?.Invoke();
             }
+
+            return Task.CompletedTask;
         }
 
-        protected override void OnMessage(string text)
+        protected override Task OnMessage(string text)
         {
             try
             {
@@ -80,7 +86,7 @@ namespace AxoClient.Social
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type))
                 {
-                    return;
+                    return Task.CompletedTask;
                 }
 
                 switch (type.GetString())
@@ -100,6 +106,8 @@ namespace AxoClient.Social
             {
                 AppLog.Warn("Push-Nachricht nicht lesbar", exception);
             }
+
+            return Task.CompletedTask;
         }
     }
 }

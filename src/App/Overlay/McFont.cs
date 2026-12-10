@@ -17,16 +17,16 @@ namespace AxoClient.App.Overlay
 
         public bool IsEmpty => _glyphs.Count == 0;
 
-        public Glyph? Get(int codepoint) => _glyphs.GetValueOrDefault(codepoint);
+        public Task<Glyph?> Get(int codepoint) => Task.FromResult(_glyphs.GetValueOrDefault(codepoint));
 
-        public float Advance(int codepoint)
+        public Task<float> Advance(int codepoint)
         {
             if (_spaces.TryGetValue(codepoint, out var space))
             {
-                return space;
+                return Task.FromResult(space);
             }
 
-            return _glyphs.TryGetValue(codepoint, out var value) ? value.Advance : 6;
+            return Task.FromResult(_glyphs.TryGetValue(codepoint, out var value) ? value.Advance : 6);
         }
 
         private (string Ns, string Path) split(string id)

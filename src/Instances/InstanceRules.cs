@@ -13,9 +13,9 @@ namespace AxoClient.Instances
             _textHelper = textHelper;
         }
 
-        public string CleanName(string? name)
+        public async Task<string> CleanName(string? name)
         {
-            var clean = _textHelper.Clean(name, MaxNameLength);
+            var clean = await _textHelper.Clean(name, MaxNameLength);
             return clean.Length == 0 ? throw new AxoException("instances.create.nameMissing") : clean;
         }
     }

@@ -20,41 +20,41 @@ namespace AxoClient.Launch.Checks
         public override string Id => "axomod";
         public override LaunchPhase Phase => LaunchPhase.Content;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
             var instance = context.Instance;
-            var supported = _axoMod.IsSupported(instance.Minecraft.Version, instance.Loader.Type);
+            var supported = await _axoMod.IsSupported(instance.Minecraft.Version, instance.Loader.Type);
             if (!supported && instance.AxoMod)
             {
                 context.Hints.Add(new TextRef("pipeline.axomod.unsupported"));
             }
 
-            var wanted = supported && instance.AxoMod ? _axoMod.Find(instance.Minecraft.Version, instance.Loader.Type) : null;
+            var wanted = supported && instance.AxoMod ? await _axoMod.Find(instance.Minecraft.Version, instance.Loader.Type) : null;
             var current = context.Content.Mods.FirstOrDefault(mod => mod.Source == ContentSource.AxoClient);
             var currentFile = current == null ? null : Path.Combine(context.GameDir, "mods", current.File);
             var upToDate = wanted == null
                 ? current == null
-                : current?.File == wanted.File && currentFile != null && _axoMod.IsCurrent(wanted, currentFile);
+                : current?.File == wanted.File && currentFile != null && await _axoMod.IsCurrent(wanted, currentFile);
             var results = new List<CheckResult>();
             if (!upToDate)
             {
                 results.Add(new CheckResult(Id, Severity.AutoFix, new TextRef("pipeline.axomod.sync"),
                     [new CheckAction("sync", new TextRef("pipeline.action.install"), (launchContext, job) => sync(launchContext, job), true)]));
             }
-            var legacy = wanted == null ? [] : context.Content.Mods.Where(mod => mod.Enabled && isLegacyBadgeMod(mod)).Select(mod => mod.File).ToList();
+            var legacy = wanted == null ? [] : await context.Content.Mods.ToAsyncEnumerable().Where(async (ContentEntry mod, CancellationToken _) => mod.Enabled && await isLegacyBadgeMod(mod)).Select(mod => mod.File).ToListAsync();
             if (legacy.Count > 0)
             {
                 results.Add(new CheckResult(Id, Severity.AutoFix, new TextRef("pipeline.axomod.legacy"),
                     [new CheckAction("disableLegacy", new TextRef("pipeline.action.disableMod"), (launchContext, job) => disable(launchContext, legacy, job), true)]));
             }
 
-            return Task.FromResult<IReadOnlyList<CheckResult>>(results.Count == 0 ? [Ok()] : results);
+            return results.Count == 0 ? [await Ok()] : results;
         }
 
-        private bool isLegacyBadgeMod(ContentEntry mod) =>
-            mod.Source != ContentSource.AxoClient
+        private Task<bool> isLegacyBadgeMod(ContentEntry mod) =>
+            Task.FromResult(mod.Source != ContentSource.AxoClient
             && (mod.File.StartsWith("mclauncher-badge", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(mod.Meta?.ModId, "mclauncher_badge", StringComparison.OrdinalIgnoreCase));
+                || string.Equals(mod.Meta?.ModId, "mclauncher_badge", StringComparison.OrdinalIgnoreCase)));
 
         private Task disable(LaunchContext context, IReadOnlyList<string> files, JobContext job) =>
             _content.Change(context.Instance.Id, document =>
@@ -69,6 +69,8 @@ namespace AxoClient.Launch.Checks
                         File.Move(from, Path.Combine(directory, mod.DiskName), overwrite: true);
                     }
                 }
+
+                return Task.CompletedTask;
             }, job.Token);
 
         private async Task sync(LaunchContext context, JobContext job)
@@ -82,6 +84,8 @@ namespace AxoClient.Launch.Checks
                 {
                     document.Mods.Add(entry);
                 }
+
+                return Task.CompletedTask;
             }, job.Token);
         }
     }

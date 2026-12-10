@@ -28,12 +28,13 @@ namespace AxoClient.Tests
             Content = Services.Get<IContentManager>();
         }
 
-        protected void WriteZip(string path, string entry = "x.txt")
+        protected async Task WriteZip(string path, string entry = "x.txt")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
             using var writer = new StreamWriter(zip.CreateEntry(entry).Open());
-            writer.Write(path);
+            await writer.WriteAsync(path);
+            return;
         }
 
         public void Dispose()
@@ -51,10 +52,10 @@ namespace AxoClient.Tests
         public async Task RollbackRestoresPreviousFileAndEntry()
         {
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            var mods = Content.Folder(instance.Id, ContentType.Mod);
-            WriteZip(Path.Combine(mods, "sodium-2.0.jar"));
+            var mods = await Content.Folder(instance.Id, ContentType.Mod);
+            await WriteZip(Path.Combine(mods, "sodium-2.0.jar"));
             var previousDirectory = Path.Combine(Paths.Instance(instance.Id), "previous", "mods");
-            WriteZip(Path.Combine(previousDirectory, "sodium-1.0.jar"));
+            await WriteZip(Path.Combine(previousDirectory, "sodium-1.0.jar"));
             await Content.Sync(instance.Id);
             await Content.Change(instance.Id, document =>
             {
@@ -72,6 +73,7 @@ namespace AxoClient.Tests
                     Source = ContentSource.Modrinth,
                     Enabled = false
                 };
+                return Task.CompletedTask;
             });
 
             var before = await Content.List(instance.Id, ContentType.Mod);
@@ -94,14 +96,14 @@ namespace AxoClient.Tests
         public async Task RollbackWithoutPreviousFails()
         {
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            WriteZip(Path.Combine(Content.Folder(instance.Id, ContentType.Mod), "lithium.jar"));
+            await WriteZip(Path.Combine(await Content.Folder(instance.Id, ContentType.Mod), "lithium.jar"));
             await Content.Sync(instance.Id);
             var exception = await Assert.ThrowsAsync<AxoException>(() => Content.Rollback(instance.Id, ContentType.Mod, "lithium.jar"));
             Assert.Equal("content.noPrevious", exception.Message);
         }
 
         [Fact]
-        public void CrashOffersRollbackOnlyForUpdatedMods()
+        public async Task CrashOffersRollbackOnlyForUpdatedMods()
         {
             var content = new ContentDocument
             {
@@ -121,7 +123,7 @@ namespace AxoClient.Tests
                 ]
             };
             var log = "java.lang.NullPointerException\n\tat net.caffeinemc.sodium.render.Foo.bar(Foo.java:1)\n\tat net.caffeinemc.lithium.Baz.q(Baz.java:2)";
-            var result = Services.Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), content);
+            var result = await Services.Get<ICrashAnalyzer>().Analyze(new CrashInput(1, null, null, log, null), content);
             Assert.Equal("rollbackMod", result.Actions[0]);
             Assert.True(result.Suspects.Single(suspect => suspect.Name == "Sodium").CanRollback);
             Assert.False(result.Suspects.Single(suspect => suspect.Name == "Lithium").CanRollback);
@@ -145,8 +147,8 @@ namespace AxoClient.Tests
         public async Task ListsZipsDisabledZipsAndPackFoldersOnly()
         {
             var (id, directory) = await world();
-            WriteZip(Path.Combine(directory, "terralith.zip"));
-            WriteZip(Path.Combine(directory, "incendium.zip.disabled"));
+            await WriteZip(Path.Combine(directory, "terralith.zip"));
+            await WriteZip(Path.Combine(directory, "incendium.zip.disabled"));
             Directory.CreateDirectory(Path.Combine(directory, "eigenes"));
             await File.WriteAllTextAsync(Path.Combine(directory, "eigenes", "pack.mcmeta"), "{}");
             Directory.CreateDirectory(Path.Combine(directory, "kein-pack"));
@@ -163,7 +165,7 @@ namespace AxoClient.Tests
         public async Task TogglingRenamesTheZip()
         {
             var (id, directory) = await world();
-            WriteZip(Path.Combine(directory, "terralith.zip"));
+            await WriteZip(Path.Combine(directory, "terralith.zip"));
 
             await Manager.SetEnabled(id, "Welt", "terralith.zip", false);
             Assert.True(File.Exists(Path.Combine(directory, "terralith.zip.disabled")));

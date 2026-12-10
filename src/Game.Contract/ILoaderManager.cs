@@ -4,7 +4,7 @@ namespace AxoClient.Game.Contract
 {
     public interface ILoaderManager
     {
-        ILoaderInstaller? For(LoaderType type);
+        Task<ILoaderInstaller?> For(LoaderType type);
 
         Task<IReadOnlyList<LoaderVersionInfo>> ListVersions(LoaderType type, string minecraftVersion, CancellationToken cancellationToken);
 

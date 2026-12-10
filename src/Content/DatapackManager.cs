@@ -45,15 +45,15 @@ namespace AxoClient.Content
             _jsonStoreFactory = jsonStoreFactory;
         }
 
-        private JsonStore<DatapackDocument> store(string instanceId) => _stores.GetOrAdd(_textHelper.RequireId(instanceId),
-            id => _jsonStoreFactory.Create<DatapackDocument>(_paths.Fs, Path.Combine(_paths.Instance(id), "datapacks.json")));
+        private Task<JsonStore<DatapackDocument>> store(string instanceId) => Task.FromResult(_stores.GetOrAdd(_textHelper.RequireId(instanceId),
+            id => _jsonStoreFactory.Create<DatapackDocument>(_paths.Fs, Path.Combine(_paths.Instance(id), "datapacks.json"))));
 
-        private string getFolder(string instanceId, string world) => Path.Combine(_worlds.WorldDirectory(instanceId, world), "datapacks");
+        private async Task<string> getFolder(string instanceId, string world) => Path.Combine(await _worlds.WorldDirectory(instanceId, world), "datapacks");
 
         public async Task<IReadOnlyList<DatapackItem>> List(string instanceId, string world, CancellationToken cancellationToken = default)
         {
-            var directory = getFolder(instanceId, world);
-            var known = (await store(instanceId).Load(cancellationToken)).Worlds.GetValueOrDefault(world) ?? [];
+            var directory = await getFolder(instanceId, world);
+            var known = (await (await store(instanceId)).Load(cancellationToken)).Worlds.GetValueOrDefault(world) ?? [];
             if (!Directory.Exists(directory))
             {
                 return [];
@@ -90,17 +90,17 @@ namespace AxoClient.Content
                 var entry = known.FirstOrDefault(knownEntry => knownEntry.File.Equals(file, StringComparison.OrdinalIgnoreCase));
                 var name = entry?.Name ?? (isFolder ? file : Path.GetFileNameWithoutExtension(file));
                 items.Add(new DatapackItem(file, name, entry?.Version, enabled, isFolder, entry?.Source ?? ContentSource.Local, entry?.ProjectId,
-                    entry?.IconUrl, entry?.Author, isFolder ? _directoryHelper.Size(fileSystemEntry.FullName) : ((FileInfo)fileSystemEntry).Length));
+                    entry?.IconUrl, entry?.Author, isFolder ? await _directoryHelper.Size(fileSystemEntry.FullName) : ((FileInfo)fileSystemEntry).Length));
             }
             return items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         public async Task<string> Install(string instanceId, string world, InstallRequest request, JobContext job)
         {
-            var directory = getFolder(instanceId, world);
+            var directory = await getFolder(instanceId, world);
             var instance = await _instances.Get(instanceId, job.Token);
-            var provider = _providers.Get(request.Source);
-            job.Status("content.resolving");
+            var provider = await _providers.Get(request.Source);
+            await job.Status("content.resolving");
             ContentVersion? version;
             if (request.VersionId != null)
             {
@@ -115,7 +115,7 @@ namespace AxoClient.Content
             {
                 throw new AxoException("content.noCompatibleVersion", new() { ["version"] = instance.Minecraft.Version });
             }
-            var file = version.Files.FirstOrDefault(candidateFile => candidateFile.Primary && isZip(candidateFile.FileName)) ?? version.Files.FirstOrDefault(candidateFile => isZip(candidateFile.FileName))
+            var file = await version.Files.ToAsyncEnumerable().FirstOrDefaultAsync(async (ContentFile candidateFile, CancellationToken _) => candidateFile.Primary && await isZip(candidateFile.FileName)) ?? await version.Files.ToAsyncEnumerable().FirstOrDefaultAsync(async (ContentFile candidateFile, CancellationToken _) => await isZip(candidateFile.FileName))
                        ?? throw new AxoException("datapacks.noZip");
             if (string.IsNullOrEmpty(file.Url))
             {
@@ -128,18 +128,18 @@ namespace AxoClient.Content
             }
 
             Directory.CreateDirectory(directory);
-            job.Status("content.downloading");
-            await _downloads.DownloadAll([new DownloadRequest(file.Url, _pathGuard.Combine(directory, file.FileName), file.Sha1, file.Sha512,
-                file.Size > 0 ? file.Size : null)], job.Range(0.05, 0.95), job.Token);
+            await job.Status("content.downloading");
+            await _downloads.DownloadAll([new DownloadRequest(file.Url, await _pathGuard.Combine(directory, file.FileName), file.Sha1, file.Sha512,
+                file.Size > 0 ? file.Size : null)], await job.Range(0.05, 0.95), job.Token);
 
             var project = (await provider.GetProjects([version.ProjectId], job.Token)).GetValueOrDefault(version.ProjectId);
-            await store(instanceId).Update(document =>
+            await (await store(instanceId)).Update(async document =>
             {
                 var entries = document.Worlds.TryGetValue(world, out var value) ? value : document.Worlds[world] = [];
                 foreach (var old in entries.Where(entry => entry.ProjectId == version.ProjectId && !entry.File.Equals(file.FileName, StringComparison.OrdinalIgnoreCase)).ToList())
                 {
-                    tryDelete(Path.Combine(directory, old.File));
-                    tryDelete(Path.Combine(directory, old.File + Disabled));
+                    await tryDelete(Path.Combine(directory, old.File));
+                    await tryDelete(Path.Combine(directory, old.File + Disabled));
                     entries.Remove(old);
                 }
                 entries.RemoveAll(entry => entry.File.Equals(file.FileName, StringComparison.OrdinalIgnoreCase));
@@ -160,10 +160,10 @@ namespace AxoClient.Content
             return file.FileName;
         }
 
-        public Task SetEnabled(string instanceId, string world, string file, bool enabled)
+        public async Task SetEnabled(string instanceId, string world, string file, bool enabled)
         {
-            var directory = getFolder(instanceId, world);
-            var name = requireFile(file);
+            var directory = await getFolder(instanceId, world);
+            var name = await requireFile(file);
             if (Directory.Exists(Path.Combine(directory, name)))
             {
                 throw new AxoException("datapacks.folderToggle");
@@ -174,7 +174,7 @@ namespace AxoClient.Content
             var from = enabled ? off : on;
             if (!File.Exists(from))
             {
-                return Task.CompletedTask;
+                return;
             }
 
             try
@@ -185,13 +185,13 @@ namespace AxoClient.Content
             {
                 throw new AxoException("content.fileInUse", new() { ["name"] = name }, exception);
             }
-            return Task.CompletedTask;
+            return;
         }
 
         public async Task Remove(string instanceId, string world, string file, CancellationToken cancellationToken = default)
         {
-            var directory = getFolder(instanceId, world);
-            var name = requireFile(file);
+            var directory = await getFolder(instanceId, world);
+            var name = await requireFile(file);
             var folder = Path.Combine(directory, name);
             if (Directory.Exists(folder))
             {
@@ -205,21 +205,23 @@ namespace AxoClient.Content
                     Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
             }
 
-            await store(instanceId).Update(document =>
+            await (await store(instanceId)).Update(document =>
             {
                 if (document.Worlds.TryGetValue(world, out var entries))
                 {
                     entries.RemoveAll(entry => entry.File.Equals(name, StringComparison.OrdinalIgnoreCase));
                 }
+
+                return Task.CompletedTask;
             }, cancellationToken);
         }
 
-        private bool isZip(string name) => name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+        private Task<bool> isZip(string name) => Task.FromResult(name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
 
-        private string requireFile(string? file) =>
-            _pathGuard.IsSafeFileName(file) ? file! : throw new AxoException("errors.invalidFileName");
+        private Task<string> requireFile(string? file) =>
+            Task.FromResult(_pathGuard.IsSafeFileName(file) ? file! : throw new AxoException("errors.invalidFileName"));
 
-        private void tryDelete(string path)
+        private Task tryDelete(string path)
         {
             try
             {
@@ -232,6 +234,8 @@ namespace AxoClient.Content
             {
                 _appLog.Warn($"Alter Datapack konnte nicht gelöscht werden: {Path.GetFileName(path)}", exception);
             }
+
+            return Task.CompletedTask;
         }
     }
 }

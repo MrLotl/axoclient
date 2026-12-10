@@ -68,14 +68,16 @@ namespace AxoClient.App.Bridge
                     {
                         state.ContentSource.AddMods = request.Source;
                     }
+
+                    return Task.CompletedTask;
                 });
-                return await _providers.Get(request.Source).Search(new SearchQuery(request.Kind, request.Text, request.Minecraft, request.Loader, request.Categories ?? [], request.Sort,
+                return await (await _providers.Get(request.Source)).Search(new SearchQuery(request.Kind, request.Text, request.Minecraft, request.Loader, request.Categories ?? [], request.Sort,
                     request.Page, request.PageSize), cancellationToken);
             });
 
-            router.On<ProjectData>("content.project", async (request, cancellationToken) => await _providers.Get(request.Source).GetProject(request.Id, cancellationToken));
+            router.On<ProjectData>("content.project", async (request, cancellationToken) => await (await _providers.Get(request.Source)).GetProject(request.Id, cancellationToken));
 
-            router.On<ProjectData>("content.details", async (request, cancellationToken) => await _providers.Get(request.Source).GetDetails(request.Id, cancellationToken));
+            router.On<ProjectData>("content.details", async (request, cancellationToken) => await (await _providers.Get(request.Source)).GetDetails(request.Id, cancellationToken));
 
             router.On<ProjectVersionsData>("content.projectVersions", async (request, cancellationToken) =>
             {
@@ -87,21 +89,21 @@ namespace AxoClient.App.Bridge
                     minecraftVersion = instance.Minecraft.Version;
                     loader = instance.Loader.Type;
                 }
-                return await _providers.Get(request.Source).GetVersions(request.ProjectId, minecraftVersion, loader, request.Kind, cancellationToken);
+                return await (await _providers.Get(request.Source)).GetVersions(request.ProjectId, minecraftVersion, loader, request.Kind, cancellationToken);
             });
 
-            router.On<InstallData>("content.install", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("content.install",
+            router.On<InstallData>("content.install", async (request, _) => await StartJob(_jobs.Run("content.install",
                 new TextRef("content.installing"),
-                job => _content.Install(request.InstanceId, request.Type, new InstallRequest(request.Source, request.ProjectId, request.VersionId), job), request.InstanceId))));
+                job => _content.Install(request.InstanceId, request.Type, new InstallRequest(request.Source, request.ProjectId, request.VersionId), job), request.InstanceId)));
 
             router.On<ModBundleData>("modBundles.preview", async (request, cancellationToken) =>
                 await _modBundles.Preview(request.Id, request.Bundle, cancellationToken));
 
-            router.On<ModBundleInstallData>("modBundles.install", (request, _) =>
+            router.On<ModBundleInstallData>("modBundles.install", async (request, _) =>
             {
-                _modBundles.Catalog(request.Bundle);
-                return Task.FromResult<object?>(StartJob(_jobs.Run("modBundles.install", new TextRef($"modBundles.{request.Bundle}.job"),
-                    job => _modBundles.Install(request.Id, request.Bundle, request.Keys, job), request.Id)));
+                await _modBundles.Catalog(request.Bundle);
+                return await StartJob(_jobs.Run("modBundles.install", new TextRef($"modBundles.{request.Bundle}.job"),
+                    job => _modBundles.Install(request.Id, request.Bundle, request.Keys, job), request.Id));
             });
 
             router.On<EnableData>("content.setEnabled", async (request, cancellationToken) =>
@@ -118,7 +120,7 @@ namespace AxoClient.App.Bridge
 
             router.On<RollbackData>("content.rollback", async (request, cancellationToken) =>
             {
-                if (_games.IsRunning(request.Id))
+                if (await _games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -137,7 +139,7 @@ namespace AxoClient.App.Bridge
             {
                 foreach (var fileReference in request.FileRefs.Take(200))
                 {
-                    await _content.AddLocalFile(request.Id, request.Type, _files.Resolve(fileReference), cancellationToken);
+                    await _content.AddLocalFile(request.Id, request.Type, await _files.Resolve(fileReference), cancellationToken);
                 }
 
                 _ = _content.IdentifyLocal(request.Id);
@@ -154,19 +156,19 @@ namespace AxoClient.App.Bridge
 
             router.On<IdData>("content.updates", async (request, cancellationToken) => await _updates.Scan(request.Id, cancellationToken));
 
-            router.On<ApplyUpdatesData>("content.applyUpdates", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("content.update",
-                new TextRef("content.updatingAll"), job => _updates.Apply(request.Id, request.Updates.Take(500).ToList(), job), request.Id))));
+            router.On<ApplyUpdatesData>("content.applyUpdates", async (request, _) => await StartJob(_jobs.Run("content.update",
+                new TextRef("content.updatingAll"), job => _updates.Apply(request.Id, request.Updates.Take(500).ToList(), job), request.Id)));
 
-            router.On<IdData>("content.repair", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("content.repair",
-                new TextRef("content.repairing"), job => _crashActions.Run(request.Id, "repairInstance", null, job), request.Id))));
+            router.On<IdData>("content.repair", async (request, _) => await StartJob(_jobs.Run("content.repair",
+                new TextRef("content.repairing"), job => _crashActions.Run(request.Id, "repairInstance", null, job), request.Id)));
 
             router.On<ProjectData>("modpacks.versions", async (request, cancellationToken) => await _modpacks.Versions(request.Source, request.Id, cancellationToken));
 
-            router.On<ModpackInstallData>("modpacks.install", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("modpack.install",
-                new TextRef("modpacks.installing"), job => _modpacks.InstallFromSource(request.Source, request.ProjectId, request.VersionId, job)))));
+            router.On<ModpackInstallData>("modpacks.install", async (request, _) => await StartJob(_jobs.Run("modpack.install",
+                new TextRef("modpacks.installing"), job => _modpacks.InstallFromSource(request.Source, request.ProjectId, request.VersionId, job))));
 
-            router.On<ModpackUpdateData>("modpacks.update", (request, _) => Task.FromResult<object?>(StartJob(_jobs.Run("modpack.update",
-                new TextRef("modpacks.updating"), job => _modpacks.Update(request.Id, request.VersionId, job), request.Id))));
+            router.On<ModpackUpdateData>("modpacks.update", async (request, _) => await StartJob(_jobs.Run("modpack.update",
+                new TextRef("modpacks.updating"), job => _modpacks.Update(request.Id, request.VersionId, job), request.Id)));
         }
     }
 }

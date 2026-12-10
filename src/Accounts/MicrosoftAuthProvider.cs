@@ -38,20 +38,20 @@ namespace AxoClient.Accounts
             try
             {
                 var session = await runOnStaThread(() => _login.AuthenticateInteractively(account, cancellationToken));
-                return toSession(session);
+                return await toSession(session);
             }
             catch (Exception exception) when (exception is not AxoException)
             {
-                throw translate(exception);
+                throw await translate(exception);
             }
         }
 
         public async Task<GameSession> Refresh(string uuid, CancellationToken cancellationToken)
         {
-            var account = find(uuid) ?? throw new AxoException("auth.expired");
+            var account = await find(uuid) ?? throw new AxoException("auth.expired");
             try
             {
-                return toSession(await _login.AuthenticateSilently(account, cancellationToken));
+                return await toSession(await _login.AuthenticateSilently(account, cancellationToken));
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not AxoException)
             {
@@ -62,58 +62,58 @@ namespace AxoClient.Accounts
 
         public async Task SignOut(string uuid, CancellationToken cancellationToken)
         {
-            if (find(uuid) is { } account)
+            if (await find(uuid) is { } account)
             {
                 await _login.Signout(account, cancellationToken);
             }
         }
 
-        public bool HasStoredLogin(string uuid) => find(uuid) != null;
+        public async Task<bool> HasStoredLogin(string uuid) => await find(uuid) != null;
 
-        private IXboxGameAccount? find(string uuid)
+        private Task<IXboxGameAccount?> find(string uuid)
         {
             var compact = uuid.Replace("-", "");
-            return _login.AccountManager.GetAccounts().OfType<JEGameAccount>()
-                .FirstOrDefault(account => account.Profile?.UUID?.Replace("-", "").Equals(compact, StringComparison.OrdinalIgnoreCase) == true);
+            return Task.FromResult<IXboxGameAccount?>(_login.AccountManager.GetAccounts().OfType<JEGameAccount>()
+                .FirstOrDefault(account => account.Profile?.UUID?.Replace("-", "").Equals(compact, StringComparison.OrdinalIgnoreCase) == true));
         }
 
-        private GameSession toSession(MSession session)
+        private async Task<GameSession> toSession(MSession session)
         {
             if (string.IsNullOrEmpty(session.UUID) || string.IsNullOrEmpty(session.Username) || string.IsNullOrEmpty(session.AccessToken))
             {
                 throw new AxoException("auth.noMinecraft");
             }
 
-            return new GameSession(_uuidHelper.FormatUuid(session.UUID), session.Username, session.AccessToken, session.Xuid, AccountType.Microsoft);
+            return new GameSession(await _uuidHelper.FormatUuid(session.UUID), session.Username, session.AccessToken, session.Xuid, AccountType.Microsoft);
         }
 
-        private AxoException translate(Exception exception)
+        private Task<AxoException> translate(Exception exception)
         {
             var message = exception.ToString();
             if (exception is OperationCanceledException || message.Contains("user_canceled", StringComparison.OrdinalIgnoreCase)
                                                  || message.Contains("canceled", StringComparison.OrdinalIgnoreCase))
             {
-                return new AxoException("auth.cancelled");
+                return Task.FromResult(new AxoException("auth.cancelled"));
             }
 
             if (message.Contains("403") || message.Contains("Invalid app registration", StringComparison.OrdinalIgnoreCase))
             {
-                return new AxoException("auth.appNotApproved");
+                return Task.FromResult(new AxoException("auth.appNotApproved"));
             }
 
             if (message.Contains("NOT_FOUND") || message.Contains("does not own", StringComparison.OrdinalIgnoreCase)
                                               || message.Contains("2148916233") || message.Contains("404"))
             {
-                return new AxoException("auth.noMinecraft");
+                return Task.FromResult(new AxoException("auth.noMinecraft"));
             }
 
             if (exception is HttpRequestException { StatusCode: null })
             {
-                return new AxoException("errors.offline");
+                return Task.FromResult(new AxoException("errors.offline"));
             }
 
             _appLog.Error("Microsoft-Anmeldung fehlgeschlagen", exception);
-            return new AxoException("auth.failed", inner: exception);
+            return Task.FromResult(new AxoException("auth.failed", inner: exception));
         }
 
         private System.Text.Json.JsonSerializerOptions xboxGameAccountManagerDefaults() => new()
@@ -124,22 +124,24 @@ namespace AxoClient.Accounts
         private Task<T> runOnStaThread<T>(Func<Task<T>> work)
         {
             var completionSource = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var thread = new Thread(() =>
-            {
-                try
+            var thread = new Thread(() => {
+                _ = handle();
+
+                async Task handle()
                 {
-                    var context = new StaSynchronizationContext();
-                    SynchronizationContext.SetSynchronizationContext(context);
-                    var task = work();
-                    _ = task.ContinueWith(_ => context.Complete(), TaskScheduler.Default);
-                    context.RunUntilComplete();
-#pragma warning disable VSTHRD002
-                    completionSource.TrySetResult(task.GetAwaiter().GetResult());
-#pragma warning restore VSTHRD002
-                }
-                catch (Exception exception)
-                {
-                    completionSource.TrySetException(exception);
+                    try
+                    {
+                        var context = new StaSynchronizationContext();
+                        SynchronizationContext.SetSynchronizationContext(context);
+                        var task = work();
+                        _ = task.ContinueWith(value => _ = context.Complete(), TaskScheduler.Default);
+                        await context.RunUntilComplete();
+                        completionSource.TrySetResult(await task);
+                    }
+                    catch (Exception exception)
+                    {
+                        completionSource.TrySetException(exception);
+                    }
                 }
             })
             { IsBackground = true, Name = "MicrosoftLogin" };
@@ -156,14 +158,20 @@ namespace AxoClient.Accounts
 
             public override void Send(SendOrPostCallback d, object? state) => d(state);
 
-            public void Complete() => _queue.CompleteAdding();
+            public Task Complete()
+            {
+                _queue.CompleteAdding();
+                return Task.CompletedTask;
+            }
 
-            public void RunUntilComplete()
+            public Task RunUntilComplete()
             {
                 foreach (var (callback, state) in _queue.GetConsumingEnumerable())
                 {
                     callback(state);
                 }
+
+                return Task.CompletedTask;
             }
         }
     }

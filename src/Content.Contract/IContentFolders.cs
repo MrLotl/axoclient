@@ -4,8 +4,8 @@ namespace AxoClient.Content.Contract
 {
     public interface IContentFolders
     {
-        string Of(ContentType type);
+        Task<string> Of(ContentType type);
 
-        string ModrinthProjectType(ContentType type);
+        Task<string> ModrinthProjectType(ContentType type);
     }
 }

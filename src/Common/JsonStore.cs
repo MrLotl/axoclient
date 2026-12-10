@@ -61,13 +61,13 @@ namespace AxoClient.Common
             }
         }
 
-        public async Task<T> Update(Action<T> change, CancellationToken cancellationToken = default)
+        public async Task<T> Update(Func<T, Task> change, CancellationToken cancellationToken = default)
         {
             await _lock.WaitAsync(cancellationToken);
             try
             {
                 var value = await loadUnlocked(cancellationToken);
-                change(value);
+                await change(value);
                 await saveUnlocked(value, cancellationToken);
                 return value;
             }

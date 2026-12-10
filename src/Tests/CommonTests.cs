@@ -77,24 +77,26 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void RemovesAccessToken()
+        public Task RemovesAccessToken()
         {
             var text = _logRedactor.Redact("java --accessToken eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.abcDEF123 --version 1.21");
             Assert.DoesNotContain("eyJhbGci", text);
             Assert.Contains("--version 1.21", text);
+            return Task.CompletedTask;
         }
 
         [Fact]
-        public void RemovesBearerToken()
+        public Task RemovesBearerToken()
         {
             Assert.DoesNotContain("secret123", _logRedactor.Redact("Authorization: Bearer secret123"));
+            return Task.CompletedTask;
         }
 
         [Fact]
-        public void SharingHidesUuidIpAndName()
+        public async Task SharingHidesUuidIpAndName()
         {
-            _logRedactor.RegisterPlayerName("Granulator444");
-            var text = _logRedactor.RedactForSharing(
+            await _logRedactor.RegisterPlayerName("Granulator444");
+            var text = await _logRedactor.RedactForSharing(
                 "Granulator444 (069a79f4-44e9-4726-a5be-fca90e38aaf5) joined from 84.12.3.4, local 127.0.0.1");
             Assert.DoesNotContain("Granulator444", text);
             Assert.DoesNotContain("069a79f4", text);
@@ -103,10 +105,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void NameInsideLongerWordStays()
+        public async Task NameInsideLongerWordStays()
         {
-            _logRedactor.RegisterPlayerName("Steve");
-            Assert.Contains("Steven", _logRedactor.RedactForSharing("Steven"));
+            await _logRedactor.RegisterPlayerName("Steve");
+            Assert.Contains("Steven", await _logRedactor.RedactForSharing("Steven"));
         }
     }
 
@@ -123,22 +125,24 @@ namespace AxoClient.Tests
         [InlineData(@"..\evil.txt")]
         [InlineData(@"a\..\..\evil.txt")]
         [InlineData(@"C:\Windows\system32")]
-        public void RejectsEscapes(string relative)
+        public Task RejectsEscapes(string relative)
         {
             Assert.Null(_pathGuard.SafeCombine(@"C:\base", relative));
+            return Task.CompletedTask;
         }
 
         [Fact]
-        public void AllowsNestedPaths()
+        public Task AllowsNestedPaths()
         {
             Assert.Equal(@"C:\base\mods\a.jar", _pathGuard.SafeCombine(@"C:\base", @"mods\a.jar"));
+            return Task.CompletedTask;
         }
 
         [Fact]
-        public void PrefixIsNotInside()
+        public async Task PrefixIsNotInside()
         {
-            Assert.False(_pathGuard.IsInside(@"C:\base", @"C:\base2\file"));
-            Assert.True(_pathGuard.IsInside(@"C:\base", @"C:\base\file"));
+            Assert.False(await _pathGuard.IsInside(@"C:\base", @"C:\base2\file"));
+            Assert.True(await _pathGuard.IsInside(@"C:\base", @"C:\base\file"));
         }
 
         [Theory]
@@ -147,9 +151,10 @@ namespace AxoClient.Tests
         [InlineData("a/b", false)]
         [InlineData("..", false)]
         [InlineData("", false)]
-        public void SafeFileNames(string name, bool expected)
+        public Task SafeFileNames(string name, bool expected)
         {
             Assert.Equal(expected, _pathGuard.IsSafeFileName(name));
+            return Task.CompletedTask;
         }
     }
 
@@ -163,9 +168,9 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void NewIdIsValidSlug()
+        public async Task NewIdIsValidSlug()
         {
-            var id = _textHelper.NewId("Mein Überleben!");
+            var id = await _textHelper.NewId("Mein Überleben!");
             Assert.True(_textHelper.IsValidId(id));
             Assert.StartsWith("mein-", id);
         }
@@ -175,16 +180,17 @@ namespace AxoClient.Tests
         [InlineData("", false)]
         [InlineData(null, false)]
         [InlineData("survival-1a2b", true)]
-        public void IdValidation(string? id, bool expected)
+        public Task IdValidation(string? id, bool expected)
         {
             Assert.Equal(expected, _textHelper.IsValidId(id));
+            return Task.CompletedTask;
         }
 
         [Fact]
-        public void CleanTrimsAndCuts()
+        public async Task CleanTrimsAndCuts()
         {
-            Assert.Equal("abc", _textHelper.Clean("  abc\u0000 ", 10));
-            Assert.Equal(3, _textHelper.Clean("abcdef", 3).Length);
+            Assert.Equal("abc", await _textHelper.Clean("  abc\u0000 ", 10));
+            Assert.Equal(3, (await _textHelper.Clean("abcdef", 3)).Length);
         }
     }
 
@@ -198,17 +204,17 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public void OldCustomBecomesSavedGradient()
+        public async Task OldCustomBecomesSavedGradient()
         {
             var appearanceSettings = new AppearanceSettings { Preset = "custom", Accent = new AccentGradient("#112233", "#445566", 90) };
-            _appearance.Validate(appearanceSettings);
+            await _appearance.Validate(appearanceSettings);
             var saved = Assert.Single(appearanceSettings.CustomGradients);
             Assert.Equal(Appearance.CustomPrefix + saved.Id, appearanceSettings.Preset);
             Assert.Equal(new AccentGradient("#112233", "#445566", 90), appearanceSettings.Accent);
         }
 
         [Fact]
-        public void AccentFollowsSelectedCustomGradient()
+        public async Task AccentFollowsSelectedCustomGradient()
         {
             var appearanceSettings = new AppearanceSettings
             {
@@ -216,16 +222,16 @@ namespace AxoClient.Tests
                 Accent = new AccentGradient("#000000", "#000000", 0),
                 CustomGradients = [new CustomGradient("abc", "#ff0000", "#00ff00", 400), new CustomGradient("bad", "red", "#00ff00", 0)]
             };
-            _appearance.Validate(appearanceSettings);
+            await _appearance.Validate(appearanceSettings);
             Assert.Single(appearanceSettings.CustomGradients);
             Assert.Equal(new AccentGradient("#ff0000", "#00ff00", 360), appearanceSettings.Accent);
         }
 
         [Fact]
-        public void MissingCustomGradientFallsBackToAxo()
+        public async Task MissingCustomGradientFallsBackToAxo()
         {
             var appearanceSettings = new AppearanceSettings { Preset = "custom:gone" };
-            _appearance.Validate(appearanceSettings);
+            await _appearance.Validate(appearanceSettings);
             Assert.Equal("axo", appearanceSettings.Preset);
             Assert.Equal(_appearance.Presets["axo"], appearanceSettings.Accent);
         }
@@ -235,41 +241,41 @@ namespace AxoClient.Tests
     {
         private readonly EmoteLibrary _emotes = (EmoteLibrary)new TestServices().Get<IEmoteLibrary>();
 
-        private System.Text.Json.Nodes.JsonObject parse(string json) =>
-            (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        private Task<System.Text.Json.Nodes.JsonObject> parse(string json) =>
+            Task.FromResult((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(json)!);
 
         [Fact]
-        public void BedrockArmsOnlyWithLoop()
+        public async Task BedrockArmsOnlyWithLoop()
         {
-            var animation = parse("""{"animations":{"a":{"loop":true,"bones":{"right_arm":{},"head":{}}}}}""");
-            Assert.Equal((true, true), _emotes.Detect(animation));
+            var animation = await parse("""{"animations":{"a":{"loop":true,"bones":{"right_arm":{},"head":{}}}}}""");
+            Assert.Equal((true, true), await _emotes.Detect(animation));
         }
 
         [Fact]
-        public void BedrockWithLegsIsNotMoving()
+        public async Task BedrockWithLegsIsNotMoving()
         {
-            var animation = parse("""{"animations":{"a":{"loop":"hold_on_last_frame","bones":{"leftLeg":{}}}}}""");
-            Assert.Equal((true, false), _emotes.Detect(animation));
+            var animation = await parse("""{"animations":{"a":{"loop":"hold_on_last_frame","bones":{"leftLeg":{}}}}}""");
+            Assert.Equal((true, false), await _emotes.Detect(animation));
         }
 
         [Fact]
-        public void EmotecraftLoopAsString()
+        public async Task EmotecraftLoopAsString()
         {
-            var animation = parse("""{"emote":{"isLoop":"true","moves":[{"tick":0,"rightArm":{"pitch":1}}]}}""");
-            Assert.Equal((true, true), _emotes.Detect(animation));
+            var animation = await parse("""{"emote":{"isLoop":"true","moves":[{"tick":0,"rightArm":{"pitch":1}}]}}""");
+            Assert.Equal((true, true), await _emotes.Detect(animation));
         }
 
         [Fact]
-        public void ApplyLoopKeepsHoldAndRemovesWhenOff()
+        public async Task ApplyLoopKeepsHoldAndRemovesWhenOff()
         {
-            var hold = parse("""{"animations":{"a":{"loop":"hold_on_last_frame"}}}""");
-            _emotes.ApplyLoop(hold, true);
+            var hold = await parse("""{"animations":{"a":{"loop":"hold_on_last_frame"}}}""");
+            await _emotes.ApplyLoop(hold, true);
             Assert.Equal("hold_on_last_frame", hold["animations"]!["a"]!["loop"]!.GetValue<string>());
 
-            var plain = parse("""{"animations":{"a":{}}}""");
-            _emotes.ApplyLoop(plain, true);
+            var plain = await parse("""{"animations":{"a":{}}}""");
+            await _emotes.ApplyLoop(plain, true);
             Assert.True(plain["animations"]!["a"]!["loop"]!.GetValue<bool>());
-            _emotes.ApplyLoop(plain, false);
+            await _emotes.ApplyLoop(plain, false);
             Assert.Null(plain["animations"]!["a"]!["loop"]);
         }
     }

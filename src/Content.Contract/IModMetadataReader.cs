@@ -5,8 +5,8 @@ namespace AxoClient.Content.Contract
 {
     public interface IModMetadataReader
     {
-        ModMetadataResult? Read(string jarPath, string? preferLoader = null);
+        Task<ModMetadataResult?> Read(string jarPath, string? preferLoader = null);
 
-        ModMetadataResult? Read(ZipArchive zip, string? preferLoader = null);
+        Task<ModMetadataResult?> Read(ZipArchive zip, string? preferLoader = null);
     }
 }

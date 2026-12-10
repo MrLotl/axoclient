@@ -35,20 +35,20 @@ namespace AxoClient.Instances
             _jsonStoreFactory = jsonStoreFactory;
         }
 
-        void IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
+        async Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
         {
             var session = new Session { Context = context };
             if (context.QuickPlay?.Server is { Length: > 0 } server)
             {
-                open(session, "server", server);
+                await open(session, "server", server);
             }
 
-            session.Handler = line => onLine(session, line);
+            session.Handler = line => _ = onLine(session, line);
             process.LineReceived += session.Handler;
             _sessions[process] = session;
         }
 
-        void IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
+        async Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
         {
             if (!_sessions.TryRemove(process, out var session))
             {
@@ -60,39 +60,40 @@ namespace AxoClient.Instances
                 process.LineReceived -= session.Handler;
             }
 
-            close(session);
+            await close(session);
         }
 
-        private void onLine(Session session, LogLine line)
+        private async Task onLine(Session session, LogLine line)
         {
             var text = line.Text;
             if (connecting().Match(text) is { Success: true } connect)
             {
                 var port = int.TryParse(connect.Groups[2].Value, out var parsed) ? parsed : 25565;
-                close(session);
-                open(session, "server", port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}");
+                await close(session);
+                await open(session, "server", port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}");
             }
             else if (text.Contains("Starting integrated minecraft server", StringComparison.Ordinal))
             {
-                close(session);
-                open(session, "world", null);
+                await close(session);
+                await open(session, "world", null);
             }
             else if (text.Contains("Stopping singleplayer server", StringComparison.Ordinal)
                      || session.Kind == "server" && (text.Contains("Disconnecting from server", StringComparison.Ordinal)
                                                      || text.Contains("[CHAT] Disconnected", StringComparison.Ordinal)))
             {
-                close(session);
+                await close(session);
             }
         }
 
-        private void open(Session session, string kind, string? id)
+        private Task open(Session session, string kind, string? id)
         {
             session.Kind = kind;
             session.Id = id;
             session.Since = DateTimeOffset.Now;
+            return Task.CompletedTask;
         }
 
-        private void close(Session session)
+        private async Task close(Session session)
         {
             if (session.Kind == null)
             {
@@ -100,7 +101,7 @@ namespace AxoClient.Instances
             }
 
             var kind = session.Kind;
-            var id = session.Id ?? (kind == "world" ? findWorld(session.Context.GameDir, session.Since) : null);
+            var id = session.Id ?? (kind == "world" ? await findWorld(session.Context.GameDir, session.Since) : null);
             var start = session.Since;
             var end = DateTimeOffset.Now;
             session.Kind = null;
@@ -113,26 +114,26 @@ namespace AxoClient.Instances
             _ = save(session.Context.Instance.Id, kind, id, (long)(end - start).TotalSeconds, end);
         }
 
-        private string? findWorld(string gameDirectory, DateTimeOffset since)
+        private Task<string?> findWorld(string gameDirectory, DateTimeOffset since)
         {
             try
             {
                 var saves = Path.Combine(gameDirectory, "saves");
                 if (!Directory.Exists(saves))
                 {
-                    return null;
+                    return Task.FromResult<string?>(null);
                 }
 
-                return new DirectoryInfo(saves).EnumerateDirectories()
+                return Task.FromResult(new DirectoryInfo(saves).EnumerateDirectories()
                     .Select(directory => (Dir: directory, Lock: new FileInfo(Path.Combine(directory.FullName, "session.lock"))))
                     .Where(world => world.Lock.Exists && world.Lock.LastWriteTimeUtc >= since.UtcDateTime.AddSeconds(-10))
                     .OrderByDescending(world => world.Lock.LastWriteTimeUtc)
                     .Select(world => world.Dir.Name)
-                    .FirstOrDefault();
+                    .FirstOrDefault());
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                return null;
+                return Task.FromResult<string?>(null);
             }
         }
 
@@ -141,7 +142,7 @@ namespace AxoClient.Instances
             await _write.WaitAsync();
             try
             {
-                await _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, _paths.PlacesJson(instanceId)).Update(log =>
+                await _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, await _paths.PlacesJson(instanceId)).Update(log =>
                 {
                     var entry = log.Places.FirstOrDefault(place => place.Kind == kind && string.Equals(place.Id, id, StringComparison.OrdinalIgnoreCase));
                     if (entry == null)
@@ -151,6 +152,7 @@ namespace AxoClient.Instances
 
                     entry.Seconds += seconds;
                     entry.LastPlayed = end;
+                    return Task.CompletedTask;
                 });
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or AxoException)
@@ -163,8 +165,8 @@ namespace AxoClient.Instances
             }
         }
 
-        public Task<PlacesLog> Load(string instanceId, CancellationToken cancellationToken = default) =>
-            _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, _paths.PlacesJson(_textHelper.RequireId(instanceId))).Load(cancellationToken);
+        public async Task<PlacesLog> Load(string instanceId, CancellationToken cancellationToken = default) =>
+            await _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, await _paths.PlacesJson(_textHelper.RequireId(instanceId))).Load(cancellationToken);
 
         [GeneratedRegex(@"Connecting to ([A-Za-z0-9.\-]+), (\d{1,5})")]
         private partial Regex connecting();

@@ -13,6 +13,6 @@ namespace AxoClient.Servers.Contract
 
         Task<DownloadRequest> ResolveJar(string version, string targetPath, CancellationToken cancellationToken);
 
-        int RequiredJava(string version);
+        Task<int> RequiredJava(string version);
     }
 }

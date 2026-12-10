@@ -33,7 +33,7 @@ namespace AxoClient.Diagnostics
             var results = new List<DiagnosticItem>();
             for (var index = 0; index < list.Count; index++)
             {
-                job.Report((double)index / list.Count, new TextRef("diagnostics.running", ("area", list[index].Area)));
+                await job.Report((double)index / list.Count, new TextRef("diagnostics.running", ("area", list[index].Area)));
                 try
                 {
                     results.AddRange(await list[index].Run(job.Token));
@@ -41,14 +41,14 @@ namespace AxoClient.Diagnostics
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     results.Add(new DiagnosticItem(list[index].Area, DiagnosticStatus.Error, new TextRef("diagnostics.checkFailed"),
-                        _exceptionHelper.Describe(exception)));
+                        await _exceptionHelper.Describe(exception)));
                 }
             }
-            job.Report(1);
+            await job.Report(1);
             return results;
         }
 
-        public string Report(IReadOnlyList<DiagnosticItem> items, Func<TextRef, string> translate)
+        public async Task<string> Report(IReadOnlyList<DiagnosticItem> items, Func<TextRef, string> translate)
         {
             var text = new StringBuilder()
                 .AppendLine($"AxoClient {_appInfo.Version} · Diagnose {DateTime.Now:yyyy-MM-dd HH:mm}")
@@ -69,7 +69,7 @@ namespace AxoClient.Diagnostics
                     text.AppendLine();
                 }
             }
-            return _logRedactor.RedactForSharing(text.ToString());
+            return await _logRedactor.RedactForSharing(text.ToString());
         }
     }
 }

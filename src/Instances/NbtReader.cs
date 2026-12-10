@@ -52,7 +52,7 @@ namespace AxoClient.Instances
             return Read(file);
         }
 
-        public void WriteFile(string path, NbtCompound root, bool gzip = false)
+        public async Task WriteFile(string path, NbtCompound root, bool gzip = false)
         {
             var temporary = path + ".tmp";
             using (var file = File.Create(temporary))
@@ -60,8 +60,8 @@ namespace AxoClient.Instances
                 using Stream stream = gzip ? new GZipStream(file, CompressionLevel.Optimal) : file;
                 using var writer = new BinaryWriter(stream);
                 writer.Write(Compound);
-                writeString(writer, "");
-                writePayload(writer, root);
+                await writeString(writer, "");
+                await writePayload(writer, root);
             }
             File.Move(temporary, path, overwrite: true);
         }
@@ -151,7 +151,7 @@ namespace AxoClient.Instances
             return Encoding.UTF8.GetString(reader.ReadBytes(length));
         }
 
-        private byte typeOf(object value) => value switch
+        private Task<byte> typeOf(object value) => Task.FromResult(value switch
         {
             sbyte or bool => Byte,
             short => Short,
@@ -166,50 +166,50 @@ namespace AxoClient.Instances
             int[] => IntArray,
             long[] => LongArray,
             _ => throw new InvalidDataException($"Typ {value.GetType()} kann nicht als NBT gespeichert werden.")
-        };
+        });
 
-        private void writePayload(BinaryWriter binaryWriter, object value)
+        private async Task writePayload(BinaryWriter binaryWriter, object value)
         {
-            Span<byte> buffer = stackalloc byte[8];
+            var buffer = new byte[8];
             switch (value)
             {
                 case bool flag: binaryWriter.Write((byte)(flag ? 1 : 0)); break;
                 case sbyte byteValue: binaryWriter.Write(byteValue); break;
                 case short shortValue: BinaryPrimitives.WriteInt16BigEndian(buffer, shortValue); binaryWriter.Write(buffer[..2]); break;
-                case int intValue: writeInt(binaryWriter, intValue); break;
+                case int intValue: await writeInt(binaryWriter, intValue); break;
                 case long longValue: BinaryPrimitives.WriteInt64BigEndian(buffer, longValue); binaryWriter.Write(buffer[..8]); break;
                 case float floatValue: BinaryPrimitives.WriteSingleBigEndian(buffer, floatValue); binaryWriter.Write(buffer[..4]); break;
                 case double doubleValue: BinaryPrimitives.WriteDoubleBigEndian(buffer, doubleValue); binaryWriter.Write(buffer[..8]); break;
-                case byte[] bytes: writeInt(binaryWriter, bytes.Length); binaryWriter.Write(bytes); break;
-                case string text: writeString(binaryWriter, text); break;
+                case byte[] bytes: await writeInt(binaryWriter, bytes.Length); binaryWriter.Write(bytes); break;
+                case string text: await writeString(binaryWriter, text); break;
                 case NbtList list:
-                    binaryWriter.Write(list.Count == 0 ? list.ElementType : typeOf(list[0]));
-                    writeInt(binaryWriter, list.Count);
+                    binaryWriter.Write(list.Count == 0 ? list.ElementType : await typeOf(list[0]));
+                    await writeInt(binaryWriter, list.Count);
                     foreach (var item in list)
                     {
-                        writePayload(binaryWriter, item);
+                        await writePayload(binaryWriter, item);
                     }
 
                     break;
                 case NbtCompound compound:
                     foreach (var (key, item) in compound)
                     {
-                        binaryWriter.Write(typeOf(item));
-                        writeString(binaryWriter, key);
-                        writePayload(binaryWriter, item);
+                        binaryWriter.Write(await typeOf(item));
+                        await writeString(binaryWriter, key);
+                        await writePayload(binaryWriter, item);
                     }
                     binaryWriter.Write(End);
                     break;
                 case int[] ints:
-                    writeInt(binaryWriter, ints.Length);
+                    await writeInt(binaryWriter, ints.Length);
                     foreach (var intValue in ints)
                     {
-                        writeInt(binaryWriter, intValue);
+                        await writeInt(binaryWriter, intValue);
                     }
 
                     break;
                 case long[] longs:
-                    writeInt(binaryWriter, longs.Length);
+                    await writeInt(binaryWriter, longs.Length);
                     foreach (var longValue in longs)
                     {
                         BinaryPrimitives.WriteInt64BigEndian(buffer, longValue);
@@ -219,14 +219,15 @@ namespace AxoClient.Instances
             }
         }
 
-        private void writeInt(BinaryWriter binaryWriter, int value)
+        private Task writeInt(BinaryWriter binaryWriter, int value)
         {
             Span<byte> buffer = stackalloc byte[4];
             BinaryPrimitives.WriteInt32BigEndian(buffer, value);
             binaryWriter.Write(buffer);
+            return Task.CompletedTask;
         }
 
-        private void writeString(BinaryWriter binaryWriter, string text)
+        private Task writeString(BinaryWriter binaryWriter, string text)
         {
             var bytes = Encoding.UTF8.GetBytes(text);
             if (bytes.Length > ushort.MaxValue)
@@ -238,6 +239,7 @@ namespace AxoClient.Instances
             BinaryPrimitives.WriteUInt16BigEndian(buffer, (ushort)bytes.Length);
             binaryWriter.Write(buffer);
             binaryWriter.Write(bytes);
+            return Task.CompletedTask;
         }
     }
 }

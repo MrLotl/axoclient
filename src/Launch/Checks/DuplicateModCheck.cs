@@ -20,7 +20,7 @@ namespace AxoClient.Launch.Checks
         public override string Id => "duplicate";
         public override LaunchPhase Phase => LaunchPhase.Content;
 
-        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
             var results = context.Content.Mods
                 .Where(mod => mod.Enabled && mod.Meta?.ModId is { Length: > 0 } && mod.Source != ContentSource.AxoClient)
@@ -38,7 +38,7 @@ namespace AxoClient.Launch.Checks
                         {
                             foreach (var file in older) { await _content.SetEnabled(launchContext.Instance.Id, ContentType.Mod, file, false, job.Token); } }, true)], CanSilence: false);
                 }).ToList();
-            return Task.FromResult<IReadOnlyList<CheckResult>>(results.Count == 0 ? [Ok()] : results);
+            return results.Count == 0 ? [await Ok()] : results;
         }
     }
 }

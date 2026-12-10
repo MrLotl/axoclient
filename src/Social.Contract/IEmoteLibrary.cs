@@ -20,7 +20,7 @@ namespace AxoClient.Social.Contract
 
         Task Remove(string id, CancellationToken cancellationToken = default);
 
-        string? BuiltInAnimations();
+        Task<string?> BuiltInAnimations();
 
         Task<(string Json, string? Animation)?> Animation(string id, CancellationToken cancellationToken = default);
 

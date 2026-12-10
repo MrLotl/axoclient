@@ -4,10 +4,10 @@ namespace AxoClient.Game.Contract
 {
     public interface ILoaderNames
     {
-        string Display(LoaderType type);
+        Task<string> Display(LoaderType type);
 
-        string ModrinthId(LoaderType type);
+        Task<string> ModrinthId(LoaderType type);
 
-        bool SupportsMods(LoaderType type);
+        Task<bool> SupportsMods(LoaderType type);
     }
 }

@@ -6,12 +6,12 @@ namespace AxoClient.Accounts.Contract
     {
         JsonNode? Get(string key);
 
-        string? GetString(string key);
+        Task<string?> GetString(string key);
 
         void Set(string key, JsonNode? value);
 
-        void Remove(string key);
+        Task Remove(string key);
 
-        void RemoveWhere(Func<string, bool> predicate);
+        Task RemoveWhere(Func<string, bool> predicate);
     }
 }
