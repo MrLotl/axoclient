@@ -21,7 +21,7 @@
   import type { BlockedPlayer, DiagnosticItem, CustomGradient, FileRef, LauncherSettings, StorageOverview } from '../lib/types';
 
   const s = $derived(app.settings!);
-  let section = $state('general');
+  let section = $state(app.route.page === 'settings' && app.route.tab ? app.route.tab : 'general');
   $effect(() => {
     const tab = app.route.tab;
     if (tab && sections.some((x) => x.id === tab)) {
@@ -917,6 +917,12 @@
           </section>
         </div>
       {:else if section === 'admin'}
+        <section class="group intro-test">
+          <div class="item">
+            <div class="text"><span class="name">{t('admin.intro.title')}</span><span class="desc">{t('admin.intro.text')}</span></div>
+            <button class="btn btn-second" onclick={() => (app.route = { page: 'welcome', id: 'preview' })}><Icon name="eye" size={14} />{t('admin.intro.button')}</button>
+          </div>
+        </section>
         <AdminPanel />
       {/if}
       </div>
@@ -1069,8 +1075,15 @@
     align-items: center;
     gap: 16px;
   }
-  .group-head + .item {
+  .group-head + .item,
+  .intro-test .item {
     border-top: 0;
+  }
+  .intro-test {
+    padding-bottom: 0;
+  }
+  .intro-test .item {
+    padding: 4px 0 14px;
   }
   .item.column {
     flex-direction: column;

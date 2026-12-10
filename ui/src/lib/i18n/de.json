@@ -1904,22 +1904,86 @@
     }
   },
   "welcome": {
-    "title": "Willkommen bei",
-    "chooseLead": "Wie möchtest du mit Minecraft starten?",
-    "createTitle": "Neue Instanz erstellen",
-    "createText": "Starte mit der neuesten stabilen Version oder wähle deine eigene Kombination.",
     "firstInstance": "Meine erste Instanz",
-    "stableVersion": "{version} · Neueste stabile Version",
-    "noVersions": "Keine Versionen geladen",
-    "importTitle": "Instanz importieren",
-    "importText": "Übernimm eine Instanz aus Prism, Modrinth, CurseForge oder einem anderen Launcher.",
     "dropHint": "Ziehe eine .mrpack-Datei, einen ZIP-Export oder einen Instanzordner hierher.",
     "preparingImport": "Import wird vorbereitet …",
-    "loginAtPlay": "Dein Microsoft-Konto brauchst du erst zum Spielen.",
-    "toInstances": "Zu meinen Instanzen",
     "login": "Mit Microsoft anmelden",
     "devName": "Name für Entwicklungskonto",
     "devLogin": "Offline (Entwicklung)"
+  },
+  "intro": {
+    "preview": "Testmodus: Nichts wird gespeichert, angemeldet, angelegt oder importiert.",
+    "previewExit": "Test beenden",
+    "title": "Willkommen bei",
+    "lead": "In wenigen Schritten richtest du AxoClient ein: Design, wichtige Einstellungen, dein Konto und deine erste Instanz.",
+    "outline": "Schritte der Einrichtung",
+    "start": "Los geht's",
+    "skipAll": "Überspringen, ich richte alles später ein",
+    "next": "Weiter",
+    "stepOf": "Schritt {n} von {total}",
+    "steps": {
+      "design": "Design",
+      "launcher": "Einstellungen",
+      "account": "Konto",
+      "instance": "Instanz"
+    },
+    "design": {
+      "title": "Wähle dein Design",
+      "lead": "Die Farbe zieht sich durch den ganzen Launcher. Du siehst jede Änderung sofort.",
+      "accent": "Akzentfarbe",
+      "logo": "Logo",
+      "motion": "Bewegter Hintergrund",
+      "motionHint": "Langsamer Zoom über das Hintergrundbild",
+      "more": "Eigene Farbverläufe, Kartengröße und mehr findest du später unter Einstellungen → Design.",
+      "custom": "Eigene Farbe",
+      "preview": "Vorschau",
+      "sampleHome": "Start",
+      "sampleInstances": "Instanzen",
+      "sampleTitle": "Meine Instanz",
+      "sampleMeta": "Fabric · 42 Mods"
+    },
+    "launcher": {
+      "title": "Wichtige Einstellungen",
+      "lead": "Die Vorschläge passen für die meisten. Alles lässt sich später unter Einstellungen ändern.",
+      "memory": "Arbeitsspeicher für Minecraft",
+      "backgroundHint": "Schließen blendet den Launcher nur aus, damit Freunde, Einladungen und Updates dich weiter erreichen.",
+      "autostartHint": "Startet beim Anmelden bei Windows leise im Hintergrund.",
+      "syncHint": "Tasten, Grafik, Serverliste und mehr gelten in allen Instanzen gleich."
+    },
+    "account": {
+      "title": "Mit Microsoft anmelden",
+      "lead": "Zum Spielen brauchst du dein Microsoft-Konto mit Minecraft. Du kannst das auch später erledigen.",
+      "signedIn": "Angemeldet als {name}",
+      "signedInHint": "Weitere Konten fügst du jederzeit über dein Profilbild oben rechts hinzu.",
+      "window": "Die Anmeldung öffnet sich in einem eigenen Fenster.",
+      "previewNote": "Im Testmodus ist die Anmeldung abgeschaltet.",
+      "later": "Später anmelden",
+      "perkPlay": "Minecraft starten und auf Servern spielen",
+      "perkFriends": "Freunde, Chat und gemeinsame Partys",
+      "perkCapes": "Capes, Emotes und dein Skin im Launcher"
+    },
+    "instance": {
+      "title": "Deine erste Instanz",
+      "lead": "Eine Instanz ist eine eigene Minecraft-Installation mit Version, Mods und Welten.",
+      "existing": "Du hast schon {count} Instanzen.",
+      "create": "Neu erstellen",
+      "createText": "Version und Mod-Loader wählen",
+      "import": "Importieren",
+      "importText": "Aus Prism, Modrinth, CurseForge und Co.",
+      "skip": "Später",
+      "skipText": "Erst einmal ohne Instanz",
+      "skipNote": "Instanzen legst du jederzeit unter „Instanzen“ an, auch fertige Modpacks.",
+      "createButton": "Erstellen",
+      "importButton": "Datei oder Ordner wählen",
+      "skipButton": "Ohne Instanz weiter",
+      "previewNote": "Im Testmodus wird nichts angelegt oder importiert."
+    },
+    "done": {
+      "title": "Alles bereit",
+      "noInstance": "Dein Launcher ist eingerichtet. Viel Spaß mit AxoClient!",
+      "open": "Instanz öffnen",
+      "launcher": "Zum Launcher"
+    }
   },
   "welcomeBack": {
     "title": "Willkommen zurück",
@@ -2188,6 +2252,11 @@
         "ok": "Veröffentlicht",
         "failed": "Fehlgeschlagen"
       }
+    },
+    "intro": {
+      "title": "Intro testen",
+      "text": "Zeigt den ersten Start so, wie ihn neue Nutzer sehen. Im Testmodus wird nichts gespeichert, angemeldet oder angelegt.",
+      "button": "Intro starten"
     }
   },
   "preview": {
