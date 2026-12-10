@@ -33,6 +33,7 @@ namespace AxoClient.App
         private readonly PhotinoWindow _window;
         private readonly MessageRouter _router;
         private readonly EventForwarder _forwarder;
+        private readonly BrowserSessions _browserSessions;
         private readonly Queue<string> _pending = new();
         private bool _pageReady;
         private bool _hiddenForGame;
@@ -93,6 +94,7 @@ namespace AxoClient.App
             }
 
             _router = new MessageRouter(send, jsonHelper, appLog, exceptionHelper);
+            _browserSessions = browserSessions;
             _ = browserSessions.Attach(_router);
             _forwarder = new EventForwarder(events, _router);
             foreach (var handler in handlers)
@@ -199,6 +201,7 @@ namespace AxoClient.App
             }, TaskScheduler.Default);
             await _taskbarProgress.Start(Invoke, () => _window.WindowHandle);
             await _server.Start();
+            await _browserSessions.Publish(_server.BaseUri);
             _window.Load(_server.BaseUri);
             if (SynchronizationContext.Current is StaSynchronizationContext startup)
             {
@@ -206,6 +209,7 @@ namespace AxoClient.App
             }
 
             _window.WaitForClose();
+            await _browserSessions.Withdraw();
             _taskbarProgress.Dispose();
             _jumpList.Dispose();
             _trayIcon.Dispose();

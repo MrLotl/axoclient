@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
+using AxoClient.Common;
 
 namespace AxoClient.App.Bridge
 {
@@ -9,6 +10,46 @@ namespace AxoClient.App.Bridge
         private const int MaxMessageBytes = 64 * 1024 * 1024;
         private readonly string _token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         private readonly TaskCompletionSource<MessageRouter> _router = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly AppPaths _paths;
+        private readonly IAppLog _appLog;
+
+        public BrowserSessions(AppPaths paths, IAppLog appLog)
+        {
+            _paths = paths;
+            _appLog = appLog;
+        }
+
+        public Task<Uri> Link(Uri baseUri) => Task.FromResult(new Uri(baseUri, "?bridge=" + Uri.EscapeDataString(_token)));
+
+        public async Task Publish(Uri baseUri)
+        {
+            if (Environment.GetEnvironmentVariable("AXOCLIENT_DEVTOOLS") != "1")
+            {
+                return;
+            }
+
+            try
+            {
+                await _paths.Fs.File.WriteAllTextAsync(_paths.BrowserLink, (await Link(baseUri)).AbsoluteUri);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _appLog.Warn("Browser-Link konnte nicht gespeichert werden", exception);
+            }
+        }
+
+        public Task Withdraw()
+        {
+            try
+            {
+                _paths.Fs.File.Delete(_paths.BrowserLink);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            return Task.CompletedTask;
+        }
 
         public Task<string> Token() => Task.FromResult(_token);
 

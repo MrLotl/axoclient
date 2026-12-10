@@ -46,6 +46,7 @@ namespace AxoClient.Common
         public string ServerIcons => combine("cache", "server-icons");
         public string Updates => combine("updates");
         public string Logs => combine("logs");
+        public string BrowserLink => combine("browser-link.txt");
         public string Tmp => combine("tmp");
 
         public string Sync => combine("sync");

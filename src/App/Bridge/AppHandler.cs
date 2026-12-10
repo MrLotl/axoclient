@@ -141,7 +141,7 @@ namespace AxoClient.App.Bridge
 
             router.On("app.openInBrowser", async () =>
             {
-                var address = new Uri(_server.BaseUri, "?bridge=" + Uri.EscapeDataString(await _browserSessions.Token()));
+                var address = await _browserSessions.Link(_server.BaseUri);
                 Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
                 return null;
             });
