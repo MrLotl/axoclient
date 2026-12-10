@@ -301,6 +301,7 @@ namespace AxoClient.App
             services.AddSingleton<MainWindow>();
             services.AddSingleton<SchemeHandler>();
             services.AddSingleton<UiServer>();
+            services.AddSingleton<BrowserSessions>();
             services.AddSingleton<FileRefs>();
             services.AddSingleton<WindowChrome>();
             services.AddSingleton<GameWindow>();

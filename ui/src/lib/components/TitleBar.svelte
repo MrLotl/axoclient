@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, type Page } from '../stores/app.svelte';
-  import { call } from '../bridge/bridge';
+  import { call, inBrowser } from '../bridge/bridge';
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
   import Head from './Head.svelte';
@@ -109,8 +109,10 @@
 
   const online = $derived(app.social.friends.filter((f) => f.relation === 'friends' && f.state !== 'offline'));
 
+  const browser = inBrowser();
+
   function onmousedown(e: MouseEvent) {
-    if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, [role=menu]')) {
+    if (browser || e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, [role=menu]')) {
       return;
     }
     if (e.detail === 2) {
@@ -338,6 +340,7 @@
         </div>
       {/if}
     {/if}
+    {#if !browser}
     <div class="win">
       <button class="win-btn" aria-label={t('app.window.minimize')} onclick={() => call('window.minimize')}><Icon name="minimize" size={24} /></button>
       <button class="win-btn" aria-label={app.maximized ? t('app.window.restore') : t('app.window.maximize')} onclick={() => call('window.toggleMaximize')}>
@@ -345,6 +348,7 @@
       </button>
       <button class="win-btn close" aria-label={t('app.window.close')} onclick={() => call('window.close')}><Icon name="close" size={24} /></button>
     </div>
+    {/if}
   </div>
 </header>
 

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using AxoClient.Common;
 
@@ -12,6 +13,7 @@ namespace AxoClient.App.Bridge
         private readonly IAppLog _appLog;
         private readonly IExceptionHelper _exceptionHelper;
         private readonly Dictionary<string, Func<JsonElement, CancellationToken, Task<object?>>> _handlers = new();
+        private ImmutableArray<Func<string, Task>> _listeners = [];
 
         public MessageRouter(Func<string, Task> send, IJsonHelper jsonHelper, IAppLog appLog, IExceptionHelper exceptionHelper)
         {
@@ -53,7 +55,21 @@ namespace AxoClient.App.Bridge
         public void On(string type, Func<Task<object?>> handler) =>
             _handlers.Add(type, async (_, _) => await handler());
 
-        public Task Handle(string message)
+        public Task Subscribe(Func<string, Task> listener)
+        {
+            ImmutableInterlocked.Update(ref _listeners, list => list.Add(listener));
+            return Task.CompletedTask;
+        }
+
+        public Task Unsubscribe(Func<string, Task> listener)
+        {
+            ImmutableInterlocked.Update(ref _listeners, list => list.Remove(listener));
+            return Task.CompletedTask;
+        }
+
+        public Task Handle(string message) => Handle(message, _send);
+
+        public Task Handle(string message, Func<string, Task> target)
         {
             BridgeRequest? request;
             try
@@ -74,25 +90,25 @@ namespace AxoClient.App.Bridge
                 return Task.CompletedTask;
             }
 
-            _ = execute(request);
+            _ = execute(request, target);
             return Task.CompletedTask;
         }
 
-        private async Task execute(BridgeRequest request)
+        private async Task execute(BridgeRequest request, Func<string, Task> target)
         {
             if (!_handlers.TryGetValue(request.Type, out var handler))
             {
-                await reply(request.Id, false, null, new TextRef("errors.unknownMessage"));
+                await reply(target, request.Id, false, null, new TextRef("errors.unknownMessage"));
                 return;
             }
             try
             {
                 var result = await Task.Run(() => handler(request.Data, CancellationToken.None));
-                await reply(request.Id, true, result, null);
+                await reply(target, request.Id, true, result, null);
             }
             catch (OperationCanceledException)
             {
-                await reply(request.Id, false, null, new TextRef("errors.cancelled"));
+                await reply(target, request.Id, false, null, new TextRef("errors.cancelled"));
             }
             catch (Exception exception)
             {
@@ -101,14 +117,21 @@ namespace AxoClient.App.Bridge
                     _appLog.Error($"Bridge {request.Type} fehlgeschlagen", exception);
                 }
 
-                await reply(request.Id, false, null, await _exceptionHelper.Describe(exception));
+                await reply(target, request.Id, false, null, await _exceptionHelper.Describe(exception));
             }
         }
 
-        private async Task reply(long id, bool success, object? data, TextRef? error) =>
-            await _send(JsonSerializer.Serialize(new { kind = "reply", id, ok = success, data, error }, _jsonHelper.Compact));
+        private async Task reply(Func<string, Task> target, long id, bool success, object? data, TextRef? error) =>
+            await target(JsonSerializer.Serialize(new { kind = "reply", id, ok = success, data, error }, _jsonHelper.Compact));
 
-        public void Emit(string type, object? data) =>
-            _ = _send(JsonSerializer.Serialize(new { kind = "event", type, data }, _jsonHelper.Compact));
+        public void Emit(string type, object? data)
+        {
+            var message = JsonSerializer.Serialize(new { kind = "event", type, data }, _jsonHelper.Compact);
+            _ = _send(message);
+            foreach (var listener in _listeners)
+            {
+                _ = listener(message);
+            }
+        }
     }
 }

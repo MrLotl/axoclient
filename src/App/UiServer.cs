@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Security.Cryptography;
 using System.Text;
+using AxoClient.App.Bridge;
 using AxoClient.Common;
 
 namespace AxoClient.App
@@ -9,14 +12,16 @@ namespace AxoClient.App
     {
         private readonly SchemeHandler _content;
         private readonly IAppLog _appLog;
+        private readonly BrowserSessions _sessions;
         private const int MaxHeaderBytes = 16 * 1024;
         private readonly CancellationTokenSource _cts = new();
         private TcpListener? _listener;
 
-        public UiServer(SchemeHandler content, IAppLog appLog)
+        public UiServer(SchemeHandler content, IAppLog appLog, BrowserSessions sessions)
         {
             _content = content;
             _appLog = appLog;
+            _sessions = sessions;
         }
 
         public int Port { get; private set; }
@@ -92,13 +97,20 @@ namespace AxoClient.App
             }
             var method = parts[0];
             var target = parts[1];
-            var host = lines.Skip(1).Select(line => line.Split(':', 2))
-                .FirstOrDefault(headerParts => headerParts.Length == 2 && headerParts[0].Trim().Equals("Host", StringComparison.OrdinalIgnoreCase))?[1].Trim();
+            var headers = lines.Skip(1).Select(line => line.Split(':', 2)).Where(headerParts => headerParts.Length == 2)
+                .GroupBy(headerParts => headerParts[0].Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First()[1].Trim(), StringComparer.OrdinalIgnoreCase);
+            var host = headers.GetValueOrDefault("Host");
             var keepAlive = !lines.Any(line => line.Equals("Connection: close", StringComparison.OrdinalIgnoreCase));
 
             if (host != $"127.0.0.1:{Port}" && host != $"localhost:{Port}")
             {
                 await write(stream, 403, "text/plain", [], false, false, cancellationToken);
+                return false;
+            }
+            if (method == "GET" && (target == "/bridge" || target.StartsWith("/bridge?", StringComparison.Ordinal)))
+            {
+                await bridge(stream, target, headers, cancellationToken);
                 return false;
             }
             if (method is not ("GET" or "HEAD"))
@@ -116,6 +128,28 @@ namespace AxoClient.App
                 || (isAxo && (target.StartsWith("/axo/panorama/", StringComparison.Ordinal) || target.Contains("?v=", StringComparison.Ordinal))));
             await write(stream, status, type, method == "HEAD" ? [] : bytes, immutable, keepAlive, cancellationToken, bytes.Length);
             return keepAlive;
+        }
+
+        private async Task bridge(NetworkStream stream, string target, Dictionary<string, string> headers, CancellationToken cancellationToken)
+        {
+            var token = target.Split('?', 2) is [_, var query]
+                ? query.Split('&').Select(pair => pair.Split('=', 2)).Where(pair => pair is ["token", _]).Select(pair => Uri.UnescapeDataString(pair[1])).FirstOrDefault()
+                : null;
+            var origin = headers.GetValueOrDefault("Origin");
+            var upgrade = headers.GetValueOrDefault("Upgrade");
+            if (!string.Equals(upgrade, "websocket", StringComparison.OrdinalIgnoreCase) || headers.GetValueOrDefault("Sec-WebSocket-Key") is not { Length: > 0 } key
+                || (origin != $"http://127.0.0.1:{Port}" && origin != $"http://localhost:{Port}") || !await _sessions.Accepts(token))
+            {
+                await write(stream, 403, "text/plain", [], false, false, cancellationToken);
+                return;
+            }
+
+            var accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+            var response = $"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n";
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(response), cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+            using var socket = WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true, KeepAliveInterval = TimeSpan.FromSeconds(20) });
+            await _sessions.Run(socket, cancellationToken);
         }
 
         private async Task<byte[]> readAll(Stream? body, CancellationToken cancellationToken)

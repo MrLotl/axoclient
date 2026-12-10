@@ -2264,6 +2264,11 @@
       "title": "Intro testen",
       "text": "Zeigt den ersten Start so, wie ihn neue Nutzer sehen. Im Testmodus wird nichts gespeichert, angemeldet oder angelegt.",
       "button": "Intro starten"
+    },
+    "browser": {
+      "title": "Im Browser testen",
+      "text": "Öffnet AxoClient in deinem Standardbrowser, verbunden mit diesem Launcher. Der Link gilt nur, solange AxoClient läuft, und funktioniert nur auf diesem PC.",
+      "button": "Im Browser öffnen"
     }
   },
   "preview": {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { app } from '../lib/stores/app.svelte';
-  import { call } from '../lib/bridge/bridge';
+  import { call, inBrowser } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
   import ColorPicker from '../lib/components/ColorPicker.svelte';
@@ -67,6 +67,14 @@
       app.error(e);
     } finally {
       seeding = false;
+    }
+  }
+
+  async function openInBrowser() {
+    try {
+      await call('app.openInBrowser');
+    } catch (e) {
+      app.error(e);
     }
   }
 
@@ -922,6 +930,12 @@
             <div class="text"><span class="name">{t('admin.intro.title')}</span><span class="desc">{t('admin.intro.text')}</span></div>
             <button class="btn btn-second" onclick={() => (app.route = { page: 'welcome', id: 'preview' })}><Icon name="eye" size={14} />{t('admin.intro.button')}</button>
           </div>
+          {#if !inBrowser()}
+            <div class="item">
+              <div class="text"><span class="name">{t('admin.browser.title')}</span><span class="desc">{t('admin.browser.text')}</span></div>
+              <button class="btn btn-second" onclick={openInBrowser}><Icon name="external" size={14} />{t('admin.browser.button')}</button>
+            </div>
+          {/if}
         </section>
         <AdminPanel />
       {/if}
@@ -1084,6 +1098,10 @@
   }
   .intro-test .item {
     padding: 4px 0 14px;
+  }
+  .intro-test .item + .item {
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
   }
   .item.column {
     flex-direction: column;

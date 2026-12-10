@@ -301,10 +301,16 @@
   }
 
   function clickItem(event: MouseEvent, item: ContentItem) {
-    if (!selecting || (event.target as HTMLElement).closest('button, input, label, a')) {
+    if ((event.target as HTMLElement).closest('button, input, label, a')) {
       return;
     }
-    toggleSelect(item, event);
+    if (selecting) {
+      toggleSelect(item, event);
+      return;
+    }
+    if (hasProfile(item)) {
+      dialog = { profile: item };
+    }
   }
 
   function selectAll() {
@@ -574,7 +580,7 @@
     <div class="grid" class:selecting style="--k: {size}">
       {#each shown as m, i (m.file)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <article class="card" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.94, duration: DUR.med }}>
+        <article class="card" class:opens={hasProfile(m)} class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.94, duration: DUR.med }}>
           {#if selectable(m)}
             {@render pick(m)}
             <button class="remove" aria-label={t('content.removeNamed', { name: m.name })} title={t('common.remove')} onclick={() => remove(m)}><Icon name="x" size={12} /></button>
@@ -622,7 +628,7 @@
     <div class="list" class:selecting style="--k: {size}">
       {#each shown as m, i (m.file)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="row" class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
+        <div class="row" class:opens={hasProfile(m)} class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
           {#if selectable(m)}{@render pick(m)}{/if}
           {#if m.iconUrl}<img class="row-icon" src={m.iconUrl} alt="" use:fadeLoad={m.iconUrl} />{:else}<span class="row-icon no-icon"><Icon name={m.locked ? 'sparkle' : type === 'mod' ? 'puzzle' : 'image'} size={18} /></span>{/if}
           <div class="row-text">
@@ -797,6 +803,11 @@
     gap: 10px;
     transition: background-color 0.12s ease, opacity 0.12s ease;
   }
+  .card.opens,
+  .row.opens {
+    cursor: pointer;
+  }
+
   .card:hover {
     background: var(--panel-3);
   }

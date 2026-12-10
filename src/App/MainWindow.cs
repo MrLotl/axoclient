@@ -43,7 +43,7 @@ namespace AxoClient.App
             AppPaths paths, IEventHub events, ISettingsManager settings, IGameLauncher games, INotificationManager notifications,
             IDiscordIntegration discord, ILocalServerManager localServers, UiServer server, WindowChrome windowChrome, GameWindow gameWindow,
             ToastTexts toastTexts, TrayIcon trayIcon, TrayMenuBuilder trayMenu, JumpList jumpList, TaskbarProgress taskbarProgress,
-            PrivateOverlay privateOverlay, IEnumerable<BridgeHandler> handlers)
+            PrivateOverlay privateOverlay, BrowserSessions browserSessions, IEnumerable<BridgeHandler> handlers)
         {
             _trayMenu = trayMenu;
             _jumpList = jumpList;
@@ -93,6 +93,7 @@ namespace AxoClient.App
             }
 
             _router = new MessageRouter(send, jsonHelper, appLog, exceptionHelper);
+            _ = browserSessions.Attach(_router);
             _forwarder = new EventForwarder(events, _router);
             foreach (var handler in handlers)
             {

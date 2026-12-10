@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AxoClient.Accounts.Contract;
 using AxoClient.App.Bridge.Requests;
 using AxoClient.Common;
@@ -30,6 +31,8 @@ namespace AxoClient.App.Bridge
         private readonly IImageFormats _imageFormats;
         private readonly IPathGuard _pathGuard;
         private readonly ILogRedactor _logRedactor;
+        private readonly UiServer _server;
+        private readonly BrowserSessions _browserSessions;
 
         public AppHandler(
             IDevAuthProvider devAuth,
@@ -50,10 +53,14 @@ namespace AxoClient.App.Bridge
             IImageFormats imageFormats,
             IPathGuard pathGuard,
             ILogRedactor logRedactor,
+            UiServer server,
+            BrowserSessions browserSessions,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
         {
+            _server = server;
+            _browserSessions = browserSessions;
             _devAuth = devAuth;
             _settings = settings;
             _accounts = accounts;
@@ -129,6 +136,13 @@ namespace AxoClient.App.Bridge
             router.On<UrlData>("shell.openUrl", async (request, _) =>
             {
                 await OpenUrl(request.Url);
+                return null;
+            });
+
+            router.On("app.openInBrowser", async () =>
+            {
+                var address = new Uri(_server.BaseUri, "?bridge=" + Uri.EscapeDataString(await _browserSessions.Token()));
+                Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
                 return null;
             });
 

@@ -9,6 +9,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './app.css';
 import App from './App.svelte';
+import { isHosted } from './lib/bridge/bridge';
 
 window.addEventListener(
   'wheel',
@@ -29,7 +30,7 @@ window.addEventListener(
   { capture: true }
 );
 
-if (import.meta.env.DEV && typeof (window as unknown as { external?: { sendMessage?: unknown } }).external?.sendMessage !== 'function') {
+if (import.meta.env.DEV && !isHosted()) {
   const { installMockBridge } = await import('./lib/bridge/mock');
   await installMockBridge();
 }

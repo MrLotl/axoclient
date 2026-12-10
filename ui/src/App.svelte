@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Component } from 'svelte';
   import { app } from './lib/stores/app.svelte';
+  import { inBrowser } from './lib/bridge/bridge';
   import { t } from './lib/i18n';
   import TitleBar from './lib/components/TitleBar.svelte';
   import Stage from './lib/components/Stage.svelte';
@@ -96,7 +97,9 @@
   const fullscreenPage = $derived(app.route.page === 'welcome' || app.route.page === 'welcomeBack');
 </script>
 
-<ResizeHandles />
+{#if !inBrowser()}
+  <ResizeHandles />
+{/if}
 
 {#if !app.ready}
   <div class="boot">
