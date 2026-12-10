@@ -5,7 +5,7 @@
   import { t } from '../../lib/i18n';
   import { ago, bytes } from '../../lib/util/format';
   import { fadeOnly, DUR } from '../../lib/util/motion';
-  import { usePageSearch } from '../../lib/stores/pageSearch.svelte';
+  import type { PageSearch } from '../../lib/stores/pageSearch.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
   import Select from '../../lib/components/Select.svelte';
@@ -13,7 +13,7 @@
   import { humanize, parseConfig, updateConfig, validateValue, type ConfigEntry } from '../../lib/util/modConfig';
   import type { ModConfigBackup, ModConfigDocument, ModConfigFile, ModConfigHit } from '../../lib/types';
 
-  let { instanceId }: { instanceId: string } = $props();
+  let { instanceId, search, active = true }: { instanceId: string; search: PageSearch; active?: boolean } = $props();
 
   let files = $state<ModConfigFile[]>([]);
   let loaded = $state(false);
@@ -32,7 +32,6 @@
   let formBody: HTMLElement | undefined = $state();
   let backupsBox: HTMLElement | undefined = $state();
 
-  const search = usePageSearch({ label: () => t('modConfig.title') });
   const query = $derived(search.query.trim().toLowerCase());
 
   const running = $derived(app.running.includes(instanceId));
@@ -348,6 +347,9 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (!active) {
+      return;
+    }
     if (e.key === 'Escape' && backupsOpen) {
       backupsOpen = false;
       return;

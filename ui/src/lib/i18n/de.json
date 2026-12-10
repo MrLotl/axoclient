@@ -1312,8 +1312,7 @@
       "worlds": "Welten",
       "servers": "Server",
       "screenshots": "Screenshots",
-      "settings": "Einstellungen",
-      "configs": "Mod-Einstellungen"
+      "settings": "Einstellungen"
     },
     "overview": {
       "total": "Spielzeit gesamt",
@@ -2579,6 +2578,8 @@
       "backupFailed": "Die Sicherung konnte nicht angelegt werden, deshalb wurde nichts gespeichert."
     },
     "otherFiles": "Weitere Dateien",
-    "fileCount": "{count} Dateien"
+    "fileCount": "{count} Dateien",
+    "tab": "Einstellungen",
+    "filter": "Einstellungen und Dateien durchsuchen"
   }
 }

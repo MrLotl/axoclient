@@ -13,7 +13,6 @@
   import WorldsTab from './WorldsTab.svelte';
   import ServersTab from './ServersTab.svelte';
   import SettingsTab from './SettingsTab.svelte';
-  import ConfigTab from './ConfigTab.svelte';
   import type { InstanceDetails } from '../../lib/types';
   import { fadeOnly, DUR } from '../../lib/util/motion';
 
@@ -114,7 +113,6 @@
     { id: 'shaders', label: t('instance.tabs.shaders'), count: counts.shaders ?? null },
     { id: 'worlds', label: t('instance.tabs.worlds'), count: details?.worlds ?? null },
     { id: 'servers', label: t('instance.tabs.servers'), count: counts.servers ?? null },
-    { id: 'configs', label: t('instance.tabs.configs'), count: null, hidden: (details?.instance.loader.type ?? s?.loader) === 'vanilla' },
     { id: 'settings', label: t('instance.tabs.settings'), count: null }
   ].filter((x) => !x.hidden));
 
@@ -231,8 +229,6 @@
         <WorldsTab instanceId={id} instance={details.instance} />
       {:else if tab === 'servers'}
         <ServersTab instanceId={id} bind:count={counts.servers} />
-      {:else if tab === 'configs'}
-        <ConfigTab instanceId={id} />
       {:else if tab === 'settings'}
         {#key details.instance.id + ':' + settingsVersion}<SettingsTab {details} onsaved={async () => { await load(); settingsVersion++; }} onrefresh={load} />{/key}
       {/if}

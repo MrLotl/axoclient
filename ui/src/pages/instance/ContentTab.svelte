@@ -15,7 +15,8 @@
   import Segmented from '../../lib/components/Segmented.svelte';
   import VersionDialog from './VersionDialog.svelte';
   import UpdatesDialog from './UpdatesDialog.svelte';
-  import { usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
+  import { PageSearch, usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
+  import ConfigTab from './ConfigTab.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
   import { flip } from 'svelte/animate';
@@ -90,12 +91,32 @@
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
   let updates = $state<ContentUpdate[]>([]);
   let issues = $state<IssueView[]>([]);
-  type Mode = 'installed' | 'discover';
+  type Mode = 'installed' | 'discover' | 'configs';
   let mode = $state<Mode>('installed');
   let discovered = $state(false);
+  let configured = $state(false);
   $effect.pre(() => {
     if (mode === 'discover') {
       discovered = true;
+    }
+    if (mode === 'configs') {
+      configured = true;
+    }
+  });
+  const configSearch = new PageSearch({ label: () => t('modConfig.title') });
+  $effect(() => {
+    if (mode === 'configs') {
+      app.pageSearch = configSearch;
+      return () => {
+        if (app.pageSearch === configSearch) {
+          app.pageSearch = search;
+        }
+      };
+    }
+  });
+  onMount(() => () => {
+    if (app.pageSearch === configSearch) {
+      app.pageSearch = null;
     }
   });
   let toolbarSlot = $state<HTMLElement>();
@@ -152,7 +173,8 @@
   const addBlocked = $derived(modLock === 'full');
   const modeOptions = $derived([
     { value: 'installed' as Mode, label: t('content.installed'), count: loaded ? items.filter((i) => i.source !== 'axoclient').length : null },
-    { value: 'discover' as Mode, label: t('content.discover') }
+    { value: 'discover' as Mode, label: t('content.discover') },
+    ...(type === 'mod' && instance.loader.type !== 'vanilla' ? [{ value: 'configs' as Mode, label: t('modConfig.tab') }] : [])
   ]);
 
   function changeMode(next: Mode) {
@@ -497,6 +519,15 @@
   <div class="toolbar" bind:this={toolbar}>
     <Segmented bind:value={mode} label={t(`instance.tabs.${key}`)} options={modeOptions} onchange={changeMode} />
     <div class="toolbar-slot" class:hidden={mode !== 'discover'} bind:this={toolbarSlot}></div>
+    <div class="tools" class:hidden={mode !== 'configs'}>
+      <label class="field filter">
+        <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
+        <input bind:value={configSearch.query} placeholder={t('modConfig.filter')} aria-label={t('modConfig.filter')} />
+        {#if configSearch.query}
+          <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={() => configSearch.clear()}><Icon name="x" size={12} /></button>
+        {/if}
+      </label>
+    </div>
     <div class="tools" class:hidden={mode !== 'installed'}>
     <label class="field filter">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
@@ -535,6 +566,11 @@
     </div>
   </div>
 
+  {#if configured}
+    <div class="pane" class:hidden={mode !== 'configs'}>
+      <ConfigTab instanceId={instance.id} search={configSearch} active={mode === 'configs'} />
+    </div>
+  {/if}
   {#if discovered}
     <div class="pane" class:hidden={mode !== 'discover'}>
       <ContentBrowser {instance} {type} installed={items} toolbarTarget={toolbarSlot} />
