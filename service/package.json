@@ -5,5 +5,8 @@
   "scripts": {
     "test": "node --no-warnings --test",
     "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
   }
 }

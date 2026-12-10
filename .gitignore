@@ -13,3 +13,4 @@ TestResults/
 # Build-Ausgaben (werden lokal bzw. in der Release-Action erzeugt)
 publish/
 out/
+.wrangler/
