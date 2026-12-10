@@ -841,3 +841,44 @@ export interface ModConfigHit {
   line: number;
   text: string;
 }
+
+export interface ShaderPackInfo {
+  file: string;
+  active: boolean;
+}
+
+export interface ShaderOption {
+  name: string;
+  toggle: boolean;
+  default: string;
+  values: string[];
+  label: string;
+  comment: string | null;
+  slider: boolean;
+  valueLabels: Record<string, string>;
+  prefix: string | null;
+  suffix: string | null;
+}
+
+export interface ShaderScreen {
+  id: string;
+  label: string;
+  comment: string | null;
+  items: string[];
+}
+
+export interface ShaderProfile {
+  id: string;
+  label: string;
+  values: Record<string, string>;
+}
+
+export interface ShaderOptionsDocument {
+  file: string;
+  options: ShaderOption[];
+  screens: ShaderScreen[];
+  profiles: ShaderProfile[];
+  profileComment: string | null;
+  values: Record<string, string>;
+  version: string;
+}

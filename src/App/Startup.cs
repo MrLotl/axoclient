@@ -170,6 +170,7 @@ namespace AxoClient.App
             services.AddSingleton<IContentManager, ContentManager>();
             services.AddSingleton<IDatapackManager, DatapackManager>();
             services.AddSingleton<IModConfigManager, ModConfigManager>();
+            services.AddSingleton<IShaderOptionsManager, ShaderOptionsManager>();
             services.AddSingleton<IUpdateScanner, UpdateScanner>();
             services.AddSingleton<IWorkingStates, WorkingStates>();
             services.AddSingleton<IModBundles, ModBundles>();
@@ -338,6 +339,7 @@ namespace AxoClient.App
             services.AddSingleton<BridgeHandler, ImportHandler>();
             services.AddSingleton<BridgeHandler, StatsHandler>();
             services.AddSingleton<BridgeHandler, ModConfigHandler>();
+            services.AddSingleton<BridgeHandler, ShaderOptionsHandler>();
             return Task.CompletedTask;
         }
     }

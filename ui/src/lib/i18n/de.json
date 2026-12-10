@@ -2581,5 +2581,33 @@
     "fileCount": "{count} Dateien",
     "tab": "Einstellungen",
     "filter": "Einstellungen und Dateien durchsuchen"
+  },
+  "shaderOptions": {
+    "title": "Shader-Einstellungen",
+    "packs": "Shaderpakete",
+    "noPacks": "Noch keine Shaderpakete installiert. Unter „Entdecken“ findest du welche.",
+    "pickTitle": "Shaderpaket auswählen",
+    "pickText": "Wähle links ein Shaderpaket. Das Menü kommt direkt aus dem Paket, so wie im Spiel.",
+    "active": "Aktiv",
+    "menu": "Menü",
+    "main": "Übersicht",
+    "profile": "Profil",
+    "custom": "Eigene Einstellungen",
+    "on": "An",
+    "off": "Aus",
+    "reset": "Auf Standard zurücksetzen ({value})",
+    "resetAll": "Alles auf Standard",
+    "resetAllTitle": "Alle Einstellungen zurücksetzen?",
+    "resetAllText": "Alle Optionen dieses Shaderpakets stehen danach wieder auf ihrem Standardwert. Gespeichert wird erst, wenn du auf Speichern klickst.",
+    "summary": "{options} Optionen · {changed} geändert",
+    "filter": "Shader-Optionen durchsuchen",
+    "noMatches": "Keine Option passt zur Suche.",
+    "saved": "Gespeichert. Im Spiel die Shader neu laden, damit die Änderungen wirken.",
+    "running": "Die Instanz läuft gerade. Lade die Shader im Spiel neu, damit die Änderungen wirken. Änderungen im Shader-Menü des Spiels überschreiben diese Einstellungen.",
+    "errors": {
+      "changed": "Die Einstellungen wurden inzwischen geändert, zum Beispiel im Spiel. Lade sie über „Neu laden“ neu und ändere sie dann.",
+      "noShaders": "In diesem Paket wurde kein Ordner „shaders“ gefunden.",
+      "unreadable": "Das Shaderpaket konnte nicht gelesen werden."
+    }
   }
 }

@@ -17,6 +17,7 @@
   import UpdatesDialog from './UpdatesDialog.svelte';
   import { PageSearch, usePageSearch, type PageSearchItem } from '../../lib/stores/pageSearch.svelte';
   import ConfigTab from './ConfigTab.svelte';
+  import ShaderSettings from './ShaderSettings.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
   import { flip } from 'svelte/animate';
@@ -103,7 +104,7 @@
       configured = true;
     }
   });
-  const configSearch = new PageSearch({ label: () => t('modConfig.title') });
+  const configSearch = new PageSearch({ label: () => (type === 'shaderPack' ? t('shaderOptions.title') : t('modConfig.title')) });
   $effect(() => {
     if (mode === 'configs') {
       app.pageSearch = configSearch;
@@ -174,7 +175,7 @@
   const modeOptions = $derived([
     { value: 'installed' as Mode, label: t('content.installed'), count: loaded ? items.filter((i) => i.source !== 'axoclient').length : null },
     { value: 'discover' as Mode, label: t('content.discover') },
-    ...(type === 'mod' && instance.loader.type !== 'vanilla' ? [{ value: 'configs' as Mode, label: t('modConfig.tab') }] : [])
+    ...((type === 'mod' && instance.loader.type !== 'vanilla') || type === 'shaderPack' ? [{ value: 'configs' as Mode, label: t('modConfig.tab') }] : [])
   ]);
 
   function changeMode(next: Mode) {
@@ -522,7 +523,7 @@
     <div class="tools" class:hidden={mode !== 'configs'}>
       <label class="field filter">
         <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-        <input bind:value={configSearch.query} placeholder={t('modConfig.filter')} aria-label={t('modConfig.filter')} />
+        <input bind:value={configSearch.query} placeholder={type === 'shaderPack' ? t('shaderOptions.filter') : t('modConfig.filter')} aria-label={type === 'shaderPack' ? t('shaderOptions.filter') : t('modConfig.filter')} />
         {#if configSearch.query}
           <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={() => configSearch.clear()}><Icon name="x" size={12} /></button>
         {/if}
@@ -568,7 +569,11 @@
 
   {#if configured}
     <div class="pane" class:hidden={mode !== 'configs'}>
-      <ConfigTab instanceId={instance.id} search={configSearch} active={mode === 'configs'} />
+      {#if type === 'shaderPack'}
+        <ShaderSettings instanceId={instance.id} search={configSearch} active={mode === 'configs'} />
+      {:else}
+        <ConfigTab instanceId={instance.id} search={configSearch} active={mode === 'configs'} />
+      {/if}
     </div>
   {/if}
   {#if discovered}
