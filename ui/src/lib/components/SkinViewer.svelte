@@ -1,10 +1,16 @@
 <script lang="ts" module>
   let lastYaw = 0;
+  let library: Promise<typeof import('skinview3d')> | null = null;
+
+  export function loadSkinLibrary(): Promise<typeof import('skinview3d')> {
+    library ??= import('skinview3d');
+    return library;
+  }
 </script>
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { SkinViewer, IdleAnimation, WalkingAnimation, FunctionAnimation } from 'skinview3d';
+  import type { SkinViewer } from 'skinview3d';
 
   let {
     skin = null,
@@ -35,20 +41,30 @@
   } = $props();
 
   let canvas: HTMLCanvasElement | undefined = $state();
-  let viewer: SkinViewer | null = null;
+  let viewer = $state.raw<SkinViewer | null>(null);
+  let skinview: typeof import('skinview3d') | null = null;
 
   onMount(() => {
-    viewer = new SkinViewer({ canvas, width: width + reachLeft, height, zoom, enableControls: true });
-    viewer.controls.enableZoom = false;
-    viewer.controls.enablePan = false;
-    viewer.fov = 40;
-    viewer.globalLight.intensity = 3;
-    viewer.cameraLight.intensity = 0.6;
-    viewer.autoRotate = rotate;
-    viewer.autoRotateSpeed = 0.6;
-    viewer.playerWrapper.rotation.y = lastYaw;
-    applySize(viewer);
+    let disposed = false;
+    loadSkinLibrary().then((lib) => {
+      if (disposed || !canvas) {
+        return;
+      }
+      skinview = lib;
+      const created = new lib.SkinViewer({ canvas, width: width + reachLeft, height, zoom, enableControls: true });
+      created.controls.enableZoom = false;
+      created.controls.enablePan = false;
+      created.fov = 40;
+      created.globalLight.intensity = 3;
+      created.cameraLight.intensity = 0.6;
+      created.autoRotate = rotate;
+      created.autoRotateSpeed = 0.6;
+      created.playerWrapper.rotation.y = lastYaw;
+      applySize(created);
+      viewer = created;
+    });
     return () => {
+      disposed = true;
       viewer?.dispose();
       viewer = null;
     };
@@ -77,27 +93,28 @@
   });
 
   $effect(() => {
-    if (!viewer) {
+    if (!viewer || !skinview) {
       return;
     }
     if (animate === 'wave') {
       viewer.animation = waveAnimation();
       return;
     }
-    viewer.animation = animate === 'walk' ? new WalkingAnimation() : animate === 'idle' ? new IdleAnimation() : null;
+    viewer.animation = animate === 'walk' ? new skinview.WalkingAnimation() : animate === 'idle' ? new skinview.IdleAnimation() : null;
     if (viewer.animation) {
       viewer.animation.speed = 0.6;
     }
   });
 
   function waveAnimation() {
-    const idle = new IdleAnimation();
+    const lib = skinview!;
+    const idle = new lib.IdleAnimation();
     idle.speed = 0.6;
     const RAISE = 0.45;
     const HOLD = 2.0;
     const LOWER = 0.5;
     const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-    return new FunctionAnimation((player, progress, delta) => {
+    return new lib.FunctionAnimation((player, progress, delta) => {
       idle.update(player, delta);
       const env = progress < RAISE ? ease(progress / RAISE) : progress < RAISE + HOLD ? 1 : 1 - ease((progress - RAISE - HOLD) / LOWER);
       if (env <= 0) {
@@ -155,13 +172,18 @@
   });
 </script>
 
-<div role="img" aria-label={label}><canvas bind:this={canvas}></canvas></div>
+<div role="img" aria-label={label}><canvas bind:this={canvas} class:ready={viewer !== null} width={width + reachLeft} {height}></canvas></div>
 
 <style>
   canvas {
     display: block;
     filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.35));
     cursor: grab;
+    opacity: 0;
+    transition: opacity var(--dur-med) ease;
+  }
+  canvas.ready {
+    opacity: 1;
   }
   canvas:active {
     cursor: grabbing;

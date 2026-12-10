@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import { app } from './lib/stores/app.svelte';
   import { t } from './lib/i18n';
   import TitleBar from './lib/components/TitleBar.svelte';
@@ -10,24 +10,70 @@
   import JobBar from './lib/components/JobBar.svelte';
   import ChatDrawer from './lib/components/ChatDrawer.svelte';
   import Home from './pages/Home.svelte';
-  import Instances from './pages/Instances.svelte';
-  import InstanceView from './pages/instance/InstanceView.svelte';
-  import InstanceCreate from './pages/InstanceCreate.svelte';
-  import Modpacks from './pages/Modpacks.svelte';
-  import LocalServers from './pages/LocalServers.svelte';
-  import Skins from './pages/Skins.svelte';
-  import Console from './pages/Console.svelte';
-  import Screenshots from './pages/Screenshots.svelte';
-  import Stats from './pages/Stats.svelte';
-  import Settings from './pages/Settings.svelte';
-  import Welcome from './pages/Welcome.svelte';
-  import WelcomeBack from './pages/WelcomeBack.svelte';
   import GlobalDialogs from './dialogs/GlobalDialogs.svelte';
   import { trackFileDrag } from './lib/util/drop';
   import { fadeOnly } from './lib/util/motion';
   import { fadeSlide, DUR } from './lib/util/motion';
 
   let failed = $state(false);
+
+  const pageLoaders: Record<string, () => Promise<{ default: Component<any> }>> = {
+    instances: () => import('./pages/Instances.svelte'),
+    instance: () => import('./pages/instance/InstanceView.svelte'),
+    instanceCreate: () => import('./pages/InstanceCreate.svelte'),
+    modpacks: () => import('./pages/Modpacks.svelte'),
+    localServers: () => import('./pages/LocalServers.svelte'),
+    skins: () => import('./pages/Skins.svelte'),
+    screenshots: () => import('./pages/Screenshots.svelte'),
+    stats: () => import('./pages/Stats.svelte'),
+    console: () => import('./pages/Console.svelte'),
+    settings: () => import('./pages/Settings.svelte'),
+    welcome: () => import('./pages/Welcome.svelte'),
+    welcomeBack: () => import('./pages/WelcomeBack.svelte')
+  };
+  const requested = new Set<string>();
+  let pages = $state.raw<Record<string, Component<any>>>({});
+
+  function loadPage(page: string): void {
+    const loader = pageLoaders[page];
+    if (!loader || requested.has(page)) {
+      return;
+    }
+    requested.add(page);
+    loader()
+      .then((module) => (pages = { ...pages, [page]: module.default }))
+      .catch((error) => {
+        requested.delete(page);
+        console.error(error);
+      });
+  }
+
+  function preloadPages(): void {
+    const order = ['instances', 'instance', 'settings', 'instanceCreate', 'modpacks', 'screenshots', 'stats', 'skins', 'localServers', 'console', 'welcomeBack', 'welcome'];
+    const next = () => {
+      const page = order.shift();
+      if (!page) {
+        return;
+      }
+      loadPage(page);
+      setTimeout(next, 30);
+    };
+    setTimeout(next, 400);
+  }
+
+  $effect(() => {
+    if (app.ready) {
+      loadPage(app.route.page);
+    }
+  });
+
+  $effect(() => {
+    if (app.ready) {
+      preloadPages();
+    }
+  });
+
+  const Page = $derived(pages[app.route.page] ?? null);
 
   onMount(() => {
     app.init().catch((e) => {
@@ -75,7 +121,7 @@
     <TitleBar minimal />
     {#key app.route.page}
       <div class="full-slot" in:fadeSlide={{ y: 10, duration: DUR.slow }}>
-        {#if app.route.page === 'welcome'}<Welcome />{:else}<WelcomeBack />{/if}
+        {#if Page}<Page />{/if}
       </div>
     {/key}
   </div>
@@ -90,26 +136,10 @@
           <div class="page-slot" in:fadeOnly={{ duration: 170, delay: 40 }} out:fadeOnly={{ duration: 120 }}>
           {#if app.route.page === 'home'}
             <Home />
-          {:else if app.route.page === 'instances'}
-            <Instances />
           {:else if app.route.page === 'instance' && app.route.id}
-            <InstanceView id={app.route.id} />
-          {:else if app.route.page === 'instanceCreate'}
-            <InstanceCreate />
-          {:else if app.route.page === 'modpacks'}
-            <Modpacks />
-          {:else if app.route.page === 'localServers'}
-            <LocalServers />
-          {:else if app.route.page === 'skins'}
-            <Skins />
-          {:else if app.route.page === 'screenshots'}
-            <Screenshots />
-          {:else if app.route.page === 'stats'}
-            <Stats />
-          {:else if app.route.page === 'console'}
-            <Console />
-          {:else if app.route.page === 'settings'}
-            <Settings />
+            {#if Page}<Page id={app.route.id} />{/if}
+          {:else if Page}
+            <Page />
           {/if}
           </div>
         {/key}

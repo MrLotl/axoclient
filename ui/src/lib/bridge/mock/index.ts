@@ -122,7 +122,7 @@ export class MockBridge {
       'accounts.login': () => {
         this.accounts = [account];
         this.emit('accounts.changed', this.accounts);
-        return account;
+        return { uuid: account.uuid, name: account.name, accounts: this.accounts };
       },
       'accounts.switch': () => this.accounts,
       'accounts.remove': () => {
