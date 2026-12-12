@@ -15,11 +15,11 @@
   import { ago, bytes } from '../../lib/util/format';
   import { upload } from '../../lib/util/files';
   import type { BackupInfo, Instance, JobInfo, WorldInfo } from '../../lib/types';
-  import DatapacksDialog from './DatapacksDialog.svelte';
   import BackupsDialog from './BackupsDialog.svelte';
+  import WorldDetail from './WorldDetail.svelte';
 
-  let { instanceId, instance = null }: { instanceId: string; instance?: Instance | null } = $props();
-  let datapacksFor = $state<WorldInfo | null>(null);
+  let { instanceId, instance }: { instanceId: string; instance: Instance } = $props();
+  let openFolder = $state<string | null>(null);
   let worlds = $state<WorldInfo[]>([]);
   let backups = $state<BackupInfo[]>([]);
   let loaded = $state(false);
@@ -27,6 +27,8 @@
   const query = $derived(search.query);
   let view = $state<'grid' | 'list'>('grid');
   let showBackups = $state(false);
+  const opened = $derived(openFolder ? (worlds.find((w) => w.folder === openFolder) ?? null) : null);
+  const orphanBackups = $derived(backups.filter((b) => !worlds.some((w) => w.folder === b.world)));
   const backupCounts = $derived(backups.reduce((counts, b) => counts.set(b.world, (counts.get(b.world) ?? 0) + 1), new Map<string, number>()));
 
   async function load() {
@@ -115,9 +117,28 @@
   }
 
   const totalSize = $derived(worlds.reduce((sum, w) => sum + w.sizeBytes, 0));
+
+  function open(event: MouseEvent, w: WorldInfo) {
+    if ((event.target as HTMLElement).closest('button, input, label, a')) {
+      return;
+    }
+    openFolder = w.folder;
+  }
+
+  function openKey(event: KeyboardEvent, w: WorldInfo) {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) {
+      event.preventDefault();
+      openFolder = w.folder;
+    }
+  }
 </script>
 
 <div class="tab">
+  {#if opened}
+    {#key opened.folder}
+      <WorldDetail {instance} world={opened} bind:backups onback={() => (openFolder = null)} onchanged={load} />
+    {/key}
+  {:else}
   <div class="toolbar">
     <label class="field filter">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
@@ -134,9 +155,11 @@
       </span>
     {/if}
     <button class="btn btn-tool square" aria-label={t('worlds.openFolder')} title={t('worlds.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'saves' })}><Icon name="folder" /></button>
-    <button class="btn btn-tool backups-btn" onclick={() => (showBackups = true)} aria-haspopup="dialog" title={t('worlds.backupsTitle')}>
-      <Icon name="archive" />{t('worlds.backupsButton')}{#if backups.length}<span class="count">{backups.length}</span>{/if}
-    </button>
+    {#if orphanBackups.length}
+      <button class="btn btn-tool" onclick={() => (showBackups = true)} aria-haspopup="dialog" title={t('worlds.orphanBackupsHint')}>
+        <Icon name="history" />{t('worlds.orphanBackups')}<span class="count">{orphanBackups.length}</span>
+      </button>
+    {/if}
     <button class="btn btn-tool" onclick={pickImport}><Icon name="import" stroke={1.8} />{t('worlds.import')}</button>
     <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
   </div>
@@ -157,7 +180,7 @@
             <span class="skeleton sk-sub"></span>
           </div>
           <div class="w-actions">
-            {#each Array(instance ? 4 : 3) as _, n (n)}<span class="skeleton sk-icon"></span>{/each}
+            {#each Array(2) as _, n (n)}<span class="skeleton sk-icon"></span>{/each}
             <div class="grow"></div>
             <span class="skeleton sk-play"></span>
           </div>
@@ -167,7 +190,15 @@
   {:else}
     <div class={view === 'grid' ? 'grid' : 'list'} style="--k: {cardSize.value}">
       {#each shown as w, i (w.folder)}
-        <article class={view === 'grid' ? 'card' : 'row-card'} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <article
+          class={view === 'grid' ? 'card' : 'row-card'}
+          tabindex="0"
+          aria-label={t('worlds.openNamed', { name: w.name })}
+          onclick={(e) => open(e, w)}
+          onkeydown={(e) => openKey(e, w)}
+          animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
+          <button class="remove" aria-label={t('worlds.deleteNamed', { name: w.name })} title={t('common.delete')} onclick={() => remove(w)}><Icon name="x" size={12} /></button>
           <div class="shot">
             {#if w.iconUrl}<img src={w.iconUrl} alt="" use:fadeLoad={w.iconUrl} />{:else}<Icon name="map" size={view === 'grid' ? 22 : 18} />{/if}
             {#if view === 'grid'}<span class="mode" class:hardcore={w.hardcore}>{modeLabel(w)}</span>{/if}
@@ -178,25 +209,20 @@
           </div>
           <div class="w-actions">
             <button class="icon-btn small" aria-label={t('worlds.backupNamed', { name: w.name })} title={t('worlds.backup')} onclick={() => backup(w)}><Icon name="archive" size={14} /></button>
-            {#if instance}
-              <button class="icon-btn small" aria-label={t('datapacks.manage', { name: w.name })} title={t('datapacks.title')} onclick={() => (datapacksFor = w)}><Icon name="puzzle" size={14} /></button>
-            {/if}
             <button class="icon-btn small" aria-label={t('worlds.openFolder')} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'world', id: instanceId, sub: w.folder })}><Icon name="folder" size={14} /></button>
-            <button class="icon-btn small" aria-label={t('worlds.deleteNamed', { name: w.name })} title={t('common.delete')} onclick={() => remove(w)}><Icon name="trash" size={14} /></button>
             <div class="grow"></div>
-            <button class="btn btn-second sm play" onclick={() => app.launch(instanceId, { world: w.folder })}><Icon name="play" size={12} />{t('common.play')}</button>
+            <button class="btn btn-second sm play" aria-label={t('worlds.playNamed', { name: w.name })} title={t('common.play')} onclick={() => app.launch(instanceId, { world: w.folder })}><Icon name="play" size={12} /><span class="play-label">{t('common.play')}</span></button>
           </div>
         </article>
       {/each}
     </div>
   {/if}
 
-  {#if instance && datapacksFor}
-    <DatapacksDialog {instance} world={datapacksFor} onclose={() => (datapacksFor = null)} />
-  {/if}
 
   <DropOverlay icon="import" hint={t('worlds.dropHint')} inset={0} accept={(f) => /\.zip$/i.test(f.name)} {ondrop} />
+  {/if}
 </div>
+
 
 <style>
   .tab {
@@ -217,7 +243,8 @@
     min-width: 160px;
     height: 36px;
   }
-  .count {
+  .btn-tool .count {
+
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
@@ -246,20 +273,34 @@
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    margin: -8px -10px 0 -10px;
+    padding: 8px 10px 0 10px;
     display: flex;
+
     flex-direction: column;
     gap: 8px;
   }
   .card {
+    position: relative;
+    min-width: 0;
     padding: 8px;
     border-radius: 12px;
     background: var(--panel);
     display: flex;
     flex-direction: column;
     gap: 10px;
+    cursor: pointer;
+    container-type: inline-size;
     transition: background-color 0.12s ease;
   }
+  .card:focus-visible,
+  .row-card:focus-visible {
+    outline: 2px solid var(--accent-ring);
+    outline-offset: 2px;
+  }
   .row-card {
+    position: relative;
+    cursor: pointer;
     padding: calc(4px + var(--k) * 6px) 12px calc(4px + var(--k) * 6px) calc(4px + var(--k) * 6px);
     border-radius: 10px;
     background: var(--panel);
@@ -359,7 +400,60 @@
     gap: 6px;
   }
   .card .w-actions {
+    min-width: 0;
     padding: 0 4px 4px;
+  }
+  .card .play {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+  }
+  @container (max-width: 190px) {
+    .card .play {
+      width: 32px;
+      padding: 0;
+    }
+    .card .play-label {
+      display: none;
+    }
+  }
+  .remove {
+    position: absolute;
+    z-index: 1;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    border: none;
+    padding: 0;
+    background: var(--line-2);
+    color: var(--text);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
+  }
+  .card .remove {
+    top: 14px;
+    right: 14px;
+  }
+  .row-card .remove {
+    top: -7px;
+    right: -7px;
+  }
+  .card:hover .remove,
+  .row-card:hover .remove,
+  .card:focus-within .remove,
+  .row-card:focus-within .remove {
+    opacity: 1;
+    transform: none;
+  }
+  .remove:hover {
+    background: var(--red);
+    color: #fff;
   }
   .row-card .w-actions .grow {
     width: 6px;

@@ -116,6 +116,8 @@ namespace AxoClient.Tests
             Assert.Equal(2, count);
             var backups = await manager.ListBackups("inst1");
             Assert.Equal(2, backups.Count);
+            Assert.Equal(["Welt A", "Welt B"], backups.Select(backup => backup.World).Order());
+
             using var zip = ZipFile.OpenRead(Path.Combine(await paths.InstanceBackups("inst1"), backups.Single(backup => backup.File.StartsWith("Welt A")).File));
             Assert.Contains(zip.Entries, zipEntry => zipEntry.FullName == "Welt A/region/r.0.0.mca");
         }

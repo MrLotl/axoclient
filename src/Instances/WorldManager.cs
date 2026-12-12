@@ -1,11 +1,12 @@
 using System.IO.Compression;
+using System.Text.RegularExpressions;
 using AxoClient.Common;
 using AxoClient.DataModel.Instances;
 using AxoClient.Instances.Contract;
 
 namespace AxoClient.Instances
 {
-    public sealed class WorldManager : IWorldManager
+    public sealed partial class WorldManager : IWorldManager
     {
         private readonly AppPaths _paths;
         private readonly ITextHelper _textHelper;
@@ -169,13 +170,23 @@ namespace AxoClient.Instances
             }
 
             return new DirectoryInfo(directory).EnumerateFiles("*.zip")
-                .Select(file => new BackupInfo(file.Name, file.Name.Contains('-') ? file.Name[..file.Name.LastIndexOf('-', file.Name.LastIndexOf('_'))] : file.Name,
-                    file.CreationTime, file.Length))
+                .Select(file => new BackupInfo(file.Name, BackupWorld(file.Name), file.CreationTime, file.Length))
                 .OrderByDescending(backupInfo => backupInfo.CreatedAt)
                 .ToList();
         }
 
-        public async Task<string> RestoreBackup(string instanceId, string backupFile, JobContext job)
+        internal static string BackupWorld(string fileName)
+        {
+            var name = Path.GetFileNameWithoutExtension(fileName);
+            var match = BackupSuffix().Match(name);
+            return match.Success ? name[..match.Index] : name;
+        }
+
+        [GeneratedRegex(@"-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$")]
+        private static partial Regex BackupSuffix();
+
+        public async Task<string> RestoreBackup(
+string instanceId, string backupFile, JobContext job)
         {
             var zipPath = await _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
             var saves = savesDirectory(instanceId);

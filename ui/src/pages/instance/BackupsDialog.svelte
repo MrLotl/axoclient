@@ -21,19 +21,19 @@
   let confirming = $state<string | null>(null);
   let busy = $state<string | null>(null);
 
+  const orphans = $derived(backups.filter((b) => !worlds.some((w) => w.folder === b.world)));
   const groups = $derived.by(() => {
     const byWorld = new Map<string, BackupInfo[]>();
-    for (const backup of backups) {
+    for (const backup of orphans) {
       byWorld.set(backup.world, [...(byWorld.get(backup.world) ?? []), backup]);
     }
     return [...byWorld.entries()].map(([folder, items]) => ({
       folder,
-      world: worlds.find((w) => w.folder === folder) ?? null,
       items,
       size: items.reduce((sum, b) => sum + b.sizeBytes, 0)
     }));
   });
-  const totalSize = $derived(backups.reduce((sum, b) => sum + b.sizeBytes, 0));
+  const totalSize = $derived(orphans.reduce((sum, b) => sum + b.sizeBytes, 0));
 
   function date(iso: string) {
     return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
@@ -66,16 +66,16 @@
 </script>
 
 <Dialog
-  title={t('worlds.backupsTitle')}
-  subtitle={backups.length ? t('worlds.backupsSummary', { count: backups.length, size: bytes(totalSize) }) : t('worlds.backupsHint')}
-  icon="archive"
+  title={t('worlds.orphanBackupsTitle')}
+  subtitle={orphans.length ? t('worlds.backupsSummary', { count: orphans.length, size: bytes(totalSize) }) : t('worlds.orphanBackupsHint')}
+  icon="history"
   width={600}
   {onclose}>
-  {#if backups.length === 0}
+  {#if orphans.length === 0}
     <div class="empty">
       <Icon name="archive" size={22} />
       <strong>{t('worlds.noBackups')}</strong>
-      <span class="hint">{t('worlds.noBackupsText')}</span>
+      <span class="hint">{t('worlds.orphanBackupsHint')}</span>
     </div>
   {:else}
     <div class="groups">
@@ -83,12 +83,12 @@
         <section class="group" out:fadeOut={{ duration: DUR.fast }}>
           <header class="group-head">
             <span class="thumb">
-              {#if group.world?.iconUrl}<img src={group.world.iconUrl} alt="" />{:else}<Icon name="map" size={16} />{/if}
+              <Icon name="map" size={16} />
             </span>
             <span class="col grow" style="min-width: 0; gap: 1px">
-              <strong class="truncate">{group.world?.name ?? group.folder}</strong>
+              <strong class="truncate">{group.folder}</strong>
               <span class="hint">
-                {group.items.length === 1 ? t('worlds.backupCountOne') : t('worlds.backupCount', { count: group.items.length })} · {bytes(group.size)}{group.world ? '' : ` · ${t('worlds.backupWorldGone')}`}
+                {group.items.length === 1 ? t('worlds.backupCountOne') : t('worlds.backupCount', { count: group.items.length })} · {bytes(group.size)} · {t('worlds.backupWorldGone')}
               </span>
             </span>
           </header>
@@ -175,11 +175,7 @@
     display: grid;
     place-items: center;
   }
-  .thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+
   .items {
     display: flex;
     flex-direction: column;
