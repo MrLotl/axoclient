@@ -1,4 +1,5 @@
 using AxoClient.Common;
+using AxoClient.DataModel.Content;
 using AxoClient.DataModel.Servers;
 
 namespace AxoClient.Servers.Contract
@@ -15,9 +16,10 @@ namespace AxoClient.Servers.Contract
 
         Task<IReadOnlyList<ServerAddon>> Addons(string id, CancellationToken cancellationToken = default);
 
-        Task<ServerAddonPage> SearchAddons(string id, string text, int page, CancellationToken cancellationToken = default);
+        Task<SearchPage> SearchAddons(string id, string text, SearchSort sort, IReadOnlyList<string> categories, int page, int pageSize,
+            CancellationToken cancellationToken = default);
 
-        Task InstallAddon(string id, string projectId, JobContext job);
+        Task InstallAddon(string id, string projectId, string? versionId, JobContext job);
 
         Task SetAddonEnabled(string id, string file, bool enabled, CancellationToken cancellationToken = default);
 

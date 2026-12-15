@@ -18,15 +18,4 @@ namespace AxoClient.DataModel.Servers
         string? Version,
         string? IconUrl);
 
-    public sealed record ServerAddonHit(
-        string Id,
-        string Slug,
-        string Title,
-        string Author,
-        string Description,
-        string? IconUrl,
-        long Downloads,
-        bool Installed);
-
-    public sealed record ServerAddonPage(IReadOnlyList<ServerAddonHit> Items, int Total);
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
   import Select from '../../lib/components/Select.svelte';
@@ -11,21 +11,33 @@
   import { call, on } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import { compactNumber, ago } from '../../lib/util/format';
-  import type { ContentProject, ContentType, ContentVersion, Instance, JobInfo, SearchPage, SearchSort } from '../../lib/types';
+  import type { ContentProject, ContentType, ContentVersion, Instance, JobInfo, SearchPage, SearchSort, ServerAddon, ServerView } from '../../lib/types';
 
   let {
-    instance,
+    instance = null,
+    server = null,
     type,
     installed,
     world = null,
-    toolbarTarget = undefined
-  }: { instance: Instance; type: ContentType | 'dataPack'; installed: { projectId: string | null }[]; world?: string | null; toolbarTarget?: HTMLElement } = $props();
+    toolbarTarget = undefined,
+    oninstalled = undefined
+  }: {
+    instance?: Instance | null;
+    server?: ServerView | null;
+    type: ContentType | 'dataPack';
+    installed: { projectId: string | null }[];
+    world?: string | null;
+    toolbarTarget?: HTMLElement;
+    oninstalled?: (list: ServerAddon[]) => void;
+  } = $props();
   const isDatapack = $derived(type === 'dataPack');
+  const serverMods = $derived(server?.software === 'fabric');
 
-  const kind = $derived(type === 'mod' ? 'mod' : type === 'resourcePack' ? 'resourcePack' : type === 'dataPack' ? 'dataPack' : 'shaderPack');
+  const kind = $derived(server && !serverMods ? 'plugin' : type === 'mod' ? 'mod' : type === 'resourcePack' ? 'resourcePack' : type === 'dataPack' ? 'dataPack' : 'shaderPack');
   const key = $derived(type === 'mod' ? 'mods' : type === 'resourcePack' ? 'packs' : type === 'dataPack' ? 'datapacks' : 'shaders');
+  const searchLabel = $derived(server ? t(`localServers.addons.search.${serverMods ? 'mods' : 'plugins'}`) : t(`content.${key}.search`));
 
-  let source = $state(app.ui?.contentSource.addMods ?? 'modrinth');
+  let source = $state(untrack(() => server) ? 'modrinth' : (app.ui?.contentSource.addMods ?? 'modrinth'));
   let sort = $state<SearchSort>(app.ui?.sort.addMods ?? 'popular');
   let query = $state('');
   let picked = $state<string[]>([]);
@@ -131,7 +143,8 @@
     mod: ['optimization', 'utility', 'adventure', 'technology', 'magic', 'decoration', 'storage', 'worldgen', 'library', 'equipment', 'food', 'mobs'],
     resourcePack: ['vanilla-like', 'realistic', 'simplistic', 'cartoon', 'decoration', 'combat', 'gui', 'tweaks'],
     shaderPack: ['vanilla-like', 'realistic', 'fantasy', 'semi-realistic', 'cartoon', 'potato', 'low', 'medium', 'high'],
-    dataPack: ['worldgen', 'adventure', 'game-mechanics', 'utility', 'mobs', 'equipment', 'magic', 'decoration']
+    dataPack: ['worldgen', 'adventure', 'game-mechanics', 'utility', 'mobs', 'equipment', 'magic', 'decoration'],
+    plugin: ['management', 'utility', 'economy', 'game-mechanics', 'social', 'minigame', 'adventure', 'optimization', 'worldgen', 'technology', 'library']
   };
 
   async function search(reset = true, toTop = true) {
@@ -142,17 +155,20 @@
     loading = true;
     const request = ++latestRequest;
     try {
-      const next = await call<SearchPage>('content.search', {
-        source,
-        kind,
-        text: query,
-        minecraft: instance.minecraft.version,
-        loader: type === 'mod' ? instance.loader.type : null,
-        categories: picked,
-        sort: query.trim() && sort === 'popular' ? 'relevance' : sort,
-        page,
-        pageSize: perPage
-      });
+      const sortBy = query.trim() && sort === 'popular' ? 'relevance' : sort;
+      const next = server
+        ? await call<SearchPage>('localServers.searchAddons', { id: server.id, text: query, sort: sortBy, categories: picked, page, pageSize: perPage })
+        : await call<SearchPage>('content.search', {
+            source,
+            kind,
+            text: query,
+            minecraft: instance?.minecraft.version,
+            loader: type === 'mod' ? instance?.loader.type : null,
+            categories: picked,
+            sort: sortBy,
+            page,
+            pageSize: perPage
+          });
       if (request === latestRequest) {
         result = next;
         if (toTop) {
@@ -175,7 +191,7 @@
     fit = measureFit();
     search();
     return on<JobInfo>('job.changed', (job) => {
-      if (job.kind !== (isDatapack ? 'datapack.install' : 'content.install') || job.subject !== instance.id || job.state === 'running') {
+      if (!instance || job.kind !== (isDatapack ? 'datapack.install' : 'content.install') || job.subject !== instance.id || job.state === 'running') {
         return;
       }
       for (const [id, state] of Object.entries(installing)) {
@@ -247,10 +263,15 @@
     installing[project.id] = 'busy';
     versionsFor = null;
     try {
-      if (isDatapack) {
-        await call('datapacks.install', { instanceId: instance.id, world, source, projectId: project.id, versionId });
+      if (server) {
+        const list = await call<ServerAddon[]>('localServers.installAddon', { id: server.id, projectId: project.id, versionId });
+        installing[project.id] = 'done';
+        oninstalled?.(list);
+        app.toast(t('localServers.addons.installed', { name: project.title }), 'success');
+      } else if (isDatapack) {
+        await call('datapacks.install', { instanceId: instance?.id, world, source, projectId: project.id, versionId });
       } else {
-        await call('content.install', { instanceId: instance.id, type, source, projectId: project.id, versionId });
+        await call('content.install', { instanceId: instance?.id, type, source, projectId: project.id, versionId });
       }
     } catch (e) {
       delete installing[project.id];
@@ -266,7 +287,7 @@
     versionsFor = project.id;
     versions = [];
     try {
-      versions = await call<ContentVersion[]>('content.projectVersions', { source, projectId: project.id, instanceId: instance.id, kind });
+      versions = await call<ContentVersion[]>('content.projectVersions', { source, projectId: project.id, instanceId: instance?.id, kind });
     } catch (e) {
       app.error(e);
     }
@@ -296,6 +317,8 @@
       <span class="installed"><Icon name="check" size={13} />{installedProjects.has(p.id) ? t('content.installed') : t('content.added')}</span>
     {:else if state === 'busy'}
       <button class="btn btn-second sm" disabled><span class="spinner"></span>{t('content.installingShort')}</button>
+    {:else if server}
+      <button class="btn btn-second sm" onclick={() => install(p)}><Icon name="download" size={13} stroke={1.8} />{t('content.install')}</button>
     {:else}
       <div class="split">
         <button class="btn btn-second sm" onclick={() => install(p)}><Icon name="download" size={13} stroke={1.8} />{t('content.install')}</button>
@@ -324,7 +347,7 @@
   <div class="search-row" class:moved={!!toolbarTarget} use:moveTo={toolbarTarget}>
     <label class="field">
       <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
-      <input bind:this={queryInput} bind:value={query} oninput={onQuery} onkeydown={onQueryKey} placeholder={t(`content.${key}.search`)} aria-label={t(`content.${key}.search`)} data-autofocus />
+      <input bind:this={queryInput} bind:value={query} oninput={onQuery} onkeydown={onQueryKey} placeholder={searchLabel} aria-label={searchLabel} data-autofocus />
       {#if loading && result}
         <span class="spinner dark field-spinner" aria-hidden="true"></span>
       {/if}
@@ -339,6 +362,7 @@
       width="170px"
       options={(['popular', 'relevance', 'newest', 'updated'] as const).map((k) => ({ value: k, label: t(`content.sorts.${k}`) }))}
       onchange={() => { app.updateUiState({ sortAddMods: sort }); search(); }} />
+    {#if !server}
     <Segmented
       bind:value={source}
       label={t('content.source')}
@@ -347,6 +371,7 @@
         { value: 'curseforge', label: app.curseForge ? 'CurseForge' : `CurseForge · ${t('common.comingSoon')}` }
       ]}
       onchange={changeSource} />
+    {/if}
     <Segmented bind:value={view} label={t('common.view')} onchange={saveView}
       options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
   </div>
@@ -432,8 +457,8 @@
   <ProjectProfile
     {source}
     projectId={shown.id}
-    kind={isDatapack ? 'dataPack' : kind}
-    instanceId={instance.id}
+    kind={isDatapack ? 'dataPack' : kind === 'plugin' ? 'mod' : kind}
+    instanceId={instance?.id ?? null}
     installed={installedProjects.has(shown.id) || installing[shown.id] === 'done'}
     installing={installing[shown.id] === 'busy'}
     oninstall={(versionId) => install(shown, versionId)}

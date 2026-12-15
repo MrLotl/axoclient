@@ -1,3 +1,4 @@
+using AxoClient.DataModel.Content;
 using AxoClient.DataModel.Servers;
 
 namespace AxoClient.App.Bridge.Requests
@@ -13,9 +14,10 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record ServerPropertiesData(string Id, Dictionary<string, string> Values);
 
-    public sealed record ServerAddonSearchData(string Id, string Text, int Page = 0);
+    public sealed record ServerAddonSearchData(string Id, string Text, SearchSort Sort = SearchSort.Popular, List<string>? Categories = null, int Page = 0,
+        int PageSize = 20);
 
-    public sealed record ServerAddonData(string Id, string ProjectId);
+    public sealed record ServerAddonData(string Id, string ProjectId, string? VersionId = null);
 
     public sealed record ServerAddonFileData(string Id, string File, bool Enabled = true);
 }

@@ -405,22 +405,6 @@ export interface ServerAddon {
   iconUrl: string | null;
 }
 
-export interface ServerAddonHit {
-  id: string;
-  slug: string;
-  title: string;
-  author: string;
-  description: string;
-  iconUrl: string | null;
-  downloads: number;
-  installed: boolean;
-}
-
-export interface ServerAddonPage {
-  items: ServerAddonHit[];
-  total: number;
-}
-
 export type Relation = 'friends' | 'pending' | 'incoming';
 export type PresenceState = 'offline' | 'launcher' | 'ingame';
 

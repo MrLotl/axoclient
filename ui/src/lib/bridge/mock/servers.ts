@@ -1,4 +1,4 @@
-import type { LogLine, ServerAddon, ServerAddonHit, ServerPlayers, ServerView, SnapshotInfo } from '../../types';
+import type { ContentProject, LogLine, SearchPage, ServerAddon, ServerPlayers, ServerView, SnapshotInfo } from '../../types';
 
 type Handler = (data: any) => unknown;
 
@@ -86,6 +86,7 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     ['GriefPrevention', 'RoboMWM', 'Grundstücke mit einer goldenen Schaufel schützen.', 1_200_000]
   ] as const;
   const ids = ['5hgplQaF', '1u6JkXh5', 'swbUV1cr', 'hXiIvTyT', 'fALzjamp', 'O4o4mKaq'];
+  const tags = [['management'], ['utility'], ['utility', 'worldgen'], ['management', 'social'], ['optimization', 'worldgen'], ['management', 'game-mechanics']];
 
   const lines: LogLine[] = [
     '[12:01:02] [Server thread/INFO]: Starting minecraft server version 1.21.4',
@@ -158,12 +159,29 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     'localServers.properties': (d: { id: string }) => properties[d.id],
     'localServers.saveProperties': (d: { id: string; values: Record<string, string> }) => (properties[d.id] = { ...properties[d.id], ...d.values }),
     'localServers.addons': (d: { id: string }) => addons[d.id] ?? [],
-    'localServers.searchAddons': (d: { id: string; text: string; page: number }): { items: ServerAddonHit[]; total: number } => {
-      const installed = new Set((addons[d.id] ?? []).map((a) => a.projectId));
-      const items = catalog
-        .map(([title, author, description, downloads], i) => ({ id: ids[i], slug: title.toLowerCase(), title, author, description, iconUrl: null, downloads, installed: installed.has(ids[i]) }))
-        .filter((h) => !d.text || h.title.toLowerCase().includes(d.text.toLowerCase()));
-      return { items, total: items.length };
+    'localServers.searchAddons': async (d: { id: string; text: string; categories?: string[]; page: number; pageSize: number }): Promise<SearchPage> => {
+      await wait(250);
+      const picked = d.categories ?? [];
+      const items: ContentProject[] = catalog
+        .map(([title, author, description, downloads], i) => ({
+          source: 'modrinth',
+          id: ids[i],
+          slug: title.toLowerCase(),
+          title,
+          author,
+          description,
+          iconUrl: null,
+          imageUrl: null,
+          downloads,
+          categories: [...tags[i]],
+          loaders: ['paper', 'spigot'],
+          gameVersions: ['1.21.4'],
+          updated: new Date(Date.now() - (i + 1) * 86_400_000 * 3).toISOString(),
+          webUrl: `https://modrinth.com/plugin/${title.toLowerCase()}`
+        }))
+        .filter((p) => !d.text || p.title.toLowerCase().includes(d.text.toLowerCase()))
+        .filter((p) => picked.every((c) => p.categories.includes(c)));
+      return { items: items.slice(d.page * d.pageSize, (d.page + 1) * d.pageSize), total: items.length };
     },
     'localServers.installAddon': async (d: { id: string; projectId: string }) => {
       await wait(900);

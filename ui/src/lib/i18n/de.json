@@ -1564,7 +1564,8 @@
     "screenshot": "Screenshot",
     "iris": "Iris",
     "optifine": "OptiFine",
-    "canvas": "Canvas"
+    "canvas": "Canvas",
+    "economy": "Wirtschaft"
   },
   "screenshots": {
     "search": "Screenshots durchsuchen …",
@@ -1774,21 +1775,25 @@
         "mods": "Server-Mods für Fabric, etwa Leistungs-Mods oder eine Weltkarte. Fabric API wird bei Bedarf mitinstalliert."
       },
       "restartNeeded": "Änderungen an Plugins und Mods gelten nach einem Neustart des Servers.",
-      "install": "Installieren",
-      "isInstalled": "Installiert",
       "installed": "„{name}“ installiert",
       "installTitle": "Server-Erweiterung installieren",
       "installing": "„{name}“ wird installiert …",
-      "downloads": "{count} Downloads",
-      "noResults": "Nichts gefunden, das zu dieser Server-Version passt.",
-      "more": "Mehr laden",
       "enable": "{name} aktivieren",
       "remove": "{name} löschen",
       "removeTitle": "„{name}“ löschen?",
       "removeText": "Die Datei landet im Papierkorb. Daten im Konfigurationsordner bleiben erhalten.",
       "unsupported": "Ein Vanilla-Server kann keine Plugins oder Mods laden.",
       "noVersion": "Von „{name}“ gibt es keine Version für {version}.",
-      "notFound": "Diese Datei gibt es nicht mehr."
+      "notFound": "Diese Datei gibt es nicht mehr.",
+      "local": "Lokal",
+      "filter": {
+        "plugins": "Installierte Plugins filtern …",
+        "mods": "Installierte Mods filtern …"
+      },
+      "add": {
+        "plugins": "Plugins hinzufügen",
+        "mods": "Mods hinzufügen"
+      }
     }
   },
   "console": {

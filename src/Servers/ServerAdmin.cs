@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AxoClient.Common;
+using AxoClient.DataModel.Content;
 using AxoClient.DataModel.Servers;
 using AxoClient.Servers.Contract;
 
@@ -479,7 +480,8 @@ namespace AxoClient.Servers
                 .ToList();
         }
 
-        public async Task<ServerAddonPage> SearchAddons(string id, string text, int page, CancellationToken cancellationToken = default)
+        public async Task<SearchPage> SearchAddons(string id, string text, SearchSort sort, IReadOnlyList<string> categories, int page, int pageSize,
+            CancellationToken cancellationToken = default)
         {
             var server = await _servers.Get(id, cancellationToken);
             var (_, loaders, mods) = addonTarget(server.Software);
@@ -493,30 +495,64 @@ namespace AxoClient.Servers
             {
                 facets.Add([$"versions:{server.Version}"]);
             }
+            foreach (var category in categories.Where(category => _textHelper.IsValidId(category)).Distinct().Take(20))
+            {
+                facets.Add([$"categories:{category}"]);
+            }
 
             var query = await _textHelper.Clean(text, 100);
-            var url = $"{Modrinth}/search?limit={PageSize}&offset={Math.Clamp(page, 0, 50) * PageSize}" +
-                      $"&index={(query.Length > 0 ? "relevance" : "downloads")}" +
+            var index = sort switch
+            {
+                SearchSort.Newest => "newest",
+                SearchSort.Updated => "updated",
+                SearchSort.Relevance when query.Length > 0 => "relevance",
+                _ => "downloads"
+            };
+            var size = Math.Clamp(pageSize, 1, 100);
+            var url = $"{Modrinth}/search?limit={size}&offset={Math.Clamp(page, 0, 500) * size}&index={index}" +
                       $"&query={Uri.EscapeDataString(query)}&facets={Uri.EscapeDataString(JsonSerializer.Serialize(facets))}";
-            var installed = (await readMeta(id, cancellationToken)).Values.Select(meta => meta.ProjectId).ToHashSet();
             using var json = JsonDocument.Parse(await _api.GetString(url, TimeSpan.FromMinutes(10), cancellationToken));
-            var items = new List<ServerAddonHit>();
+            var items = new List<ContentProject>();
             foreach (var hit in json.RootElement.GetProperty("hits").EnumerateArray())
             {
-                var projectId = hit.GetProperty("project_id").GetString() ?? "";
-                items.Add(new ServerAddonHit(projectId,
-                    hit.TryGetProperty("slug", out var slug) ? slug.GetString() ?? "" : "",
-                    await _textHelper.Clean(hit.GetProperty("title").GetString(), 100),
-                    await _textHelper.Clean(hit.TryGetProperty("author", out var author) ? author.GetString() : "", 60),
-                    await _textHelper.Clean(hit.TryGetProperty("description", out var description) ? description.GetString() : "", 300),
-                    hit.TryGetProperty("icon_url", out var icon) && icon.GetString() is { } iconUrl && iconUrl.StartsWith("https://") ? iconUrl : null,
+                var slug = readString(hit, "slug") ?? "";
+                var tags = strings(hit, "display_categories");
+                if (tags.Count == 0)
+                {
+                    tags = strings(hit, "categories");
+                }
+                var gallery = readString(hit, "featured_gallery") ?? strings(hit, "gallery").FirstOrDefault();
+                items.Add(new ContentProject("modrinth",
+                    readString(hit, "project_id") ?? "",
+                    slug,
+                    await _textHelper.Clean(readString(hit, "title"), 100),
+                    await _textHelper.Clean(readString(hit, "author"), 60),
+                    await _textHelper.Clean(readString(hit, "description"), 400),
+                    safeUrl(readString(hit, "icon_url")),
+                    safeUrl(gallery),
                     hit.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0,
-                    installed.Contains(projectId)));
+                    tags.Where(tag => !_loaderTags.Contains(tag)).ToList(),
+                    strings(hit, "categories").Where(_loaderTags.Contains).ToList(),
+                    strings(hit, "versions"),
+                    hit.TryGetProperty("date_modified", out var modified) && modified.ValueKind == JsonValueKind.String ? modified.GetDateTimeOffset() : null,
+                    $"https://modrinth.com/{(mods ? "mod" : "plugin")}/{Uri.EscapeDataString(slug)}"));
             }
-            return new ServerAddonPage(items, json.RootElement.TryGetProperty("total_hits", out var total) ? total.GetInt32() : items.Count);
+            return new SearchPage(items, json.RootElement.TryGetProperty("total_hits", out var total) ? total.GetInt32() : items.Count);
         }
 
-        public async Task InstallAddon(string id, string projectId, JobContext job)
+        private static readonly HashSet<string> _loaderTags = ["fabric", "forge", "neoforge", "quilt", "bukkit", "paper", "spigot", "purpur", "folia", "velocity", "bungeecord", "waterfall", "sponge"];
+
+        private static string? readString(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        private static List<string> strings(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array
+                ? array.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).ToList()
+                : [];
+
+        private static string? safeUrl(string? url) => url != null && url.StartsWith("https://", StringComparison.Ordinal) ? url : null;
+
+        public async Task InstallAddon(string id, string projectId, string? versionId, JobContext job)
         {
             var server = await _servers.Get(id, job.Token);
             var target = addonTarget(server.Software);
@@ -524,7 +560,7 @@ namespace AxoClient.Servers
             try
             {
                 var meta = await readMeta(id, job.Token);
-                await install(server, target, projectId, meta, job, 0);
+                await install(server, target, projectId, versionId, meta, job, 0);
                 await writeMeta(id, meta, job.Token);
             }
             finally
@@ -534,7 +570,7 @@ namespace AxoClient.Servers
             _events.Publish("servers.changed");
         }
 
-        private async Task install(LocalServer server, (string Folder, string[] Loaders, bool Mods) target, string projectId,
+        private async Task install(LocalServer server, (string Folder, string[] Loaders, bool Mods) target, string projectId, string? versionId,
             Dictionary<string, AddonMeta> meta, JobContext job, int depth)
         {
             if (!_textHelper.IsValidId(projectId) && !modrinthId().IsMatch(projectId))
@@ -556,8 +592,10 @@ namespace AxoClient.Servers
 
             using var versions = JsonDocument.Parse(await _api.GetString(url, null, job.Token));
             var all = versions.RootElement.EnumerateArray().ToList();
-            var version = all.FirstOrDefault(element => element.GetProperty("version_type").GetString() == "release");
-            if (version.ValueKind == JsonValueKind.Undefined)
+            var version = versionId != null
+                ? all.FirstOrDefault(element => element.GetProperty("id").GetString() == versionId)
+                : all.FirstOrDefault(element => element.GetProperty("version_type").GetString() == "release");
+            if (version.ValueKind == JsonValueKind.Undefined && versionId == null)
             {
                 version = all.FirstOrDefault();
             }
@@ -621,7 +659,7 @@ namespace AxoClient.Servers
                     continue;
                 }
 
-                await install(server, target, dependencyProject, meta, job, depth + 1);
+                await install(server, target, dependencyProject, null, meta, job, depth + 1);
             }
         }
 

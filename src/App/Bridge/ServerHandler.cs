@@ -99,10 +99,10 @@ namespace AxoClient.App.Bridge
                 await _admin.SaveProperties(request.Id, request.Values, cancellationToken));
             router.On<IdData>("localServers.addons", async (request, cancellationToken) => await _admin.Addons(request.Id, cancellationToken));
             router.On<ServerAddonSearchData>("localServers.searchAddons", async (request, cancellationToken) =>
-                await _admin.SearchAddons(request.Id, request.Text, request.Page, cancellationToken));
+                await _admin.SearchAddons(request.Id, request.Text, request.Sort, request.Categories ?? [], request.Page, request.PageSize, cancellationToken));
             router.On<ServerAddonData>("localServers.installAddon", async (request, _) =>
             {
-                await _jobs.Run("server.addon", new TextRef("localServers.addons.installTitle"), job => _admin.InstallAddon(request.Id, request.ProjectId, job), request.Id);
+                await _jobs.Run("server.addon", new TextRef("localServers.addons.installTitle"), job => _admin.InstallAddon(request.Id, request.ProjectId, request.VersionId, job), request.Id);
                 return await _admin.Addons(request.Id);
             });
             router.On<ServerAddonFileData>("localServers.setAddonEnabled", async (request, cancellationToken) =>
