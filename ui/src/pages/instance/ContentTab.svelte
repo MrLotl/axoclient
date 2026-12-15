@@ -20,8 +20,8 @@
   import ShaderSettings from './ShaderSettings.svelte';
   import ProjectProfile from '../../lib/components/ProjectProfile.svelte';
   import type { ContentItem, ContentProject, ContentType, ContentUpdate, Instance, IssueView, SearchPage } from '../../lib/types';
-  import { flip } from 'svelte/animate';
-  import { fadeSlide, fadeOut, pop, bounce, fadeLoad, reducedMotion, DUR, fadeOnly } from '../../lib/util/motion';
+  import ContentItems, { type ItemInfo } from '../../lib/components/ContentItems.svelte';
+  import { fadeSlide, fadeOut, pop, bounce, DUR } from '../../lib/util/motion';
 
 
   let { instance, type, count = $bindable(null) }: { instance: Instance; type: ContentType; count?: number | null } = $props();
@@ -426,7 +426,6 @@
       }
     };
   }
-  const flipMs = $derived(reducedMotion() || shown.length > 120 ? 0 : DUR.slow);
   const disabledCount = $derived(items.filter((i) => !i.enabled).length);
   const anyRollback = $derived(items.some((i) => i.previousVersion));
 
@@ -498,21 +497,24 @@
     }
   }
 
+  function itemInfo(m: ContentItem): ItemInfo {
+    return {
+      name: m.name,
+      version: m.version,
+      iconUrl: m.iconUrl,
+      fallbackIcon: m.locked ? 'sparkle' : type === 'mod' ? 'puzzle' : 'image',
+      cardSub: `${m.version ?? ''}${m.version ? ' · ' : ''}${sourceLabel(m)}`,
+      rowSub: `${sourceLabel(m)} · ${m.file} · ${bytes(m.size)}`,
+      off: !m.enabled,
+      picked: selected.has(m.file),
+      opens: hasProfile(m),
+      removable: selectable(m)
+    };
+  }
+
   const sourceLabel = (i: ContentItem) =>
     i.source === 'axoclient' ? 'AxoClient' : i.source === 'local' ? t('content.localOwn') : i.source === 'modrinth' ? 'Modrinth' : i.source === 'curseforge' ? 'CurseForge' : t('content.fromFriend');
 </script>
-
-{#snippet pick(m: ContentItem)}
-  <button
-    class="pick"
-    role="checkbox"
-    aria-checked={selected.has(m.file)}
-    aria-label={t('content.selection.selectNamed', { name: m.name })}
-    title={t('content.selection.selectNamed', { name: m.name })}
-    onclick={(e) => toggleSelect(m, e)}>
-    {#if selected.has(m.file)}<Icon name="check" size={12} stroke={2.6} />{/if}
-  </button>
-{/snippet}
 
 <svelte:window onkeydown={onKey} />
 
@@ -582,33 +584,7 @@
     </div>
   {/if}
   <div class="pane" class:hidden={mode !== 'installed'}>
-  {#if !loaded}
-    {#if view === 'grid'}
-      <div class="grid skel" aria-busy="true" aria-label={t('common.loading')} style="--k: {size}">
-        {#each Array(8) as _, i (i)}
-          <div class="card">
-            <span class="skeleton skel-thumb" style="animation-delay: {i * 60}ms"></span>
-            <span class="meta">
-              <span class="skeleton skel-line" style="width: {[62, 48, 70, 54][i % 4]}%"></span>
-              <span class="skeleton skel-line short"></span>
-            </span>
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <div class="list skel" aria-busy="true" aria-label={t('common.loading')} style="--k: {size}">
-        {#each Array(8) as _, i (i)}
-          <div class="row">
-            <span class="skeleton row-icon" style="animation-delay: {i * 60}ms"></span>
-            <span class="meta grow">
-              <span class="skeleton skel-line" style="width: {[34, 26, 40, 30][i % 4]}%"></span>
-              <span class="skeleton skel-line short"></span>
-            </span>
-          </div>
-        {/each}
-      </div>
-    {/if}
-  {:else if items.length === 0}
+  {#if loaded && items.length === 0}
     <div class="empty" in:fadeSlide={{ y: 10, duration: DUR.slow }}>
       <span class="empty-icon"><Icon name={type === 'mod' ? 'puzzle' : type === 'resourcePack' ? 'image' : 'sun'} size={22} /></span>
       <h2>{t(`content.${key}.emptyTitle`)}</h2>
@@ -617,98 +593,53 @@
         <button class="btn btn-second" disabled={addBlocked} onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
       </div>
     </div>
-  {:else if view === 'grid'}
-    <div class="grid" class:selecting style="--k: {size}">
-      {#each shown as m, i (m.file)}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <article class="card" class:opens={hasProfile(m)} class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:pop={{ scale: 0.94, duration: DUR.med }}>
-          {#if selectable(m)}
-            {@render pick(m)}
-            <button class="remove" aria-label={t('content.removeNamed', { name: m.name })} title={t('common.remove')} onclick={() => remove(m)}><Icon name="x" size={12} /></button>
-          {/if}
-          <div class="thumb">
-            {#if m.iconUrl}
-              <img class="blur" src={m.iconUrl} alt="" aria-hidden="true" use:fadeLoad={m.iconUrl} />
-              <img class="icon" src={m.iconUrl} alt="" use:fadeLoad={m.iconUrl} />
-            {:else}
-              <span class="icon no-icon"><Icon name={m.locked ? 'sparkle' : type === 'mod' ? 'puzzle' : 'image'} size={26} /></span>
-            {/if}
-            {#if updateFiles.has(m.file)}<span class="badge green" in:pop={{ scale: 0.8 }}>{t('content.updateAvailable')}</span>{/if}
-          </div>
-          <div class="meta">
-            {#if hasProfile(m)}
-              <h3 class="truncate"><button class="name-link" title={t('profile.openNamed', { name: m.name })} onclick={() => (dialog = { profile: m })}>{m.name}</button></h3>
-            {:else}
-              <h3 class="truncate">{m.name}</h3>
-            {/if}
-            <span class="sub truncate">{m.version ?? ''}{m.version ? ' · ' : ''}{sourceLabel(m)}</span>
-          </div>
-          <div class="actions">
-            {#if m.modLocked}
-              <button class="icon-btn small" aria-label={t('content.shareNamed', { name: m.name })} title={t('common.send')} onclick={() => share(m)}><Icon name="send" size={14} /></button>
-              <div class="grow"></div>
-              <span class="locked" title={t('modLock.rowHint')}><Icon name="lock" size={12} />{t('modLock.locked')}</span>
-            {:else if !m.locked}
-              <button class="icon-btn small" aria-label={t('content.shareNamed', { name: m.name })} title={t('common.send')} onclick={() => share(m)}><Icon name="send" size={14} /></button>
-              {#if m.source === 'modrinth' || m.source === 'curseforge'}
-                <button class="icon-btn small" aria-label={t('content.changeVersion')} title={t('content.changeVersion')} onclick={() => (dialog = { version: m })}><Icon name="swap" size={14} /></button>
-              {/if}
-              {#if m.previousVersion}
-                <button class="icon-btn small" aria-label={t('content.rollbackNamed', { name: m.name, version: m.previousVersion })} title={t('content.rollback', { version: m.previousVersion })} onclick={() => rollback(m)}><Icon name="restore" size={14} /></button>
-              {/if}
-              <div class="grow"></div>
-              <Toggle checked={m.enabled} label={t('content.enabledNamed', { name: m.name })} onchange={() => toggle(m)} />
-            {:else}
-              <span class="locked"><Icon name="lock" size={12} />{t('content.axoLocked')}</span>
-            {/if}
-          </div>
-        </article>
-      {/each}
-    </div>
   {:else}
-    <div class="list" class:selecting style="--k: {size}">
-      {#each shown as m, i (m.file)}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="row" class:opens={hasProfile(m)} class:off={!m.enabled} class:picked={selected.has(m.file)} onclick={(e) => clickItem(e, m)} animate:flip={{ duration: flipMs }} in:fadeOnly|global={{ duration: DUR.med }} out:fadeOut={{ duration: DUR.med }}>
-          {#if selectable(m)}{@render pick(m)}{/if}
-          {#if m.iconUrl}<img class="row-icon" src={m.iconUrl} alt="" use:fadeLoad={m.iconUrl} />{:else}<span class="row-icon no-icon"><Icon name={m.locked ? 'sparkle' : type === 'mod' ? 'puzzle' : 'image'} size={18} /></span>{/if}
-          <div class="row-text">
-            <span class="row-title">
-              {#if hasProfile(m)}
-                <button class="row-name name-link truncate" title={t('profile.openNamed', { name: m.name })} onclick={() => (dialog = { profile: m })}>{m.name}</button>
-              {:else}
-                <span class="row-name truncate">{m.name}</span>
-              {/if}
-              {#if m.version}<span class="row-ver truncate" title={m.version}>{m.version}</span>{/if}
-              {#if updateFiles.has(m.file)}<span class="badge green static">{t('content.update')}</span>{/if}
-            </span>
-            <span class="sub truncate">{sourceLabel(m)} · {m.file} · {bytes(m.size)}</span>
-          </div>
-          <div class="row-actions">
-            {#if m.modLocked}
-              <span class="locked" title={t('modLock.rowHint')}><Icon name="lock" size={12} />{t('modLock.locked')}</span>
-            {:else if !m.locked}
-              {#if m.source === 'modrinth' || m.source === 'curseforge'}
-                <button class="icon-btn small" aria-label={t('content.changeVersion')} title={t('content.changeVersion')} onclick={() => (dialog = { version: m })}><Icon name="swap" size={14} /></button>
-              {:else}
-                <span class="slot"></span>
-              {/if}
-              {#if m.previousVersion}
-                <button class="icon-btn small" aria-label={t('content.rollbackNamed', { name: m.name, version: m.previousVersion })} title={t('content.rollback', { version: m.previousVersion })} onclick={() => rollback(m)}><Icon name="restore" size={14} /></button>
-              {:else if anyRollback}
-                <span class="slot"></span>
-              {/if}
-              <Toggle checked={m.enabled} label={t('content.enabledNamed', { name: m.name })} onchange={() => toggle(m)} />
-            {:else}
-              <span class="locked"><Icon name="lock" size={12} />{t('content.axoLocked')}</span>
-            {/if}
-          </div>
-          {#if !m.locked && !m.modLocked}
-            <button class="remove" aria-label={t('content.removeNamed', { name: m.name })} title={t('common.remove')} onclick={() => remove(m)}><Icon name="x" size={12} /></button>
+    <ContentItems
+      items={shown}
+      key={(m) => m.file}
+      info={itemInfo}
+      {view}
+      {size}
+      loading={!loaded}
+      {selecting}
+      onopen={(m) => (dialog = { profile: m })}
+      onclick={clickItem}
+      onpick={(m, e) => toggleSelect(m, e)}
+      onremove={remove}
+      removeLabel={(m) => t('content.removeNamed', { name: m.name })}>
+      {#snippet badge(m, v)}
+        {#if updateFiles.has(m.file)}
+          {#if v === 'grid'}<span class="badge green" in:pop={{ scale: 0.8 }}>{t('content.updateAvailable')}</span>{:else}<span class="badge green static">{t('content.update')}</span>{/if}
+        {/if}
+      {/snippet}
+      {#snippet actions(m, v)}
+        {#if m.modLocked}
+          {#if v === 'grid'}
+            <button class="icon-btn small" aria-label={t('content.shareNamed', { name: m.name })} title={t('common.send')} onclick={() => share(m)}><Icon name="send" size={14} /></button>
+            <div class="grow"></div>
           {/if}
-        </div>
-      {/each}
-    </div>
+          <span class="locked" title={t('modLock.rowHint')}><Icon name="lock" size={12} />{t('modLock.locked')}</span>
+        {:else if !m.locked}
+          {#if v === 'grid'}
+            <button class="icon-btn small" aria-label={t('content.shareNamed', { name: m.name })} title={t('common.send')} onclick={() => share(m)}><Icon name="send" size={14} /></button>
+          {/if}
+          {#if m.source === 'modrinth' || m.source === 'curseforge'}
+            <button class="icon-btn small" aria-label={t('content.changeVersion')} title={t('content.changeVersion')} onclick={() => (dialog = { version: m })}><Icon name="swap" size={14} /></button>
+          {:else if v === 'list'}
+            <span class="slot"></span>
+          {/if}
+          {#if m.previousVersion}
+            <button class="icon-btn small" aria-label={t('content.rollbackNamed', { name: m.name, version: m.previousVersion })} title={t('content.rollback', { version: m.previousVersion })} onclick={() => rollback(m)}><Icon name="restore" size={14} /></button>
+          {:else if v === 'list' && anyRollback}
+            <span class="slot"></span>
+          {/if}
+          {#if v === 'grid'}<div class="grow"></div>{/if}
+          <Toggle checked={m.enabled} label={t('content.enabledNamed', { name: m.name })} onchange={() => toggle(m)} />
+        {:else}
+          <span class="locked"><Icon name="lock" size={12} />{t('content.axoLocked')}</span>
+        {/if}
+      {/snippet}
+    </ContentItems>
   {/if}
   </div>
 
@@ -750,21 +681,6 @@
   .empty-actions {
     display: flex;
     gap: 8px;
-  }
-  .name-link {
-    max-width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .name-link:hover {
-    color: var(--accent-text);
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
   .tab {
     position: relative;
@@ -821,95 +737,6 @@
     min-width: 160px;
     height: 36px;
   }
-  .grid {
-    flex-grow: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    margin-right: -8px;
-    padding-right: 8px;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(150px + var(--k) * 410px), 1fr));
-    grid-auto-rows: max-content;
-    gap: 16px;
-    align-content: start;
-  }
-  .card {
-    position: relative;
-    padding: 10px;
-    border-radius: 12px;
-    background: var(--panel);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: background-color 0.12s ease, opacity 0.12s ease;
-  }
-  .card.opens,
-  .row.opens {
-    cursor: pointer;
-  }
-
-  .card:hover {
-    background: var(--panel-3);
-  }
-  .card:hover .icon {
-    transform: scale(1.05);
-  }
-  .skel {
-    overflow: hidden;
-    pointer-events: none;
-  }
-  .skel-thumb {
-    aspect-ratio: 16 / 9;
-    border-radius: 8px;
-  }
-  .skel-line {
-    height: 12px;
-    margin: 3px 0;
-    border-radius: 4px;
-  }
-  .skel-line.short {
-    width: 30%;
-    height: 10px;
-  }
-  .card.off,
-  .row.off {
-    opacity: 0.55;
-  }
-  .thumb {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    border-radius: 8px;
-    overflow: hidden;
-    background: var(--field);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .blur {
-    position: absolute;
-    inset: -20%;
-    width: 140%;
-    height: 140%;
-    object-fit: cover;
-    filter: blur(22px) saturate(1.3);
-    opacity: 0.45;
-  }
-  .icon {
-    position: relative;
-    height: calc(100% - 36px);
-    aspect-ratio: 1 / 1;
-    border-radius: 18px;
-    object-fit: cover;
-    transition: transform 0.3s var(--ease-out);
-  }
-  .no-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent-soft-strong);
-    color: var(--accent-text);
-  }
   .badge {
     position: absolute;
     bottom: 8px;
@@ -928,28 +755,6 @@
   .badge.green {
     background: rgba(63, 185, 80, 0.2);
     color: #6fdc80;
-  }
-  .meta {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 0 2px;
-  }
-  h3 {
-    font-size: calc(13px + var(--k) * 5px);
-    font-weight: 600;
-    margin: 0;
-  }
-  .sub {
-    font-size: 12px;
-    color: var(--muted-2);
-  }
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 2px;
-    min-height: 30px;
   }
   .icon-btn.small {
     width: 30px;
@@ -989,165 +794,8 @@
   .corner.warn {
     background: var(--yellow);
   }
-  .list {
-    flex-grow: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    margin: -8px -10px 0 -10px;
-    padding: 8px 10px 0 10px;
-    display: flex;
-    flex-direction: column;
-    gap: calc(6px + var(--k) * 4px);
-  }
-  .row {
-    position: relative;
-    flex-shrink: 0;
-    padding: calc(6px + var(--k) * 6px) calc(10px + var(--k) * 4px);
-    border-radius: 10px;
-    background: var(--panel);
-    display: flex;
-    align-items: center;
-    gap: calc(10px + var(--k) * 6px);
-    transition: background-color 0.12s ease, opacity 0.12s ease;
-  }
-  .row:hover {
-    background: var(--panel-3);
-  }
-  .row-icon {
-    width: calc(32px + var(--k) * 64px);
-    height: calc(32px + var(--k) * 64px);
-    border-radius: calc(7px + var(--k) * 5px);
-    object-fit: cover;
-    flex-shrink: 0;
-  }
-  .row-text {
-    flex-grow: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: calc(2px + var(--k) * 3px);
-  }
-  .row-title {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .row-name {
-    flex-shrink: 0;
-    max-width: 60%;
-    font-size: calc(13.5px + var(--k) * 3.5px);
-    font-weight: 600;
-  }
-  .row-ver {
-    min-width: 0;
-    font-size: calc(12px + var(--k) * 1.5px);
-    color: var(--muted);
-  }
-  .row .sub {
-    font-size: calc(11.5px + var(--k) * 1.5px);
-  }
-  .row-actions {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-  }
   .slot {
     width: 30px;
-  }
-  .remove {
-    position: absolute;
-    z-index: 1;
-    width: 22px;
-    height: 22px;
-    border-radius: 11px;
-    border: none;
-    padding: 0;
-    background: var(--line-2);
-    color: var(--text);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    opacity: 0;
-    transform: scale(0.85);
-    transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
-  }
-  .row .remove {
-    top: -7px;
-    right: -7px;
-  }
-  .card .remove {
-    top: 16px;
-    right: 16px;
-  }
-  .row:hover .remove,
-  .card:hover .remove,
-  .remove:focus-visible {
-    opacity: 1;
-    transform: none;
-  }
-  .remove:hover {
-    background: var(--red);
-    color: #fff;
-  }
-  .pick {
-    position: absolute;
-    z-index: 2;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: rgba(10, 11, 13, 0.6);
-    backdrop-filter: blur(6px);
-    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    opacity: 0;
-    transform: scale(0.85);
-    transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
-  }
-  .card .pick {
-    top: 16px;
-    left: 16px;
-  }
-  .row .pick {
-    top: -7px;
-    left: -7px;
-  }
-  .card:hover .pick,
-  .row:hover .pick,
-  .selecting .pick,
-  .pick:focus-visible {
-    opacity: 1;
-    transform: none;
-  }
-  .pick:hover {
-    box-shadow: inset 0 0 0 1.5px #fff, 0 2px 6px rgba(0, 0, 0, 0.4);
-  }
-  .pick[aria-checked='true'] {
-    background: var(--accent);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-  }
-  .selecting .card,
-  .selecting .row {
-    cursor: pointer;
-  }
-  .card.picked,
-  .row.picked {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1.5px var(--accent-ring);
-  }
-  .selecting {
-    padding-bottom: 72px;
   }
   .select-bar {
     position: absolute;
