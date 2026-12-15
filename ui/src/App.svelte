@@ -4,6 +4,7 @@
   import { inBrowser } from './lib/bridge/bridge';
   import { t } from './lib/i18n';
   import TitleBar from './lib/components/TitleBar.svelte';
+  import Sidebar from './lib/components/Sidebar.svelte';
   import Stage from './lib/components/Stage.svelte';
   import CommandPalette from './lib/components/CommandPalette.svelte';
   import Toasts from './lib/components/Toasts.svelte';
@@ -94,6 +95,7 @@
     };
   });
 
+  const sideNav = $derived(app.settings?.appearance.navLayout === 'side');
   const fullscreenPage = $derived(app.route.page === 'welcome' || app.route.page === 'welcomeBack');
 </script>
 
@@ -130,9 +132,11 @@
   </div>
   <GlobalDialogs />
 {:else}
-  <div class="shell" in:fadeSlide={{ y: 0, duration: DUR.slow }}>
+  <div class="shell" class:side={sideNav} in:fadeSlide={{ y: 0, duration: DUR.slow }}>
+    {#if sideNav}<Sidebar />{/if}
+    <div class="column">
     <Stage mode={app.route.page === 'home' ? 'home' : app.route.page === 'instance' || app.route.page === 'instanceCreate' ? 'instance' : 'page'} />
-    <TitleBar />
+    <TitleBar side={sideNav} />
     <div class="frame">
       <main class="content">
         {#key app.route.page + (app.route.id ?? '')}
@@ -149,6 +153,7 @@
         <JobBar />
         {#if app.chat !== null}<ChatDrawer />{/if}
       </main>
+    </div>
     </div>
   </div>
   <GlobalDialogs />
@@ -198,6 +203,17 @@
     align-items: center;
     justify-content: center;
     color: var(--muted);
+  }
+  .shell.side {
+    flex-direction: row;
+  }
+  .column {
+    position: relative;
+    flex-grow: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
   .frame {
     position: relative;

@@ -5,6 +5,8 @@
   import { call, on } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import EmptyState from '../lib/components/EmptyState.svelte';
   import LogView from '../lib/components/LogView.svelte';
   import Select from '../lib/components/Select.svelte';
   import { copyText } from '../lib/util/clipboard';
@@ -144,35 +146,36 @@
 </script>
 
 <div class="page">
+  <PageHeader title={t('console.title')}>
+    {#snippet meta()}
+      {#if current}<span class="status-dot" class:ok={current.running}>{current.running ? t('common.running') : t('console.ended')}</span>{/if}
+    {/snippet}
+    {#snippet actions()}
+      {#if current?.kind === 'instance'}
+        <button class="icon-btn md" aria-label={t('console.logsFolder')} title={t('console.logsFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: current!.id, sub: 'logs' })}><Icon name="folder" size={16} /></button>
+      {/if}
+      {#if sources.length}<button class="btn btn-secondary" onclick={copyLog} disabled={!selected}><Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? t('crash.logCopied') : t('crash.copyLog')}</button>{/if}
+    {/snippet}
+  </PageHeader>
+  {#if sources.length}
   <div class="toolbar">
-    <h1>{t('console.title')}</h1>
-    {#if sources.length}
       <Select
         bind:value={selected}
         label={t('console.source')}
-        size="sm"
         width="300px"
         options={sources.map((s) => ({ value: s.key, label: `${label(s)}`, hint: s.running ? t('common.running') : t('console.ended'), badge: s.kind === 'server' ? 'Server' : undefined }))} />
-    {/if}
     <div class="levels" role="group" aria-label={t('console.filter')}>
       {#each ['info', 'warn', 'error', 'debug'] as l (l)}
         <button class="lvl {l}" aria-pressed={levels.includes(l)} onclick={() => toggleLevel(l)}>{l.toUpperCase()}</button>
       {/each}
     </div>
-    <div class="grow"></div>
-    <button class="btn btn-tool" style="width: 36px; padding: 0" disabled={!selected || lines.length === 0} aria-label={t('console.clear')} title={t('console.clear')} onclick={clearView}><Icon name="trash" /></button>
-    <button class="btn btn-tool" onclick={copyLog} disabled={!selected}><Icon name={copied ? 'check' : 'copy'} />{copied ? t('crash.logCopied') : t('crash.copyLog')}</button>
-    {#if current?.kind === 'instance'}
-      <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('console.logsFolder')} title={t('console.logsFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: current!.id, sub: 'logs' })}><Icon name="folder" /></button>
-    {/if}
+    <div class="spacer"></div>
+    <button class="icon-btn md" disabled={!selected || lines.length === 0} aria-label={t('console.clear')} title={t('console.clear')} onclick={clearView}><Icon name="trash" size={16} /></button>
   </div>
+  {/if}
 
   {#if sources.length === 0}
-    <div class="empty">
-      <span class="empty-icon"><Icon name="console" size={24} /></span>
-      <h2>{t('console.emptyTitle')}</h2>
-      <p>{t('console.emptyText')}</p>
-    </div>
+    <EmptyState icon="console" title={t('console.emptyTitle')} text={t('console.emptyText')} />
   {:else}
     <div class="log-wrap">
       <LogView {lines} {search} {levels} />
@@ -188,27 +191,6 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    padding: 24px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
   .search {
     width: 240px;
     height: 36px;
@@ -217,8 +199,8 @@
   }
   .levels {
     padding: 3px;
-    border-radius: 10px;
-    background: var(--panel);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.06);
     display: flex;
     gap: 2px;
   }
@@ -226,7 +208,7 @@
     height: 30px;
     padding: 0 10px;
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--radius-m);
     background: transparent;
     color: var(--faint);
     font-size: 11px;
@@ -235,7 +217,7 @@
     font-family: var(--mono);
   }
   .lvl[aria-pressed='true'] {
-    background: var(--panel-3);
+    background: rgba(255, 255, 255, 0.16);
     color: #5f9cff;
   }
   .lvl.warn[aria-pressed='true'] {
@@ -268,33 +250,5 @@
   .prompt {
     color: var(--accent-text);
     font-weight: 700;
-  }
-  .empty {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    text-align: center;
-  }
-  .empty-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    background: var(--accent-soft-strong);
-    color: var(--accent-text);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .empty h2 {
-    font-size: 17px;
-  }
-  .empty p {
-    max-width: 420px;
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.5;
   }
 </style>

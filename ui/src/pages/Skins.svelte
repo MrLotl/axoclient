@@ -8,7 +8,8 @@
 
   const flipMs = reducedMotion() ? 0 : DUR.slow;
   import Icon from '../lib/components/Icon.svelte';
-  import Segmented from '../lib/components/Segmented.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import Tabs from '../lib/components/Tabs.svelte';
   import SkinViewer from '../lib/components/SkinViewer.svelte';
   import SkinFront from '../lib/components/SkinFront.svelte';
   import SkinDialog from './skins/SkinDialog.svelte';
@@ -86,15 +87,15 @@
 </script>
 
 <div class="page">
-  <div class="toolbar">
-    <h1>{t('skins.title')}</h1>
-    <Segmented bind:value={tab} label={t('skins.areas')} options={[{ value: 'skins', label: t('skins.tabSkins') }, { value: 'capes', label: t('skins.tabCapes') }, { value: 'emotes', label: t('skins.tabEmotes') }]} />
-    <div class="grow"></div>
-    {#if tab === 'skins'}
-      <button class="btn btn-tool" onclick={() => (dialog = 'adopt')}><Icon name="user" />{t('skins.adopt')}</button>
-      <button class="btn btn-tool" onclick={() => (dialog = 'upload')}><Icon name="upload" stroke={1.8} />{t('skins.upload')}</button>
-    {/if}
-  </div>
+  <PageHeader title={t('skins.title')}>
+    {#snippet actions()}
+      {#if tab === 'skins'}
+        <button class="btn btn-secondary" onclick={() => (dialog = 'adopt')}><Icon name="user" size={15} />{t('skins.adopt')}</button>
+        <button class="btn btn-primary" onclick={() => (dialog = 'upload')}><Icon name="upload" size={15} stroke={2} />{t('skins.upload')}</button>
+      {/if}
+    {/snippet}
+  </PageHeader>
+  <Tabs bind:value={tab} label={t('skins.areas')} tabs={[{ value: 'skins', label: t('skins.tabSkins'), count: skins.length || null }, { value: 'capes', label: t('skins.tabCapes') }, { value: 'emotes', label: t('skins.tabEmotes') }]} />
 
   {#key tab}
   <div class="tab-pane" in:fadeSlide={{ y: 8, duration: DUR.med + 20 }}>
@@ -160,27 +161,6 @@
 {/if}
 
 <style>
-  .page {
-    height: 100%;
-    padding: 24px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
   .tab-pane {
     flex-grow: 1;
     min-height: 0;

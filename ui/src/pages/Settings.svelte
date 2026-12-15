@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount } from 'svelte';
   import { app } from '../lib/stores/app.svelte';
   import { call, inBrowser } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
@@ -9,6 +9,8 @@
   import Checkbox from '../lib/components/Checkbox.svelte';
   import Select from '../lib/components/Select.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import Tabs from '../lib/components/Tabs.svelte';
   import MemorySlider from '../lib/components/MemorySlider.svelte';
   import Head from '../lib/components/Head.svelte';
   import DevicesCard from '../lib/components/DevicesCard.svelte';
@@ -358,53 +360,6 @@
 
   const inactiveSince = (i: { lastPlayed: string | null; createdAt: string }) =>
     i.lastPlayed ? t('settings.storage.lastPlayed', { when: ago(i.lastPlayed) }) : t('settings.storage.neverPlayed', { when: ago(i.createdAt) });
-
-  let tabsNav: HTMLElement | undefined = $state();
-  let indicator = $state<{ left: number; width: number } | null>(null);
-  let indicatorReady = $state(false);
-
-  function measureIndicator() {
-    const active = tabsNav?.querySelector<HTMLElement>('[aria-current="page"]');
-    indicator = active ? { left: active.offsetLeft, width: active.offsetWidth } : null;
-  }
-
-  function revealActiveTab(nav: HTMLElement, smooth: boolean) {
-    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!active) {
-      return;
-    }
-    const margin = 24;
-    const left = active.offsetLeft;
-    const right = left + active.offsetWidth;
-    const behavior = smooth ? 'smooth' : 'auto';
-    if (left < nav.scrollLeft) {
-      nav.scrollTo({ left: left - margin, behavior });
-    } else if (right > nav.scrollLeft + nav.clientWidth) {
-      nav.scrollTo({ left: right - nav.clientWidth + margin, behavior });
-    }
-  }
-
-  $effect(() => {
-    void section;
-    void sections;
-    const nav = tabsNav;
-    if (!nav) {
-      return;
-    }
-    const smooth = untrack(() => indicatorReady);
-    const frame = requestAnimationFrame(() => {
-      measureIndicator();
-      revealActiveTab(nav, smooth);
-      requestAnimationFrame(() => (indicatorReady = true));
-    });
-    const observer = new ResizeObserver(measureIndicator);
-    observer.observe(nav);
-    for (const element of nav.children) observer.observe(element);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  });
 </script>
 
 {#snippet groupHead(title: string, hint: string = '')}
@@ -416,19 +371,10 @@
 
 {#if s}
   <div class="page">
-    <header class="head">
-      <h1>{t('settings.title')}</h1>
-      <span class="count-pill">AxoClient {app.version}</span>
-    </header>
-
-    <nav class="tabs" aria-label={t('settings.title')} bind:this={tabsNav}>
-      {#if indicator}
-        <span class="indicator" class:ready={indicatorReady} style="transform: translateX({indicator.left}px); width: {indicator.width}px" aria-hidden="true"></span>
-      {/if}
-      {#each sections as sec (sec.id)}
-        <button class="tab" aria-current={section === sec.id ? 'page' : undefined} onclick={() => (section = sec.id)}>{t(sec.label)}</button>
-      {/each}
-    </nav>
+    <PageHeader title={t('settings.title')}>
+      {#snippet meta()}<span class="count-pill">AxoClient {app.version}</span>{/snippet}
+    </PageHeader>
+    <Tabs bind:value={section} label={t('settings.title')} tabs={sections.map((sec) => ({ value: sec.id, label: t(sec.label) }))} />
 
     <div class="scroll">
       {#key section}
@@ -664,6 +610,14 @@
           </section>
           <section class="group">
             {@render groupHead(t('settings.groups.titlebar'), t('settings.groups.titlebarHint'))}
+            <div class="item">
+              <div class="text"><span class="name">{t('settings.navLayout')}</span><span class="desc">{t('settings.navLayoutHint')}</span></div>
+              <Segmented
+                value={s.appearance.navLayout ?? 'top'}
+                label={t('settings.navLayout')}
+                options={[{ value: 'top', label: t('settings.navLayouts.top') }, { value: 'side', label: t('settings.navLayouts.side') }]}
+                onchange={(v) => set((x) => (x.appearance.navLayout = v))} />
+            </div>
             <div class="item">
               <div class="text"><span class="name">{t('settings.logo')}</span><span class="desc">{t('settings.logoHint')}</span></div>
               <div class="logo-choice" role="radiogroup" aria-label={t('settings.logo')}>
@@ -947,77 +901,9 @@
 
 <style>
   .page {
-    height: 100%;
-    padding: 24px 32px 0;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-height: 0;
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--text-strong);
+    padding-bottom: 0;
   }
 
-  .tabs {
-    position: relative;
-    flex-shrink: 0;
-    height: 40px;
-    display: flex;
-    gap: 22px;
-    border-bottom: 1px solid var(--line);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  .tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .tab {
-    position: relative;
-    flex-shrink: 0;
-    height: 40px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-    font-family: var(--display);
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    color: var(--muted-2);
-    transition: color 0.2s ease;
-  }
-  .tab:hover {
-    color: var(--text-2);
-  }
-  .tab[aria-current='page'] {
-    color: var(--text-strong);
-  }
-  .indicator {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--text-strong);
-    pointer-events: none;
-  }
-  .indicator.ready {
-    transition: transform 0.28s var(--ease-out), width 0.28s var(--ease-out);
-  }
 
   .scroll {
     flex-grow: 1;
@@ -1066,7 +952,7 @@
     font-size: 16px;
     font-weight: 700;
     line-height: 1.1;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--text-strong);
   }

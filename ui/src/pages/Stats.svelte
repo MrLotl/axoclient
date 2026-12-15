@@ -5,10 +5,12 @@
   import { call } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import EmptyState from '../lib/components/EmptyState.svelte';
   import ImageBox from '../lib/components/ImageBox.svelte';
   import { duration } from '../lib/util/format';
   import type { PlaytimeOverview } from '../lib/types';
-  import { fadeSlide, fadeOnly, DUR } from '../lib/util/motion';
+  import { fadeOnly, DUR } from '../lib/util/motion';
 
   let data = $state<PlaytimeOverview | null>(null);
   let failed = $state(false);
@@ -100,20 +102,18 @@
 {/snippet}
 
 <div class="page">
-  <div class="toolbar">
-    <h1>{t('stats.title')}</h1>
-    {#if data?.firstPlayed}
-      <span class="hint" in:fadeOnly>{t('stats.since', { date: new Date(data.firstPlayed).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
-    {/if}
-  </div>
+  <PageHeader title={t('stats.title')}>
+    {#snippet meta()}
+      {#if data?.firstPlayed}
+        <span class="chip" in:fadeOnly>{t('stats.since', { date: new Date(data.firstPlayed).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) })}</span>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   {#if failed}
-    <p class="empty">{t('stats.failed')}</p>
+    <EmptyState icon="warning" title={t('stats.failed')} />
   {:else if data && data.totalSeconds === 0}
-    <div class="empty-state" in:fadeSlide>
-      <Icon name="stats" size={28} />
-      <p>{t('stats.empty')}</p>
-    </div>
+    <EmptyState icon="stats" title={t('stats.emptyTitle')} text={t('stats.emptyText')} />
   {:else}
     <div class="scroll" aria-busy={!data}>
       <div class="tiles">
@@ -258,33 +258,11 @@
 </div>
 
 <style>
-  .page {
-    height: 100%;
-    padding: 24px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-height: 0;
-  }
-  .toolbar {
-    display: flex;
-    align-items: baseline;
-    gap: 14px;
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
   h2 {
     font-family: var(--display);
     font-size: 16px;
     font-weight: 600;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--text-strong);
   }
@@ -300,18 +278,6 @@
   .hint {
     font-size: 12.5px;
     color: var(--muted);
-  }
-  .empty,
-  .empty-state {
-    padding: 60px 20px;
-    text-align: center;
-    color: var(--muted);
-  }
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
   }
   .tiles {
     display: grid;

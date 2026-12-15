@@ -5,6 +5,8 @@
   import { call, on } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import EmptyState from '../lib/components/EmptyState.svelte';
   import Select from '../lib/components/Select.svelte';
   import Head from '../lib/components/Head.svelte';
   import { bytes } from '../lib/util/format';
@@ -131,23 +133,24 @@
   }} />
 
 <div class="page">
+  <PageHeader title={t('screenshots.title')}>
+    {#snippet meta()}<span class="count-pill">{shown.length}</span>{/snippet}
+    {#snippet actions()}
+      {#if instanceFilter}
+        <button class="icon-btn md" aria-label={t('screenshots.openFolder')} title={t('screenshots.openFolder')} onclick={() => call('shell.openFolder', instanceFilter === FRIENDS ? { kind: 'receivedScreenshots' } : { kind: 'instanceSub', id: instanceFilter, sub: 'screenshots' })}><Icon name="folder" size={16} /></button>
+      {/if}
+    {/snippet}
+  </PageHeader>
   <div class="toolbar">
-    <h1>{t('screenshots.title')}</h1>
-    <span class="count-pill">{shown.length}</span>
-    <div class="grow"></div>
     <Select
       value={instanceFilter}
       label={t('screenshots.filter')}
-      size="sm"
       width="220px"
       options={[{ value: '', label: t('screenshots.allInstances') }, ...instances.map(([id, name]) => ({ value: id, label: name }))]}
       onchange={(value) => (instanceFilter = value ?? '')} />
-    {#if instanceFilter}
-      <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('screenshots.openFolder')} title={t('screenshots.openFolder')} onclick={() => call('shell.openFolder', instanceFilter === FRIENDS ? { kind: 'receivedScreenshots' } : { kind: 'instanceSub', id: instanceFilter, sub: 'screenshots' })}><Icon name="folder" /></button>
-    {/if}
   </div>
   {#if loaded && shown.length === 0}
-    <div class="empty"><Icon name="camera" size={24} /><span>{t('screenshots.empty')}</span></div>
+    <EmptyState icon="camera" title={t('screenshots.emptyTitle')} text={t('screenshots.emptyText')} />
   {:else if !loaded}
     <div class="scroll" aria-busy="true" aria-label={t('common.loading')}>
       {#each [6, 4] as count, g (g)}
@@ -214,22 +217,6 @@
 {/if}
 
 <style>
-  .page {
-    height: 100%;
-    padding: 24px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
   h2 {
     margin: 6px 0 10px;
     font-size: 12px;
@@ -245,11 +232,6 @@
     overflow-x: hidden;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-  }
-  .toolbar {
-    display: flex;
-    align-items: center;
     gap: 10px;
   }
   .grid {
@@ -314,17 +296,6 @@
     font-size: 12.5px;
     font-weight: 600;
     color: var(--text);
-  }
-  .empty {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    color: var(--muted-2);
-    border-radius: 12px;
-    box-shadow: inset 0 0 0 1.5px var(--panel-3);
   }
   .lightbox {
     position: fixed;

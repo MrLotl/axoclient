@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { app, type Page } from '../stores/app.svelte';
+  import { app } from '../stores/app.svelte';
   import { call, inBrowser } from '../bridge/bridge';
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
   import Head from './Head.svelte';
   import { pop, bounce, fadeOnly, DUR } from '../util/motion';
   import { intro } from '../stores/intro.svelte';
+  import { navItems, isCurrentNav } from '../util/nav';
 
-  let { minimal = false, skeleton = false }: { minimal?: boolean; skeleton?: boolean } = $props();
+  let { minimal = false, skeleton = false, side = false }: { minimal?: boolean; skeleton?: boolean; side?: boolean } = $props();
   let accountOpen = $state(false);
   let busy = $state(false);
 
@@ -30,18 +31,9 @@
   );
   const logoTint = $derived(app.settings?.appearance.logoTint ?? '#a78bfa');
 
-  const items: { page: Page; label: string; also?: Page[] }[] = [
-    { page: 'home', label: 'app.nav.home' },
-    { page: 'instances', label: 'app.nav.instances', also: ['instance', 'instanceCreate', 'modpacks'] },
-    { page: 'localServers', label: 'app.nav.localServers' },
-    { page: 'skins', label: 'app.nav.skins' },
-    { page: 'screenshots', label: 'app.nav.screenshots' },
-    { page: 'stats', label: 'app.nav.stats' },
-    { page: 'console', label: 'app.nav.console' },
-    { page: 'settings', label: 'app.nav.settings' }
-  ];
+  const items = navItems;
   function isCurrent(item: (typeof items)[number]) {
-    return app.route.page === item.page || (item.also?.includes(app.route.page) ?? false);
+    return isCurrentNav(item, app.route.page);
   }
 
   let navEl = $state<HTMLElement | null>(null);
@@ -181,8 +173,9 @@
   }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="titlebar" class:minimal class:glow class:line {onmousedown}>
+<header class="titlebar" class:minimal class:side class:glow class:line {onmousedown}>
   <span class="accent-line" aria-hidden="true"></span>
+  {#if !side}
   <div class="brand">
     {#if skeleton}
       <span class="skeleton sk-logo" aria-hidden="true"></span>
@@ -197,6 +190,7 @@
     {#if minimal}<span class="ver">v{app.shortVersion}</span>{/if}
     {/if}
   </div>
+  {/if}
   {#if skeleton}
     <div class="sk-nav" aria-hidden="true">
       {#each [64, 84, 58, 50, 96, 74] as width, i (i)}<span class="skeleton sk-bar" style="width: {width}px; animation-delay: {i * 60}ms"></span>{/each}
@@ -206,7 +200,7 @@
     <span class="skeleton sk-avatar" aria-hidden="true"></span>
   {/if}
 
-  {#if !minimal}
+  {#if !minimal && !side}
     <nav class="nav" aria-label={t('app.nav.main')} bind:this={navEl}>
       <span class="measure" aria-hidden="true" bind:this={measureEl}>
         {#each items as item (item.page)}<span class="nav-btn">{t(item.label)}{#if item.page === 'console' && app.running.length > 0}<i class="live"></i>{/if}</span>{/each}
@@ -409,6 +403,9 @@
   .titlebar.line .accent-line {
     opacity: 0.55;
     transform: none;
+  }
+  .titlebar.side {
+    padding-left: 24px;
   }
   .brand {
     display: flex;

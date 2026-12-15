@@ -7,6 +7,8 @@
   import { t } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import Tabs from '../lib/components/Tabs.svelte';
   import PageSizeSwitch from '../lib/components/PageSizeSwitch.svelte';
   import { pageSize } from '../lib/stores/pageSize.svelte';
   import Select from '../lib/components/Select.svelte';
@@ -120,26 +122,21 @@
 </script>
 
 <div class="page">
-  <div class="toolbar">
-    <button class="icon-btn" aria-label={t('common.back')} onclick={() => app.back()}><Icon name="chevronLeft" /></button>
-    <h1>{t('modpacks.title')}</h1>
-    <Segmented
-      bind:value={source}
-      label={t('content.source')}
-      options={[{ value: 'modrinth', label: 'Modrinth' }, { value: 'curseforge', label: app.curseForge ? 'CurseForge' : `CurseForge · ${t('common.comingSoon')}` }]}
-      onchange={(v) => {
-        if (v === 'curseforge' && !app.curseForge) {
-          source = 'modrinth';
-          app.toast(t('content.curseForgeSoon'));
-          return;
-        }
-        search();
-      }} />
-    <div class="grow"></div>
-    <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} onchange={(v) => app.updateUiState({ modpacks: v })} />
-  </div>
+  <PageHeader title={t('modpacks.title')} crumb={t('app.nav.instances')} oncrumb={() => app.back()} />
+  <Tabs
+    bind:value={source}
+    label={t('content.source')}
+    tabs={[{ value: 'modrinth', label: 'Modrinth' }, { value: 'curseforge', label: app.curseForge ? 'CurseForge' : `CurseForge · ${t('common.comingSoon')}` }]}
+    onchange={(v) => {
+      if (v === 'curseforge' && !app.curseForge) {
+        source = 'modrinth';
+        app.toast(t('content.curseForgeSoon'));
+        return;
+      }
+      search();
+    }} />
 
-  <div class="filters">
+  <div class="toolbar">
     <Segmented
       bind:value={loader}
       label={t('versions.loader')}
@@ -151,11 +148,10 @@
         { value: 'quilt', label: 'Quilt' }
       ]}
       onchange={() => search()} />
-    <Select bind:value={mc} label={t('versions.minecraft')} size="sm" width="160px" options={mcOptions.map((v) => ({ value: v, label: v === 'all' ? t('modpacks.allVersions') : v }))} onchange={() => search()} />
+    <Select bind:value={mc} label={t('versions.minecraft')} width="160px" options={mcOptions.map((v) => ({ value: v, label: v === 'all' ? t('modpacks.allVersions') : v }))} onchange={() => search()} />
     <Select
       bind:value={sort}
       label={t('content.sort')}
-      size="sm"
       width="190px"
       options={[
         { value: 'popular', label: t('content.sorts.popular') },
@@ -167,6 +163,8 @@
         app.updateUiState({ sortModpacks: sort });
         search();
       }} />
+    <div class="spacer"></div>
+    <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} onchange={(v) => app.updateUiState({ modpacks: v })} />
   </div>
 
   <div class={view === 'grid' ? 'grid' : 'list'} class:loading bind:this={listEl}>
@@ -251,28 +249,6 @@
 {/if}
 
 <style>
-  .page {
-    height: 100%;
-    padding: 24px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .toolbar,
-  .filters {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
   .grid {
     flex-grow: 1;
     min-height: 0;

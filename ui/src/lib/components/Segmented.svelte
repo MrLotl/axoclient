@@ -64,7 +64,7 @@
     position: relative;
     padding: 3px;
     border-radius: var(--radius-m);
-    background: rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.06);
     display: flex;
     gap: 2px;
     flex-shrink: 0;
@@ -75,7 +75,7 @@
     bottom: 3px;
     left: 0;
     border-radius: var(--radius-s);
-    background: var(--text-strong);
+    background: rgba(255, 255, 255, 0.16);
     pointer-events: none;
   }
   .pill.animate {
@@ -86,12 +86,12 @@
   .seg-btn {
     position: relative;
     height: 30px;
-    padding: 0 14px;
+    padding: 0 12px;
     border: 0;
     border-radius: var(--radius-s);
     background: transparent;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     display: flex;
     align-items: center;
@@ -101,14 +101,14 @@
     transition: color 0.2s ease;
   }
   .seg-btn.icon-only {
-    width: 34px;
+    width: 30px;
     padding: 0;
   }
   .seg-btn:not([aria-pressed='true']):hover {
     color: var(--text-2);
   }
   .seg-btn[aria-pressed='true'] {
-    color: #0d0d0f;
+    color: var(--text-strong);
   }
   .seg-count {
     min-width: 18px;
@@ -130,8 +130,8 @@
     color: var(--text-2);
   }
   .seg-btn[aria-pressed='true'] .seg-count {
-    background: rgba(13, 13, 15, 0.1);
-    color: #0d0d0f;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-strong);
   }
   @media (prefers-reduced-motion: reduce) {
     .pill.animate {

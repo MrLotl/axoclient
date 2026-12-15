@@ -6,6 +6,9 @@
   import Icon from '../lib/components/Icon.svelte';
   import Select from '../lib/components/Select.svelte';
   import Segmented from '../lib/components/Segmented.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import EmptyState from '../lib/components/EmptyState.svelte';
+  import Tabs from '../lib/components/Tabs.svelte';
   import { cardSize } from '../lib/stores/cardSize.svelte';
   import { usePageSearch } from '../lib/stores/pageSearch.svelte';
   import { loaderName, ago, duration } from '../lib/util/format';
@@ -359,33 +362,11 @@
 {/snippet}
 
 <div class="page">
-  {#if app.instances.length === 0}
-    <div class="empty" in:fadeSlide={{ y: 0, duration: DUR.slow }}>
-      <img src="/img/logo.svg" alt="" width="72" height="72" />
-      <h2 class="display">{t('instances.emptyTitle')}</h2>
-      <p>{t('instances.emptyText')}</p>
-      <div class="row">
-        <button class="btn btn-grad" onclick={() => app.navigate({ page: 'instanceCreate' })}><Icon name="plus" />{t('instances.new')}</button>
-        <button class="btn btn-second" onclick={() => app.navigate({ page: 'modpacks' })}><Icon name="download" />{t('instances.browseModpacks')}</button>
-      </div>
-    </div>
-  {:else}
-    <div class="toolbar">
-      <div class="filters" role="group" aria-label={t('common.view')}>
-        <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>{t('instances.all')} {app.instances.length}</button>
-        {#each folders as f (f.id)}
-          <button class="folder-chip" class:on={filter === 'folder:' + f.id} onclick={() => (filter = 'folder:' + f.id)}><Icon name="folder" size={12} />{f.name}</button>
-        {/each}
-      </div>
-      <div class="grow"></div>
-      <Select
-        value={sort}
-        label={t('instances.sortLabel')}
-        width="150px"
-        options={(['custom', 'recent', 'name', 'playtime', 'mods'] as const).map((k) => ({ value: k, label: t(`instances.sort.${k}`) }))}
-        onchange={(v) => setSort(v as InstanceSort)} />
+  <PageHeader title={t('instances.title')}>
+    {#snippet meta()}{#if app.instances.length}<span class="count-pill">{app.instances.length}</span>{/if}{/snippet}
+    {#snippet actions()}
       <div class="pw">
-        <button class="btn btn-grad" aria-haspopup="menu" aria-expanded={menu === 'new'} onclick={() => (menu = menu === 'new' ? null : 'new')}>
+        <button class="btn btn-primary" aria-haspopup="menu" aria-expanded={menu === 'new'} onclick={() => (menu = menu === 'new' ? null : 'new')}>
           <Icon name="plus" stroke={2} />{t('instances.new')}<Icon name="chevronDown" size={14} />
           {#if packInvites > 0}<span class="dot-mark" aria-label={t('instances.packInvites', { count: packInvites })}></span>{/if}
         </button>
@@ -408,6 +389,24 @@
           </form>
         {/if}
       </div>
+    {/snippet}
+  </PageHeader>
+  {#if app.instances.length === 0}
+    <EmptyState icon="instances" title={t('instances.emptyTitle')} text={t('instances.emptyText')}>
+      {#snippet action()}<button class="btn btn-secondary" onclick={() => app.navigate({ page: 'modpacks' })}><Icon name="download" size={15} />{t('instances.browseModpacks')}</button>{/snippet}
+    </EmptyState>
+  {:else}
+    {#if folders.length}
+      <Tabs bind:value={filter} label={t('instances.folders.button')} tabs={[{ value: 'all', label: t('instances.all'), count: app.instances.length }, ...folders.map((f) => ({ value: 'folder:' + f.id, label: f.name, count: f.instances.filter((id) => app.instances.some((i) => i.id === id)).length }))]} />
+    {/if}
+    <div class="toolbar">
+      <div class="spacer"></div>
+      <Select
+        value={sort}
+        label={t('instances.sortLabel')}
+        width="170px"
+        options={(['custom', 'recent', 'name', 'playtime', 'mods'] as const).map((k) => ({ value: k, label: t(`instances.sort.${k}`) }))}
+        onchange={(v) => setSort(v as InstanceSort)} />
       <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ instances: v })}
         options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     </div>
@@ -550,14 +549,6 @@
 </div>
 
 <style>
-  .page {
-    position: relative;
-    height: 100%;
-    padding: 10px 32px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
   .sec {
     margin: 0 0 -8px;
     font-size: 11.5px;
@@ -682,11 +673,6 @@
     height: 30px;
     width: 220px;
   }
-  .filters .folder-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
   .ctx {
     position: fixed;
     z-index: 60;
@@ -750,41 +736,6 @@
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.14);
     color: var(--text);
-  }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    white-space: nowrap;
-  }
-  .toolbar :global(.trigger.field),
-  .toolbar :global(.btn),
-  .toolbar :global(.btn-tool) {
-    height: 40px;
-  }
-  .filters {
-    display: flex;
-    gap: 14px;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .filters button {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    font-family: var(--display);
-    font-weight: 600;
-    font-size: 14px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--faint);
-    cursor: pointer;
-  }
-  .filters button:hover {
-    color: var(--text);
-  }
-  .filters button.on {
-    color: var(--text-strong);
   }
   .none {
     color: var(--muted);
@@ -1034,27 +985,5 @@
   .ac .icon-btn.stop {
     background: var(--green);
     color: #0b130e;
-  }
-  .empty {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    text-align: center;
-  }
-  .empty h2 {
-    font-size: 32px;
-  }
-  .empty p {
-    max-width: 420px;
-    color: var(--muted);
-    line-height: 1.5;
-  }
-  @media (max-width: 1240px) {
-    .filters {
-      display: none;
-    }
   }
 </style>

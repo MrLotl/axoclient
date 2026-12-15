@@ -343,15 +343,16 @@
     bottom: 8px;
     height: 20px;
     padding: 0 7px;
-    border-radius: 5px;
-    background: rgba(76, 141, 255, 0.85);
+    border-radius: var(--radius-s);
+    background: rgba(10, 11, 13, 0.6);
+    backdrop-filter: blur(6px);
     color: #fff;
     font-size: 11px;
     font-weight: 600;
     line-height: 20px;
   }
   .mode.hardcore {
-    background: rgba(244, 112, 103, 0.9);
+    color: var(--red);
   }
   .w-text {
     flex-grow: 1;

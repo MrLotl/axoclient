@@ -54,7 +54,8 @@ export function createSettings(setupDone: boolean): LauncherSettings {
       headerGlow: true,
       tintLogo: false,
       logoTint: '#7dd3fc',
-      cardSize: 0.35
+      cardSize: 0.35,
+      navLayout: 'top'
     },
     notifications: { windowsToasts: true, quietWhilePlaying: true, invitesWhilePlaying: true, friendOnServerScope: 'active', types: {}, toastTypes: {} },
     updates: { auto: true, channel: 'stable', skippedVersion: null },

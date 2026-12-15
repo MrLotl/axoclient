@@ -156,6 +156,10 @@
     "add": "Account hinzufügen",
     "logout": "{name} abmelden"
   },
+  "sidebar": {
+    "recent": "Zuletzt gespielt",
+    "play": "{name} spielen"
+  },
   "common": {
     "cancel": "Abbrechen",
     "undo": "Rückgängig",
@@ -1535,7 +1539,8 @@
   "screenshots": {
     "search": "Screenshots durchsuchen …",
     "count": "{count} Screenshots",
-    "empty": "Keine Screenshots gefunden. Im Spiel mit F2.",
+    "emptyTitle": "Noch keine Screenshots",
+    "emptyText": "Drück im Spiel F2, dann landen sie hier, nach Tagen sortiert.",
     "openFolder": "Screenshot-Ordner öffnen",
     "open": "{name} ansehen",
     "preview": "Screenshot-Vorschau",
@@ -1678,8 +1683,8 @@
       "window": "Spielfenster",
       "accent": "Akzentfarbe",
       "stage": "Hintergrund",
-      "titlebar": "Titelleiste",
-      "titlebarHint": "Logo und Leiste ganz oben",
+      "titlebar": "Navigation",
+      "titlebarHint": "Wo die Bereiche stehen und wie die Leiste aussieht",
       "cards": "Karten",
       "cardsHint": "Instanzen, Mods, Ressourcepacks, Shader, Welten und Entdecken",
       "stageHint": "Die Bühne hinter Startseite, Instanzen und allen anderen Seiten",
@@ -1754,6 +1759,12 @@
       "tint": "Eigene Farbe"
     },
     "logoTint": "Farbe des Logos",
+    "navLayout": "Bereiche anzeigen",
+    "navLayoutHint": "Oben in der Titelleiste oder links in einer Seitenleiste",
+    "navLayouts": {
+      "top": "Oben",
+      "side": "Seitenleiste"
+    },
     "headerAccent": "Akzentlinie",
     "headerAccentHint": "Farblinie unter der Leiste",
     "headerGlow": "Akzent im Hintergrund",
@@ -2356,7 +2367,8 @@
     "title": "Statistik",
     "since": "Du spielst seit {date}",
     "failed": "Die Statistik konnte nicht geladen werden.",
-    "empty": "Noch keine Spielzeit. Starte eine Instanz, dann füllt sich diese Seite.",
+    "emptyTitle": "Noch keine Spielzeit",
+    "emptyText": "Starte eine Instanz, dann füllt sich diese Seite.",
     "total": "Gesamt",
     "activeDays": "an {count} Tagen gespielt",
     "last7": "Letzte 7 Tage",

@@ -34,6 +34,11 @@ namespace AxoClient.Settings
                 appearanceSettings.LogoTint = "#a78bfa";
             }
 
+            if (appearanceSettings.NavLayout is not ("top" or "side"))
+            {
+                appearanceSettings.NavLayout = "top";
+            }
+
             appearanceSettings.CardSize =double.IsFinite(appearanceSettings.CardSize) ? Math.Clamp(appearanceSettings.CardSize, 0, 1) : 0.5;
 
             var accent = appearanceSettings.Accent;

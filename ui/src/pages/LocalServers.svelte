@@ -8,6 +8,8 @@
   import { call, on } from '../lib/bridge/bridge';
   import { t, tr } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
+  import PageHeader from '../lib/components/PageHeader.svelte';
+  import EmptyState from '../lib/components/EmptyState.svelte';
   import ServerDialog from './servers/ServerDialog.svelte';
   import ImageBox from '../lib/components/ImageBox.svelte';
   import { duration, megabytes } from '../lib/util/format';
@@ -15,6 +17,7 @@
   import type { ServerImportDraft, ServerView } from '../lib/types';
 
   let servers = $state<ServerView[]>([]);
+  let loaded = $state(false);
   let editing = $state<ServerView | null | 'new'>(null);
   let importDraft = $state<ServerImportDraft | null>(null);
   let copied = $state<string | null>(null);
@@ -25,6 +28,8 @@
       servers = await call<ServerView[]>('localServers.list');
     } catch (e) {
       app.error(e);
+    } finally {
+      loaded = true;
     }
   }
 
@@ -135,16 +140,23 @@
 </script>
 
 <div class="page">
-  <div class="toolbar">
-    <h1>{t('localServers.title')}</h1>
-    <span class="count-pill">{servers.length}</span>
-    <span class="run-state" class:on={running > 0}><span class="dot"></span>{running === 0 ? t('localServers.noneRunning') : t('localServers.running', { count: running })}</span>
-    <div class="grow"></div>
-    <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('localServers.openRoot')} title={t('localServers.openRoot')} onclick={() => call('shell.openFolder', { kind: 'servers' })}><Icon name="folder" /></button>
-    <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('localServers.import.button')} title={t('localServers.import.button')} onclick={importServer}><Icon name="import" /></button>
-    <button class="btn btn-tool" style="width: 36px; padding: 0" aria-label={t('localServers.create')} title={t('localServers.create')} onclick={create}><Icon name="plus" stroke={1.8} /></button>
-  </div>
+  <PageHeader title={t('localServers.title')}>
+    {#snippet meta()}
+      <span class="count-pill">{servers.length}</span>
+      <span class="status-dot" class:ok={running > 0}>{running === 0 ? t('localServers.noneRunning') : t('localServers.running', { count: running })}</span>
+    {/snippet}
+    {#snippet actions()}
+      <button class="icon-btn md" aria-label={t('localServers.openRoot')} title={t('localServers.openRoot')} onclick={() => call('shell.openFolder', { kind: 'servers' })}><Icon name="folder" size={16} /></button>
+      <button class="icon-btn md" aria-label={t('localServers.import.button')} title={t('localServers.import.button')} onclick={importServer}><Icon name="import" size={16} /></button>
+      <button class="btn btn-primary" onclick={create}><Icon name="plus" size={15} stroke={2} />{t('localServers.create')}</button>
+    {/snippet}
+  </PageHeader>
 
+  {#if loaded && servers.length === 0}
+    <EmptyState icon="servers" title={t('localServers.emptyTitle')} text={t('localServers.emptyText')}>
+      {#snippet action()}<button class="btn btn-secondary" onclick={importServer}><Icon name="import" size={15} />{t('localServers.import.button')}</button>{/snippet}
+    </EmptyState>
+  {:else}
   <div class="grid scroll">
     {#each servers as s, i (s.id)}
       {@const st = statusOf(s)}
@@ -219,13 +231,8 @@
         </div>
       </article>
     {/each}
-
-    <button class="add" onclick={create}>
-      <span class="add-icon"><Icon name="plus" size={20} /></span>
-      <strong>{servers.length ? t('localServers.addTitle') : t('localServers.emptyTitle')}</strong>
-      <span class="hint">{servers.length ? t('localServers.addText') : t('localServers.emptyText')}</span>
-    </button>
   </div>
+  {/if}
 </div>
 
 {#if editing}
@@ -241,45 +248,6 @@
 
 
 <style>
-  .page {
-    height: 100%;
-    padding: 24px 28px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  h1 {
-    font-family: var(--display);
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
-  .run-state {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 13px;
-    color: var(--muted-2);
-  }
-  .run-state .dot,
-  .status .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 4px;
-    background: rgba(255,255,255,0.22);
-  }
-  .run-state.on .dot,
-  .status.on .dot {
-    background: var(--green);
-  }
   .scroll {
     flex-grow: 1;
     min-height: 0;
@@ -373,28 +341,27 @@
     color: var(--muted-2);
   }
   .status {
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 12px;
-    background: var(--panel-3);
     color: var(--muted);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     display: flex;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
   }
+  .status .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
   .status.on {
-    background: var(--green-bg);
     color: var(--green);
   }
   .status.busy {
-    background: var(--accent-soft);
     color: var(--accent-text);
   }
   .status.busy .dot {
-    background: var(--accent-text);
     animation: axo-pulse 1s ease-in-out infinite;
   }
 
@@ -523,41 +490,4 @@
     color: var(--muted);
   }
 
-  .add {
-    min-height: 200px;
-    padding: 24px;
-    border: 0;
-    border-radius: 14px;
-    background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--panel-3);
-    color: var(--text);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-align: center;
-    cursor: pointer;
-    transition: box-shadow 0.15s ease, background-color 0.15s ease;
-  }
-  .add:hover {
-    background: rgba(255, 255, 255, 0.02);
-    box-shadow: inset 0 0 0 1.5px var(--accent-ring);
-  }
-  .add-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: var(--accent-soft-strong);
-    color: var(--accent-text);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .add strong {
-    font-size: 14px;
-  }
-  .add .hint {
-    max-width: 340px;
-  }
 </style>

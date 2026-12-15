@@ -330,7 +330,7 @@
     font-size: 16px;
     font-weight: 700;
     line-height: 1.1;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--text-strong);
   }
