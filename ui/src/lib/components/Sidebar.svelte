@@ -111,6 +111,8 @@
   }
   .sidebar.collapsed {
     width: 64px;
+    box-shadow: none;
+    border-right-color: rgba(255, 255, 255, 0.09);
   }
   .collapsed .brand {
     padding: 0 18px;
