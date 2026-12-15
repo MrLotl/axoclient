@@ -158,7 +158,9 @@
   },
   "sidebar": {
     "recent": "Zuletzt gespielt",
-    "play": "{name} spielen"
+    "play": "{name} spielen",
+    "collapse": "Einklappen",
+    "expand": "Seitenleiste ausklappen"
   },
   "common": {
     "cancel": "Abbrechen",
@@ -1410,6 +1412,34 @@
       "exportStarted": "{file} wird erstellt – den Fortschritt siehst du unten rechts.",
       "sync": "Gemeinsame Einstellungen übernehmen",
       "syncHint": "Tasten, Grafik, Serverliste und mehr wie in deinen anderen Instanzen (Einstellungen → Spiel)."
+    },
+    "snapshots": {
+      "title": "Sicherungspunkte",
+      "hint": "Hält Version, Loader, Mods, Configs und Spieleinstellungen fest, damit du mit einem Klick zurück kannst. Welten sicherst du im Tab „Welten“. Vor Mod-Updates, Modpack-Updates und Versionswechseln legt AxoClient selbst einen an.",
+      "label": "Name des Sicherungspunkts",
+      "labelPlaceholder": "Name (optional), z. B. Vor dem Shader-Test",
+      "create": "Jetzt sichern",
+      "created": "Sicherungspunkt angelegt",
+      "creating": "Sicherungspunkt wird angelegt …",
+      "restoring": "Instanz wird zurückgesetzt …",
+      "savingCurrent": "Aktueller Stand wird vorher gesichert …",
+      "manual": "Manuell gesichert",
+      "reasons": {
+        "updates": "Vor Mod-Updates",
+        "version": "Vor Versionswechsel",
+        "modpack": "Vor Modpack-Update",
+        "restore": "Vor dem Zurücksetzen"
+      },
+      "empty": "Noch keine Sicherungspunkte.",
+      "saveFirst": "Speichere oder verwirf zuerst deine Änderungen.",
+      "restore": "Zurücksetzen",
+      "restoreTitle": "Instanz zurücksetzen?",
+      "restoreText": "Mods, Configs, Version und Spieleinstellungen werden auf den Stand vom {date} gesetzt. Welten und Screenshots bleiben unberührt. Der jetzige Stand wird vorher gesichert.",
+      "restored": "Instanz zurückgesetzt",
+      "deleteTitle": "Sicherungspunkt löschen?",
+      "deleteText": "Der Sicherungspunkt vom {date} wird endgültig gelöscht.",
+      "deleteNamed": "{name} löschen",
+      "notFound": "Diesen Sicherungspunkt gibt es nicht mehr."
     }
   },
   "versions": {
@@ -1628,6 +1658,137 @@
       "found": "Gefunden: {worlds} Welten, {plugins} Plugins, {mods} Mods. Die Server-Jar lädt AxoClient beim ersten Start passend neu.",
       "noVersion": "Die Version wurde nicht erkannt – bitte auswählen.",
       "notAServer": "In diesem Ordner wurde kein Minecraft-Server gefunden."
+    },
+    "manage": "Verwalten",
+    "areas": "Bereiche des Servers",
+    "tabs": {
+      "players": "Spieler",
+      "properties": "Eigenschaften",
+      "plugins": "Plugins",
+      "mods": "Mods"
+    },
+    "admin": {
+      "proxy": "Ein Velocity-Proxy hat keine eigenen Spieler und keine server.properties."
+    },
+    "players": {
+      "stoppedNote": "Der Server ist aus. Änderungen werden direkt in seine Listen geschrieben, Namen schlägt AxoClient bei Mojang nach.",
+      "offlineNote": "Der Server läuft im Offline-Modus. Spieler werden nur über ihren Namen erkannt.",
+      "online": "Online",
+      "nobodyOnline": "Gerade ist niemand online.",
+      "opBadge": "OP",
+      "makeOp": "Zum OP machen",
+      "kick": "Kicken",
+      "ban": "Bannen",
+      "whitelist": "Whitelist",
+      "whitelistHint": "Ist sie an, kommen nur diese Spieler auf den Server.",
+      "whitelistOn": "An",
+      "whitelistOff": "Aus",
+      "whitelistToggle": "Whitelist einschalten",
+      "whitelistAdd": "Hinzufügen",
+      "whitelistEmpty": "Noch niemand auf der Whitelist.",
+      "whitelistRemove": "{name} von der Whitelist nehmen",
+      "ops": "Operatoren",
+      "opsHint": "OPs dürfen alle Befehle nutzen, etwa Spielmodus ändern oder Spieler bannen.",
+      "opsAdd": "Zum OP machen",
+      "opsEmpty": "Noch keine Operatoren.",
+      "opsRemove": "{name} die OP-Rechte entziehen",
+      "banned": "Gebannt",
+      "bannedHint": "Diese Spieler können nicht mehr beitreten.",
+      "bannedAdd": "Bannen",
+      "bannedEmpty": "Niemand ist gebannt.",
+      "bannedRemove": "{name} entbannen",
+      "namePlaceholder": "Spielername",
+      "invalidName": "Spielernamen haben 3 bis 16 Zeichen: Buchstaben, Ziffern und _.",
+      "unknown": "Einen Minecraft-Account „{name}“ gibt es nicht.",
+      "onlineHint": "Gerade auf dem Server. Kicken wirft nur raus, Bannen sperrt dauerhaft."
+    },
+    "properties": {
+      "saved": "Eigenschaften gespeichert",
+      "unsavedRunning": "Ungespeicherte Änderungen. Sie gelten nach einem Neustart des Servers.",
+      "restartNeeded": "Gespeichert. Die Änderungen gelten nach einem Neustart des Servers.",
+      "restart": "Jetzt neu starten",
+      "groups": {
+        "world": "Spielwelt",
+        "worldHint": "Spielmodus und Schwierigkeit für neue Spieler",
+        "rules": "Regeln",
+        "rulesHint": "Was auf dem Server erlaubt ist",
+        "access": "Zugang",
+        "accessHint": "Wie der Server in der Serverliste erscheint und wer beitreten kann",
+        "performance": "Leistung",
+        "performanceHint": "Weniger Chunks entlasten den Rechner, auf dem der Server läuft"
+      },
+      "keys": {
+        "gamemode": "Spielmodus",
+        "difficulty": "Schwierigkeit",
+        "hardcore": "Hardcore",
+        "level-seed": "Seed",
+        "pvp": "PvP",
+        "allow-flight": "Fliegen erlauben",
+        "allow-nether": "Nether",
+        "enable-command-block": "Befehlsblöcke",
+        "spawn-protection": "Spawn-Schutz",
+        "motd": "Beschreibung (MOTD)",
+        "online-mode": "Nur echte Accounts",
+        "view-distance": "Sichtweite",
+        "simulation-distance": "Simulationsweite"
+      },
+      "hints": {
+        "gamemode": "Mit diesem Modus starten Spieler, die neu beitreten",
+        "difficulty": "Auf Friedlich erscheinen keine Monster",
+        "hardcore": "Wer stirbt, wird zum Zuschauer",
+        "level-seed": "Gilt nur, wenn eine neue Welt erzeugt wird",
+        "pvp": "Spieler können sich gegenseitig Schaden machen",
+        "allow-flight": "Sonst werden Spieler mit Flug-Mods gekickt",
+        "allow-nether": "Netherportale funktionieren",
+        "enable-command-block": "Befehlsblöcke führen ihre Befehle aus",
+        "spawn-protection": "Radius in Blöcken, in dem nur OPs bauen dürfen (0 = aus)",
+        "motd": "Steht unter dem Namen in der Serverliste",
+        "online-mode": "Aus nur für Spieler ohne gekauftes Minecraft. Dann kann sich jeder als jemand anderes ausgeben.",
+        "view-distance": "Chunks, die Spieler um sich herum sehen (2 bis 32)",
+        "simulation-distance": "Chunks, in denen Pflanzen wachsen und Mobs sich bewegen (2 bis 32)"
+      },
+      "values": {
+        "survival": "Überleben",
+        "creative": "Kreativ",
+        "adventure": "Abenteuer",
+        "spectator": "Zuschauer",
+        "peaceful": "Friedlich",
+        "easy": "Einfach",
+        "normal": "Normal",
+        "hard": "Schwer"
+      }
+    },
+    "addons": {
+      "installedTab": "Installiert",
+      "discover": "Entdecken",
+      "search": {
+        "plugins": "Plugins auf Modrinth suchen …",
+        "mods": "Server-Mods auf Modrinth suchen …"
+      },
+      "empty": {
+        "plugins": "Noch keine Plugins",
+        "mods": "Noch keine Mods"
+      },
+      "emptyText": {
+        "plugins": "Plugins fügen dem Server Funktionen hinzu, etwa Grundstücke, Warps oder eine Weltkarte.",
+        "mods": "Server-Mods für Fabric, etwa Leistungs-Mods oder eine Weltkarte. Fabric API wird bei Bedarf mitinstalliert."
+      },
+      "restartNeeded": "Änderungen an Plugins und Mods gelten nach einem Neustart des Servers.",
+      "install": "Installieren",
+      "isInstalled": "Installiert",
+      "installed": "„{name}“ installiert",
+      "installTitle": "Server-Erweiterung installieren",
+      "installing": "„{name}“ wird installiert …",
+      "downloads": "{count} Downloads",
+      "noResults": "Nichts gefunden, das zu dieser Server-Version passt.",
+      "more": "Mehr laden",
+      "enable": "{name} aktivieren",
+      "remove": "{name} löschen",
+      "removeTitle": "„{name}“ löschen?",
+      "removeText": "Die Datei landet im Papierkorb. Daten im Konfigurationsordner bleiben erhalten.",
+      "unsupported": "Ein Vanilla-Server kann keine Plugins oder Mods laden.",
+      "noVersion": "Von „{name}“ gibt es keine Version für {version}.",
+      "notFound": "Diese Datei gibt es nicht mehr."
     }
   },
   "console": {
@@ -1641,7 +1802,12 @@
     "emptyText": "Starte eine Instanz oder einen lokalen Server, dann erscheinen hier die Logs live.",
     "command": "Befehl",
     "commandPlaceholder": "Befehl eingeben, z. B. say Hallo",
-    "clear": "Ansicht leeren (neue Zeilen erscheinen weiter)"
+    "clear": "Ansicht leeren (neue Zeilen erscheinen weiter)",
+    "share": "Als Link teilen",
+    "shareHint": "Lädt das Log geschwärzt (ohne Zugangsdaten, IP-Adressen und Spielernamen) zu mclo.gs hoch und kopiert den Link",
+    "shared": "Link zum Log kopiert",
+    "shareEmpty": "Dieses Log ist leer.",
+    "shareFailed": "Das Log ließ sich gerade nicht hochladen. Versuch es gleich noch einmal oder kopiere es stattdessen."
   },
   "share": {
     "hint": "Deine Freunde bekommen eine Benachrichtigung im Launcher.",

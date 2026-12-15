@@ -154,6 +154,7 @@ namespace AxoClient.App
             services.AddSingleton<ISettingsSync, SettingsSync>();
             services.AddSingleton<IServerListManager, ServerListManager>();
             services.AddSingleton<IInstanceBackup, InstanceBackup>();
+            services.AddSingleton<IInstanceSnapshots, InstanceSnapshots>();
             services.AddSingleton<IPlaceTracker, PlaceTracker>();
             services.AddSingleton<IPlaytimeStats, PlaytimeStats>();
             services.AddSingleton<IPerformanceProfiles, PerformanceProfiles>();
@@ -271,6 +272,7 @@ namespace AxoClient.App
             services.AddSingleton<IServerJava, ServerJava>();
             services.AddSingleton<IPortForwarding, PortForwarding>();
             services.AddSingleton<ILocalServerManager, LocalServerManager>();
+            services.AddSingleton<IServerAdmin, ServerAdmin>();
             return Task.CompletedTask;
         }
 

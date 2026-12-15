@@ -17,6 +17,7 @@ import {
   toInstance,
   type Scenario
 } from './data';
+import { createServerMocks } from './servers';
 
 type Handler = (data: any) => unknown;
 type Listener = (message: string) => void;
@@ -301,8 +302,10 @@ export class MockBridge {
         return null;
       },
       'shell.openFolder': done,
-      'clipboard.write': (d: { text: string }) => navigator.clipboard?.writeText(d.text).then(() => null),
-      'files.upload': (d: { name?: string }) => ({ id: `file-${Date.now()}`, name: d?.name ?? 'datei' })
+      'clipboard.write': (d: { text: string }) => navigator.clipboard?.writeText(d.text).then(() => null, () => console.info('[Test-Brücke] Zwischenablage gesperrt:', d.text)),
+      'files.upload': (d: { name?: string }) => ({ id: `file-${Date.now()}`, name: d?.name ?? 'datei' }),
+
+      ...createServerMocks(this.scenario === 'full', (type, data) => this.emit(type, data))
     };
   }
 }

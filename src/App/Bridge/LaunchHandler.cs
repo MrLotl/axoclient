@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AxoClient.App.Bridge.Requests;
 using AxoClient.Common;
 using AxoClient.DataModel.Launch;
@@ -21,6 +22,9 @@ namespace AxoClient.App.Bridge
         private readonly IServerPing _serverPing;
         private readonly ILogRedactor _logRedactor;
         private readonly ISharedInstanceManager _packs;
+        private readonly IApiClient _api;
+
+        private const string LogHost = "https://api.mclo.gs/1/log";
 
         public LaunchHandler(
             ISettingsManager settings,
@@ -33,6 +37,7 @@ namespace AxoClient.App.Bridge
             IServerPing serverPing,
             ILogRedactor logRedactor,
             ISharedInstanceManager packs,
+            IApiClient api,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -47,6 +52,7 @@ namespace AxoClient.App.Bridge
             _serverPing = serverPing;
             _logRedactor = logRedactor;
             _packs = packs;
+            _api = api;
         }
 
         public override void Register(MessageRouter router, MainWindow window)
@@ -107,11 +113,45 @@ namespace AxoClient.App.Bridge
                 return await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
             });
 
+            router.On<ConsoleData>("console.share", async (request, _) =>
+            {
+                var process = await _processes.GetIncludingExited(request.Key);
+                var lines = process == null ? [] : await process.Lines(Math.Clamp(request.Max, 1, 20_000));
+                if (lines.Count == 0)
+                {
+                    throw new AxoException("console.shareEmpty");
+                }
+                var text = await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
+                return await uploadLog(text);
+            });
+
             router.On<CommandData>("console.command", async (request, _) =>
             {
                 await _localServers.SendCommand(request.Id, request.Command);
                 return null;
             });
+        }
+
+        private async Task<string> uploadLog(string text)
+        {
+            try
+            {
+                using var response = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Post, LogHost)
+                {
+                    Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("content", text)])
+                }), CancellationToken.None);
+                await _api.EnsureSuccess(response, CancellationToken.None);
+                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                if (json.RootElement.TryGetProperty("url", out var url) && url.GetString() is { Length: > 0 } link)
+                {
+                    return link;
+                }
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                AppLog.Warn($"Log-Upload fehlgeschlagen: {exception.Message}");
+            }
+            throw new AxoException("console.shareFailed");
         }
     }
 }

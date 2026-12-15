@@ -11,12 +11,14 @@ namespace AxoClient.App.Bridge
         private readonly IJobManager _jobs;
         private readonly FileRefs _files;
         private readonly IServerImport _serverImport;
+        private readonly IServerAdmin _admin;
 
         public ServerHandler(
             ILocalServerManager localServers,
             IJobManager jobs,
             FileRefs files,
             IServerImport serverImport,
+            IServerAdmin admin,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -25,6 +27,7 @@ namespace AxoClient.App.Bridge
             _jobs = jobs;
             _files = files;
             _serverImport = serverImport;
+            _admin = admin;
         }
 
         public override void Register(MessageRouter router, MainWindow window)
@@ -86,6 +89,31 @@ namespace AxoClient.App.Bridge
             {
                 await _localServers.Stop(request.Id);
                 return null;
+            });
+
+            router.On<IdData>("localServers.players", async (request, cancellationToken) => await _admin.Players(request.Id, cancellationToken));
+            router.On<ServerPlayerActionData>("localServers.playerAction", async (request, cancellationToken) =>
+                await _admin.PlayerAction(request.Id, request.Action, request.Name, cancellationToken));
+            router.On<IdData>("localServers.properties", async (request, cancellationToken) => await _admin.Properties(request.Id, cancellationToken));
+            router.On<ServerPropertiesData>("localServers.saveProperties", async (request, cancellationToken) =>
+                await _admin.SaveProperties(request.Id, request.Values, cancellationToken));
+            router.On<IdData>("localServers.addons", async (request, cancellationToken) => await _admin.Addons(request.Id, cancellationToken));
+            router.On<ServerAddonSearchData>("localServers.searchAddons", async (request, cancellationToken) =>
+                await _admin.SearchAddons(request.Id, request.Text, request.Page, cancellationToken));
+            router.On<ServerAddonData>("localServers.installAddon", async (request, _) =>
+            {
+                await _jobs.Run("server.addon", new TextRef("localServers.addons.installTitle"), job => _admin.InstallAddon(request.Id, request.ProjectId, job), request.Id);
+                return await _admin.Addons(request.Id);
+            });
+            router.On<ServerAddonFileData>("localServers.setAddonEnabled", async (request, cancellationToken) =>
+            {
+                await _admin.SetAddonEnabled(request.Id, request.File, request.Enabled, cancellationToken);
+                return await _admin.Addons(request.Id, cancellationToken);
+            });
+            router.On<ServerAddonFileData>("localServers.removeAddon", async (request, cancellationToken) =>
+            {
+                await _admin.RemoveAddon(request.Id, request.File, cancellationToken);
+                return await _admin.Addons(request.Id, cancellationToken);
             });
 
             router.On<CrashActionData>("localServers.crashAction", async (request, _) =>

@@ -34,6 +34,8 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record BackupFileData(string Id, string File);
 
+    public sealed record SnapshotCreateData(string Id, string? Label);
+
     public sealed record DatapackInstallData(string InstanceId, string World, string Source, string ProjectId, string? VersionId);
 
     public sealed record DatapackFileData(string Id, string World, string File, bool Enabled = true);

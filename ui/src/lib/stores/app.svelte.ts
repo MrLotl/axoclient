@@ -27,6 +27,7 @@ export type Page =
   | 'instanceCreate'
   | 'modpacks'
   | 'localServers'
+  | 'localServer'
   | 'skins'
   | 'screenshots'
   | 'stats'

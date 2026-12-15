@@ -33,6 +33,7 @@ namespace AxoClient.App.Bridge
         private readonly INotificationManager _notifications;
         private readonly IModpackManager _modpacks;
         private readonly IInstanceBackup _backups;
+        private readonly IInstanceSnapshots _snapshots;
         private readonly IDatapackManager _datapacks;
         private readonly IScreenshotManager _screenshots;
         private readonly IKeybindConflicts _keybinds;
@@ -58,6 +59,7 @@ namespace AxoClient.App.Bridge
             INotificationManager notifications,
             IModpackManager modpacks,
             IInstanceBackup backups,
+            IInstanceSnapshots snapshots,
             IDatapackManager datapacks,
             IScreenshotManager screenshots,
             IKeybindConflicts keybinds,
@@ -85,6 +87,7 @@ namespace AxoClient.App.Bridge
             _notifications = notifications;
             _modpacks = modpacks;
             _backups = backups;
+            _snapshots = snapshots;
             _datapacks = datapacks;
             _screenshots = screenshots;
             _keybinds = keybinds;
@@ -204,6 +207,16 @@ namespace AxoClient.App.Bridge
                     throw new AxoException("instances.running");
                 }
 
+                if (request.Minecraft != null || request.Loader != null)
+                {
+                    var current = await _instances.Get(request.Id, cancellationToken);
+                    if ((request.Minecraft != null && request.Minecraft != current.Minecraft.Version) || (request.Loader != null && request.Loader != current.Loader.Type))
+                    {
+                        await _jobs.Run("instance.snapshot", new TextRef("instance.snapshots.creating"),
+                            job => _snapshots.Create(request.Id, null, "version", job), request.Id);
+                    }
+                }
+
                 string? loaderVersion = request.LoaderVersion;
                 if (request.Loader is { } loader and not LoaderType.Vanilla && request.Minecraft is { } minecraftVersion && loaderVersion == null)
                 {
@@ -311,6 +324,22 @@ namespace AxoClient.App.Bridge
 
                 await _datapacks.Remove(request.Id, request.World, request.File, cancellationToken);
                 return await _datapacks.List(request.Id, request.World, cancellationToken);
+            });
+            router.On<IdData>("snapshots.list", async (request, cancellationToken) => await _snapshots.List(request.Id, cancellationToken));
+            router.On<SnapshotCreateData>("snapshots.create", async (request, _) =>
+            {
+                await _jobs.Run("instance.snapshot", new TextRef("instance.snapshots.creating"), job => _snapshots.Create(request.Id, request.Label, null, job), request.Id);
+                return await _snapshots.List(request.Id);
+            });
+            router.On<BackupFileData>("snapshots.restore", async (request, _) =>
+            {
+                await _jobs.Run("instance.restore", new TextRef("instance.snapshots.restoring"), job => _snapshots.Restore(request.Id, request.File, job), request.Id);
+                return await _snapshots.List(request.Id);
+            });
+            router.On<BackupFileData>("snapshots.delete", async (request, cancellationToken) =>
+            {
+                await _snapshots.Delete(request.Id, request.File, cancellationToken);
+                return await _snapshots.List(request.Id, cancellationToken);
             });
             router.On<IdData>("worlds.backups", async (request, _) => await _worlds.ListBackups(request.Id));
             router.On<BackupFileData>("worlds.restore", async (request, _) =>

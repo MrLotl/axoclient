@@ -20,6 +20,7 @@ namespace AxoClient.App.Bridge
         private readonly IUpdateScanner _updates;
         private readonly ICrashActions _crashActions;
         private readonly IModpackManager _modpacks;
+        private readonly IInstanceSnapshots _snapshots;
         private readonly IModBundles _modBundles;
         private readonly FileRefs _files;
 
@@ -33,6 +34,7 @@ namespace AxoClient.App.Bridge
             IUpdateScanner updates,
             ICrashActions crashActions,
             IModpackManager modpacks,
+            IInstanceSnapshots snapshots,
             IModBundles modBundles,
             FileRefs files,
             IAppLog appLog,
@@ -48,6 +50,7 @@ namespace AxoClient.App.Bridge
             _updates = updates;
             _crashActions = crashActions;
             _modpacks = modpacks;
+            _snapshots = snapshots;
             _modBundles = modBundles;
             _files = files;
         }
@@ -157,7 +160,11 @@ namespace AxoClient.App.Bridge
             router.On<IdData>("content.updates", async (request, cancellationToken) => await _updates.Scan(request.Id, cancellationToken));
 
             router.On<ApplyUpdatesData>("content.applyUpdates", async (request, _) => await StartJob(_jobs.Run("content.update",
-                new TextRef("content.updatingAll"), job => _updates.Apply(request.Id, request.Updates.Take(500).ToList(), job), request.Id)));
+                new TextRef("content.updatingAll"), async job =>
+                {
+                    await _snapshots.Create(request.Id, null, "updates", job.Sub(0, 0.3));
+                    await _updates.Apply(request.Id, request.Updates.Take(500).ToList(), job.Sub(0.3, 1));
+                }, request.Id)));
 
             router.On<IdData>("content.repair", async (request, _) => await StartJob(_jobs.Run("content.repair",
                 new TextRef("content.repairing"), job => _crashActions.Run(request.Id, "repairInstance", null, job), request.Id)));
@@ -168,7 +175,11 @@ namespace AxoClient.App.Bridge
                 new TextRef("modpacks.installing"), job => _modpacks.InstallFromSource(request.Source, request.ProjectId, request.VersionId, job))));
 
             router.On<ModpackUpdateData>("modpacks.update", async (request, _) => await StartJob(_jobs.Run("modpack.update",
-                new TextRef("modpacks.updating"), job => _modpacks.Update(request.Id, request.VersionId, job), request.Id)));
+                new TextRef("modpacks.updating"), async job =>
+                {
+                    await _snapshots.Create(request.Id, null, "modpack", job.Sub(0, 0.3));
+                    await _modpacks.Update(request.Id, request.VersionId, job.Sub(0.3, 1));
+                }, request.Id)));
         }
     }
 }

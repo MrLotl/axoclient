@@ -176,7 +176,7 @@
         <div class="body">
           <div class="head">
             <div class="col grow" style="gap: 2px; min-width: 0">
-              <h2 class="truncate">{s.name}<span class="ver"> · {softwareName[s.software]} {s.version}</span></h2>
+              <h2 class="truncate"><button class="title-link" onclick={() => app.navigate({ page: 'localServer', id: s.id })}>{s.name}</button><span class="ver"> · {softwareName[s.software]} {s.version}</span></h2>
               {#if s.modCount !== null}<span class="sub truncate">{t('instances.mods', { count: s.modCount })}</span>{/if}
             </div>
             <span class="status {st.cls}"><span class="dot"></span>{st.text}</span>
@@ -222,6 +222,7 @@
             {#if s.running && s.software !== 'velocity'}
               <button class="btn btn-flat sm" onclick={() => app.joinAddress(`localhost:${s.port}`)}><Icon name="play" size={12} />{t('common.join')}</button>
             {/if}
+            <button class="btn btn-quiet sm" onclick={() => app.navigate({ page: 'localServer', id: s.id })}><Icon name="wrench" size={12} />{t('localServers.manage')}</button>
             <div class="grow"></div>
             <button class="icon-btn small" aria-label={t('localServers.logs', { name: s.name })} title={t('localServers.logsShort')} onclick={() => app.navigate({ page: 'console', id: `server:${s.id}` })}><Icon name="terminal" size={14} /></button>
             <button class="icon-btn small" aria-label={t('localServers.folder', { name: s.name })} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'server', id: s.id })}><Icon name="folder" size={14} /></button>
@@ -330,6 +331,20 @@
     letter-spacing: 0.01em;
     text-transform: uppercase;
     color: var(--text-strong);
+  }
+  .title-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+  }
+  .title-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .ver {
     font-size: 13px;

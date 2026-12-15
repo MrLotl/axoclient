@@ -32,7 +32,7 @@ export interface LauncherSettings {
   sync: { enabled: boolean; keybinds: boolean; video: boolean; sound: boolean; controls: boolean; interface: boolean; servers: boolean; resourcePacks: boolean };
   integrations: { discordRpc: boolean; discordShow: 'always' | 'playing'; friendJoinRelay: boolean; tablistIcon: boolean; streamerMode: boolean };
   social: { showOnline: boolean; allowJoin: boolean };
-  appearance: { preset: string; accent: AccentGradient; customGradients: CustomGradient[]; waveOnStart: boolean; versionPanorama: boolean; stageMotion: boolean; whiteLogo: boolean; headerAccent: boolean; headerGlow: boolean; tintLogo: boolean; logoTint: string; cardSize: number; navLayout: 'top' | 'side' };
+  appearance: { preset: string; accent: AccentGradient; customGradients: CustomGradient[]; waveOnStart: boolean; versionPanorama: boolean; stageMotion: boolean; whiteLogo: boolean; headerAccent: boolean; headerGlow: boolean; tintLogo: boolean; logoTint: string; cardSize: number; navLayout: 'top' | 'side'; sidebarCollapsed?: boolean };
   notifications: {
     windowsToasts: boolean;
     quietWhilePlaying: boolean;
@@ -237,6 +237,17 @@ export interface WorldInfo {
   iconUrl: string | null;
 }
 
+export interface SnapshotInfo {
+  file: string;
+  label: string;
+  reason: 'updates' | 'version' | 'modpack' | 'restore' | null;
+  createdAt: string;
+  sizeBytes: number;
+  minecraft: string;
+  loader: string;
+  modCount: number;
+}
+
 export interface BackupInfo {
   file: string;
   world: string;
@@ -367,6 +378,47 @@ export interface ServerView {
   bannerUrl: string | null;
   modCount: number | null;
   totalUptimeSeconds: number;
+}
+
+export interface ServerPlayerEntry {
+  name: string;
+  uuid: string | null;
+  reason: string | null;
+  created: string | null;
+}
+
+export interface ServerPlayers {
+  whitelistOn: boolean;
+  onlineMode: boolean;
+  whitelist: ServerPlayerEntry[];
+  ops: ServerPlayerEntry[];
+  banned: ServerPlayerEntry[];
+}
+
+export interface ServerAddon {
+  file: string;
+  name: string;
+  enabled: boolean;
+  size: number;
+  projectId: string | null;
+  version: string | null;
+  iconUrl: string | null;
+}
+
+export interface ServerAddonHit {
+  id: string;
+  slug: string;
+  title: string;
+  author: string;
+  description: string;
+  iconUrl: string | null;
+  downloads: number;
+  installed: boolean;
+}
+
+export interface ServerAddonPage {
+  items: ServerAddonHit[];
+  total: number;
 }
 
 export type Relation = 'friends' | 'pending' | 'incoming';

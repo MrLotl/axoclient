@@ -19,6 +19,11 @@
   );
 
   const settingsCurrent = $derived(isCurrentNav(settingsItem, app.route.page));
+  const collapsed = $derived(app.settings?.appearance.sidebarCollapsed ?? false);
+
+  function toggle() {
+    app.saveSettings((x) => (x.appearance.sidebarCollapsed = !collapsed));
+  }
   const browser = inBrowser();
 
   function onmousedown(e: MouseEvent) {
@@ -30,7 +35,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<aside class="sidebar" aria-label={t('app.nav.main')}>
+<aside class="sidebar" class:collapsed aria-label={t('app.nav.main')}>
   <div class="brand" {onmousedown}>
     <span class="logo" aria-hidden="true">
       {#if logoStyle === 'tint'}
@@ -45,7 +50,7 @@
   <nav class="nav">
     {#each main as item (item.page)}
       {@const current = isCurrentNav(item, app.route.page)}
-      <button class="nav-item" class:on={current} aria-current={current ? 'page' : undefined} onclick={() => app.navigate({ page: item.page })}>
+      <button class="nav-item" class:on={current} aria-current={current ? 'page' : undefined} title={collapsed ? t(item.label) : undefined} onclick={() => app.navigate({ page: item.page })}>
         <Icon name={item.icon} size={17} stroke={1.7} />
         <span class="label">{t(item.label)}</span>
         {#if item.page === 'console' && app.running.length > 0}<i class="live" aria-hidden="true"></i>{/if}
@@ -55,7 +60,7 @@
   </nav>
 
   {#if recent.length > 0}
-    <div class="recent">
+    <div class="recent" aria-label={t('sidebar.recent')}>
       <span class="recent-title">{t('sidebar.recent')}</span>
       {#each recent as i (i.id)}
         <div class="recent-item" class:on={app.route.page === 'instance' && app.route.id === i.id}>
@@ -78,9 +83,13 @@
   {/if}
 
   <div class="bottom">
-    <button class="nav-item" class:on={settingsCurrent} aria-current={settingsCurrent ? 'page' : undefined} onclick={() => app.navigate({ page: 'settings' })}>
+    <button class="nav-item" class:on={settingsCurrent} aria-current={settingsCurrent ? 'page' : undefined} title={collapsed ? t(settingsItem.label) : undefined} onclick={() => app.navigate({ page: 'settings' })}>
       <Icon name={settingsItem.icon} size={17} stroke={1.7} />
       <span class="label">{t(settingsItem.label)}</span>
+    </button>
+    <button class="nav-item fold" aria-expanded={!collapsed} title={collapsed ? t('sidebar.expand') : undefined} onclick={toggle}>
+      <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={16} />
+      <span class="label">{t('sidebar.collapse')}</span>
     </button>
   </div>
 </aside>
@@ -97,6 +106,52 @@
     background: #0e0f13;
     box-shadow: 10px 0 28px rgba(0, 0, 0, 0.3);
     border-right: 1px solid rgba(255, 255, 255, 0.06);
+    transition: width var(--dur-med) ease;
+    overflow: hidden;
+  }
+  .sidebar.collapsed {
+    width: 64px;
+  }
+  .collapsed .brand {
+    padding: 0 18px;
+  }
+  .collapsed .word,
+  .collapsed .label,
+  .collapsed .count,
+  .collapsed .recent-title,
+  .collapsed .recent-name,
+  .collapsed .play,
+  .collapsed .running {
+    display: none;
+  }
+  .collapsed .nav-item {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+  }
+  .collapsed .nav-item .live {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+  }
+  .collapsed .recent {
+    margin: 14px 12px 0;
+  }
+  .collapsed .recent-item {
+    padding: 0;
+    justify-content: center;
+  }
+  .collapsed .recent-open {
+    flex-grow: 0;
+    justify-content: center;
+  }
+  .word,
+  .label,
+  .recent-name {
+    white-space: nowrap;
+  }
+  .fold {
+    color: var(--muted-2);
   }
   .brand {
     height: var(--titlebar-h);

@@ -26,5 +26,7 @@ namespace AxoClient.DataModel.Settings
         public double CardSize { get; set; } = 0.5;
 
         public string NavLayout { get; set; } = "top";
+
+        public bool SidebarCollapsed { get; set; }
     }
 }

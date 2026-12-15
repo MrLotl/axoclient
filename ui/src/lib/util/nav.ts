@@ -11,7 +11,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { page: 'home', label: 'app.nav.home', icon: 'play' },
   { page: 'instances', label: 'app.nav.instances', icon: 'instances', also: ['instance', 'instanceCreate', 'modpacks'] },
-  { page: 'localServers', label: 'app.nav.localServers', icon: 'servers' },
+  { page: 'localServers', label: 'app.nav.localServers', icon: 'servers', also: ['localServer'] },
   { page: 'skins', label: 'app.nav.skins', icon: 'skins' },
   { page: 'screenshots', label: 'app.nav.screenshots', icon: 'camera' },
   { page: 'stats', label: 'app.nav.stats', icon: 'stats' },

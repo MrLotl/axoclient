@@ -9,6 +9,7 @@
   import Toggle from '../../lib/components/Toggle.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
   import PerformancePanel from './PerformancePanel.svelte';
+  import SnapshotsPanel from './SnapshotsPanel.svelte';
   import type { FileRef, InstanceDetails, LoaderType, ModLockLevel } from '../../lib/types';
   import { expand } from '../../lib/util/motion';
 
@@ -281,6 +282,11 @@
       <section class="group wide">
         {@render groupHead(t('performance.title'), t('performance.subtitle'))}
         <div class="panel"><PerformancePanel instanceId={original.id} blocked={dirty} onapplied={onsaved} /></div>
+      </section>
+
+      <section class="group wide">
+        {@render groupHead(t('instance.snapshots.title'), t('instance.snapshots.hint'))}
+        <SnapshotsPanel instanceId={original.id} blocked={dirty} onrestored={onsaved} />
       </section>
 
       <section class="group wide">

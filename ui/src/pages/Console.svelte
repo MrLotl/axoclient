@@ -10,6 +10,7 @@
   import LogView from '../lib/components/LogView.svelte';
   import Select from '../lib/components/Select.svelte';
   import { copyText } from '../lib/util/clipboard';
+  import { shareLog } from '../lib/util/logShare';
   import type { LogLine, ServerView } from '../lib/types';
 
   interface Source {
@@ -140,6 +141,16 @@
     }
   }
 
+  let sharing = $state(false);
+  async function share() {
+    if (!selected) {
+      return;
+    }
+    sharing = true;
+    await shareLog(selected);
+    sharing = false;
+  }
+
   function toggleLevel(level: string) {
     levels = levels.includes(level) ? levels.filter((l) => l !== level) : [...levels, level];
   }
@@ -154,7 +165,10 @@
       {#if current?.kind === 'instance'}
         <button class="icon-btn md" aria-label={t('console.logsFolder')} title={t('console.logsFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: current!.id, sub: 'logs' })}><Icon name="folder" size={16} /></button>
       {/if}
-      {#if sources.length}<button class="btn btn-secondary" onclick={copyLog} disabled={!selected}><Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? t('crash.logCopied') : t('crash.copyLog')}</button>{/if}
+      {#if sources.length}
+        <button class="icon-btn md" aria-label={t('crash.copyLog')} title={copied ? t('crash.logCopied') : t('crash.copyLog')} onclick={copyLog} disabled={!selected}><Icon name={copied ? 'check' : 'copy'} size={16} /></button>
+        <button class="btn btn-secondary" title={t('console.shareHint')} onclick={share} disabled={!selected || sharing}>{#if sharing}<span class="spinner"></span>{:else}<Icon name="external" size={15} />{/if}{t('console.share')}</button>
+      {/if}
     {/snippet}
   </PageHeader>
   {#if sources.length}

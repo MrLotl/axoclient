@@ -25,6 +25,7 @@
     instanceCreate: () => import('./pages/InstanceCreate.svelte'),
     modpacks: () => import('./pages/Modpacks.svelte'),
     localServers: () => import('./pages/LocalServers.svelte'),
+    localServer: () => import('./pages/servers/LocalServerView.svelte'),
     skins: () => import('./pages/Skins.svelte'),
     screenshots: () => import('./pages/Screenshots.svelte'),
     stats: () => import('./pages/Stats.svelte'),
@@ -143,7 +144,7 @@
           <div class="page-slot" in:fadeOnly={{ duration: 170, delay: 40 }} out:fadeOnly={{ duration: 120 }}>
           {#if app.route.page === 'home'}
             <Home />
-          {:else if app.route.page === 'instance' && app.route.id}
+          {:else if (app.route.page === 'instance' || app.route.page === 'localServer') && app.route.id}
             {#if Page}<Page id={app.route.id} />{/if}
           {:else if Page}
             <Page />

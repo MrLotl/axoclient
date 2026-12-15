@@ -6,6 +6,7 @@
   import { t, tr } from '../lib/i18n';
   import type { CrashEvent, LogLine } from '../lib/types';
   import { copyText } from '../lib/util/clipboard';
+  import { shareLog } from '../lib/util/logShare';
 
   let { crash, onclose }: { crash: CrashEvent; onclose: () => void } = $props();
 
@@ -54,6 +55,13 @@
     } catch (e) {
       app.error(e);
     }
+  }
+
+  let sharing = $state(false);
+  async function share() {
+    sharing = true;
+    await shareLog(`instance:${crash.instanceId}`, 5000);
+    sharing = false;
   }
 
   async function run(action: string, file?: string | null) {
@@ -138,6 +146,7 @@
 
   {#snippet footer()}
     <button class="btn btn-flat" onclick={copy}><Icon name="copy" size={14} />{copied ? t('crash.logCopied') : t('crash.copyLog')}</button>
+    <button class="btn btn-flat" title={t('console.shareHint')} disabled={sharing} onclick={share}>{#if sharing}<span class="spinner"></span>{:else}<Icon name="external" size={14} />{/if}{t('console.share')}</button>
     <div class="grow"></div>
     <button class="btn btn-ghost" onclick={onclose}>{t('common.close')}</button>
     {#if phase === 'fixing'}
