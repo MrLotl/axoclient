@@ -31,6 +31,31 @@ namespace AxoClient.Servers
                 .ToList();
         }
 
+        public override async Task<int> RequiredJava(string version)
+        {
+            var fallback = await FallbackJava(version);
+            try
+            {
+                using var info = JsonDocument.Parse(await _api.GetString(
+                    $"{Fill}{_project}/versions/{Uri.EscapeDataString(version)}", TimeSpan.FromHours(6)));
+                if (info.RootElement.TryGetProperty("version", out var versionElement)
+                    && versionElement.TryGetProperty("java", out var java)
+                    && java.TryGetProperty("version", out var javaVersion)
+                    && javaVersion.TryGetProperty("minimum", out var minimum)
+                    && minimum.TryGetInt32(out var major))
+                {
+                    return Math.Max(major, fallback);
+                }
+            }
+            catch (Exception)
+            {
+                // API nicht erreichbar: geschätzte Version verwenden
+            }
+            return fallback;
+        }
+
+        protected virtual Task<int> FallbackJava(string version) => base.RequiredJava(version);
+
         public override async Task<DownloadRequest> ResolveJar(string version, string targetPath, CancellationToken cancellationToken)
         {
             using var build = JsonDocument.Parse(await _api.GetString(
