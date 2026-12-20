@@ -2,7 +2,7 @@
 	"required": true,
 	"package": "de.axoclient.mod.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"client": ["EntityRendererMixin", "InGameHudMixin", "GameMenuScreenMixin", "GameRendererMixin", "LightmapTextureManagerMixin", "MinecraftClientMixin", "PlayerListEntryMixin", "PlayerListHudMixin"],
+	"client": ["AllowedAddressResolverMixin", "EntityRendererMixin", "InGameHudMixin", "GameMenuScreenMixin", "GameRendererMixin", "LightmapTextureManagerMixin", "MinecraftClientMixin", "PlayerListEntryMixin", "PlayerListHudMixin"],
 	"injectors": {
 		"defaultRequire": 1
 	}

@@ -11,6 +11,11 @@
     <ProjectReference Include="..\DataModel\DataModel.csproj" />
     <ProjectReference Include="..\Content.Contract\Content.Contract.csproj" />
     <ProjectReference Include="..\Servers.Contract\Servers.Contract.csproj" />
+    <ProjectReference Include="..\Instances.Contract\Instances.Contract.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DataChannelDotnet" Version="1.3.1" />
   </ItemGroup>
 
 </Project>

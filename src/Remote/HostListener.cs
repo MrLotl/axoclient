@@ -12,14 +12,16 @@ namespace AxoClient.Remote
     {
         private readonly string _baseUrl;
         private readonly RoomKey _room;
+        private readonly string _path;
         private readonly Func<string, byte[]?> _secretOf;
         private readonly IAppLog _appLog;
         private readonly ConcurrentDictionary<uint, HostPeer> _peers = new();
 
-        public HostListener(string baseUrl, RoomKey room, Func<string, byte[]?> secretOf, IAppLog appLog)
+        public HostListener(string baseUrl, RoomKey room, Func<string, byte[]?> secretOf, IAppLog appLog, string? path = null)
         {
             _baseUrl = baseUrl;
             _room = room;
+            _path = path ?? "remote/" + room.Room;
             _secretOf = secretOf;
             _appLog = appLog;
         }
@@ -34,6 +36,8 @@ namespace AxoClient.Remote
         public Action<string>? PublicAddress { get; set; }
 
         public Action? Connected { get; set; }
+
+        public Action? Disconnected { get; set; }
 
         public async Task Run(CancellationToken cancellationToken)
         {
@@ -75,7 +79,7 @@ namespace AxoClient.Remote
 
         private async Task connect(CancellationToken cancellationToken)
         {
-            using var relay = await RelaySocket.Connect(_baseUrl, _room.Room, host: true, _room.Token, cancellationToken);
+            using var relay = await RelaySocket.Connect(_baseUrl, _path, host: true, _room.Token, cancellationToken);
             try
             {
                 Connected?.Invoke();
@@ -83,6 +87,7 @@ namespace AxoClient.Remote
             }
             finally
             {
+                Disconnected?.Invoke();
                 foreach (var conn in _peers.Keys)
                 {
                     remove(conn);

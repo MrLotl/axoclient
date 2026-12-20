@@ -8,6 +8,7 @@
   import { call, on } from '../lib/bridge/bridge';
   import { t } from '../lib/i18n';
   import Icon from '../lib/components/Icon.svelte';
+  import { shownAddress } from '../lib/util/inviteAddress';
   import Head from '../lib/components/Head.svelte';
   import SkinViewer from '../lib/components/SkinViewer.svelte';
   import PlayButton from '../lib/components/PlayButton.svelte';
@@ -175,7 +176,7 @@
           {#if joinable}
             <div class="with">
               <Head uuid={joinable.uuid} size={24} radius={12} />
-              <span>{t('home.friendPlaying', { name: joinable.name, server: joinable.join ?? '' })}</span>
+              <span>{t('home.friendPlaying', { name: joinable.name, server: shownAddress(joinable.join ?? '') })}</span>
               <button class="link" onclick={() => joinable?.join && app.joinAddress(joinable.join)}>{t('home.joinFriend')} →</button>
             </div>
           {/if}

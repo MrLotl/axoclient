@@ -44,6 +44,7 @@ namespace AxoClient.Integrations
         private readonly IAppLog _appLog;
         private readonly IAppInfo _appInfo;
         private readonly IServerPing _serverPing;
+        private readonly ITunnelProxy _tunnels;
         private const int MaxImageChars = 180_000;
 
         private readonly ConcurrentDictionary<string, HashSet<string>> _sentSkins = new();
@@ -77,7 +78,7 @@ namespace AxoClient.Integrations
             ITextHelper textHelper,
             IAppLog appLog,
             IAppInfo appInfo,
-            IServerPing serverPing)
+            IServerPing serverPing, ITunnelProxy tunnels)
         {
             _bridge = bridge;
             _social = social;
@@ -103,6 +104,7 @@ namespace AxoClient.Integrations
             _appLog = appLog;
             _appInfo = appInfo;
             _serverPing = serverPing;
+            _tunnels = tunnels;
         }
 
         public Task Start()
@@ -154,6 +156,9 @@ namespace AxoClient.Integrations
                     case "inviteDecline":
                         await _inbox.Discard(await readString(data, "id") ?? "", CancellationToken.None);
                         break;
+                    case "resolve":
+                        await resolve(instance, data);
+                        break;
                     case "joinCheck":
                         await _bridge.Send(instance, "joinPlan", await plan(instance, data));
                         break;
@@ -192,6 +197,26 @@ namespace AxoClient.Integrations
                 {
                     await _bridge.Send(instance, "error", new { action = type, code });
                 }
+            }
+        }
+
+        // Minecraft will sich mit einem Namen von AxoClient verbinden. Ohne Antwort würde es bis zum Zeitlimit warten.
+        private async Task resolve(string instance, JsonElement data)
+        {
+            var id = data.GetProperty("id").GetInt32();
+            var asked = await readString(data, "address") ?? "";
+            string? address = null;
+            try
+            {
+                if (InviteAddress.NameOf(asked) != null || InviteAddress.Is(asked))
+                {
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(28));
+                    address = await _tunnels.Open(asked, timeout.Token);
+                }
+            }
+            finally
+            {
+                await _bridge.Send(instance, "resolved", new { id, address });
             }
         }
 
@@ -240,7 +265,7 @@ namespace AxoClient.Integrations
                 var friends = _social.Friends;
                 var blocked = _social.Blocked;
                 var invites = _social.Inbox.Where(inboxItem => inboxItem.Kind == "invite" && inboxItem.Expires > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
-                    .Select(inboxItem => new { id = inboxItem.Id, uuid = inboxItem.Sender.Uuid, name = inboxItem.Sender.Name, address = inboxItem.Title, created = inboxItem.Created })
+                    .Select(inboxItem => new { id = inboxItem.Id, uuid = inboxItem.Sender.Uuid, name = inboxItem.Sender.Name, address = InviteAddress.Label(inboxItem.Title), created = inboxItem.Created })
                     .ToList();
                 await _bridge.Send(instance, "social", new
                 {
@@ -289,7 +314,7 @@ namespace AxoClient.Integrations
             }
 
             await Task.CompletedTask;
-            return new { address, kind = "server", name = entry?.Name, icon };
+            return new { address, kind = "server", name = entry?.Name ?? (InviteAddress.Is(address) ? InviteAddress.Label(address) : null), icon };
         }
 
         private async Task sendSkins(string instance, IEnumerable<string> uuids)
@@ -416,7 +441,7 @@ namespace AxoClient.Integrations
                 name = plan.Name,
                 inviteId = plan.InviteId,
                 kind = plan.Kind,
-                address = plan.Address,
+                address = InviteAddress.Label(plan.Address),
                 title = plan.Title,
                 meta = plan.Meta,
                 right = plan.Right,
@@ -497,8 +522,8 @@ namespace AxoClient.Integrations
             {
                 var normalized = await _serverPing.Normalize(address);
                 title = (await (await _serverLists.List(instanceId)).ToAsyncEnumerable().FirstOrDefaultAsync(async (ServerEntry server, CancellationToken _) => await _serverPing.IsValidAddress(server.Address) && await _serverPing.Normalize(server.Address) == normalized))?.Name
-                        ?? await firstLine(ping?.Motd) ?? address;
-                meta = players == null ? address : $"{address} · {players}";
+                        ?? await firstLine(ping?.Motd) ?? InviteAddress.Label(address);
+                meta = players == null ? InviteAddress.Label(address) : $"{InviteAddress.Label(address)} · {players}";
                 right = ping?.LatencyMs is { } latency ? $"{latency} ms" : ping is { Online: false } ? "offline" : null;
                 rightColor = ping?.LatencyMs is { } latencyForColor ? latencyForColor < 80 ? "#3fb950" : latencyForColor < 150 ? "#bdbdbd" : "#e3b341" : "#e3b341";
             }
@@ -576,7 +601,7 @@ namespace AxoClient.Integrations
                 case "server":
                 case "world":
                     await consumeInvite(plan);
-                    await _bridge.Send(instanceId, "connect", new { address = plan.Address, name = plan.Title });
+                    await _bridge.Send(instanceId, "connect", new { address = await _tunnels.Open(plan.Address), name = plan.Title });
                     await _bridge.Send(instanceId, "joinState", new { state.uuid, state.key, phase = "done" });
                     break;
                 case "instance" when plan.Next != null:
@@ -669,7 +694,7 @@ namespace AxoClient.Integrations
 
             if (able.Count == 0)
             {
-                return new RunningJoin(running[0].InstanceId, running[0].Name, running[0].Pid, false);
+                return new RunningJoin(running[0].InstanceId, running[0].Name, running[0].Pid, false, await _tunnels.Open(address));
             }
 
             var target = able[0];
@@ -686,8 +711,8 @@ namespace AxoClient.Integrations
                 }
             }
 
-            await _bridge.Send(target.InstanceId, "connect", new { address, name = name ?? address });
-            return new RunningJoin(target.InstanceId, target.Name, target.Pid, true);
+            await _bridge.Send(target.InstanceId, "connect", new { address = await _tunnels.Open(address), name = name ?? InviteAddress.Label(address) });
+            return new RunningJoin(target.InstanceId, target.Name, target.Pid, true, address);
         }
 
         public Task InstallMissing(string instanceId, string address, IReadOnlyList<(string Source, string ProjectId, string? VersionId)> mods) =>

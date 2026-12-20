@@ -26,7 +26,7 @@ namespace AxoClient.Remote
         // Zum Testen auf dem eigenen PC: AXOCLIENT_REMOTE=ws://127.0.0.1:8787/v2
         public static string? OverrideUrl => Environment.GetEnvironmentVariable("AXOCLIENT_REMOTE") is { Length: > 0 } url ? url.TrimEnd('/') : null;
 
-        public static async Task<RelaySocket> Connect(string baseUrl, string room, bool host, string? token, CancellationToken cancellationToken)
+        public static async Task<RelaySocket> Connect(string baseUrl, string path, bool host, string? token, CancellationToken cancellationToken)
         {
             var relay = new RelaySocket();
             try
@@ -41,7 +41,7 @@ namespace AxoClient.Remote
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeout.CancelAfter(TimeSpan.FromSeconds(15));
                 var invoker = new HttpMessageInvoker(new SocketsHttpHandler { ConnectCallback = connect });
-                await relay._socket.ConnectAsync(new Uri($"{url}/remote/{room}?role={(host ? "host" : "client")}"), invoker, timeout.Token);
+                await relay._socket.ConnectAsync(new Uri($"{url}/{path}?role={(host ? "host" : "client")}"), invoker, timeout.Token);
                 _ = relay.ping();
                 return relay;
             }
@@ -87,6 +87,15 @@ namespace AxoClient.Remote
             return document.RootElement.TryGetProperty("ip", out var ip) && IPAddress.TryParse(ip.GetString(), out var address) && !IPAddress.IsLoopback(address)
                 ? address.ToString()
                 : null;
+        }
+
+        // Beim Tunnel nennt er dem Freund auch die Adressen für STUN und TURN.
+        internal static IReadOnlyList<string> IceOf(string control)
+        {
+            using var document = JsonDocument.Parse(control);
+            return document.RootElement.TryGetProperty("ice", out var ice) && ice.ValueKind == JsonValueKind.Array
+                ? ice.EnumerateArray().Select(server => server.GetString()!).ToList()
+                : [];
         }
 
         public Task Send(byte[] data) => send(data, WebSocketMessageType.Binary);

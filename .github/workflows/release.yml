@@ -86,7 +86,10 @@ jobs:
       - name: Launcher bauen
         shell: pwsh
         run: |
-          dotnet publish src/App -c Release -r win-x64 -p:Version=$env:VERSION -p:SkipMod=true -o publish
+          $runtime = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find 'VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\msvcp140.dll' | Select-Object -Last 1
+          if (!$runtime) { throw 'Die Laufzeit von Visual C++ fehlt auf dem Build-Rechner' }
+          dotnet publish src/App -c Release -r win-x64 -p:Version=$env:VERSION -p:SkipMod=true "-p:VcRuntimeDir=$(Split-Path $runtime)" -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item publish/AxoClient.exe AxoClient-Setup.exe
 
       # Die Namen enden wie die Ausgabe von "uname -m", so lädt der Befehl aus dem Launcher die richtige Datei

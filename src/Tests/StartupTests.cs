@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AxoClient.Tests
 {
+    // Beim Beenden schließt AxoClient alle Tunnel im Programm. Diese Tests dürfen deshalb nicht gleichzeitig laufen.
+    [Collection("Tunnel")]
     public class StartupTests
     {
         [Fact]

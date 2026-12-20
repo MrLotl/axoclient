@@ -32,6 +32,12 @@
     <PackageReference Include="Photino.NET" Version="4.0.16" />
   </ItemGroup>
 
+  <!-- Die Bibliothek fürs Beitreten über AxoClient braucht die Laufzeit von Visual C++, und die fehlt oder ist veraltet auf manchen PCs.
+       release.yml gibt den Ordner aus Visual Studio an. -->
+  <ItemGroup Condition="'$(VcRuntimeDir)' != ''">
+    <None Include="$(VcRuntimeDir)\msvcp140.dll;$(VcRuntimeDir)\vcruntime140.dll;$(VcRuntimeDir)\vcruntime140_1.dll" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.csproj" />
     <ProjectReference Include="..\DataModel\DataModel.csproj" />

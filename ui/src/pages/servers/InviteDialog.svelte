@@ -7,10 +7,16 @@
   import FriendPicker from '../../lib/components/FriendPicker.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
   import Icon from '../../lib/components/Icon.svelte';
+  import Segmented from '../../lib/components/Segmented.svelte';
   import { localAddress } from '../../lib/util/localServer';
-  import type { ServerPlayers, ServerView } from '../../lib/types';
+  import type { ServerPlayers, ServerView, TunnelView } from '../../lib/types';
 
-  let { server, name, onclose, onsettings, onsent }: { server: ServerView; name: string | null; onclose: () => void; onsettings: () => void; onsent: () => void } = $props();
+  let { server, name, tunnel, ontunnel, onclose, onsettings, onsent }: { server: ServerView; name: string | null; tunnel: TunnelView | null; ontunnel: (enabled: boolean) => Promise<TunnelView>; onclose: () => void; onsettings: () => void; onsent: () => void } = $props();
+
+  // Über AxoClient klappt es immer. Eine Adresse ist nur dann besser, wenn der Server von außen sicher erreichbar ist.
+  type Way = 'axoclient' | 'address';
+  let picked = $state<Way | null>(null);
+  const way = $derived<Way>(!tunnel?.supported ? 'address' : (picked ?? (name || server.publicAddress ? 'address' : 'axoclient')));
 
   let selected = $state<string[]>([]);
   let address = $state(untrack(() => name ?? (server.host ? localAddress(server) : (server.publicAddress ?? ''))));
@@ -45,7 +51,8 @@
   async function send() {
     busy = true;
     try {
-      await call('localServers.invite', { id: server.id, address: address.trim(), recipients: selected, whitelist });
+      const target = way === 'address' ? address.trim() : (tunnel?.address ?? (await ontunnel(true)).address);
+      await call('localServers.invite', { id: server.id, address: target, recipients: selected, whitelist });
       app.toast(t('localServers.invite.sent', { count: selected.length }), 'success');
       onsent();
       onclose();
@@ -58,6 +65,14 @@
 </script>
 
 <Dialog title={t('localServers.invite.title', { name: server.name })} subtitle={t('share.hint')} icon="addUser" width={480} {onclose}>
+  {#if tunnel?.supported}
+    <Segmented value={way} label={t('tunnel.way')} onchange={(v) => (picked = v)}
+      options={[{ value: 'axoclient', label: t('tunnel.viaAxoclient') }, { value: 'address', label: t('tunnel.viaAddress') }]} />
+  {/if}
+  {#if way === 'axoclient'}
+    <p class="hint">{t('tunnel.inviteHint')} {server.host ? t('tunnel.inviteHost', { name: server.host.name }) : t('tunnel.inviteLocal')}</p>
+    {#if !server.running}<p class="hint">{t('localServers.invite.off')}</p>{/if}
+  {:else}
   <label class="label">
     <span>{t('share.inviteAddress')}</span>
     <span class="field"><input bind:value={address} oninput={() => (edited = true)} placeholder={t('servers.addressPlaceholder')} spellcheck="false" /></span>
@@ -85,6 +100,7 @@
   {:else if !server.running}
     <p class="hint">{t('localServers.invite.off')}</p>
   {/if}
+  {/if}
   <FriendPicker bind:selected />
   <div class="col" style="gap: 6px">
     <Checkbox bind:checked={whitelist} label={t('localServers.invite.whitelist')} small />
@@ -92,7 +108,7 @@
   </div>
   {#snippet footer()}
     <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={selected.length === 0 || busy || !address.trim()} onclick={send}>
+    <button class="btn btn-grad" disabled={selected.length === 0 || busy || (way === 'address' && !address.trim())} onclick={send}>
       {#if busy}<span class="spinner"></span>{/if}{t('localServers.invite.send')}
     </button>
   {/snippet}

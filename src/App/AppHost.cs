@@ -7,6 +7,7 @@ using AxoClient.DataModel.Instances;
 using AxoClient.DataModel.Social;
 using AxoClient.Instances.Contract;
 using AxoClient.Integrations.Contract;
+using AxoClient.Remote.Tunnels;
 using AxoClient.Settings.Contract;
 using AxoClient.Social.Contract;
 using AxoClient.Updates.Contract;
@@ -34,12 +35,13 @@ namespace AxoClient.App
         private readonly ISystemInfo _systemInfo;
         private readonly IRemoteHosts _remoteHosts;
         private readonly IServerNames _serverNames;
+        private readonly TunnelHosts _tunnels;
 
         public AppHost(AppPaths paths, IEventHub events, ISettingsManager settings, IAccountManager accounts, IDiscordIntegration discord,
             IAxoModBridge bridge, IIngameLink ingame, ISocialManager social, IUpdateManager launcherUpdates, IInstanceManager instances,
             IUpdateScanner updates, INotificationManager notifications, IModrinthProvider modrinth, IAxoCapeManager axoCapes,
             IGameActivity playActivity, ILiveChannel live, SocialHookProxy socialHook, IJsonHelper jsonHelper, IAppLog appLog,
-            ISystemInfo systemInfo, IRemoteHosts remoteHosts, IServerNames serverNames)
+            ISystemInfo systemInfo, IRemoteHosts remoteHosts, IServerNames serverNames, TunnelHosts tunnels)
         {
             _paths = paths;
             _events = events;
@@ -60,6 +62,7 @@ namespace AxoClient.App
             _systemInfo = systemInfo;
             _remoteHosts = remoteHosts;
             _serverNames = serverNames;
+            _tunnels = tunnels;
 
             socialHook.Target = social;
             playActivity.JoinAddressChanged += address => _ = social.SetJoinAddress(address);
@@ -80,6 +83,7 @@ namespace AxoClient.App
             await _social.Start();
             await _remoteHosts.Start();
             await _serverNames.Start();
+            await _tunnels.Start();
             await _launcherUpdates.StartBackgroundChecks();
             _ = dailyModUpdateCheck();
             _ = watchDiskSpace();
@@ -87,6 +91,8 @@ namespace AxoClient.App
 
         public async ValueTask DisposeAsync()
         {
+            _tunnels.Dispose();
+            await TunnelLibrary.Shutdown();
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1.5)))
             {
                 await _social.GoOffline(timeout.Token);

@@ -4,6 +4,7 @@
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
+  import { shownAddress } from '../../lib/util/inviteAddress';
   import Segmented from '../../lib/components/Segmented.svelte';
   import { ago, bytes, duration } from '../../lib/util/format';
   import { keyLabel } from '../../lib/util/keys';
@@ -356,7 +357,7 @@
             {#if p.iconUrl}<img src={p.iconUrl} alt="" />{:else}<Icon name={p.kind === 'world' ? 'map' : 'servers'} size={16} />{/if}
           </span>
           <div class="p-text">
-            <span class="p-name truncate">{p.name}</span>
+            <span class="p-name truncate">{shownAddress(p.name)}</span>
             <span class="p-sub truncate">
               {p.kind === 'world' ? t('instance.overview.placesSingle') : p.name !== p.id ? p.id : t('instance.overview.placesMulti')}{!p.exists ? ` · ${t('instance.overview.placeDeleted')}` : ''}{p.lastPlayed ? ` · ${ago(p.lastPlayed)}` : ''}
             </span>

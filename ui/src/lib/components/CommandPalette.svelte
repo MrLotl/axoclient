@@ -3,6 +3,7 @@
   import { app, type Route } from '../stores/app.svelte';
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
+  import { shownAddress } from '../util/inviteAddress';
   import Head from './Head.svelte';
   import ImageBox from './ImageBox.svelte';
   import { versionLabel } from '../util/format';
@@ -200,7 +201,7 @@
         continue;
       }
       const address = f.join;
-      list.push({ group: 'palette.groups.friends', label: f.name, sub: address, act: 'palette.acts.join', head: f.uuid, run: () => app.joinAddress(address) });
+      list.push({ group: 'palette.groups.friends', label: f.name, sub: shownAddress(address), act: 'palette.acts.join', head: f.uuid, run: () => app.joinAddress(address) });
     }
     const pages: [string, string, Route][] = [
       ['app.nav.instances', 'instances', { page: 'instances' }],

@@ -91,5 +91,8 @@ RELEASE_BRANCH = "dev"
 # nur für axoclient.app): npx wrangler secret put DNS_TOKEN
 NAME_DOMAIN = "play.axoclient.app"
 
+# Beitreten ohne offenen Port: die Secrets TURN_KEY_ID und TURN_KEY_TOKEN (Dashboard → Realtime → TURN Server) helfen,
+# wenn sich zwei Rechner nicht direkt erreichen. 1.000 GB im Monat sind frei, danach 0,05 $ je GB.
+
 # Secret (nicht hier eintragen): TOTP_KEY verschlüsselt die Zwei-Faktor-Geheimnisse der Admins.
 # Einmalig setzen mit: npx wrangler secret put TOTP_KEY

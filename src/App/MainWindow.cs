@@ -4,6 +4,7 @@ using AxoClient.App.Overlay;
 using AxoClient.App.Shell;
 using AxoClient.App.Tray;
 using AxoClient.Common;
+using AxoClient.Instances.Contract;
 using AxoClient.DataModel.Settings;
 using AxoClient.DataModel.Social;
 using AxoClient.Integrations.Contract;
@@ -488,7 +489,7 @@ namespace AxoClient.App
 
         public async Task<string> Text(NotificationItem item)
         {
-            Task<string> parameter(string key) => Task.FromResult(item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? "");
+            Task<string> parameter(string key) => Task.FromResult(InviteAddress.Label(item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? ""));
             return item.Type switch
             {
                 "friendRequest" => $"{await parameter("name")} möchte mit dir befreundet sein.",

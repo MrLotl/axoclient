@@ -20,6 +20,7 @@ using AxoClient.Integrations.Contract;
 using AxoClient.Launch;
 using AxoClient.Launch.Checks;
 using AxoClient.Launch.Contract;
+using AxoClient.Remote.Tunnels;
 using AxoClient.Servers;
 using AxoClient.Servers.Contract;
 using AxoClient.Settings;
@@ -282,6 +283,10 @@ namespace AxoClient.App
             services.AddSingleton<IRelayAccess, RelayAccess>();
             services.AddSingleton<IRemoteHosts, RemoteHostManager>();
             services.AddSingleton<IServerNames, ServerNames>();
+            services.AddSingleton(provider => new TunnelRelay(provider.GetRequiredService<IRelayAccess>().BaseUrl));
+            services.AddSingleton<TunnelHosts>();
+            services.AddSingleton<ITunnelNames, TunnelNames>();
+            services.AddSingleton<ITunnelProxy, TunnelProxy>();
             return Task.CompletedTask;
         }
 

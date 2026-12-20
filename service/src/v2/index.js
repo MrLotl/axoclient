@@ -14,12 +14,12 @@ import { v2Chat, v2ChatRead, v2ChatSend, v2PartyChat, v2PartyChatRead, v2PartyCh
 import { v2Accept, v2Block, v2Blocks, v2Decline, v2FriendProfile, v2ReadNotifications, v2Request, v2Unblock, v2Unfriend } from "./friends.js";
 import { v2InboxDelete, v2InboxGet, v2InboxSend, v2InviteWithdraw } from "./inbox.js";
 import { v2GetKeys, v2PartyKeys, v2PutKeys } from "./keys.js";
-import { v2DeleteName, v2Names, v2SetName } from "./names.js";
+import { v2DeleteName, v2Names, v2ResolveName, v2SetName } from "./names.js";
 import { v2CreatePack, v2DeletePack, v2GetPack, v2InvitePack, v2Packs, v2PackInstalled, v2RemovePackMember, v2SubscribePack,
   v2UpdatePack } from "./packs.js";
 import { v2CreateParty, v2DeclineParty, v2InviteParty, v2JoinParty, v2KickParty, v2LeaveParty, v2MoveParty } from "./party.js";
 import { v2Live, v2Players, v2Push } from "./players.js";
-import { v2Remote } from "./remote.js";
+import { v2Remote, v2Tunnel } from "./remote.js";
 import { v2ReleasePromote, v2ReleasePublish, v2ReleaseState } from "./release.js";
 import { v2Status, v2Sync } from "./sync.js";
 import { v2TotpEnd, v2TotpReset, v2TotpSetup, v2TotpStatus, v2TotpVerify } from "./totp.js";
@@ -92,6 +92,7 @@ const ROUTES = [
   ["DELETE", path("/invites/:id"), "user", v2InviteWithdraw],
 
   ["GET", path("/names"), "user", v2Names],
+  ["GET", path("/names/([a-z0-9-]{3,24})"), "user", v2ResolveName],
   ["PUT", path("/names/([A-Za-z0-9._-]{1,120})"), "user", v2SetName, "SEND"],
   ["DELETE", path("/names/([A-Za-z0-9._-]{1,120})"), "user", v2DeleteName, "SEND"],
 
@@ -129,7 +130,8 @@ const ROUTES = [
   ["POST", path("/players"), "public", v2Players, "PUBLIC"],
   ["GET", path("/live"), "user", v2Live],
   // Prüft den Zugriff selbst: das Server-Programm hat kein Konto, sondern den Schlüssel seines Raums
-  ["GET", path("/remote/([0-9a-f]{64})"), "public", v2Remote, "PUBLIC"]
+  ["GET", path("/remote/([0-9a-f]{64})"), "public", v2Remote, "PUBLIC"],
+  ["GET", path("/tunnel/:id"), "public", v2Tunnel, "PUBLIC"]
 ];
 
 async function health({ db }) {

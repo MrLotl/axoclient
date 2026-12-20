@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Dialog from '../lib/components/Dialog.svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import { shownAddress } from '../lib/util/inviteAddress';
   import Head from '../lib/components/Head.svelte';
   import ImageBox from '../lib/components/ImageBox.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
@@ -162,7 +163,7 @@
                 <span class="kind-icon"><Icon name={item.kind === 'mod' ? 'puzzle' : item.kind === 'server' ? 'servers' : item.kind === 'screenshot' ? 'camera' : 'send'} /></span>
               {/if}
               <span class="share-text">
-                <span class="share-name truncate">{item.title}</span>
+                <span class="share-name truncate">{shownAddress(item.title)}</span>
                 <span class="share-meta">{t('inbox.expires', { when: new Date(item.expires).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) })}</span>
               </span>
               <span class="badge-kind">{t(`inbox.kinds.${item.kind}`)}</span>

@@ -21,6 +21,7 @@ import type {
   UpdateView
 } from '../types';
 import type { PageSearch } from './pageSearch.svelte';
+import { shownAddress } from '../util/inviteAddress';
 
 export type Page =
   | 'home'
@@ -380,10 +381,10 @@ class AppState {
         return false;
       }
       if (join.sent) {
-        this.toast(t('launch.joinSent', { instance: join.name, server: name ?? address }), 'success');
+        this.toast(t('launch.joinSent', { instance: join.name, server: name ?? shownAddress(address) }), 'success');
       } else {
-        await copyText(address);
-        this.toast(t('launch.joinManual', { instance: join.name, address }));
+        await copyText(join.address);
+        this.toast(t('launch.joinManual', { instance: join.name, address: join.address }));
       }
     } catch (e) {
       this.error(e);

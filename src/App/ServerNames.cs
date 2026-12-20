@@ -1,7 +1,11 @@
+using System.Collections.Concurrent;
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using AxoClient.Accounts.Contract;
 using AxoClient.Common;
 using AxoClient.DataModel.Servers;
+using AxoClient.Remote.Tunnels;
 using AxoClient.Servers.Contract;
 using AxoClient.Social.Contract;
 
@@ -14,14 +18,20 @@ namespace AxoClient.App
         private readonly IAccountManager _accounts;
         private readonly ILocalServerManager _localServers;
         private readonly IRemoteHosts _remoteHosts;
+        private readonly TunnelHosts _tunnels;
         private readonly IEventHub _events;
         private readonly IAppLog _appLog;
+
+        // Adressen, auf die von außen niemand kommt. Die muss der Dienst nicht bei jedem Abgleich neu prüfen.
+        private readonly ConcurrentDictionary<string, IPEndPoint> _closed = new();
         private readonly SemaphoreSlim _lock = new(1, 1);
         private (string Account, ServerNameList List)? _known;
         private int _syncPlanned;
 
-        public ServerNames(IOnlineClient online, IAccountManager accounts, ILocalServerManager localServers, IRemoteHosts remoteHosts, IEventHub events, IAppLog appLog)
+        public ServerNames(IOnlineClient online, IAccountManager accounts, ILocalServerManager localServers, IRemoteHosts remoteHosts, TunnelHosts tunnels, IEventHub events,
+            IAppLog appLog)
         {
+            _tunnels = tunnels;
             _online = online;
             _accounts = accounts;
             _localServers = localServers;
@@ -61,8 +71,23 @@ namespace AxoClient.App
             }
         }
 
-        public async Task<ServerName> Set(string serverId, string name, CancellationToken cancellationToken) =>
-            await send(serverId, name.Trim().ToLowerInvariant(), await endpoint(serverId, cancellationToken), cancellationToken);
+        public async Task<ServerName> Set(string serverId, string name, CancellationToken cancellationToken)
+        {
+            name = name.Trim().ToLowerInvariant();
+            var tunnel = await publicTunnel(serverId, cancellationToken);
+            var known = (await List(cancellationToken)).Names.Any(entry => entry.Server == serverId && entry.Name == name);
+            IPEndPoint? target = null;
+            try
+            {
+                target = await endpoint(serverId, cancellationToken);
+            }
+            catch (AxoException) when (tunnel != null || known)
+            {
+                // Ohne offenen Port bleibt der Weg über AxoClient. Ist auch der aus, behält der Server seinen Namen.
+            }
+
+            return await send(serverId, name, target, tunnel, cancellationToken);
+        }
 
         public async Task Release(string serverId, CancellationToken cancellationToken)
         {
@@ -75,10 +100,19 @@ namespace AxoClient.App
             forget();
         }
 
-        private async Task<ServerName> send(string serverId, string name, IPEndPoint target, CancellationToken cancellationToken)
+        private async Task<ServerName> send(string serverId, string name, IPEndPoint? target, string? tunnel, CancellationToken cancellationToken)
         {
             var result = await _online.Send<ServerName>(HttpMethod.Put, "/names/" + Uri.EscapeDataString(serverId),
-                new { name, ip = target.Address.ToString(), port = target.Port }, cancellationToken) ?? throw new AxoException("service.error");
+                new { name, ip = target?.Address.ToString(), port = target?.Port, tunnel }, cancellationToken) ?? throw new AxoException("service.error");
+            if (target != null && result.Ip.Length == 0)
+            {
+                _closed[serverId] = target;
+            }
+            else
+            {
+                _closed.TryRemove(serverId, out _);
+            }
+
             forget();
             return result;
         }
@@ -100,6 +134,26 @@ namespace AxoClient.App
             var remote = (await _remoteHosts.Servers()).FirstOrDefault(server => server["id"]?.GetValue<string>() == serverId) ?? throw new AxoException("remote.offline");
             var host = _remoteHosts.Hosts.FirstOrDefault(view => serverId.StartsWith(view.Id + ".", StringComparison.Ordinal)) ?? throw new AxoException("remote.offline");
             return ServerEndpoint.Of(remote, host);
+        }
+
+        // Die Adresse, über die jeder mit AxoClient beitreten darf, oder null bei "Nur mit Einladung".
+        private async Task<string?> publicTunnel(string serverId, CancellationToken cancellationToken)
+        {
+            var data = JsonSerializer.SerializeToElement(new { id = serverId });
+            if (_remoteHosts.Forward("localServers.tunnel", data, cancellationToken) is not { } answer)
+            {
+                return (await _tunnels.View(serverId)).PublicAddress;
+            }
+
+            try
+            {
+                return (await answer as JsonObject)?["publicAddress"]?.GetValue<string>();
+            }
+            catch (AxoException) when (_remoteHosts.Hosts.Any(host => host.Online && serverId.StartsWith(host.Id + ".", StringComparison.Ordinal)))
+            {
+                // Ein älteres Server-Programm kennt das noch nicht.
+                return null;
+            }
         }
 
         private void onEvent(string type, object? data)
@@ -139,9 +193,11 @@ namespace AxoClient.App
 
         private async Task update(ServerName entry)
         {
+            string? tunnel;
             IPEndPoint target;
             try
             {
+                tunnel = await publicTunnel(entry.Server, CancellationToken.None);
                 target = await endpoint(entry.Server, CancellationToken.None);
             }
             catch (AxoException)
@@ -150,9 +206,10 @@ namespace AxoClient.App
                 return;
             }
 
-            if (target.Address.ToString() != entry.Ip || target.Port != entry.Port)
+            var closed = entry.Ip.Length == 0 && _closed.TryGetValue(entry.Server, out var last) && last.Equals(target);
+            if (!closed && (target.Address.ToString() != entry.Ip || target.Port != entry.Port))
             {
-                await send(entry.Server, entry.Name, target, CancellationToken.None);
+                await send(entry.Server, entry.Name, target, tunnel, CancellationToken.None);
             }
         }
 

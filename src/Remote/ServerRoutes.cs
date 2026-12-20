@@ -1,5 +1,6 @@
 using AxoClient.Common;
 using AxoClient.Remote.Requests;
+using AxoClient.Remote.Tunnels;
 using AxoClient.Servers.Contract;
 
 namespace AxoClient.Remote
@@ -17,10 +18,11 @@ namespace AxoClient.Remote
         private readonly IServerConfigManager _configs;
         private readonly IProcessRunner _processes;
         private readonly ILogRedactor _logRedactor;
+        private readonly TunnelHosts _tunnels;
         private readonly IAppLog _appLog;
 
         public ServerRoutes(ILocalServerManager servers, IJobManager jobs, IServerAdmin admin, IServerPerformance performance,
-            IServerConfigManager configs, IProcessRunner processes, ILogRedactor logRedactor, IAppLog appLog)
+            IServerConfigManager configs, IProcessRunner processes, ILogRedactor logRedactor, TunnelHosts tunnels, IAppLog appLog)
         {
             _servers = servers;
             _jobs = jobs;
@@ -29,6 +31,7 @@ namespace AxoClient.Remote
             _configs = configs;
             _processes = processes;
             _logRedactor = logRedactor;
+            _tunnels = tunnels;
             _appLog = appLog;
         }
 
@@ -38,6 +41,7 @@ namespace AxoClient.Remote
             registerAddons(router);
             registerConfigs(router);
             registerConsole(router);
+            registerTunnels(router);
         }
 
         private void registerConsole(MessageRouter router)
@@ -121,6 +125,15 @@ namespace AxoClient.Remote
             router.On<ServerFileRestoreData>("localServers.restoreProperties", async (request, cancellationToken) =>
                 await _admin.RestorePropertiesFile(request.Id, request.Backup, cancellationToken));
             router.On<IdData>("localServers.performance", (request, _) => Task.FromResult<object?>(_performance.History(request.Id)));
+        }
+
+        private void registerTunnels(MessageRouter router)
+        {
+            router.On<IdData>("localServers.tunnel", async (request, _) => await _tunnels.View(request.Id));
+            router.On<TunnelSetData>("localServers.setTunnel", async (request, cancellationToken) =>
+                await _tunnels.Set(request.Id, request.Enabled, cancellationToken));
+            router.On<TunnelSetData>("localServers.setTunnelPublic", async (request, cancellationToken) =>
+                await _tunnels.SetPublic(request.Id, request.Enabled, cancellationToken));
         }
 
         private void registerAddons(MessageRouter router)

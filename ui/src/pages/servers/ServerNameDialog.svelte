@@ -5,17 +5,22 @@
   import { t, tr } from '../../lib/i18n';
   import Dialog from '../../lib/components/Dialog.svelte';
   import Icon from '../../lib/components/Icon.svelte';
+  import Checkbox from '../../lib/components/Checkbox.svelte';
   import { serverNameProblem, suggestServerName } from '../../lib/util/serverName';
-  import type { ServerNameList, ServerView } from '../../lib/types';
+  import type { ServerNameList, ServerView, TunnelView } from '../../lib/types';
 
   // Name im Internet: damit treten Freunde ohne IP und Port bei.
-  let { server, names, onclose }: { server: ServerView; names: ServerNameList; onclose: () => void } = $props();
+  let { server, names, tunnel, onclose }: { server: ServerView; names: ServerNameList; tunnel: TunnelView | null; onclose: () => void } = $props();
 
   const current = $derived(names.names.find((n) => n.server === server.id) ?? null);
   const others = $derived(names.names.filter((n) => n.server !== server.id));
   const full = $derived(!current && names.names.length >= names.max);
 
   let name = $state(untrack(() => current?.name ?? suggestServerName(server.name)));
+  // Über AxoClient darf jeder beitreten, der den Namen kennt. Dann muss auch kein Port offen sein.
+  const shareable = $derived(!!tunnel?.supported && tunnel.publicAddress !== undefined && server.software !== 'velocity');
+  const wasOnly = untrack(() => !!current && !tunnel?.publicAddress);
+  let inviteOnly = $state(wasOnly);
   let busy = $state(false);
   let failure = $state<string | null>(null);
 
@@ -25,8 +30,17 @@
   async function save() {
     busy = true;
     failure = null;
+    const change = shareable && inviteOnly !== !tunnel?.publicAddress;
     try {
-      const saved = await call<{ address: string }>('serverNames.set', { id: server.id, name });
+      if (change) {
+        await call('localServers.setTunnelPublic', { id: server.id, enabled: !inviteOnly });
+      }
+      const saved = await call<{ address: string }>('serverNames.set', { id: server.id, name }).catch(async (e) => {
+        if (change) {
+          await call('localServers.setTunnelPublic', { id: server.id, enabled: inviteOnly }).catch(() => {});
+        }
+        throw e;
+      });
       app.toast(t('serverNames.saved', { address: saved.address }), 'success');
       onclose();
     } catch (e) {
@@ -63,8 +77,14 @@
           maxlength="24" spellcheck="false" autocomplete="off" data-autofocus />
         <span class="domain">.{names.domain}</span>
       </span>
-      <span class="hint" class:bad={!!problem}>{problem ? t(problem) : t('serverNames.hint')}</span>
+      <span class="hint" class:bad={!!problem}>{problem ? t(problem) : t(shareable ? 'serverNames.hintShort' : 'serverNames.hint')}</span>
     </label>
+    {#if shareable}
+      <div class="access">
+        <Checkbox bind:checked={inviteOnly} label={t('tunnel.inviteOnly')} small />
+        <p class="hint">{t(inviteOnly ? 'serverNames.onlyInvited' : 'serverNames.everyone')}</p>
+      </div>
+    {/if}
   {/if}
   {#if others.length}
     <div class="others">
@@ -74,12 +94,15 @@
       {/each}
     </div>
   {/if}
-  {#if failure}<p class="failure" role="alert"><Icon name="warning" size={14} />{failure}</p>{/if}
+  {#if failure}
+    <p class="failure" role="alert"><Icon name="warning" size={14} />{failure}</p>
+    {#if shareable && inviteOnly}<p class="hint">{t('serverNames.notNeeded')}</p>{/if}
+  {/if}
   {#snippet footer()}
     {#if current}<button class="btn btn-quiet release" disabled={busy} onclick={() => release(server.id)}>{t('serverNames.release')}</button>{/if}
     <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
     {#if !full}
-      <button class="btn btn-grad" disabled={busy || !name || !!problem || name === current?.name} onclick={save}>
+      <button class="btn btn-grad" disabled={busy || !name || !!problem || (name === current?.name && inviteOnly === wasOnly)} onclick={save}>
         {#if busy}<span class="spinner"></span>{t('serverNames.checking')}{:else}{t('common.save')}{/if}
       </button>
     {/if}
@@ -94,6 +117,11 @@
   }
   .bad {
     color: var(--red);
+  }
+  .access {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .others {
     display: flex;

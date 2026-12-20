@@ -55,6 +55,55 @@ test("Fernsteuerung: in einen Raum kommt als Server nur, wer seinen Schlüssel k
   assert.equal((await open("host")).status, 403);
 });
 
+test("Tunnel: nur der Besitzer tritt als Server auf, Freunde bekommen STUN und mit Schlüssel auch TURN", async () => {
+  const opened = [];
+  const REMOTE = {
+    idFromName: name => name,
+    get: room => ({
+      fetch: async request => {
+        opened.push({ room, role: request.headers.get("X-AxoClient-Role"), ice: JSON.parse(request.headers.get("X-AxoClient-Ice")) });
+        return new Response(null, { status: 204 });
+      }
+    })
+  };
+  const { call, env, player } = await createService({ REMOTE });
+  const key = new Uint8Array(32).fill(9);
+  const token = Buffer.from(key).toString("base64url");
+  const room = Buffer.from(await crypto.subtle.digest("SHA-256", key)).toString("hex").slice(0, 32);
+  const open = (role, bearer, target = room) => call("GET", "/v2/tunnel/" + target + "?role=" + role, { token: bearer, headers: { Upgrade: "websocket", "X-AxoClient-Ice": '["falsch"]' } });
+  const anna = await player("Anna");
+
+  assert.equal((await open("host", anna.token)).status, 403);
+  assert.equal((await open("host", token, "0".repeat(32))).status, 403);
+  assert.equal((await open("client")).status, 401);
+  assert.equal((await open("host", token, room.slice(0, 8))).status, 404);
+  assert.equal(opened.length, 0);
+
+  const stun = "stun:stun.cloudflare.com:3478";
+  await open("host", token);
+  await open("client", anna.token);
+  assert.deepEqual(opened, [{ room: "tunnel:" + room, role: "host", ice: null }, { room: "tunnel:" + room, role: "client", ice: [stun] }]);
+
+  const original = globalThis.fetch;
+  let answer = () => Response.json({ iceServers: [{ urls: ["stun:x"] }, { urls: ["turn:x"], username: "a:b", credential: "c@d" }] }, { status: 201 });
+  globalThis.fetch = async (url, init) => {
+    assert.match(String(url), /^https:\/\/rtc\.live\.cloudflare\.com\/v1\/turn\/keys\/kennung\//);
+    assert.equal(init.headers.Authorization, "Bearer geheim");
+    return answer();
+  };
+  try {
+    Object.assign(env, { TURN_KEY_ID: "kennung", TURN_KEY_TOKEN: "geheim" });
+    await open("client", anna.token);
+    assert.deepEqual(opened.at(-1).ice, [stun, "turn:a%3Ab:c%40d@turn.cloudflare.com:3478?transport=udp"]);
+    // Ohne TURN bleibt der direkte Weg
+    answer = () => new Response("kaputt", { status: 500 });
+    await open("client", anna.token);
+    assert.deepEqual(opened.at(-1).ice, [stun]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 // ---------- Domain ----------
 
 test("Domain: install liefert das Skript, axoclient.app führt zum Download, der Rest ist der Dienst", async () => {
@@ -758,7 +807,7 @@ test("Servernamen: vergeben, Port als SRV, neue IP, umbenennen, freigeben", asyn
   const { dns, set, anna, ben } = await namesService();
   try {
     assert.deepEqual((await set(anna, "h1.survival-1", "annas-welt", "8.8.4.4", 25570)).data,
-      { server: "h1.survival-1", name: "annas-welt", address: "annas-welt.play.axoclient.app", ip: "8.8.4.4", port: 25570 });
+      { server: "h1.survival-1", name: "annas-welt", address: "annas-welt.play.axoclient.app", ip: "8.8.4.4", port: 25570, tunnel: null });
     assert.deepEqual(dns.targets(), [["A", "annas-welt.play.axoclient.app", "8.8.4.4"], ["SRV", "_minecraft._tcp.annas-welt.play.axoclient.app", 25570]]);
     assert.ok(dns.records[0].proxied === false);
     assert.equal((await set(ben, "x", "annas-welt")).code, "name_taken");
@@ -809,6 +858,42 @@ test("Servernamen: nur erreichbare Server, höchstens zwei, keine gesperrten Nam
   for (const ip of ["10.0.0.1", "127.0.0.1", "172.16.0.1", "100.64.0.1", "169.254.1.1", "0.0.0.0", "224.0.0.1", "256.1.1.1", "08.8.8.8", "::1", "8.8.8", null])
     assert.ok(!isPublicIpv4(ip), String(ip));
   assert.ok(isFreeToUse("lukas-minecraft") && !isFreeToUse("admin") && !isFreeToUse("axo-client-team"));
+});
+
+test("Servernamen: ohne offenen Port führt der Name über AxoClient zum Server", async () => {
+  const { dns, set, anna, ben, service } = await namesService();
+  const tunnel = "a".repeat(52) + ".link.axoclient.app";
+  const put = body => anna.send("PUT", "/names/a", { name: "anna", ...body });
+  const resolve = () => ben.send("GET", "/names/anna");
+  try {
+    assert.equal((await put({})).code, "name_unreachable");
+    assert.equal((await put({ tunnel: "a.example.org" })).code, "invalid_request");
+    assert.equal((await put({ tunnel })).status, 200);
+    assert.equal(dns.records.length, 0);
+    assert.equal((await resolve()).data.tunnel, tunnel);
+    assert.equal((await service.call("GET", "/v2/names/anna")).status, 401);
+    assert.equal((await set(ben, "x", "anna")).code, "name_taken");
+
+    // Der Port ist zu: es bleibt beim Weg über AxoClient. Geht er auf, gilt für alle der direkte.
+    assert.equal((await put({ tunnel, ip: "8.8.4.4", port: 25999 })).data.ip, "");
+    assert.equal((await put({ ip: "8.8.4.4", port: 25999 })).code, "name_unreachable");
+    assert.equal((await put({ tunnel, ip: "8.8.4.4", port: 25565 })).data.ip, "8.8.4.4");
+    assert.equal(dns.records.length, 1);
+    assert.equal((await resolve()).status, 404);
+    assert.equal((await put({ tunnel })).status, 200);
+    assert.equal(dns.records.length, 0);
+
+    // Wieder nur mit Einladung: der Name bleibt reserviert, führt aber nirgends hin
+    assert.equal((await put({})).status, 200);
+    assert.equal((await resolve()).status, 404);
+    await put({ tunnel });
+    assert.equal((await put({ name: "anna2", tunnel })).status, 200);
+    assert.equal((await resolve()).status, 404);
+    await anna.send("DELETE", "/names/a");
+    assert.equal((await ben.send("GET", "/names/anna2")).status, 404);
+  } finally {
+    dns.restore();
+  }
 });
 
 test("Servernamen: Fehler bei Cloudflare lassen nichts halb stehen, Verwaistes wird nachgeholt", async () => {

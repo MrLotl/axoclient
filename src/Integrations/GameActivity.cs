@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AxoClient.Common;
 using AxoClient.DataModel.Launch;
+using AxoClient.Instances.Contract;
 using AxoClient.Integrations.Contract;
 using AxoClient.Launch.Contract;
 using AxoClient.Settings.Contract;
@@ -10,6 +11,7 @@ namespace AxoClient.Integrations
     public sealed partial class GameActivity : IGameLaunchHook, IGameActivity
     {
         private readonly ISettingsManager _settings;
+        private readonly ITunnelProxy _tunnels;
         private string? _server;
         private string? _relay;
 
@@ -21,9 +23,10 @@ namespace AxoClient.Integrations
         public event Action<string?>? JoinAddressChanged;
         public event Action? Changed;
 
-        public GameActivity(ISettingsManager settings)
+        public GameActivity(ISettingsManager settings, ITunnelProxy tunnels)
         {
             _settings = settings;
+            _tunnels = tunnels;
         }
 
         async Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
@@ -57,7 +60,7 @@ namespace AxoClient.Integrations
                 if (connecting().Match(text) is { Success: true } connect)
                 {
                     var port = int.TryParse(connect.Groups[2].Value, out var parsed) ? parsed : 25565;
-                    _server = port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}";
+                    _server = _tunnels.Original(port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}");
                     await raise();
                 }
                 else if (text.Contains("Disconnecting from server", StringComparison.Ordinal) || text.Contains("Stopping singleplayer server")

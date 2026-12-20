@@ -162,7 +162,7 @@ namespace AxoClient.Remote.Hosts
                         }
 
                         break;
-                    case "servers.changed":
+                    case "servers.changed" or "tunnels.changed":
                         break;
                     default:
                         return;

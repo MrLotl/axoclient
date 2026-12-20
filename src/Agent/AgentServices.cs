@@ -9,6 +9,7 @@ using AxoClient.Instances.Contract;
 using AxoClient.Launch;
 using AxoClient.Launch.Contract;
 using AxoClient.Remote;
+using AxoClient.Remote.Tunnels;
 using AxoClient.Servers;
 using AxoClient.Servers.Contract;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,6 +66,8 @@ namespace AxoClient.Agent
             services.AddSingleton<IServerAdmin, ServerAdmin>();
             services.AddSingleton<IServerConfigManager, ServerConfigManager>();
 
+            services.AddSingleton(new TunnelRelay(relayUrl));
+            services.AddSingleton<TunnelHosts>();
             services.AddSingleton<ServerRoutes>();
             services.AddSingleton<HostRoutes>();
             services.AddSingleton<Autostart>();

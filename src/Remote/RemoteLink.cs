@@ -30,15 +30,18 @@ namespace AxoClient.Remote
         // Unter dieser Adresse sieht der Dienst diesen PC im Internet.
         public string? PublicIp { get; private set; }
 
+        public IReadOnlyList<string> Ice { get; private set; } = [];
+
         // Endet mit der Verbindung.
         public Task Closed { get; private set; } = Task.CompletedTask;
 
-        public static async Task<RemoteLink> Connect(string baseUrl, string room, string? token, string keyId, byte[] secret, CancellationToken cancellationToken)
+        public static async Task<RemoteLink> Connect(string baseUrl, string room, string? token, string keyId, byte[] secret, CancellationToken cancellationToken,
+            string kind = "remote")
         {
             RelaySocket relay;
             try
             {
-                relay = await RelaySocket.Connect(baseUrl, room, host: false, token, cancellationToken);
+                relay = await RelaySocket.Connect(baseUrl, $"{kind}/{room}", host: false, token, cancellationToken);
             }
             catch (Exception exception) when (RelaySocket.IsConnectionError(exception) && !cancellationToken.IsCancellationRequested)
             {
@@ -139,6 +142,7 @@ namespace AxoClient.Remote
         private Task onControl(string text)
         {
             PublicIp = RelaySocket.IpOf(text) ?? PublicIp;
+            Ice = RelaySocket.IceOf(text);
             return Task.CompletedTask;
         }
 

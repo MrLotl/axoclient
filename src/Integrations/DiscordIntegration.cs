@@ -90,10 +90,16 @@ namespace AxoClient.Integrations
                 {
                     var streamer = _settings.Current.Integrations.StreamerMode;
                     var server = streamer ? null : _activity.JoinAddress;
+                    var invited = InviteAddress.Is(server);
+                    if (invited)
+                    {
+                        server = null;
+                    }
+
                     var presence = new RichPresence
                     {
                         Details = await limit(_activity.InstanceName ?? AppInfo.Name),
-                        State = await limit(server != null ? $"Auf {server}" : $"Minecraft {_activity.Minecraft}"),
+                        State = await limit(invited ? "Auf dem Server eines Freundes" : server != null ? $"Auf {server}" : $"Minecraft {_activity.Minecraft}"),
                         Timestamps = new Timestamps((_activity.StartedAt ?? DateTimeOffset.Now).UtcDateTime),
                         Assets = new Assets { LargeImageKey = ImageKey, LargeImageText = AppInfo.Name }
                     };

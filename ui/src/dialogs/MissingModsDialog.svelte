@@ -6,6 +6,7 @@
   import Dialog from '../lib/components/Dialog.svelte';
   import Checkbox from '../lib/components/Checkbox.svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import { shownAddress } from '../lib/util/inviteAddress';
 
   type Mod = { name: string; source: string; projectId: string; versionId: string | null; meta: string };
 
@@ -41,7 +42,7 @@
   }
 </script>
 
-<Dialog title={t('ingame.missingTitle', { count: mods.length })} subtitle={t('ingame.missingSubtitle', { name: friend ?? '', address })} icon="download" width={480} {onclose}>
+<Dialog title={t('ingame.missingTitle', { count: mods.length })} subtitle={t('ingame.missingSubtitle', { name: friend ?? '', address: shownAddress(address) })} icon="download" width={480} {onclose}>
   <p class="text">{t('ingame.missingText', { instance: instance?.name ?? '', name: friend ?? '' })}</p>
   <div class="list">
     {#each mods as m (m.projectId)}

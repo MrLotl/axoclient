@@ -10,7 +10,7 @@
                                     ],
                         "file":  "axoclient-1.20.1.jar",
                         "level":  "hud",
-                        "sha256":  "11f35ad7d903d12095689bf13d83df0c9a5299075b6da436b82dc528e2701a7a"
+                        "sha256":  "1cd2d28e11806c76ec9f9e6770b0706093c45849beb93e183d8be1db26d5833f"
                     },
                     {
                         "minecraft":  [
@@ -22,7 +22,7 @@
                                     ],
                         "file":  "axoclient-1.21.1.jar",
                         "level":  "full",
-                        "sha256":  "905b39ab0f38fa917e289a66a54039b0ea0d49e7ff5bdc4ce2dfe3ebb0d32d88"
+                        "sha256":  "2b4bf33c6d7873eae8ea99118eec8005a99c14f00bd2a1ed49eb77b9496d564e"
                     },
                     {
                         "minecraft":  [
@@ -36,7 +36,7 @@
                                     ],
                         "file":  "axoclient-1.21.4.jar",
                         "level":  "full",
-                        "sha256":  "6f9e206d8bb44f72aa6557c364074e52591c184b1675126eb795b7d692a0afbb"
+                        "sha256":  "e12877fba5760a02daaccacbed5afc4bcf031d92ed4a5aefd94eefd5b572f32e"
                     },
                     {
                         "minecraft":  [
@@ -49,7 +49,7 @@
                                     ],
                         "file":  "axoclient-1.21.8.jar",
                         "level":  "full",
-                        "sha256":  "e78dfe0a00e7a8d4758c94283ecdc93dc1f04b411341fb5addc8241b3f36a85b"
+                        "sha256":  "0cb2c30556f908884e283e879143d14b9ee44a899a74e9ec6bf45a4ac57b09ea"
                     },
                     {
                         "minecraft":  [
@@ -62,7 +62,7 @@
                                     ],
                         "file":  "axoclient-1.21.11.jar",
                         "level":  "full",
-                        "sha256":  "bb33783229aee626e94493cfe4e27291548f4caee7d681c2222d05bc1fb6373c"
+                        "sha256":  "3ef7db5a033a5a832c250d6aac8f224a487756b79e6e5a21a5fc1386abb627cd"
                     },
                     {
                         "minecraft":  [
@@ -75,7 +75,7 @@
                                     ],
                         "file":  "axoclient-26.1.jar",
                         "level":  "full",
-                        "sha256":  "7f1a06e5cbb35849f8c6f4413137693e195eeda4befffce90c25eda5643f48c0"
+                        "sha256":  "b00017efdfdb07b5c51cc6cebdd533ac662b43a22dec18f6b55ccf8909795e88"
                     },
                     {
                         "minecraft":  [
@@ -88,7 +88,7 @@
                                     ],
                         "file":  "axoclient-26.2.jar",
                         "level":  "full",
-                        "sha256":  "0ec95a0deb4e4b5114a588f6767b2802058f1d42b0893b7b30250dc0ac59541e"
+                        "sha256":  "6590cf526f3b3b74c49ea7dcdcb8ad2813ccf726d26cb824fcfba79d44ec2ace"
                     },
                     {
                         "minecraft":  [
@@ -101,7 +101,7 @@
                                     ],
                         "file":  "axoclient-26.3.jar",
                         "level":  "full",
-                        "sha256":  "d6f4682e8756d67cef887a1e69857fe0bd5057400f406b0e7d5b668429525d41"
+                        "sha256":  "b5976846327721785fcaa054e1dc24bb9b21cf1117502d466b38c37e24f5f910"
                     },
                     {
                         "minecraft":  [
@@ -112,7 +112,7 @@
                                     ],
                         "file":  "axoclient-forge-1.20.1.jar",
                         "level":  "hud",
-                        "sha256":  "35f5ec30728d117d356bc2b9b1685d18dc4f82946d21b2d502d4c87d24a4d350"
+                        "sha256":  "c590d49795f892eaf47a66ab13bfe3522484e310e11608870f70722e6634f0fb"
                     }
                 ]
 }

@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using AxoClient.Common;
 using AxoClient.Remote;
+using AxoClient.Remote.Tunnels;
 using AxoClient.Servers.Contract;
 
 namespace AxoClient.Agent
@@ -17,6 +18,7 @@ namespace AxoClient.Agent
         private readonly HostRoutes _routes;
         private readonly PairingSession _pairing;
         private readonly ILocalServerManager _servers;
+        private readonly TunnelHosts _tunnels;
         private readonly IEventHub _events;
         private readonly IAppLog _appLog;
         private readonly MessageRouter _router;
@@ -27,13 +29,14 @@ namespace AxoClient.Agent
         private int _consoles;
 
         public AgentService(AgentFolders folders, string relayUrl, AgentState state, HostRoutes routes, PairingSession pairing, ILocalServerManager servers,
-            IEventHub events, IJsonHelper jsonHelper, IExceptionHelper exceptionHelper, IAppLog appLog)
+            TunnelHosts tunnels, IEventHub events, IJsonHelper jsonHelper, IExceptionHelper exceptionHelper, IAppLog appLog)
         {
             _folders = folders;
             _state = state;
             _routes = routes;
             _pairing = pairing;
             _servers = servers;
+            _tunnels = tunnels;
             _events = events;
             _appLog = appLog;
             _router = new MessageRouter(broadcast, jsonHelper, appLog, exceptionHelper);
@@ -59,10 +62,14 @@ namespace AxoClient.Agent
                 _paired.TrySetResult();
             }
 
+            TunnelLibrary.Folder = _folders.Data;
+            await _tunnels.Start();
             var listening = listen();
             var consoles = serveConsoles();
             await stopWhenUnused();
             await Task.WhenAll(listening, consoles);
+            _tunnels.Dispose();
+            await TunnelLibrary.Shutdown();
             await _appLog.Info("Server werden gestoppt");
             await _servers.StopAll();
         }

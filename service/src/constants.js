@@ -85,6 +85,8 @@ export const MAX_NAMES = 2;                     // je Spieler
 export const NAME_IDLE_DAYS = 60;               // so lange ohne AxoClient, dann wird der Name frei
 export const SERVER_NAME = /^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/;
 export const SERVER_ID = /^[A-Za-z0-9._-]{1,120}$/;
+/** Zugang über AxoClient, siehe TunnelAddress im Programm */
+export const TUNNEL_ADDRESS = /^[a-z2-7]{52}\.link\.axoclient\.app$/;
 export const RESERVED_NAMES = ["admin", "administrator", "api", "beta", "dev", "help", "hilfe", "install", "login", "mail", "minecraft", "mod",
   "official", "offiziell", "owner", "play", "root", "security", "server", "status", "support", "team", "test", "www"];
 export const RESERVED_PARTS = ["axoclient", "axoserver", "hypixel", "microsoft", "mojang"];
@@ -110,3 +112,9 @@ export const TOTP_WINDOW = 1;                   // ein Code davor und danach gil
 export const TOTP_ELEVATED = 15 * MINUTE;       // so lange gilt die Bestätigung für dieses Gerät
 export const TOTP_MAX_FAILURES = 5;             // danach ist die Eingabe gesperrt
 export const TOTP_LOCK = 15 * MINUTE;
+
+/** Verbindungen zwischen Freunden und Servern (v2/remote.js). */
+export const STUN_SERVER = "stun:stun.cloudflare.com:3478";
+export const TURN_SERVER = "turn.cloudflare.com:3478?transport=udp";
+/** So lange gelten Zugangsdaten für TURN. Danach endet auch eine weitergeleitete Verbindung. */
+export const TURN_SECONDS = 12 * 60 * 60;

@@ -29,6 +29,13 @@
     <ProjectReference Include="..\Servers\Servers.csproj" />
   </ItemGroup>
 
+  <!-- Steckt als Datei im Programm und wird erst bei Bedarf geladen (TunnelLibrary). Fehlt auf einem Rechner etwas dafür,
+       läuft das Server-Programm trotzdem. Für ARM gibt es die Bibliothek nicht. -->
+  <ItemGroup>
+    <PackageReference Include="DataChannelDotnet" Version="1.3.1" ExcludeAssets="native" GeneratePathProperty="true" />
+    <EmbeddedResource Include="$(PkgDataChannelDotnet)\runtimes\linux-x64\native\datachannel.so" LogicalName="datachannel.so" Condition="'$(RuntimeIdentifier)' == 'linux-x64'" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
   </ItemGroup>

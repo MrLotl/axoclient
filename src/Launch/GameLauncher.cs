@@ -26,6 +26,7 @@ namespace AxoClient.Launch
         private readonly IAppLog _appLog;
         private readonly IAppInfo _appInfo;
         private readonly IServerPing _serverPing;
+        private readonly ITunnelProxy _tunnels;
         private readonly IJavaArgumentsHelper _javaArgumentsHelper;
         private readonly IWorkingStates _workingStates;
         private readonly IReadOnlyList<IGameLaunchHook> _hooks;
@@ -50,7 +51,7 @@ namespace AxoClient.Launch
             IPathGuard pathGuard,
             IAppLog appLog,
             IAppInfo appInfo,
-            IServerPing serverPing,
+            IServerPing serverPing, ITunnelProxy tunnels,
             IJavaArgumentsHelper javaArgumentsHelper,
             IWorkingStates workingStates)
         {
@@ -67,6 +68,7 @@ namespace AxoClient.Launch
             _appLog = appLog;
             _appInfo = appInfo;
             _serverPing = serverPing;
+            _tunnels = tunnels;
             _javaArgumentsHelper = javaArgumentsHelper;
             _workingStates = workingStates;
             _hooks = hooks.ToList();
@@ -175,7 +177,7 @@ namespace AxoClient.Launch
 
             if (context.QuickPlay?.Server is { } server && await _serverPing.IsValidAddress(server))
             {
-                var (host, port) = await _serverPing.ParseAddress(server);
+                var (host, port) = await _serverPing.ParseAddress(await _tunnels.Open(server, cancellationToken));
                 option.ServerIp = host;
                 option.ServerPort = port;
             }

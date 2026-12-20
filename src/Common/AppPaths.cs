@@ -26,6 +26,7 @@ namespace AxoClient.Common
 
         public string LauncherJson => combine("launcher.json");
         public string RemoteHostsJson => combine("remote-hosts.json");
+        public string TunnelsJson => combine("tunnels.json");
         public string AccountsJson => combine("accounts.json");
         public string StateJson => combine("state.json");
         public string TokensFile => combine("tokens.dat");

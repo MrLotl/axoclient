@@ -11,9 +11,12 @@ namespace AxoClient.Instances
     public partial class ServerPing : IServerPing
     {
         private readonly ITextHelper _textHelper;
-        public ServerPing(ITextHelper textHelper)
+        private readonly ITunnelProxy _tunnels;
+
+        public ServerPing(ITextHelper textHelper, ITunnelProxy tunnels)
         {
             _textHelper = textHelper;
+            _tunnels = tunnels;
         }
 
         public async Task<ServerStatus> Ping(string address, int timeoutMs = 4000, CancellationToken cancellationToken = default)
@@ -22,7 +25,7 @@ namespace AxoClient.Instances
             {
                 return await pingCore(address, timeoutMs, cancellationToken);
             }
-            catch (Exception exception) when (exception is SocketException or IOException or OperationCanceledException or InvalidDataException
+            catch (Exception exception) when (exception is SocketException or AxoException or IOException or OperationCanceledException or InvalidDataException
                                            or JsonException or ArgumentException && !cancellationToken.IsCancellationRequested)
             {
                 return new ServerStatus(false, 0, 0, "", null, null, null);
@@ -31,9 +34,9 @@ namespace AxoClient.Instances
 
         private async Task<ServerStatus> pingCore(string address, int timeoutMs, CancellationToken outer)
         {
-            var (host, port) = await ParseAddress(address);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(outer);
             cts.CancelAfter(timeoutMs);
+            var (host, port) = await ParseAddress(await _tunnels.Open(address, cts.Token));
             using var client = new TcpClient();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             await client.ConnectAsync(host, port, cts.Token);

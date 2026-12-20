@@ -50,7 +50,8 @@ export function t(code: string, params?: Record<string, unknown> | null): string
     if (typeof value === 'number') {
       return value.toLocaleString('de-DE');
     }
-    return String(value);
+    // Adressen aus Einladungen über AxoClient sind lang und geheim.
+    return /\.link\.axoclient\.app(:\d+)?$/.test(String(value)) ? t('tunnel.server') : String(value);
   });
 }
 

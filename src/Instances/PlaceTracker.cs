@@ -27,8 +27,11 @@ namespace AxoClient.Instances
         private readonly ConcurrentDictionary<RunningProcess, Session> _sessions = new();
         private readonly SemaphoreSlim _write = new(1, 1);
 
-        public PlaceTracker(AppPaths paths, ITextHelper textHelper, IAppLog appLog, IJsonStoreFactory jsonStoreFactory)
+        private readonly ITunnelProxy _tunnels;
+
+        public PlaceTracker(AppPaths paths, ITextHelper textHelper, IAppLog appLog, IJsonStoreFactory jsonStoreFactory, ITunnelProxy tunnels)
         {
+            _tunnels = tunnels;
             _paths = paths;
             _textHelper = textHelper;
             _appLog = appLog;
@@ -70,7 +73,7 @@ namespace AxoClient.Instances
             {
                 var port = int.TryParse(connect.Groups[2].Value, out var parsed) ? parsed : 25565;
                 await close(session);
-                await open(session, "server", port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}");
+                await open(session, "server", _tunnels.Original(port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}"));
             }
             else if (text.Contains("Starting integrated minecraft server", StringComparison.Ordinal))
             {

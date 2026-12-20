@@ -64,6 +64,7 @@ public final class AxoLink {
 			return;
 		HANDLERS.putIfAbsent("social", SocialSnapshot::update);
 		HANDLERS.putIfAbsent("inviteState", SocialSnapshot::invitation);
+		HANDLERS.putIfAbsent(PlayNames.ANSWER, PlayNames::answered);
 		minecraft = minecraftVersion == null ? "" : minecraftVersion;
 		String ipc = System.getProperty("axoclient.ipc");
 		String token = System.getProperty("axoclient.token");

@@ -16,7 +16,7 @@ namespace AxoClient.Integrations
     {
         private readonly IJsonHelper _jsonHelper;
         private readonly IAppInfo _appInfo;
-        private readonly string[] _baseFeatures = ["emotes", "menu", "social", "capes", "customEmotes", "join", "toasts", "blocks"];
+        private readonly string[] _baseFeatures = ["emotes", "menu", "social", "capes", "customEmotes", "join", "toasts", "blocks", "names"];
 
         public bool PrivateOverlay { get; set; }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../lib/components/Icon.svelte';
+  import { shownAddress } from '../lib/util/inviteAddress';
   import Head from '../lib/components/Head.svelte';
   import SkinViewer from '../lib/components/SkinViewer.svelte';
   import Dialog from '../lib/components/Dialog.svelte';
@@ -79,7 +80,7 @@
         {#if friend.join}
           <div class="where">
             <span class="section-label">{t('friends.playingOn')}</span>
-            <span class="addr"><Icon name="servers" size={14} />{friend.join}</span>
+            <span class="addr"><Icon name="servers" size={14} />{shownAddress(friend.join)}</span>
           </div>
         {/if}
 
@@ -94,7 +95,7 @@
               <span class="section-label">{t('friends.commonServers')}</span>
               <div class="servers">
                 {#each profile.servers as server (server.address)}
-                  <span class="addr"><Icon name="servers" size={13} />{server.address}<span class="dim">{playtime(server.seconds)}</span></span>
+                  <span class="addr"><Icon name="servers" size={13} />{shownAddress(server.address)}<span class="dim">{playtime(server.seconds)}</span></span>
                 {/each}
               </div>
             </div>

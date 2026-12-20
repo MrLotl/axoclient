@@ -361,6 +361,8 @@ export interface RunningJoin {
   instanceId: string;
   name: string;
   sent: boolean;
+  // Zum Einfügen in Minecraft.
+  address: string;
 }
 
 export interface ServerView {
@@ -392,11 +394,20 @@ export interface ServerView {
   host?: { id: string; name: string; address: string | null } | null;
 }
 
+export interface TunnelView {
+  supported: boolean;
+  address: string | null;
+  online: boolean;
+  friends: number;
+  // Für alle, die den Namen kennen. Ältere Server-Programme kennen das nicht.
+  publicAddress?: string | null;
+}
+
 export interface ServerNameList {
   available: boolean;
   domain: string | null;
   max: number;
-  names: { server: string; name: string; address: string; ip: string; port: number }[];
+  names: { server: string; name: string; address: string; ip: string; port: number; tunnel?: string | null }[];
 }
 
 export interface RemoteHost {

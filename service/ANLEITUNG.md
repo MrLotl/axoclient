@@ -92,7 +92,8 @@ Auf dem eigenen PC ausprobieren: `npm run dev` startet den Dienst ohne Anmeldung
 
 Spieler geben ihrem Server in AxoClient einen Namen, z. B. `lukas.play.axoclient.app`. Der Dienst trägt bei Cloudflare die IP ein
 (A-Eintrag) und, wenn der Port nicht 25565 ist, auch den Port (SRV-Eintrag). Die Verbindung geht direkt zum Server, der Port muss
-also offen sein. Das prüft der Dienst, bevor er einen Namen vergibt.
+also offen sein. Das prüft der Dienst, bevor er einen Namen vergibt. Ohne offenen Port führt der Name über AxoClient zum Server, wenn
+sein Besitzer das für alle erlaubt. Dann gibt es keinen DNS-Eintrag, und nur Spieler mit AxoClient können beitreten.
 
 Einmalig einrichten:
 1. Im Cloudflare-Dashboard (Profil → API Tokens → Create Token) die Vorlage „Edit zone DNS“ wählen, als Zone nur `axoclient.app`.
@@ -106,6 +107,18 @@ Ohne `DNS_TOKEN` bietet AxoClient keine Namen an, alles andere läuft weiter.
 - Einen Namen von Hand entziehen: den Spieler sperren oder
   `npx wrangler d1 execute axoclient --remote --command "UPDATE server_names SET uuid = '', server = name, ip = '', used = 0 WHERE name = '<name>'"`,
   das Aufräumen in der Nacht löscht dann die Einträge.
+
+## Beitreten ohne offenen Port
+
+Freunde mit AxoClient können einem Server beitreten, ohne dass sein Port offen ist (Adresse `….link.axoclient.app`). Der Dienst bringt
+die beiden Rechner nur zusammen. Das Spiel läuft danach direkt zwischen ihnen und ist durchgehend verschlüsselt (WebRTC).
+
+Manche Anschlüsse lassen keine direkte Verbindung zu. Dafür gibt es Cloudflare TURN, das die verschlüsselten Pakete weiterleitet.
+1.000 GB im Monat sind frei, danach kostet jedes GB 0,05 $. Einmalig einrichten:
+1. Im Cloudflare-Dashboard unter Realtime → TURN Server einen Schlüssel anlegen.
+2. Im Ordner `service`: `npx wrangler secret put TURN_KEY_ID` und `npx wrangler secret put TURN_KEY_TOKEN`.
+
+Ohne diese Secrets gibt es nur den direkten Weg.
 
 ## Zwei-Faktor für Admins
 

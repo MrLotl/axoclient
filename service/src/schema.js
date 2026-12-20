@@ -125,7 +125,10 @@ const MIGRATIONS = [
     "CREATE TABLE IF NOT EXISTS server_names (name TEXT PRIMARY KEY, uuid TEXT NOT NULL, server TEXT NOT NULL, ip TEXT NOT NULL, " +
     "port INTEGER NOT NULL, created INTEGER NOT NULL, used INTEGER NOT NULL)",
     "CREATE UNIQUE INDEX IF NOT EXISTS server_names_owner ON server_names (uuid, server)"
-  ].map(sql => db.prepare(sql)))
+  ].map(sql => db.prepare(sql))),
+
+  // Zugang über AxoClient für Namen, deren Server keinen offenen Port hat
+  db => addColumn(db, "server_names", "tunnel TEXT")
 ];
 
 /** Läuft gleichzeitig eine zweite Worker-Instanz, kann die Spalte inzwischen da sein. */

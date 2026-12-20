@@ -20,7 +20,7 @@
   import { expand, fadeOnly } from '../../lib/util/motion';
   import { backdropSource, joinServer, phaseLabel, phaseOf, serverArt, softwareName } from '../../lib/util/localServer';
   import { remoteHostId } from '../../lib/util/remoteHost';
-  import type { RemoteHost, ServerNameList, ServerView } from '../../lib/types';
+  import type { RemoteHost, ServerNameList, ServerView, TunnelView } from '../../lib/types';
 
   let { id }: { id: string } = $props();
 
@@ -50,7 +50,9 @@
   let playersVersion = $state(0);
   let names = $state<ServerNameList | null>(null);
   let naming = $state(false);
-  const address = $derived(names?.names.find((n) => n.server === id)?.address ?? null);
+  let tunnel = $state<TunnelView | null>(null);
+  const named = $derived(names?.names.find((n) => n.server === id) ?? null);
+  const address = $derived(named?.address ?? null);
 
   function selectTab(next: Tab) {
     if (next === current) {
@@ -120,6 +122,40 @@
     }
   }
 
+  async function loadTunnel() {
+    const wanted = id;
+    if (!wanted) {
+      return;
+    }
+    let view: TunnelView | null = null;
+    try {
+      view = await call<TunnelView>('localServers.tunnel', { id: wanted });
+    } catch {
+      // Ein älteres Server-Programm auf dem anderen Rechner kennt das noch nicht.
+    }
+    if (wanted === id) {
+      tunnel = view;
+    }
+  }
+
+  async function setTunnel(enabled: boolean) {
+    const wasPublic = !!tunnel?.publicAddress;
+    tunnel = await call<TunnelView>('localServers.setTunnel', { id, enabled });
+    if (wasPublic && !enabled && named) {
+      await call('serverNames.set', { id, name: named.name });
+    }
+    return tunnel;
+  }
+
+  // Für alle mit dem Namen, oder nur mit Einladung. Der Dienst muss das zum Namen wissen.
+  async function setPublic(enabled: boolean) {
+    tunnel = await call<TunnelView>('localServers.setTunnelPublic', { id, enabled });
+    if (named) {
+      await call('serverNames.set', { id, name: named.name });
+    }
+    return tunnel;
+  }
+
   async function countAddons() {
     try {
       addonCount = (await call<unknown[]>('localServers.addons', { id })).length;
@@ -135,12 +171,15 @@
       }
     });
     loadNames();
+    loadTunnel();
     const off = on('servers.changed', load);
+    const offTunnels = on('tunnels.changed', loadTunnel);
     const offNames = on('serverNames.changed', loadNames);
     const timer = setInterval(() => server?.running && load(), 5000);
     return () => {
       off();
       offNames();
+      offTunnels();
       clearInterval(timer);
     };
   });
@@ -243,7 +282,7 @@
     {#key current}
       <div class="tab-body" in:fadeOnly={{ duration: 150 }}>
         {#if current === 'overview'}
-          <OverviewTab {server} {address} onname={names?.available ? () => (naming = true) : null} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
+          <OverviewTab {server} {address} {tunnel} ontunnel={setTunnel} onpublic={setPublic} onname={names?.available ? () => (naming = true) : null} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
         {:else if current === 'players'}
           <PlayersTab {server} version={playersVersion} oninvite={() => (inviting = true)} />
         {:else if current === 'addons'}
@@ -257,10 +296,10 @@
     {/key}
 
     {#if inviting}
-      <InviteDialog {server} name={address} onclose={() => (inviting = false)} onsettings={() => (tab = 'settings')} onsent={() => playersVersion++} />
+      <InviteDialog {server} name={named && (named.ip || tunnel?.publicAddress) ? named.address : null} {tunnel} ontunnel={setTunnel} onclose={() => (inviting = false)} onsettings={() => (tab = 'settings')} onsent={() => playersVersion++} />
     {/if}
     {#if naming && names}
-      <ServerNameDialog {server} {names} onclose={() => (naming = false)} />
+      <ServerNameDialog {server} {names} {tunnel} onclose={() => (naming = false)} />
     {/if}
   {:else if missing}
     <EmptyState icon="servers" title={unreachable ? t('remote.unreachable', { name: unreachable.name }) : t('servers.notFound')}>

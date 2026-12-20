@@ -1,4 +1,4 @@
-import type { ContentProject, Friend, LogLine, RemoteHost, SearchPage, ServerAddon, ServerAddonUpdate, ServerNameList, ServerPlayers, ServerSample, ServerView, SnapshotInfo } from '../../types';
+import type { ContentProject, Friend, LogLine, RemoteHost, SearchPage, ServerAddon, ServerAddonUpdate, ServerNameList, ServerPlayers, ServerSample, ServerView, SnapshotInfo, TunnelView } from '../../types';
 
 type Handler = (data: any) => unknown;
 
@@ -56,6 +56,14 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
         base({ id: 'h1.vanilla', name: 'Dauerserver', software: 'paper', version: '1.21.4', port: 25565, running: true, onlinePlayers: 1, players: ['Alex'], memoryUsedMb: 1800, startedAt: started, totalUptimeSeconds: 912000, host: { id: 'h1', name: 'Hetzner-Server', address: '203.0.113.5' } })
       ]
     : [];
+
+  // Auf dem Linux-Rechner fehlt die Bibliothek, im Survival-Server spielt schon jemand darüber.
+  const tunnels: Record<string, string | null> = { survival: 'abcdefghijklmnopqrstuvwxyz'.repeat(2) + '.link.axoclient.app' };
+  const open = new Set<string>();
+  const tunnelOf = (id: string): TunnelView => {
+    const online = !!tunnels[id] && !!servers.find((s) => s.id === id)?.running;
+    return { supported: id !== 'h1.vanilla', address: tunnels[id] ?? null, online, friends: online && id === 'survival' ? 1 : 0, publicAddress: tunnels[id] && open.has(id) ? tunnels[id] : null };
+  };
 
   const linux = { system: 'Debian GNU/Linux 13', defaultFolder: '/Minecraft-Server', memoryMb: 7900, autostart: true, version: '1.0.0' };
   const hosts: RemoteHost[] = full
@@ -214,6 +222,24 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
       }
       return null;
     },
+    'localServers.tunnel': (d: { id: string }) => tunnelOf(d.id),
+    'localServers.setTunnel': async (d: { id: string; enabled: boolean }) => {
+      await wait(400);
+      tunnels[d.id] = d.enabled ? `${'abcdefghijklmnopqrstuvwxyz'.repeat(2)}.link.axoclient.app` : null;
+      emit('tunnels.changed');
+      return tunnelOf(d.id);
+    },
+    'localServers.setTunnelPublic': async (d: { id: string; enabled: boolean }) => {
+      await wait(300);
+      if (d.enabled) {
+        tunnels[d.id] ??= `${'abcdefghijklmnopqrstuvwxyz'.repeat(2)}.link.axoclient.app`;
+        open.add(d.id);
+      } else {
+        open.delete(d.id);
+      }
+      emit('tunnels.changed');
+      return tunnelOf(d.id);
+    },
     'localServers.addonUpdates': async (d: { id: string }) => {
       await wait(500);
       return updates[d.id] ?? [];
@@ -230,7 +256,7 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     'serverNames.list': () => structuredClone(names),
     'serverNames.set': async (d: { id: string; name: string }) => {
       await wait(900);
-      const problem = d.name === 'hypixel' ? 'service.name_taken' : d.id === 'kreativ' ? 'serverNames.notOpen' : d.name === 'zu-hause' ? 'service.name_unreachable' : null;
+      const problem = d.name === 'hypixel' ? 'service.name_taken' : d.id === 'kreativ' && !open.has(d.id) ? 'serverNames.notOpen' : d.name === 'zu-hause' ? 'service.name_unreachable' : null;
       if (problem) {
         throw { code: problem };
       }
@@ -337,7 +363,7 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
       }
       return null;
     },
-    'games.join': (d: { address: string }) => ({ instanceId: 'main', name: 'Main', sent: !d.address.endsWith(':25566') }),
+    'games.join': (d: { address: string }) => ({ instanceId: 'main', name: 'Main', address: d.address, sent: !d.address.endsWith(':25566') }),
     'localServers.players': (d: { id: string }) => players[d.id],
     'localServers.playerAction': async (d: { id: string; action: string; name: string | null }) => {
       await wait(400);

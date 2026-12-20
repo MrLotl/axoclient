@@ -1,18 +1,20 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
   import { t, tr } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
   import Head from '../../lib/components/Head.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
+  import Toggle from '../../lib/components/Toggle.svelte';
   import ServerConsole from './ServerConsole.svelte';
   import PerformancePanel from './PerformancePanel.svelte';
   import { duration, megabytes } from '../../lib/util/format';
   import { copyText } from '../../lib/util/clipboard';
   import { localAddress, softwareName } from '../../lib/util/localServer';
-  import type { ServerSample, ServerView } from '../../lib/types';
+  import type { ServerSample, ServerView, TunnelView } from '../../lib/types';
 
-  let { server, address: named, onname, onplayers, onsettings, oninvite }: { server: ServerView; address: string | null; onname: (() => void) | null; onplayers: () => void; onsettings: () => void; oninvite: () => void } = $props();
+  let { server, address: named, tunnel, ontunnel, onpublic, onname, onplayers, onsettings, oninvite }: { server: ServerView; address: string | null; tunnel: TunnelView | null; ontunnel: (enabled: boolean) => Promise<TunnelView>; onpublic: (enabled: boolean) => Promise<TunnelView>; onname: (() => void) | null; onplayers: () => void; onsettings: () => void; oninvite: () => void } = $props();
 
   let panel = $state<'console' | 'performance'>('console');
   let samples = $state<ServerSample[]>([]);
@@ -49,6 +51,45 @@
   const address = $derived(localAddress(server));
   const ram = $derived(server.running && server.memoryUsedMb ? Math.min(100, (server.memoryUsedMb / server.memoryMb) * 100) : 0);
   const uptime = $derived(server.startedAt ? duration((Date.now() - Date.parse(server.startedAt)) / 1000) : '–');
+
+  // Der Schalter kippt beim Klick von selbst. Wer abbricht, soll ihn wieder so sehen, wie er wirklich steht.
+  let resets = $state(0);
+
+  async function share(enabled: boolean) {
+    try {
+      await ontunnel(enabled);
+    } catch (e) {
+      resets++;
+      app.error(e);
+    }
+  }
+
+  function toggleShare() {
+    if (!tunnel?.address || tunnel.friends === 0) {
+      share(!tunnel?.address);
+      return;
+    }
+    resets++;
+    app.dialog = {
+      kind: 'confirm',
+      data: { title: t('tunnel.offTitle'), text: t('tunnel.offText'), confirm: t('tunnel.offConfirm'), danger: true, icon: 'warning', onconfirm: () => share(false) }
+    };
+  }
+
+  async function inviteOnly(only: boolean) {
+    if (!only && !named) {
+      // Ohne Namen findet niemand den Server. Der Dialog stellt beides zusammen ein.
+      resets++;
+      onname?.();
+      return;
+    }
+    try {
+      await onpublic(!only);
+    } catch (e) {
+      resets++;
+      app.error(e);
+    }
+  }
 
   let copied = $state<string | null>(null);
   async function copy(value: string) {
@@ -130,6 +171,37 @@
               {#if named}<button class="link mono" title={t('localServers.copyAddress', { address: named })} onclick={() => copy(named)}><span class="truncate">{named}</span><Icon name={copied === named ? 'check' : 'copy'} size={12} /></button>{/if}
             </div>
           {/if}
+          {#if tunnel && !proxy}
+            <div class="tunnel">
+              <dt>{t('tunnel.row')}</dt>
+              <dd>
+                {#if tunnel.supported}
+                  {#key `${tunnel.address} ${resets}`}<Toggle checked={!!tunnel.address} label={t('tunnel.toggle')} onchange={toggleShare} />{/key}
+                {:else}
+                  {t('tunnel.missing')}
+                {/if}
+              </dd>
+              <span class="state" class:ready={tunnel.address && tunnel.online}>
+                {#if !tunnel.supported}
+                  {t('tunnel.unsupported')}
+                {:else if !tunnel.address}
+                  {t('tunnel.off')}
+                {:else if !server.running}
+                  {t('tunnel.waiting')}
+                {:else if !tunnel.online}
+                  {t('tunnel.connecting')}
+                {:else}
+                  {tunnel.friends ? t('tunnel.connected', { count: tunnel.friends }) : t(tunnel.publicAddress && named ? 'tunnel.readyAll' : 'tunnel.ready')}
+                {/if}
+              </span>
+            </div>
+            {#if tunnel.address && tunnel.publicAddress !== undefined && (named || onname)}
+              <div>
+                <dt>{t('tunnel.inviteOnly')}</dt>
+                <dd>{#key `${tunnel.publicAddress} ${resets}`}<Toggle checked={!tunnel.publicAddress} label={t('tunnel.inviteOnly')} onchange={inviteOnly} />{/key}</dd>
+              </div>
+            {/if}
+          {/if}
           {#if server.host}
             <div><dt>{t('remote.label')}</dt><dd>{server.host.name}</dd></div>
           {:else}
@@ -145,7 +217,13 @@
           </div>
           {/if}
         </dl>
-        {#if server.internetProblem}<p class="problem"><Icon name="warning" size={14} />{tr(server.internetProblem)}</p>{/if}
+        {#if server.internetProblem}
+          {#if tunnel?.address && tunnel.supported && !proxy}
+            <p class="problem calm" title={tr(server.internetProblem)}><Icon name="info" size={14} />{t('tunnel.portNotNeeded')}</p>
+          {:else}
+            <p class="problem"><Icon name="warning" size={14} />{tr(server.internetProblem)}</p>
+          {/if}
+        {/if}
       </section>
     </div>
   </div>
@@ -331,6 +409,20 @@
     font-size: 12px;
     font-weight: 500;
   }
+  dl > .tunnel {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding: 9px 0;
+  }
+  .tunnel .state {
+    flex-basis: 100%;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted-2);
+  }
+  .tunnel .ready {
+    color: var(--green);
+  }
   dl > .named {
     flex-wrap: wrap;
     row-gap: 0;
@@ -360,6 +452,9 @@
     color: var(--yellow);
     display: flex;
     gap: 8px;
+  }
+  .problem.calm {
+    color: var(--muted);
   }
   .problem :global(svg) {
     flex-shrink: 0;

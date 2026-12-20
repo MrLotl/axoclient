@@ -1,6 +1,8 @@
 // Fernsteuerung von Servern: verbindet AxoClient mit dem Server-Programm (src/Agent) auf einem anderen Rechner.
 // Je gekoppeltem Rechner gibt es einen Raum (Durable Object). Er reicht nur verschlüsselte Nachrichten weiter; Code und
-// Schlüssel kennen allein die beiden Seiten.
+// Schlüssel kennen allein die beiden Seiten. Tunnel zu Minecraft-Servern (/v2/tunnel) nutzen dieselben Räume für den Aufbau.
+
+import { parseJson } from "./util.js";
 
 const MAX_FRAME = 512 * 1024;
 const MAX_CLIENTS = 8;
@@ -11,7 +13,7 @@ const NO_HOST = 4404;
  * Nachrichten des Server-Programms beginnen mit 4 Byte: der Nummer der Verbindung, für die sie sind. Umgekehrt stellt der
  * Raum die Nummer voran. Text an das Server-Programm kommt vom Raum selbst:
  *   { "type": "hello", "ip": "..." } und { "type": "close", "conn": 1 }
- * Auch AxoClient bekommt am Anfang "hello" mit seiner eigenen Adresse.
+ * Auch AxoClient bekommt am Anfang "hello" mit seiner eigenen Adresse, beim Tunnel dazu "ice" (Adressen für STUN und TURN).
  * Das Server-Programm trennt eine Verbindung mit { "type": "close", "conn": 1 }.
  */
 export class RemoteRoom {
@@ -40,7 +42,7 @@ export class RemoteRoom {
     if (!host || busy)
       close(server, host ? 4429 : NO_HOST, host ? "busy" : "no host");
     else
-      server.send(JSON.stringify({ type: "hello", ip: request.headers.get("CF-Connecting-IP") }));
+      server.send(JSON.stringify({ type: "hello", ip: request.headers.get("CF-Connecting-IP"), ice: parseJson(request.headers.get("X-AxoClient-Ice")) ?? undefined }));
     return new Response(null, { status: 101, webSocket: client });
   }
 
