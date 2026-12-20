@@ -18,5 +18,7 @@ namespace AxoClient.Integrations.Contract
         IReadOnlyList<string> ConnectedInstances { get; }
 
         Task<bool> IsConnected(string instanceId);
+
+        Task<bool> CanJoin(string instanceId);
     }
 }

@@ -3,42 +3,47 @@
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
-  import { ago, bytes } from '../../lib/util/format';
-  import { fadeOnly, DUR } from '../../lib/util/motion';
   import type { PageSearch } from '../../lib/stores/pageSearch.svelte';
   import Icon from '../../lib/components/Icon.svelte';
-  import Toggle from '../../lib/components/Toggle.svelte';
-  import Select from '../../lib/components/Select.svelte';
-  import Segmented from '../../lib/components/Segmented.svelte';
-  import { humanize, parseConfig, updateConfig, validateValue, type ConfigEntry } from '../../lib/util/modConfig';
-  import type { ModConfigBackup, ModConfigDocument, ModConfigFile, ModConfigHit } from '../../lib/types';
+  import ConfigEditor from '../../lib/components/ConfigEditor.svelte';
+  import { parseConfig } from '../../lib/util/modConfig';
+  import { remoteHostId } from '../../lib/util/remoteHost';
+import type { ConfigSource, ModConfigBackup, ModConfigDocument, ModConfigFile, ModConfigHit } from '../../lib/types';
 
-  let { instanceId, search, active = true }: { instanceId: string; search: PageSearch; active?: boolean } = $props();
+  // "api" ist der Anfang der Nachrichten: "modConfig" für die Mods einer Instanz, "serverConfig" für die Plugins und Mods eines lokalen Servers.
+  let {
+    id,
+    api = 'modConfig',
+    search,
+    active = true,
+    running,
+    runningText = t('modConfig.running'),
+    emptyText = t('modConfig.noFiles'),
+    dirty = $bindable(false),
+    onsaved = undefined
+  }: {
+    id: string;
+    api?: 'modConfig' | 'serverConfig';
+    search: PageSearch;
+    active?: boolean;
+    running: boolean;
+    runningText?: string;
+    emptyText?: string;
+    dirty?: boolean;
+    onsaved?: () => void;
+  } = $props();
 
   let files = $state<ModConfigFile[]>([]);
   let loaded = $state(false);
   let doc = $state<ModConfigDocument | null>(null);
-  let text = $state('');
   let opening = $state<string | null>(null);
   let mode = $state<'form' | 'text'>('form');
-  let saving = $state(false);
-  let drafts = $state<Record<string, string>>({});
   let hits = $state<ModConfigHit[]>([]);
   let searching = $state(false);
-  let backups = $state<ModConfigBackup[] | null>(null);
-  let backupsOpen = $state(false);
-  let flash = $state<number | null>(null);
-  let editor: HTMLTextAreaElement | undefined = $state();
-  let formBody: HTMLElement | undefined = $state();
-  let backupsBox: HTMLElement | undefined = $state();
+  let editor: ConfigEditor | undefined = $state();
 
   const query = $derived(search.query.trim().toLowerCase());
 
-  const running = $derived(app.running.includes(instanceId));
-  const parsed = $derived(doc ? parseConfig(doc.format, text) : null);
-  const model = $derived(parsed && parsed.entries.some((e) => e.editable) ? parsed : null);
-  const dirty = $derived(!!doc && text !== doc.text);
-  const invalid = $derived(Object.keys(drafts).length > 0);
   const current = $derived(doc ? files.find((f) => f.path === doc!.path) ?? null : null);
 
   const shownFiles = $derived(
@@ -86,30 +91,9 @@
     return parts.length > 2 ? parts.slice(2).join('/') : parts.at(-1) ?? path;
   }
 
-  const shownEntries = $derived.by(() => {
-    if (!model) {
-      return [];
-    }
-    if (!query) {
-      return model.entries;
-    }
-    return model.entries.filter((e) => (e.key + ' ' + humanize(e.key) + ' ' + e.comment + ' ' + e.value + ' ' + e.section).toLowerCase().includes(query));
-  });
-
-  const groups = $derived.by(() => {
-    const order = model ? ['', ...model.sections.filter((s) => s !== '')] : [];
-    const map = new Map<string, ConfigEntry[]>();
-    for (const entry of shownEntries) {
-      const list = map.get(entry.section) ?? [];
-      list.push(entry);
-      map.set(entry.section, list);
-    }
-    return order.filter((s) => map.has(s)).map((s) => ({ section: s, entries: map.get(s)! }));
-  });
-
   async function load() {
     try {
-      files = await call<ModConfigFile[]>('modConfig.list', { id: instanceId });
+      files = await call<ModConfigFile[]>(`${api}.list`, { id });
     } catch (e) {
       app.error(e);
     } finally {
@@ -131,7 +115,7 @@
     searching = true;
     searchTimer = setTimeout(async () => {
       try {
-        const found = await call<ModConfigHit[]>('modConfig.search', { id: instanceId, query: q });
+        const found = await call<ModConfigHit[]>(`${api}.search`, { id, query: q });
         if (q === query) {
           hits = found;
         }
@@ -143,221 +127,49 @@
     }, 250);
   });
 
-  function confirmDiscard(next: () => void) {
-    if (!dirty) {
-      next();
-      return;
-    }
-    app.dialog = {
-      kind: 'confirm',
-      data: {
-        title: t('modConfig.discardTitle'),
-        text: t('modConfig.discardText'),
-        confirm: t('modConfig.discard'),
-        danger: true,
-        icon: 'warning',
-        onconfirm: () => next()
-      }
-    };
-  }
+  const sourceFor = (path: string): ConfigSource => ({
+    read: () => call<ModConfigDocument>(`${api}.read`, { id, path }),
+    save: (text, version) => call<ModConfigDocument>(`${api}.save`, { id, path, text, version }),
+    backups: () => call<ModConfigBackup[]>(`${api}.backups`, { id, path }),
+    restore: (backup) => call<ModConfigDocument>(`${api}.restore`, { id, path, backup }),
+    reveal: remoteHostId(id) ? undefined : () => call(`${api}.reveal`, { id, path })
+  });
 
   async function open(path: string, line: number | null = null) {
     if (doc?.path === path) {
       if (line !== null) {
-        await reveal(line);
+        await editor?.reveal(line);
       }
       return;
     }
-    confirmDiscard(async () => {
+    const next = async () => {
       opening = path;
-      backups = null;
-      backupsOpen = false;
       try {
-        const next = await call<ModConfigDocument>('modConfig.read', { id: instanceId, path });
-        doc = next;
-        text = next.text;
-        drafts = {};
-        if (!parseConfig(next.format, next.text)) {
+        const loadedDoc = await sourceFor(path).read();
+        doc = loadedDoc;
+        if (!parseConfig(loadedDoc.format, loadedDoc.text)) {
           mode = 'text';
         }
         if (line !== null) {
-          await reveal(line);
+          await tick();
+          await editor?.reveal(line);
         }
       } catch (e) {
         app.error(e);
       } finally {
         opening = null;
       }
-    });
-  }
-
-  async function reveal(line: number) {
-    await tick();
-    const index = line - 1;
-    if (mode === 'form' && model) {
-      const target = [...model.entries].filter((e) => e.line >= index).sort((a, b) => a.line - b.line)[0] ?? model.entries.at(-1);
-      const el = target ? formBody?.querySelector<HTMLElement>(`[data-line="${target.line}"]`) : null;
-      if (el) {
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        flash = target!.line;
-        setTimeout(() => (flash = null), 1600);
-        return;
-      }
-    }
-    if (editor) {
-      const lines = text.split('\n');
-      const start = lines.slice(0, index).reduce((n, l) => n + l.length + 1, 0);
-      editor.focus();
-      editor.setSelectionRange(start, start + (lines[index]?.length ?? 0));
-      const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 18;
-      editor.scrollTop = Math.max(0, index * lineHeight - editor.clientHeight / 2);
-    }
-  }
-
-  function setValue(entry: ConfigEntry, value: string) {
-    const problem = validateValue(entry, value);
-    if (problem) {
-      drafts[entry.id] = value;
-      return;
-    }
-    delete drafts[entry.id];
-    text = updateConfig(doc!.format, text, entry, value);
-  }
-
-  function problemOf(entry: ConfigEntry): string | null {
-    const draft = drafts[entry.id];
-    if (draft === undefined) {
-      return null;
-    }
-    const problem = validateValue(entry, draft);
-    if (problem === 'range') {
-      return entry.min !== undefined && entry.max !== undefined
-        ? t('modConfig.errors.range', { min: entry.min, max: entry.max })
-        : entry.min !== undefined
-          ? t('modConfig.errors.min', { min: entry.min })
-          : t('modConfig.errors.max', { max: entry.max ?? 0 });
-    }
-    return problem ? t(`modConfig.errors.${problem}`) : null;
-  }
-
-  async function save() {
-    if (!doc || !dirty || invalid) {
-      return;
-    }
-    saving = true;
-    try {
-      const next = await call<ModConfigDocument>('modConfig.save', { id: instanceId, path: doc.path, text, version: doc.version });
-      doc = next;
-      text = next.text;
-      backups = null;
-      app.toast(t('modConfig.saved'));
-      files = files.map((f) => (f.path === next.path ? { ...f, modified: next.modified } : f));
-    } catch (e) {
-      app.error(e);
-    } finally {
-      saving = false;
-    }
-  }
-
-  function discard() {
-    if (doc) {
-      text = doc.text;
-      drafts = {};
-    }
-  }
-
-  async function reload() {
-    if (!doc) {
-      return;
-    }
-    const path = doc.path;
-    confirmDiscard(async () => {
-      try {
-        const next = await call<ModConfigDocument>('modConfig.read', { id: instanceId, path });
-        doc = next;
-        text = next.text;
-        drafts = {};
-      } catch (e) {
-        app.error(e);
-      }
-    });
-  }
-
-  async function toggleBackups() {
-    backupsOpen = !backupsOpen;
-    if (backupsOpen && doc && backups === null) {
-      try {
-        backups = await call<ModConfigBackup[]>('modConfig.backups', { id: instanceId, path: doc.path });
-      } catch (e) {
-        backups = [];
-        app.error(e);
-      }
-    }
-  }
-
-  function restore(backup: ModConfigBackup) {
-    if (!doc) {
-      return;
-    }
-    const path = doc.path;
-    backupsOpen = false;
-    app.dialog = {
-      kind: 'confirm',
-      data: {
-        title: t('modConfig.restoreTitle'),
-        text: t('modConfig.restoreText', { when: ago(backup.at) }),
-        confirm: t('modConfig.restore'),
-        icon: 'history',
-        onconfirm: async () => {
-          try {
-            const next = await call<ModConfigDocument>('modConfig.restore', { id: instanceId, path, backup: backup.id });
-            doc = next;
-            text = next.text;
-            drafts = {};
-            backups = null;
-            app.toast(t('modConfig.restored'));
-          } catch (e) {
-            app.error(e);
-          }
-        }
-      }
     };
-  }
-
-  function revealFile() {
-    if (doc) {
-      call('modConfig.reveal', { id: instanceId, path: doc.path }).catch((e) => app.error(e));
+    if (editor) {
+      editor.confirmDiscard(next);
+    } else {
+      await next();
     }
   }
 
-  function onEditorKey(e: KeyboardEvent) {
-    if (e.key === 'Tab' && editor) {
-      e.preventDefault();
-      const start = editor.selectionStart;
-      const end = editor.selectionEnd;
-      text = text.slice(0, start) + '\t' + text.slice(end);
-      tick().then(() => editor?.setSelectionRange(start + 1, start + 1));
-    }
-  }
-
-  function onPointer(e: PointerEvent) {
-    if (backupsOpen && backupsBox && !backupsBox.contains(e.target as Node)) {
-      backupsOpen = false;
-    }
-  }
-
-  function onKey(e: KeyboardEvent) {
-    if (!active) {
-      return;
-    }
-    if (e.key === 'Escape' && backupsOpen) {
-      backupsOpen = false;
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && doc) {
-      e.preventDefault();
-      save();
-    }
+  function saved(next: ModConfigDocument) {
+    files = files.map((f) => (f.path === next.path ? { ...f, modified: next.modified } : f));
+    onsaved?.();
   }
 
   function fileName(path: string) {
@@ -368,9 +180,6 @@
     return hits.filter((h) => h.path === path);
   }
 
-  function isDefault(entry: ConfigEntry) {
-    return entry.defaultValue === undefined || entry.defaultValue === entry.value;
-  }
 </script>
 
 {#snippet groupIcon(group: { iconUrl: string | null; mod: boolean; key: string })}
@@ -389,8 +198,6 @@
   {/each}
 {/snippet}
 
-<svelte:window onkeydown={onKey} onpointerdown={onPointer} />
-
 <div class="configs">
   <aside class="files" aria-label={t('modConfig.files')}>
     <div class="files-head">
@@ -407,7 +214,7 @@
         {/each}
       </div>
     {:else if files.length === 0}
-      <div class="empty small"><Icon name="wrench" size={22} /><span>{t('modConfig.noFiles')}</span></div>
+      <div class="empty small"><Icon name="wrench" size={22} /><span>{emptyText}</span></div>
     {:else if shownFiles.length === 0}
       <div class="empty small"><Icon name="search" size={22} /><span>{t('modConfig.noMatches')}</span></div>
     {:else}
@@ -459,116 +266,20 @@
         <p>{t('modConfig.pickText')}</p>
       </div>
     {:else}
-      <header class="editor-head">
-        <div class="title">
-          <span class="name truncate">{current?.modName ?? fileName(doc.path)}</span>
-          <span class="path truncate">{doc.path} · {bytes(text.length)} · {t('modConfig.changed', { when: ago(doc.modified) })}</span>
-        </div>
-        <div class="grow"></div>
-        {#if model}
-          <Segmented
-            bind:value={mode}
-            label={t('modConfig.view')}
-            options={[
-              { value: 'form', label: t('modConfig.form') },
-              { value: 'text', label: t('modConfig.text') }
-            ]} />
-        {/if}
-        <div class="backups" bind:this={backupsBox}>
-          <button class="icon-btn" title={t('modConfig.backups')} aria-label={t('modConfig.backups')} aria-expanded={backupsOpen} onclick={toggleBackups}><Icon name="history" size={16} /></button>
-          {#if backupsOpen}
-            <div class="menu backups-menu" role="menu" transition:fadeOnly={{ duration: DUR.fast }}>
-              {#if backups === null}
-                <span class="menu-note">{t('common.loading')}</span>
-              {:else if backups.length === 0}
-                <span class="menu-note">{t('modConfig.noBackups')}</span>
-              {:else}
-                {#each backups as backup (backup.id)}
-                  <button class="menu-item" role="menuitem" onclick={() => restore(backup)}>
-                    <Icon name="clock" size={14} />{ago(backup.at)}<span class="grow"></span><span class="dim">{bytes(backup.size)}</span>
-                  </button>
-                {/each}
-              {/if}
-            </div>
-          {/if}
-        </div>
-        <button class="icon-btn" title={t('modConfig.reload')} aria-label={t('modConfig.reload')} onclick={reload}><Icon name="refresh" size={16} /></button>
-        <button class="icon-btn" title={t('modConfig.reveal')} aria-label={t('modConfig.reveal')} onclick={revealFile}><Icon name="folder" size={16} /></button>
-        {#if dirty}
-          <button class="btn btn-flat sm" onclick={discard}>{t('modConfig.discard')}</button>
-        {/if}
-        <button class="btn btn-accent sm" disabled={!dirty || invalid || saving} onclick={save}><Icon name="check" size={14} />{t('common.save')}</button>
-      </header>
-
-      {#if running}
-        <div class="notice"><Icon name="warning" size={14} /><span>{t('modConfig.running')}</span></div>
-      {/if}
-
-      {#if mode === 'form' && model}
-        <div class="form" bind:this={formBody}>
-          {#if query && shownEntries.length < model.entries.length}
-            <div class="filter-note">
-              {t('modConfig.filtered', { shown: shownEntries.length, total: model.entries.length })}
-              <button class="btn btn-flat sm" onclick={() => search.clear()}>{t('modConfig.showAll')}</button>
-            </div>
-          {/if}
-          {#each groups as group (group.section)}
-            <div class="group">
-              {#if group.section}
-                <h3 class="group-title" title={group.section}>{humanize(group.section.split('.').at(-1) ?? group.section)}<span class="group-path">{group.section}</span></h3>
-              {/if}
-              {#each group.entries as entry (entry.id)}
-                {@const problem = problemOf(entry)}
-                <div class="entry" class:flash={flash === entry.line} data-line={entry.line}>
-                  <div class="entry-text">
-                    <span class="entry-name">{humanize(entry.key)}<span class="entry-key">{entry.key}</span></span>
-                    {#if entry.comment}<span class="entry-desc">{entry.comment}</span>{/if}
-                    {#if problem}<span class="error-text">{problem}</span>{/if}
-                    {#if !isDefault(entry)}
-                      <button class="default" onclick={() => setValue(entry, entry.defaultValue!)}>{t('modConfig.default', { value: entry.defaultValue! })}</button>
-                    {/if}
-                  </div>
-                  <div class="entry-control">
-                    {#if entry.kind === 'bool'}
-                      <Toggle checked={entry.value === 'true'} label={humanize(entry.key)} onchange={(v) => setValue(entry, v ? 'true' : 'false')} />
-                    {:else if entry.kind === 'enum'}
-                      <Select value={entry.value} label={humanize(entry.key)} width="200px" size="sm" options={(entry.options ?? []).map((o) => ({ value: o, label: o }))} onchange={(v) => v && setValue(entry, v)} />
-                    {:else if entry.kind === 'number'}
-                      <label class="field small number" class:invalid={!!problem}>
-                        <input
-                          inputmode="decimal"
-                          value={drafts[entry.id] ?? entry.value}
-                          aria-label={humanize(entry.key)}
-                          oninput={(e) => setValue(entry, (e.currentTarget as HTMLInputElement).value)} />
-                        {#if entry.min !== undefined && entry.max !== undefined}<span class="range">{entry.min}–{entry.max}</span>{/if}
-                      </label>
-                    {:else if entry.kind === 'string' || entry.kind === 'list'}
-                      <label class="field small text" class:invalid={!!problem} class:mono={entry.kind === 'list'}>
-                        <input
-                          value={drafts[entry.id] ?? entry.value}
-                          aria-label={humanize(entry.key)}
-                          spellcheck="false"
-                          oninput={(e) => setValue(entry, (e.currentTarget as HTMLInputElement).value)} />
-                      </label>
-                    {:else}
-                      <button class="raw" title={t('modConfig.rawHint')} onclick={() => { mode = 'text'; reveal(entry.line + 1); }}>
-                        <span class="truncate">{entry.value.replace(/\s+/g, ' ')}</span><Icon name="edit" size={12} />
-                      </button>
-                    {/if}
-                  </div>
-                </div>
-              {/each}
-            </div>
-          {/each}
-        </div>
-      {:else}
-        {#if !parsed && doc.format === 'json5'}
-          <div class="notice soft"><Icon name="info" size={14} /><span>{t('modConfig.textOnly')}</span></div>
-        {:else if !parsed && doc.format === 'json'}
-          <div class="notice soft"><Icon name="info" size={14} /><span>{t('modConfig.jsonBroken')}</span></div>
-        {/if}
-        <textarea class="code" bind:this={editor} bind:value={text} spellcheck="false" aria-label={t('modConfig.text')} onkeydown={onEditorKey}></textarea>
-      {/if}
+      {#key doc.path}
+        <ConfigEditor
+          bind:this={editor}
+          bind:doc
+          bind:dirty
+          bind:mode
+          source={sourceFor(doc.path)}
+          title={current?.modName ?? fileName(doc.path)}
+          {query}
+          onclearquery={() => search.clear()}
+          {active}
+          notice={running ? runningText : null}
+          onsaved={saved} />
+      {/key}
     {/if}
   </section>
 </div>
@@ -763,227 +474,8 @@
   .editor {
     overflow: hidden;
   }
-  .editor-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--line);
-  }
-  .title {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .name {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--text-strong);
-  }
-  .path {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted-2);
-  }
-  .backups {
-    position: relative;
-  }
-  .backups-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 20;
-    min-width: 220px;
-    max-height: 300px;
-    overflow-y: auto;
-  }
-  .menu-note {
-    display: block;
-    padding: 10px 12px;
-    font-size: 12.5px;
-    color: var(--muted-2);
-  }
-  .menu-item .dim {
-    color: var(--muted-2);
-    font-size: 11.5px;
-  }
-  .notice {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 10px 14px 0;
-    padding: 8px 12px;
-    border-radius: var(--radius-m);
-    background: color-mix(in srgb, var(--yellow) 12%, transparent);
-    color: var(--yellow);
-    font-size: 12.5px;
-  }
-  .notice.soft {
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--muted);
-    margin-bottom: 10px;
-  }
-  .form {
-    flex-grow: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 6px 14px 18px;
-  }
-  .filter-note {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 0;
-    font-size: 12.5px;
-    color: var(--muted);
-  }
   .group + .group {
     margin-top: 8px;
-  }
-  .group-title {
-    position: sticky;
-    top: -6px;
-    z-index: 1;
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin: 0;
-    padding: 12px 0 6px;
-    background: var(--panel);
-    font-family: var(--display);
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-strong);
-  }
-  .group-path {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--faint);
-  }
-  .entry {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 10px 8px;
-    margin: 0 -8px;
-    border-radius: var(--radius-m);
-    border-top: 1px solid var(--line);
-    transition: background-color 0.4s ease;
-  }
-  .entry.flash {
-    background: var(--accent-soft);
-  }
-  .entry-text {
-    min-width: 0;
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-  }
-  .entry-name {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0 8px;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--text-strong);
-  }
-  .entry-key {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    font-weight: 400;
-    color: var(--faint);
-  }
-  .entry-desc {
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--muted);
-  }
-  .default {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent-text);
-    font-size: 11.5px;
-    cursor: pointer;
-  }
-  .default:hover {
-    text-decoration: underline;
-  }
-  .entry-control {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-  }
-  .field.small {
-    height: 32px;
-    padding: 0 10px;
-  }
-  .field.small input {
-    font-size: 13px;
-  }
-  .field.number {
-    width: 150px;
-  }
-  .field.number input {
-    font-variant-numeric: tabular-nums;
-  }
-  .field.text {
-    width: 240px;
-  }
-  .field.mono input {
-    font-family: var(--mono);
-    font-size: 12px;
-  }
-  .range {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    color: var(--faint);
-    white-space: nowrap;
-  }
-  .raw {
-    max-width: 240px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--radius-m);
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--muted);
-    font-family: var(--mono);
-    font-size: 11.5px;
-    cursor: pointer;
-  }
-  .raw:hover {
-    color: var(--text-strong);
-    background: var(--hover);
-  }
-  .code {
-    flex-grow: 1;
-    min-height: 0;
-    margin: 0;
-    padding: 14px;
-    border: 0;
-    outline: none;
-    resize: none;
-    background: transparent;
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 12.5px;
-    line-height: 1.55;
-    tab-size: 4;
-    white-space: pre;
-    overflow: auto;
   }
   .empty {
     flex-grow: 1;

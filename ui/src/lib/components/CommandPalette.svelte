@@ -7,6 +7,7 @@
   import ImageBox from './ImageBox.svelte';
   import { versionLabel } from '../util/format';
   import { call } from '../bridge/bridge';
+  import { phaseOf, toggleServer } from '../util/localServer';
   import type { ServerEntry, ServerView } from '../types';
   import { fadeSlide, pop, DUR } from '../util/motion';
 
@@ -122,14 +123,6 @@
     });
   }
 
-  async function toggleLocalServer(server: ServerView) {
-    try {
-      await call(server.running ? 'localServers.stop' : 'localServers.start', { id: server.id });
-    } catch (e) {
-      app.error(e);
-    }
-  }
-
   const items = $derived.by<Item[]>(() => {
     const list: Item[] = [];
     for (const i of app.instances) {
@@ -195,11 +188,11 @@
       list.push({
         group: 'palette.groups.servers',
         label: s.name,
-        sub: s.running ? t('palette.items.localServerRunning') : t('palette.items.localServerStopped'),
+        sub: phaseOf(s) === 'stopping' ? t('servers.stopping') : s.running ? t('palette.items.localServerRunning') : t('palette.items.localServerStopped'),
         act: s.running ? 'palette.acts.stop' : 'palette.acts.start',
         icon: 'servers',
         searchOnly: true,
-        run: () => toggleLocalServer(s)
+        run: () => void toggleServer(s)
       });
     }
     for (const f of app.social.friends) {

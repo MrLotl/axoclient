@@ -19,6 +19,11 @@ class_name = "LiveRoom"
 name = "PUSH"
 class_name = "PushHub"
 
+# Fernsteuerung von Servern: ein Durable Object je gekoppeltem Rechner
+[[durable_objects.bindings]]
+name = "REMOTE"
+class_name = "RemoteRoom"
+
 # Beim ersten Deploy werden die Klassen angelegt (SQLite-Speicher, im Free-Plan enthalten)
 [[migrations]]
 tag = "v1"
@@ -27,6 +32,10 @@ new_sqlite_classes = ["LiveRoom"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["PushHub"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["RemoteRoom"]
 
 # Rate-Limits: je IP-Adresse (REGISTER, PUBLIC) bzw. je Spieler (USER, SEND), pro Minute
 [[ratelimits]]

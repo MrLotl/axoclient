@@ -1,4 +1,6 @@
+using System.Formats.Tar;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using AxoClient.Common;
 using AxoClient.Game.Contract;
@@ -8,6 +10,8 @@ namespace AxoClient.Servers
 {
     public sealed class ServerJava : IServerJava
     {
+        private static readonly string _executable = OperatingSystem.IsWindows() ? "java.exe" : "java";
+        private static readonly string _archive = OperatingSystem.IsWindows() ? ".zip" : ".tar.gz";
         private readonly AppPaths _paths;
         private readonly IApiClient _api;
         private readonly IDownloadManager _downloads;
@@ -37,7 +41,7 @@ namespace AxoClient.Servers
             {
                 if (major == 8 ? runtime.Major == 8 : runtime.Major >= major)
                 {
-                    var exePath = Path.Combine(Path.GetDirectoryName(runtime.Path)!, "java.exe");
+                    var exePath = Path.Combine(Path.GetDirectoryName(runtime.Path)!, _executable);
                     if (File.Exists(exePath))
                     {
                         return exePath;
@@ -46,18 +50,20 @@ namespace AxoClient.Servers
             }
 
             await job.Status("servers.downloadingJava", ("major", major));
+            var architecture = RuntimeInformation.OSArchitecture == Architecture.Arm64 && !OperatingSystem.IsWindows() ? "aarch64" : "x64";
+            var system = OperatingSystem.IsWindows() ? "windows" : "linux";
             using var assets = JsonDocument.Parse(await _api.GetString(
-                $"https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse",
+                $"https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture={architecture}&image_type=jre&os={system}&vendor=eclipse",
                 TimeSpan.FromHours(6), job.Token));
             var package = assets.RootElement.EnumerateArray()
                 .Select(asset => asset.GetProperty("binary").GetProperty("package"))
-                .FirstOrDefault(packageElement => packageElement.GetProperty("name").GetString()!.EndsWith(".zip"));
+                .FirstOrDefault(packageElement => packageElement.GetProperty("name").GetString()!.EndsWith(_archive));
             if (package.ValueKind != JsonValueKind.Object)
             {
                 throw new AxoException("servers.javaUnavailable", new() { ["major"] = major });
             }
 
-            var zip = Path.Combine(_paths.Tmp, $"server-jre-{major}.zip");
+            var zip = Path.Combine(_paths.Tmp, $"server-jre-{major}{_archive}");
             await _downloads.Download(new DownloadRequest(package.GetProperty("link").GetString()!, zip,
                 Sha256: package.GetProperty("checksum").GetString(), Size: package.GetProperty("size").GetInt64()), await job.Range(0, 0.9), job.Token);
             try
@@ -71,6 +77,15 @@ namespace AxoClient.Servers
                 await job.Status("servers.extractingJava");
                 await Task.Run(() =>
                 {
+                    if (!OperatingSystem.IsWindows())
+                    {
+                        // Behält die Rechte, sonst wäre java nicht ausführbar.
+                        Directory.CreateDirectory(target);
+                        using var packed = new GZipStream(File.OpenRead(zip), CompressionMode.Decompress);
+                        TarFile.ExtractToDirectory(packed, target, overwriteFiles: true);
+                        return;
+                    }
+
                     using var archive = ZipFile.OpenRead(zip);
                     foreach (var entry in archive.Entries)
                     {
@@ -103,7 +118,7 @@ namespace AxoClient.Servers
         {
             var directory = await folder(major);
             return Directory.Exists(directory)
-                ? Directory.EnumerateFiles(directory, "java.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4 })
+                ? Directory.EnumerateFiles(directory, _executable, new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4 })
                     .FirstOrDefault()
                 : null;
         }

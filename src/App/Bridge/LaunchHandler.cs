@@ -3,6 +3,7 @@ using AxoClient.App.Bridge.Requests;
 using AxoClient.Common;
 using AxoClient.DataModel.Launch;
 using AxoClient.Instances.Contract;
+using AxoClient.Integrations.Contract;
 using AxoClient.Launch.Contract;
 using AxoClient.Servers.Contract;
 using AxoClient.Settings.Contract;
@@ -18,11 +19,13 @@ namespace AxoClient.App.Bridge
         private readonly IJobManager _jobs;
         private readonly ICrashActions _crashActions;
         private readonly IProcessRunner _processes;
-        private readonly ILocalServerManager _localServers;
+        private readonly IRemoteHosts _remoteHosts;
         private readonly IServerPing _serverPing;
         private readonly ILogRedactor _logRedactor;
         private readonly ISharedInstanceManager _packs;
         private readonly IApiClient _api;
+        private readonly IIngameLink _ingame;
+        private readonly GameWindow _gameWindow;
 
         private const string LogHost = "https://api.mclo.gs/1/log";
 
@@ -33,11 +36,13 @@ namespace AxoClient.App.Bridge
             IJobManager jobs,
             ICrashActions crashActions,
             IProcessRunner processes,
-            ILocalServerManager localServers,
+            IRemoteHosts remoteHosts,
             IServerPing serverPing,
             ILogRedactor logRedactor,
             ISharedInstanceManager packs,
             IApiClient api,
+            IIngameLink ingame,
+            GameWindow gameWindow,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -48,11 +53,13 @@ namespace AxoClient.App.Bridge
             _jobs = jobs;
             _crashActions = crashActions;
             _processes = processes;
-            _localServers = localServers;
+            _remoteHosts = remoteHosts;
             _serverPing = serverPing;
             _logRedactor = logRedactor;
             _packs = packs;
             _api = api;
+            _ingame = ingame;
+            _gameWindow = gameWindow;
         }
 
         public override void Register(MessageRouter router, MainWindow window)
@@ -82,6 +89,16 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
+            router.On<RunningJoinData>("games.join", async (request, _) =>
+            {
+                var join = await _ingame.JoinRunning(request.Address, request.Name, request.InstanceId);
+                if (join is { Sent: true })
+                {
+                    await _gameWindow.Focus(join.Pid);
+                }
+                return join;
+            });
+
             router.On("games.running", () => Task.FromResult<object?>(_games.Running));
 
             router.On<PromptIdData>("launch.promptShown", async (request, _) => await _prompt.Shown(request.PromptId));
@@ -94,41 +111,18 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On("console.sources", () => Task.FromResult<object?>(_processes.All.Select(process => new
-            {
-                key = process.Key,
-                kind = process.Key.StartsWith("server:") ? "server" : "instance",
-                id = process.Key[(process.Key.IndexOf(':') + 1)..],
-                running = !process.HasExited,
-                startedAt = process.StartedAt
-            }).ToList()));
-
-            router.On<ConsoleData>("console.lines", async (request, _) =>
-                await _processes.GetIncludingExited(request.Key) is { } process ? await process.Lines(Math.Clamp(request.Max, 1, 20_000)) : []);
-
-            router.On<ConsoleData>("console.copy", async (request, _) =>
-            {
-                var process = await _processes.GetIncludingExited(request.Key);
-                var lines = process == null ? [] : await process.Lines(Math.Clamp(request.Max, 1, 20_000));
-                return await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
-            });
-
             router.On<ConsoleData>("console.share", async (request, _) =>
             {
-                var process = await _processes.GetIncludingExited(request.Key);
-                var lines = process == null ? [] : await process.Lines(Math.Clamp(request.Max, 1, 20_000));
-                if (lines.Count == 0)
+                // Der andere Rechner schwärzt seine Logs schon selbst.
+                var text = await _remoteHosts.Log(request.Key, request.Max);
+                if (text == null)
                 {
-                    throw new AxoException("console.shareEmpty");
+                    var process = await _processes.GetIncludingExited(request.Key);
+                    var lines = process == null ? [] : await process.Lines(Math.Clamp(request.Max, 1, 20_000));
+                    text = await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
                 }
-                var text = await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
-                return await uploadLog(text);
-            });
 
-            router.On<CommandData>("console.command", async (request, _) =>
-            {
-                await _localServers.SendCommand(request.Id, request.Command);
-                return null;
+                return text.Length > 0 ? await uploadLog(text) : throw new AxoException("console.shareEmpty");
             });
         }
 

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AxoClient.Common;
+using AxoClient.Content.Contract;
 using AxoClient.DataModel.Content;
 using AxoClient.DataModel.Servers;
 using AxoClient.Servers.Contract;
@@ -20,57 +21,52 @@ namespace AxoClient.Servers
 
         private readonly AppPaths _paths;
         private readonly ILocalServerManager _servers;
-        private readonly IProcessRunner _processes;
         private readonly IApiClient _api;
         private readonly IDownloadManager _downloads;
         private readonly IPathGuard _pathGuard;
         private readonly ITextHelper _textHelper;
         private readonly IEventHub _events;
+        private readonly IConfigFileStore _configFiles;
         private readonly SemaphoreSlim _lock = new(1, 1);
 
-        private enum Kind { Text, Choice, Flag, Number }
-
-        private sealed record Field(Kind Kind, string Default, string[]? Choices = null, int Min = 0, int Max = 0, int Length = 0);
-
-        // Nur diese Eigenschaften lassen sich im Launcher ändern. Port und Spielerzahl kommen aus den Server-Einstellungen.
-        private static readonly Dictionary<string, Field> _fields = new()
+        // Diese Werte stehen vor dem ersten Start in der server.properties, den Rest ergänzt Minecraft. Port und Spielerzahl kommen aus AxoClient.
+        private static readonly Dictionary<string, string> _defaults = new()
         {
-            ["motd"] = new(Kind.Text, "", Length: 120),
-            ["gamemode"] = new(Kind.Choice, "survival", ["survival", "creative", "adventure", "spectator"]),
-            ["difficulty"] = new(Kind.Choice, "easy", ["peaceful", "easy", "normal", "hard"]),
-            ["hardcore"] = new(Kind.Flag, "false"),
-            ["pvp"] = new(Kind.Flag, "true"),
-            ["allow-flight"] = new(Kind.Flag, "false"),
-            ["allow-nether"] = new(Kind.Flag, "true"),
-            ["enable-command-block"] = new(Kind.Flag, "false"),
-            ["online-mode"] = new(Kind.Flag, "true"),
-            ["view-distance"] = new(Kind.Number, "10", Min: 2, Max: 32),
-            ["simulation-distance"] = new(Kind.Number, "10", Min: 2, Max: 32),
-            ["spawn-protection"] = new(Kind.Number, "16", Min: 0, Max: 256),
-            ["level-seed"] = new(Kind.Text, "", Length: 64)
+            ["motd"] = "",
+            ["gamemode"] = "survival",
+            ["difficulty"] = "easy",
+            ["hardcore"] = "false",
+            ["pvp"] = "true",
+            ["allow-flight"] = "false",
+            ["allow-nether"] = "true",
+            ["enable-command-block"] = "false",
+            ["online-mode"] = "true",
+            ["white-list"] = "false",
+            ["view-distance"] = "10",
+            ["simulation-distance"] = "10",
+            ["spawn-protection"] = "16",
+            ["level-seed"] = ""
         };
 
         public ServerAdmin(
             AppPaths paths,
             ILocalServerManager servers,
-            IProcessRunner processes,
             IApiClient api,
             IDownloadManager downloads,
             IPathGuard pathGuard,
             ITextHelper textHelper,
-            IEventHub events)
+            IEventHub events,
+            IConfigFileStore configFiles)
         {
             _paths = paths;
             _servers = servers;
-            _processes = processes;
             _api = api;
             _downloads = downloads;
             _pathGuard = pathGuard;
             _textHelper = textHelper;
             _events = events;
+            _configFiles = configFiles;
         }
-
-        private async Task<bool> isRunning(string id) => await _processes.Get(await _servers.ProcessKey(id)) != null;
 
         private async Task<LocalServer> requireGame(string id, CancellationToken cancellationToken)
         {
@@ -131,7 +127,7 @@ namespace AxoClient.Servers
                 throw new AxoException("localServers.players.invalidName");
             }
 
-            if (await isRunning(id))
+            if (await _servers.IsRunning(id))
             {
                 var command = action switch
                 {
@@ -203,6 +199,31 @@ namespace AxoClient.Servers
                 _lock.Release();
             }
             return await Players(id, cancellationToken);
+        }
+
+        public async Task AddToWhitelist(string id, IReadOnlyList<string> names, CancellationToken cancellationToken = default)
+        {
+            if (names.Any(name => !playerName().IsMatch(name)))
+            {
+                throw new AxoException("localServers.players.invalidName");
+            }
+
+            var listed = (await Players(id, cancellationToken)).Whitelist.Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missing = names.Where(name => !listed.Contains(name)).ToList();
+            if (missing.Count > 0 && await _servers.IsRunning(id))
+            {
+                foreach (var name in missing)
+                {
+                    await _servers.SendCommand(id, $"whitelist add {name}");
+                }
+                await Task.Delay(1200, cancellationToken);
+                return;
+            }
+
+            foreach (var name in missing)
+            {
+                await PlayerAction(id, "whitelistAdd", name, cancellationToken);
+            }
         }
 
         private async Task addTo(string id, string file, string name, Action<JsonObject> fill, CancellationToken cancellationToken)
@@ -277,60 +298,121 @@ namespace AxoClient.Servers
 
         // ---------- server.properties ----------
 
-        public async Task<IReadOnlyDictionary<string, string>> Properties(string id, CancellationToken cancellationToken = default)
+        private ConfigFile propertiesFile(string id) => new("server.properties", "properties",
+            Path.Combine(_paths.ServerData(id), "server.properties"), Path.Combine(_paths.Server(id), "config-backups", "server.properties"));
+
+        public async Task<ModConfigDocument> ReadPropertiesFile(string id, CancellationToken cancellationToken = default)
         {
             var server = await requireGame(id, cancellationToken);
-            var stored = await readProperties(id, cancellationToken);
-            return _fields.ToDictionary(field => field.Key,
-                field => stored.TryGetValue(field.Key, out var value) ? value : field.Key == "motd" ? server.Name : field.Value.Default);
-        }
-
-        public async Task<IReadOnlyDictionary<string, string>> SaveProperties(string id, IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken = default)
-        {
-            await requireGame(id, cancellationToken);
-            var clean = new Dictionary<string, string>();
-            foreach (var (key, raw) in values)
-            {
-                if (!_fields.TryGetValue(key, out var field))
-                {
-                    continue;
-                }
-
-                clean[key] = field.Kind switch
-                {
-                    Kind.Text => (await _textHelper.Clean(raw, field.Length)).Replace("\n", " ").Replace("\r", ""),
-                    Kind.Choice => field.Choices!.Contains(raw) ? raw : throw new AxoException("errors.invalidInput"),
-                    Kind.Flag => raw is "true" or "false" ? raw : throw new AxoException("errors.invalidInput"),
-                    Kind.Number => int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
-                        ? Math.Clamp(number, field.Min, field.Max).ToString(CultureInfo.InvariantCulture)
-                        : throw new AxoException("errors.invalidInput"),
-                    _ => throw new AxoException("errors.invalidInput")
-                };
-            }
-
             await _lock.WaitAsync(cancellationToken);
             try
             {
-                Directory.CreateDirectory(_paths.ServerData(id));
-                await writeProperties(id, clean, cancellationToken);
+                // Port und Spielerzahl gibt AxoClient vor. Vor dem ersten Start gibt es noch keine Datei, dann stehen dort die Standardwerte.
+                var stored = await readProperties(id, cancellationToken);
+                var wanted = stored.Count > 0 ? [] : new Dictionary<string, string>(_defaults) { ["motd"] = server.Name };
+                wanted["server-port"] = server.Port.ToString(CultureInfo.InvariantCulture);
+                wanted["max-players"] = server.MaxPlayers.ToString(CultureInfo.InvariantCulture);
+                var missing = wanted.Where(pair => stored.GetValueOrDefault(pair.Key) != pair.Value).ToDictionary();
+                if (missing.Count > 0)
+                {
+                    Directory.CreateDirectory(_paths.ServerData(id));
+                    await writeProperties(id, missing, cancellationToken);
+                }
+                return await _configFiles.Read(propertiesFile(id));
             }
             finally
             {
                 _lock.Release();
             }
-            return await Properties(id, cancellationToken);
+        }
+
+        public async Task<ModConfigDocument> SavePropertiesFile(string id, string text, string version, CancellationToken cancellationToken = default)
+        {
+            var server = await requireGame(id, cancellationToken);
+            var lines = text.Split('\n');
+            for (var index = 0; index < lines.Length; index++)
+            {
+                if (lines[index].TrimStart() is { Length: > 0 } line && line[0] is not ('#' or '!'))
+                {
+                    lines[index] = escapeUnicode(lines[index]);
+                }
+            }
+
+            var values = parseProperties(lines);
+            var port = number(values, "server-port", server.Port);
+            if (port is null or < 1024 or > 65535)
+            {
+                throw new AxoException("servers.portInvalid");
+            }
+
+            var maxPlayers = number(values, "max-players", server.MaxPlayers);
+            if (maxPlayers is null or < 1 or > 500)
+            {
+                throw new AxoException("servers.maxPlayersInvalid");
+            }
+
+            await _lock.WaitAsync(cancellationToken);
+            try
+            {
+                var saved = await _configFiles.Save(propertiesFile(id), string.Join('\n', lines), version);
+                await takeOver(server, port.Value, maxPlayers.Value, cancellationToken);
+                return saved;
+            }
+            finally
+            {
+                _lock.Release();
+            }
+        }
+
+        public async Task<IReadOnlyList<ModConfigBackup>> PropertiesBackups(string id, CancellationToken cancellationToken = default)
+        {
+            await requireGame(id, cancellationToken);
+            return await _configFiles.Backups(propertiesFile(id));
+        }
+
+        public async Task<ModConfigDocument> RestorePropertiesFile(string id, string backupId, CancellationToken cancellationToken = default)
+        {
+            var server = await requireGame(id, cancellationToken);
+            await _lock.WaitAsync(cancellationToken);
+            try
+            {
+                var restored = await _configFiles.Restore(propertiesFile(id), backupId);
+                var values = parseProperties(restored.Text.Split('\n'));
+                await takeOver(server,
+                    number(values, "server-port", server.Port) is { } port and >= 1024 and <= 65535 ? port : server.Port,
+                    number(values, "max-players", server.MaxPlayers) is { } players and >= 1 and <= 500 ? players : server.MaxPlayers, cancellationToken);
+                return restored;
+            }
+            finally
+            {
+                _lock.Release();
+            }
+        }
+
+        private static int? number(Dictionary<string, string> values, string key, int fallback) =>
+            !values.TryGetValue(key, out var raw) ? fallback
+            : int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+        // Port und Spielerzahl aus der Datei gelten auch für AxoClient, sonst überschriebe der nächste Start sie wieder.
+        private async Task takeOver(LocalServer server, int port, int maxPlayers, CancellationToken cancellationToken)
+        {
+            if (server.Port != port || server.MaxPlayers != maxPlayers)
+            {
+                await _servers.Update(server.Id, new ServerRequest(server.Name, server.Software, server.Version, port, maxPlayers, server.MemoryMb,
+                    server.OpenToInternet, server.EulaAccepted), cancellationToken);
+            }
         }
 
         private async Task<Dictionary<string, string>> readProperties(string id, CancellationToken cancellationToken)
         {
             var file = Path.Combine(_paths.ServerData(id), "server.properties");
-            var result = new Dictionary<string, string>();
-            if (!File.Exists(file))
-            {
-                return result;
-            }
+            return File.Exists(file) ? parseProperties(await File.ReadAllLinesAsync(file, cancellationToken)) : [];
+        }
 
-            foreach (var line in await File.ReadAllLinesAsync(file, cancellationToken))
+        private static Dictionary<string, string> parseProperties(IEnumerable<string> lines)
+        {
+            var result = new Dictionary<string, string>();
+            foreach (var line in lines.Select(entry => entry.TrimEnd('\r')))
             {
                 var trimmed = line.TrimStart();
                 if (trimmed.Length == 0 || trimmed[0] is '#' or '!')
@@ -398,16 +480,14 @@ namespace AxoClient.Servers
         }
 
         // Nicht-ASCII als \uXXXX, damit auch ältere Server-Versionen den Text richtig lesen.
-        private static string escape(string value)
+        private static string escape(string value) => escapeUnicode(value.Replace("\\", "\\\\"));
+
+        private static string escapeUnicode(string value)
         {
             var builder = new StringBuilder(value.Length);
             foreach (var character in value)
             {
-                if (character == '\\')
-                {
-                    builder.Append("\\\\");
-                }
-                else if (character > 126 || character < 32)
+                if (character > 126 || (character < 32 && character is not ('\t' or '\r')))
                 {
                     builder.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
                 }
@@ -456,6 +536,9 @@ namespace AxoClient.Servers
 
         private static string baseName(string file) => file.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) ? file[..^".disabled".Length] : file;
 
+        private static IEnumerable<FileInfo> jarsIn(string directory) => new DirectoryInfo(directory).EnumerateFiles()
+            .Where(info => info.Name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) || info.Name.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase));
+
         public async Task<IReadOnlyList<ServerAddon>> Addons(string id, CancellationToken cancellationToken = default)
         {
             var server = await _servers.Get(id, cancellationToken);
@@ -467,9 +550,7 @@ namespace AxoClient.Servers
             }
 
             var meta = await readMeta(id, cancellationToken);
-            return Directory.EnumerateFiles(directory)
-                .Select(path => new FileInfo(path))
-                .Where(info => info.Name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) || info.Name.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase))
+            return jarsIn(directory)
                 .Select(info =>
                 {
                     var known = meta.GetValueOrDefault(baseName(info.Name));
@@ -570,6 +651,142 @@ namespace AxoClient.Servers
             _events.Publish("servers.changed");
         }
 
+        // ---------- Updates ----------
+
+        // Erkennt Dateien an ihrem Hash, deshalb finden sich auch Updates für Plugins, die von Hand in den Ordner gelegt wurden.
+        public async Task<IReadOnlyList<ServerAddonUpdate>> AddonUpdates(string id, CancellationToken cancellationToken = default)
+        {
+            var server = await _servers.Get(id, cancellationToken);
+            var target = addonTarget(server.Software);
+            var directory = Path.Combine(_paths.ServerData(id), target.Folder);
+            var fileByHash = new Dictionary<string, string>();
+            if (Directory.Exists(directory))
+            {
+                foreach (var jar in jarsIn(directory))
+                {
+                    try
+                    {
+                        await using var stream = new FileStream(jar.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        fileByHash[await _textHelper.Sha1Hex(stream)] = jar.Name;
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+
+            if (fileByHash.Count == 0)
+            {
+                return [];
+            }
+
+            var hashes = fileByHash.Keys.ToList();
+            var installed = await _api.PostJson<Dictionary<string, JsonElement>>($"{Modrinth}/version_files", new { hashes, algorithm = "sha1" }, cancellationToken) ?? [];
+            await remember(id, installed, fileByHash, cancellationToken);
+
+            // Wer eine Vorabversion nutzt, bekommt auch Vorabversionen angeboten, alle anderen nur fertige.
+            var latest = new Dictionary<string, JsonElement>();
+            foreach (var group in installed.GroupBy(entry => readString(entry.Value, "version_type") == "release"))
+            {
+                var body = new Dictionary<string, object> { ["hashes"] = group.Select(entry => entry.Key).ToList(), ["algorithm"] = "sha1", ["loaders"] = target.Loaders };
+                if (server.Software != ServerSoftware.Velocity)
+                {
+                    body["game_versions"] = new[] { server.Version };
+                }
+                if (group.Key)
+                {
+                    body["version_types"] = new[] { "release" };
+                }
+
+                foreach (var (hash, version) in await _api.PostJson<Dictionary<string, JsonElement>>($"{Modrinth}/version_files/update", body, cancellationToken) ?? [])
+                {
+                    latest[hash] = version;
+                }
+            }
+
+            var meta = await readMeta(id, cancellationToken);
+            return installed
+                .Where(entry => fileByHash.ContainsKey(entry.Key) && latest.TryGetValue(entry.Key, out var version)
+                    && readString(version, "id") != readString(entry.Value, "id")
+                    && version.GetProperty("date_published").GetDateTimeOffset() > entry.Value.GetProperty("date_published").GetDateTimeOffset())
+                .Select(entry =>
+                {
+                    var file = fileByHash[entry.Key];
+                    var known = meta.GetValueOrDefault(baseName(file));
+                    return new ServerAddonUpdate(file, known?.Title ?? Path.GetFileNameWithoutExtension(baseName(file)), readString(entry.Value, "version_number") ?? "",
+                        readString(latest[entry.Key], "version_number") ?? "", readString(entry.Value, "project_id") ?? "", readString(latest[entry.Key], "id") ?? "", known?.IconUrl);
+                })
+                .OrderBy(update => update.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        // Merkt sich Name, Version und Symbol von Dateien, die nicht über AxoClient installiert wurden.
+        private async Task remember(string id, Dictionary<string, JsonElement> installed, Dictionary<string, string> fileByHash, CancellationToken cancellationToken)
+        {
+            var known = await readMeta(id, cancellationToken);
+            var unknown = installed
+                .Where(entry => fileByHash.TryGetValue(entry.Key, out var file)
+                    && (known.GetValueOrDefault(baseName(file)) is not { } meta || meta.Version != readString(entry.Value, "version_number")))
+                .Select(entry => (File: baseName(fileByHash[entry.Key]), Version: entry.Value, ProjectId: readString(entry.Value, "project_id") ?? ""))
+                .Where(entry => modrinthId().IsMatch(entry.ProjectId))
+                .ToList();
+            if (unknown.Count == 0)
+            {
+                return;
+            }
+
+            var ids = JsonSerializer.Serialize(unknown.Select(entry => entry.ProjectId).Distinct());
+            using var projects = JsonDocument.Parse(await _api.GetString($"{Modrinth}/projects?ids={Uri.EscapeDataString(ids)}", TimeSpan.FromMinutes(10), cancellationToken));
+            var byId = projects.RootElement.EnumerateArray().ToDictionary(project => readString(project, "id") ?? "", project => project);
+            await _lock.WaitAsync(cancellationToken);
+            try
+            {
+                var meta = await readMeta(id, cancellationToken);
+                foreach (var entry in unknown)
+                {
+                    if (byId.TryGetValue(entry.ProjectId, out var project))
+                    {
+                        meta[entry.File] = new AddonMeta(entry.ProjectId, await _textHelper.Clean(readString(project, "title"), 100),
+                            readString(entry.Version, "version_number") ?? "", safeUrl(readString(project, "icon_url")));
+                    }
+                }
+                await writeMeta(id, meta, cancellationToken);
+            }
+            finally
+            {
+                _lock.Release();
+            }
+        }
+
+        public async Task UpdateAddons(string id, IReadOnlyList<ServerAddonUpdate> updates, JobContext job)
+        {
+            var server = await _servers.Get(id, job.Token);
+            var target = addonTarget(server.Software);
+            // Ein laufender Server hält seine Dateien offen, sie lassen sich dann nicht ersetzen.
+            if (await _servers.IsRunning(id))
+            {
+                throw new AxoException("localServers.addons.stopFirst");
+            }
+
+            await _lock.WaitAsync(job.Token);
+            try
+            {
+                var meta = await readMeta(id, job.Token);
+                for (var index = 0; index < updates.Count; index++)
+                {
+                    await job.Report((double)index / updates.Count, new TextRef("content.updating", ("name", updates[index].Name)));
+                    await install(server, target, updates[index].ProjectId, updates[index].VersionId, meta, job, 0);
+                    await writeMeta(id, meta, job.Token);
+                }
+            }
+            finally
+            {
+                _lock.Release();
+                _events.Publish("servers.changed");
+            }
+            await job.Report(1);
+        }
+
         private async Task install(LocalServer server, (string Folder, string[] Loaders, bool Mods) target, string projectId, string? versionId,
             Dictionary<string, AddonMeta> meta, JobContext job, int depth)
         {
@@ -624,6 +841,15 @@ namespace AxoClient.Servers
                 throw new AxoException("errors.invalidInput");
             }
 
+            var hashes = file.GetProperty("hashes");
+            await _downloads.Download(new DownloadRequest(
+                file.GetProperty("url").GetString()!, path,
+                hashes.TryGetProperty("sha1", out var sha1) ? sha1.GetString() : null,
+                hashes.TryGetProperty("sha512", out var sha512) ? sha512.GetString() : null,
+                file.TryGetProperty("size", out var size) ? size.GetInt64() : null), null, job.Token);
+
+            // Erst wenn die neue Fassung da ist, verschwindet die alte. War sie ausgeschaltet, bleibt es dabei.
+            var disabled = false;
             foreach (var old in meta.Where(entry => entry.Value.ProjectId == realId).Select(entry => entry.Key).ToList())
             {
                 foreach (var candidate in new[] { old, old + ".disabled" })
@@ -631,18 +857,18 @@ namespace AxoClient.Servers
                     var oldPath = _pathGuard.SafeCombine(directory, candidate);
                     if (oldPath != null && File.Exists(oldPath) && !string.Equals(oldPath, path, StringComparison.OrdinalIgnoreCase))
                     {
+                        disabled |= candidate != old;
                         File.Delete(oldPath);
                     }
                 }
                 meta.Remove(old);
             }
 
-            var hashes = file.GetProperty("hashes");
-            await _downloads.Download(new DownloadRequest(
-                file.GetProperty("url").GetString()!, path,
-                hashes.TryGetProperty("sha1", out var sha1) ? sha1.GetString() : null,
-                hashes.TryGetProperty("sha512", out var sha512) ? sha512.GetString() : null,
-                file.TryGetProperty("size", out var size) ? size.GetInt64() : null), null, job.Token);
+            if (disabled)
+            {
+                File.Move(path, path + ".disabled", overwrite: true);
+            }
+
             meta[fileName] = new AddonMeta(realId, title, version.GetProperty("version_number").GetString() ?? "", icon);
 
             if (depth >= 3 || !version.TryGetProperty("dependencies", out var dependencies))
@@ -688,8 +914,7 @@ namespace AxoClient.Servers
         public async Task RemoveAddon(string id, string file, CancellationToken cancellationToken = default)
         {
             var path = await addonPath(id, file, cancellationToken);
-            await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
-                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin), cancellationToken);
+            await Task.Run(() => Recycle.File(path), cancellationToken);
             await _lock.WaitAsync(cancellationToken);
             try
             {

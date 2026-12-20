@@ -357,6 +357,12 @@ export interface LogLine {
 
 export type ServerSoftware = 'vanilla' | 'paper' | 'fabric' | 'velocity';
 
+export interface RunningJoin {
+  instanceId: string;
+  name: string;
+  sent: boolean;
+}
+
 export interface ServerView {
   id: string;
   name: string;
@@ -368,6 +374,8 @@ export interface ServerView {
   openToInternet: boolean;
   eulaAccepted: boolean;
   running: boolean;
+  stopping: boolean;
+  detached: boolean;
   onlinePlayers: number;
   players: string[];
   memoryUsedMb: number | null;
@@ -376,8 +384,34 @@ export interface ServerView {
   internetProblem: TextRef | null;
   iconUrl: string;
   bannerUrl: string | null;
+  gradientOnly: boolean;
+  panoramaView: number;
   modCount: number | null;
   totalUptimeSeconds: number;
+  // Fehlt bei Servern auf diesem PC.
+  host?: { id: string; name: string; address: string | null } | null;
+}
+
+export interface RemoteHost {
+  id: string;
+  name: string;
+  online: boolean;
+  problem: TextRef | null;
+  address: string | null;
+  customAddress: string | null;
+  info: {
+    system: string;
+    defaultFolder: string;
+    memoryMb: number;
+    autostart: boolean | null;
+    version: string;
+  } | null;
+}
+
+export interface HostFolders {
+  path: string;
+  parent: string | null;
+  folders: { name: string; path: string }[];
 }
 
 export interface ServerPlayerEntry {
@@ -403,6 +437,24 @@ export interface ServerAddon {
   projectId: string | null;
   version: string | null;
   iconUrl: string | null;
+}
+
+export interface ServerAddonUpdate {
+  file: string;
+  name: string;
+  oldVersion: string;
+  newVersion: string;
+  projectId: string;
+  versionId: string;
+  iconUrl: string | null;
+}
+
+export interface ServerSample {
+  at: string;
+  memoryMb: number;
+  players: number;
+  tps: number | null;
+  lagMs: number | null;
 }
 
 export type Relation = 'friends' | 'pending' | 'incoming';
@@ -781,6 +833,7 @@ export interface InitData {
   serviceAvailable: boolean;
   totalRamMb: number;
   axoModVersions: string[];
+  axoModByLoader?: Record<string, string[]>;
   presets: Record<string, AccentGradient>;
 }
 
@@ -851,7 +904,7 @@ export interface ProjectDetails {
 
 export interface ModConfigFile {
   path: string;
-  format: 'toml' | 'json' | 'json5' | 'properties' | 'text';
+  format: 'toml' | 'json' | 'json5' | 'properties' | 'yaml' | 'text';
   size: number;
   modified: string;
   modName: string | null;
@@ -870,6 +923,15 @@ export interface ModConfigBackup {
   id: string;
   at: string;
   size: number;
+}
+
+export interface ConfigSource {
+  read: () => Promise<ModConfigDocument>;
+  save: (text: string, version: string) => Promise<ModConfigDocument>;
+  backups: () => Promise<ModConfigBackup[]>;
+  restore: (backup: string) => Promise<ModConfigDocument>;
+  // Fehlt bei Dateien auf einem anderen Rechner.
+  reveal?: () => Promise<unknown>;
 }
 
 export interface ModConfigHit {

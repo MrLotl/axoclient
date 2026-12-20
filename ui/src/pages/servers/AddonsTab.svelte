@@ -13,24 +13,35 @@
   import { cardSize } from '../../lib/stores/cardSize.svelte';
   import { bytes } from '../../lib/util/format';
   import { fadeSlide, DUR } from '../../lib/util/motion';
-  import type { ServerAddon, ServerView } from '../../lib/types';
+  import ConfigTab from '../instance/ConfigTab.svelte';
+  import { PageSearch } from '../../lib/stores/pageSearch.svelte';
+  import { pop } from '../../lib/util/motion';
+  import type { ServerAddon, ServerAddonUpdate, ServerView } from '../../lib/types';
 
-  // Gleicher Aufbau wie der Mods-Reiter einer Instanz: Installiert als Karten oder Liste, Entdecken mit dem ContentBrowser.
-  let { server, count = $bindable(null) }: { server: ServerView; count?: number | null } = $props();
+  // Gleicher Aufbau wie der Mods-Reiter einer Instanz: Installiert als Karten oder Liste, Entdecken mit dem ContentBrowser, Einstellungen im Editor.
+  let {
+    server,
+    count = $bindable(null),
+    dirty = $bindable(false),
+    onchanged
+  }: { server: ServerView; count?: number | null; dirty?: boolean; onchanged: () => void } = $props();
 
   const mods = $derived(server.software === 'fabric');
   const kind = $derived(mods ? 'mods' : 'plugins');
   const folder = $derived(mods ? 'mods' : 'plugins');
 
-  type Mode = 'installed' | 'discover';
-  type Sort = 'name' | 'size' | 'disabled';
-  const SORTS: Sort[] = ['name', 'size', 'disabled'];
+  type Mode = 'installed' | 'discover' | 'configs';
+  type Sort = 'name' | 'size' | 'disabled' | 'updates';
+  const SORTS: Sort[] = ['name', 'size', 'disabled', 'updates'];
 
   let mode = $state<Mode>('installed');
   let discovered = $state(false);
+  let configured = $state(false);
+  let updates = $state<ServerAddonUpdate[]>([]);
+  let checking = $state(false);
+  let updating = $state<string | null>(null);
   let installed = $state<ServerAddon[]>([]);
   let loaded = $state(false);
-  let changed = $state(false);
   let filter = $state('');
   let sort = $state<Sort>('name');
   let view = $state<'grid' | 'list'>(app.ui?.views.content ?? 'grid');
@@ -40,8 +51,26 @@
   $effect.pre(() => {
     if (mode === 'discover') {
       discovered = true;
+    } else if (mode === 'configs') {
+      configured = true;
     }
   });
+
+  const configSearch = new PageSearch({ label: () => t(`localServers.configs.title.${kind}`) });
+  $effect(() => {
+    if (mode === 'configs') {
+      app.pageSearch = configSearch;
+      return () => {
+        if (app.pageSearch === configSearch) {
+          app.pageSearch = null;
+        }
+      };
+    }
+  });
+
+  const updateOf = $derived(new Map(updates.map((u) => [u.file, u])));
+  // Ein Server ohne laufenden Prozess kann sofort aktualisiert werden, sonst hält er seine Dateien offen.
+  const updateBusy = $derived(!!updating || server.stopping || !!app.jobFor('server.start', server.id));
 
   const size = $derived(cardSize.value);
   const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
@@ -59,6 +88,9 @@
         }
         if (sort === 'disabled') {
           return Number(a.enabled) - Number(b.enabled) || byName;
+        }
+        if (sort === 'updates') {
+          return Number(updateOf.has(b.file)) - Number(updateOf.has(a.file)) || byName;
         }
         return byName;
       })
@@ -90,17 +122,79 @@
     }
   }
 
-  onMount(load);
+  // Erkennt nebenbei auch von Hand hinzugefügte Dateien, deshalb danach die Liste neu laden.
+  async function check(quiet: boolean) {
+    checking = true;
+    try {
+      updates = await call<ServerAddonUpdate[]>('localServers.addonUpdates', { id: server.id });
+      apply(await call<ServerAddon[]>('localServers.addons', { id: server.id }));
+      if (!quiet && updates.length === 0) {
+        app.toast(t('localServers.addons.upToDate'), 'success');
+      }
+    } catch (e) {
+      if (!quiet) {
+        app.error(e);
+      }
+    } finally {
+      checking = false;
+    }
+  }
+
+  onMount(async () => {
+    await load();
+    if (installed.length) {
+      await check(true);
+    }
+  });
+
+  async function run(list: ServerAddonUpdate[], restart: boolean) {
+    updating = list.length === 1 ? list[0]!.file : 'all';
+    try {
+      if (restart) {
+        await call('localServers.stop', { id: server.id });
+      }
+      try {
+        apply(await call<ServerAddon[]>('localServers.updateAddons', { id: server.id, updates: list }));
+        app.toast(list.length === 1 ? t('localServers.addons.updated', { name: list[0]!.name, version: list[0]!.newVersion }) : t('localServers.addons.updatedAll', { count: list.length }), 'success');
+      } finally {
+        if (restart) {
+          await call('localServers.start', { id: server.id });
+        }
+      }
+    } catch (e) {
+      app.error(e);
+    } finally {
+      updating = null;
+      await check(true);
+    }
+  }
+
+  function update(list: ServerAddonUpdate[]) {
+    if (!server.running) {
+      run(list, false);
+      return;
+    }
+    app.dialog = {
+      kind: 'confirm',
+      data: {
+        title: t('localServers.addons.restartTitle'),
+        text: server.onlinePlayers ? t('localServers.addons.restartTextPlayers', { count: server.onlinePlayers }) : t('localServers.addons.restartText'),
+        confirm: t('localServers.addons.restartConfirm'),
+        icon: 'refresh',
+        onconfirm: () => void run(list, true)
+      }
+    };
+  }
 
   function installedNew(list: ServerAddon[]) {
     apply(list);
-    changed = true;
+    onchanged();
   }
 
   async function toggle(addon: ServerAddon) {
     try {
       apply(await call<ServerAddon[]>('localServers.setAddonEnabled', { id: server.id, file: addon.file, enabled: !addon.enabled }));
-      changed = true;
+      onchanged();
     } catch (e) {
       app.error(e);
     }
@@ -118,7 +212,7 @@
         onconfirm: async () => {
           try {
             apply(await call<ServerAddon[]>('localServers.removeAddon', { id: server.id, file: addon.file }));
-            changed = true;
+            onchanged();
           } catch (e) {
             app.error(e);
           }
@@ -132,8 +226,17 @@
 <div class="tab">
   <div class="toolbar">
     <Segmented bind:value={mode} label={t(`localServers.tabs.${kind}`)}
-      options={[{ value: 'installed', label: t('localServers.addons.installedTab'), count: loaded ? installed.length : null }, { value: 'discover', label: t('localServers.addons.discover') }]} />
+      options={[{ value: 'installed', label: t('localServers.addons.installedTab'), count: loaded ? installed.length : null }, { value: 'discover', label: t('localServers.addons.discover') }, { value: 'configs', label: t('modConfig.tab') }]} />
     <div class="toolbar-slot" class:hidden={mode !== 'discover'} bind:this={toolbarSlot}></div>
+    <div class="tools" class:hidden={mode !== 'configs'}>
+      <label class="field filter">
+        <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
+        <input bind:value={configSearch.query} placeholder={t('modConfig.filter')} aria-label={t('modConfig.filter')} />
+        {#if configSearch.query}
+          <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={() => configSearch.clear()}><Icon name="x" size={12} /></button>
+        {/if}
+      </label>
+    </div>
     <div class="tools" class:hidden={mode !== 'installed'}>
       <label class="field filter">
         <span style="color: var(--muted-2); display: flex"><Icon name="search" /></span>
@@ -146,21 +249,43 @@
         <span class="stat-pill">{t('content.disabledCount', { count: disabledCount })}</span>
       {/if}
       <Select bind:value={sort} label={t('content.sort')} size="sm" width="200px" options={SORTS.map((s) => ({ value: s, label: t(`content.installedSorts.${s}`) }))} />
-      <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'serverSub', id: server.id, sub: folder })}>
-        <Icon name="folder" />
-      </button>
+      {#if !server.host}
+        <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'serverSub', id: server.id, sub: folder })}>
+          <Icon name="folder" />
+        </button>
+      {/if}
+      {#if updates.length}
+        <button class="btn btn-secondary update-all" disabled={updateBusy} onclick={() => update(updates)}>
+          {#if updating}<span class="spinner"></span>{:else}<Icon name="download" size={14} />{/if}{t('content.updateAll')}<span class="count-pill">{updates.length}</span>
+        </button>
+      {:else if installed.length}
+        <button class="btn btn-tool square" disabled={checking} aria-label={t('content.checkUpdates')} title={t('content.checkUpdates')} onclick={() => check(false)}>
+          {#if checking}<span class="spinner"></span>{:else}<Icon name="refresh" />{/if}
+        </button>
+      {/if}
       <Segmented bind:value={view} label={t('common.view')} onchange={(v) => app.updateUiState({ content: v })}
         options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
     </div>
   </div>
 
-  {#if changed && server.running}
-    <p class="note" in:fadeSlide={{ y: 6 }}><Icon name="info" size={14} />{t('localServers.addons.restartNeeded')}</p>
-  {/if}
-
   {#if discovered}
     <div class="pane" class:hidden={mode !== 'discover'}>
       <ContentBrowser {server} type="mod" {installed} toolbarTarget={toolbarSlot} oninstalled={installedNew} />
+    </div>
+  {/if}
+
+  {#if configured}
+    <div class="pane" class:hidden={mode !== 'configs'}>
+      <ConfigTab
+        id={server.id}
+        api="serverConfig"
+        search={configSearch}
+        active={mode === 'configs'}
+        running={server.running}
+        runningText={t(`localServers.configs.running.${kind}`)}
+        emptyText={t(`localServers.configs.empty.${kind}`)}
+        bind:dirty
+        onsaved={onchanged} />
     </div>
   {/if}
 
@@ -183,8 +308,19 @@
         onopen={(a) => (profile = a)}
         onremove={remove}
         removeLabel={(a) => t('localServers.addons.remove', { name: a.name })}>
+        {#snippet badge(a, v)}
+          {#if updateOf.has(a.file)}
+            <span class="badge" class:static={v === 'list'} in:pop={{ scale: 0.8 }}>{v === 'grid' ? t('content.updateAvailable') : t('content.update')}</span>
+          {/if}
+        {/snippet}
         {#snippet actions(a, v)}
-          {#if v === 'grid'}<span class="size">{bytes(a.size)}</span><div class="grow"></div>{/if}
+          {@const next = updateOf.get(a.file)}
+          {#if next}
+            <button class="btn btn-secondary sm next truncate" disabled={updateBusy} title={t('localServers.addons.updateTo', { name: a.name, old: next.oldVersion, version: next.newVersion })} aria-label={t('localServers.addons.updateTo', { name: a.name, old: next.oldVersion, version: next.newVersion })} onclick={() => update([next])}>
+              {#if updating === a.file || updating === 'all'}<span class="spinner"></span>{:else}<Icon name="download" size={13} />{/if}<span class="truncate">{next.newVersion}</span>
+            </button>
+          {:else if v === 'grid'}<span class="size">{bytes(a.size)}</span>{/if}
+          {#if v === 'grid'}<div class="grow"></div>{/if}
           <Toggle checked={a.enabled} label={t('localServers.addons.enable', { name: a.name })} onchange={() => toggle(a)} />
         {/snippet}
       </ContentItems>
@@ -257,13 +393,29 @@
     padding: 0;
     justify-content: center;
   }
-  .note {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12.5px;
-    color: var(--muted-2);
+  .update-all {
+    height: 36px;
+  }
+  .next {
+    max-width: 130px;
+    min-width: 0;
+  }
+  .badge {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: rgba(63, 185, 80, 0.2);
+    backdrop-filter: blur(6px);
+    color: #6fdc80;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+  .badge.static {
+    position: static;
   }
   .size {
     font-size: 12px;

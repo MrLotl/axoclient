@@ -124,15 +124,15 @@
 <div class="page">
   <PageHeader title={t('modpacks.title')} crumb={t('app.nav.instances')} oncrumb={() => app.back()} />
   <Tabs
-    bind:value={source}
+    value={source}
     label={t('content.source')}
     tabs={[{ value: 'modrinth', label: 'Modrinth' }, { value: 'curseforge', label: app.curseForge ? 'CurseForge' : `CurseForge · ${t('common.comingSoon')}` }]}
     onchange={(v) => {
       if (v === 'curseforge' && !app.curseForge) {
-        source = 'modrinth';
         app.toast(t('content.curseForgeSoon'));
         return;
       }
+      source = v;
       search();
     }} />
 

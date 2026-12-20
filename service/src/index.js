@@ -9,6 +9,7 @@
 //   DB            D1-Datenbank
 //   LIVE          Durable Object "LiveRoom" (Emotes je Minecraft-Server); ohne Bindung antwortet /v2/live mit 503
 //   PUSH          Durable Object "PushHub" (Push je Spieler); ohne Bindung antwortet /v2/push mit 503
+//   REMOTE        Durable Object "RemoteRoom" (Fernsteuerung von Servern); ohne Bindung antwortet /v2/remote mit 503
 //   LIMIT_…       Rate-Limits (REGISTER, PUBLIC, USER, SEND); fehlende Bindungen begrenzen nichts
 //   OWNER_UUID    Minecraft-UUID des Besitzers (mehrere mit Komma getrennt); er ernennt die Admins
 //   MIN_LAUNCHER  optional: kleinste Launcher-Version für v2 (z. B. "1.0.0"); ältere bekommen "update_required"
@@ -24,6 +25,7 @@ import { handleV2 } from "./v2/index.js";
 
 export { LiveRoom } from "./live-room.js";
 export { PushHub } from "./push.js";
+export { RemoteRoom } from "./remote-room.js";
 
 export default {
   async fetch(request, env, execution) {

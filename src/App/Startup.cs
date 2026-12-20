@@ -96,6 +96,7 @@ namespace AxoClient.App
             services.AddSingleton<IVersionRange, VersionRange>();
             services.AddSingleton<IJavaArgumentsHelper, JavaArgumentsHelper>();
             services.AddSingleton<IServerImport, ServerImport>();
+            services.AddSingleton<IServerLeftovers, ServerLeftovers>();
             services.AddSingleton<ISkinFiles, SkinFiles>();
             services.AddSingleton<IOptionsFile, OptionsFile>();
             services.AddSingleton<IInstallLocation, InstallLocation>();
@@ -170,6 +171,8 @@ namespace AxoClient.App
             services.AddSingleton<IContentProviders, ContentProviders>();
             services.AddSingleton<IContentManager, ContentManager>();
             services.AddSingleton<IDatapackManager, DatapackManager>();
+            services.AddSingleton<IConfigFileStore, ConfigFileStore>();
+            services.AddSingleton<IConfigFolderReader, ConfigFolderReader>();
             services.AddSingleton<IModConfigManager, ModConfigManager>();
             services.AddSingleton<IShaderOptionsManager, ShaderOptionsManager>();
             services.AddSingleton<IUpdateScanner, UpdateScanner>();
@@ -272,7 +275,12 @@ namespace AxoClient.App
             services.AddSingleton<IServerJava, ServerJava>();
             services.AddSingleton<IPortForwarding, PortForwarding>();
             services.AddSingleton<ILocalServerManager, LocalServerManager>();
+            services.AddSingleton<IServerPerformance, ServerPerformance>();
             services.AddSingleton<IServerAdmin, ServerAdmin>();
+            services.AddSingleton<IServerConfigManager, ServerConfigManager>();
+            services.AddSingleton<ServerRoutes>();
+            services.AddSingleton<IRelayAccess, RelayAccess>();
+            services.AddSingleton<IRemoteHosts, RemoteHostManager>();
             return Task.CompletedTask;
         }
 

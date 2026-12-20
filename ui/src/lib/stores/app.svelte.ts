@@ -1,5 +1,6 @@
 import { call, on, BridgeError } from '../bridge/bridge';
 import { t, tr } from '../i18n';
+import { copyText } from '../util/clipboard';
 import type {
   AccountView,
   CrashEvent,
@@ -10,6 +11,7 @@ import type {
   LauncherSettings,
   NotificationItem,
   Party,
+  RunningJoin,
   SharedPackView,
   SocialState,
   UnreadChats,
@@ -79,6 +81,12 @@ class AppState {
   curseForge = $state(false);
   totalRamMb = $state(16384);
   axoModVersions = $state<string[]>([]);
+  axoModByLoader = $state<Record<string, string[]>>({});
+
+  axoVersionsFor(loader: string): string[] {
+    return this.axoModByLoader[loader === 'quilt' ? 'fabric' : loader] ?? [];
+  }
+
   consoleClearedAt = $state<Record<string, number>>({});
   presets = $state<Record<string, { from: string; to: string; angle: number }>>({});
   maximized = $state(false);
@@ -117,6 +125,7 @@ class AppState {
     this.curseForge = data.curseForge;
     this.totalRamMb = data.totalRamMb;
     this.axoModVersions = data.axoModVersions;
+    this.axoModByLoader = data.axoModByLoader ?? { fabric: data.axoModVersions };
     this.presets = data.presets;
     this.running = data.running.map((r) => r.instanceId);
     for (const job of data.jobs) this.jobs[job.id] = job;
@@ -350,6 +359,9 @@ class AppState {
   }
 
   async launch(instanceId: string, opts: { world?: string; server?: string } = {}) {
+    if (opts.server && (await this.joinRunning(opts.server, undefined, instanceId))) {
+      return;
+    }
     try {
       await call('instances.launch', { id: instanceId, world: opts.world ?? null, server: opts.server ?? null });
     } catch (e) {
@@ -357,7 +369,32 @@ class AppState {
     }
   }
 
-  joinAddress(address: string) {
+  // Läuft schon ein Spiel, wechselt es selbst auf den Server. false heißt: es läuft keins, also normal starten.
+  private async joinRunning(address: string, name?: string, instanceId?: string): Promise<boolean> {
+    if (instanceId ? !this.running.includes(instanceId) : this.running.length === 0) {
+      return false;
+    }
+    try {
+      const join = await call<RunningJoin | null>('games.join', { address, name: name ?? null, instanceId: instanceId ?? null });
+      if (!join) {
+        return false;
+      }
+      if (join.sent) {
+        this.toast(t('launch.joinSent', { instance: join.name, server: name ?? address }), 'success');
+      } else {
+        await copyText(address);
+        this.toast(t('launch.joinManual', { instance: join.name, address }));
+      }
+    } catch (e) {
+      this.error(e);
+    }
+    return true;
+  }
+
+  async joinAddress(address: string, name?: string) {
+    if (await this.joinRunning(address, name)) {
+      return;
+    }
     const id = this.ui?.lastInstance ?? this.instances[0]?.id;
     if (!id) {
       this.toast(tr({ code: 'instances.notFound' }), 'error');

@@ -11,6 +11,8 @@ namespace AxoClient.Game.Contract
 
         IReadOnlyList<string> SupportedMinecraftVersions { get; }
 
+        IReadOnlyDictionary<string, string[]> VersionsByLoader { get; }
+
         Task<byte[]> ReadJar(AxoModEntry entry, CancellationToken cancellationToken);
 
         Task<bool> IsCurrent(AxoModEntry entry, string path);

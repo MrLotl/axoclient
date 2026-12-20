@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Läuft auch im Server-Programm für Linux (src/Agent). -->
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Accounts.Contract\Accounts.Contract.csproj" />
+    <ProjectReference Include="..\Common\Common.csproj" />
+    <ProjectReference Include="..\DataModel\DataModel.csproj" />
+    <ProjectReference Include="..\Content.Contract\Content.Contract.csproj" />
+    <ProjectReference Include="..\Servers.Contract\Servers.Contract.csproj" />
+  </ItemGroup>
+
+</Project>

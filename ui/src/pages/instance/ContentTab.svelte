@@ -574,7 +574,7 @@
       {#if type === 'shaderPack'}
         <ShaderSettings instanceId={instance.id} search={configSearch} active={mode === 'configs'} />
       {:else}
-        <ConfigTab instanceId={instance.id} search={configSearch} active={mode === 'configs'} />
+        <ConfigTab id={instance.id} running={app.running.includes(instance.id)} search={configSearch} active={mode === 'configs'} />
       {/if}
     </div>
   {/if}

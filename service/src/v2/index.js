@@ -18,6 +18,7 @@ import { v2CreatePack, v2DeletePack, v2GetPack, v2InvitePack, v2Packs, v2PackIns
   v2UpdatePack } from "./packs.js";
 import { v2CreateParty, v2DeclineParty, v2InviteParty, v2JoinParty, v2KickParty, v2LeaveParty, v2MoveParty } from "./party.js";
 import { v2Live, v2Players, v2Push } from "./players.js";
+import { v2Remote } from "./remote.js";
 import { v2ReleasePromote, v2ReleasePublish, v2ReleaseState } from "./release.js";
 import { v2Status, v2Sync } from "./sync.js";
 import { v2TotpEnd, v2TotpReset, v2TotpSetup, v2TotpStatus, v2TotpVerify } from "./totp.js";
@@ -121,7 +122,9 @@ const ROUTES = [
   ["DELETE", path("/admin/admins/:id"), "owner", v2RemoveAdmin],
 
   ["POST", path("/players"), "public", v2Players, "PUBLIC"],
-  ["GET", path("/live"), "user", v2Live]
+  ["GET", path("/live"), "user", v2Live],
+  // Prüft den Zugriff selbst: das Server-Programm hat kein Konto, sondern den Schlüssel seines Raums
+  ["GET", path("/remote/([0-9a-f]{64})"), "public", v2Remote, "PUBLIC"]
 ];
 
 async function health({ db }) {

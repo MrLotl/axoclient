@@ -1,40 +1,62 @@
 using AxoClient.App.Bridge.Requests;
 using AxoClient.Common;
 using AxoClient.DataModel.Servers;
+using AxoClient.DataModel.Social;
 using AxoClient.Servers.Contract;
+using AxoClient.Social.Contract;
 
 namespace AxoClient.App.Bridge
 {
+    // Was nur auf diesem PC geht oder ein Fenster braucht. Alles andere teilt sich AxoClient mit dem Server-Programm (ServerRoutes).
     public class ServerHandler : BridgeHandler
     {
+        private readonly ServerRoutes _routes;
+        private readonly IRemoteHosts _remoteHosts;
         private readonly ILocalServerManager _localServers;
         private readonly IJobManager _jobs;
         private readonly FileRefs _files;
         private readonly IServerImport _serverImport;
         private readonly IServerAdmin _admin;
+        private readonly IServerConfigManager _configs;
+        private readonly ISocialManager _social;
+        private readonly IInboxManager _inbox;
 
         public ServerHandler(
+            ServerRoutes routes,
+            IRemoteHosts remoteHosts,
             ILocalServerManager localServers,
             IJobManager jobs,
             FileRefs files,
             IServerImport serverImport,
             IServerAdmin admin,
+            IServerConfigManager configs,
+            ISocialManager social,
+            IInboxManager inbox,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
         {
+            _routes = routes;
+            _remoteHosts = remoteHosts;
             _localServers = localServers;
             _jobs = jobs;
             _files = files;
             _serverImport = serverImport;
             _admin = admin;
+            _configs = configs;
+            _social = social;
+            _inbox = inbox;
         }
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            router.On("localServers.list", async cancellationToken => await _localServers.List(cancellationToken));
-            router.On<SoftwareData>("localServers.versions", async (request, cancellationToken) => await _localServers.Versions(request.Software, cancellationToken));
-            router.On("localServers.nextPort", async cancellationToken => await _localServers.NextFreePort(cancellationToken));
+            router.Forward = _remoteHosts.Forward;
+            _routes.Register(router);
+
+            router.On("localServers.list", async cancellationToken =>
+                (await _localServers.List(cancellationToken)).Concat<object>(await _remoteHosts.Servers()).ToList());
+
+            router.On("console.sources", async () => _routes.ConsoleSources().Concat<object>(await _remoteHosts.ConsoleSources()).ToList());
 
             router.On<ServerSaveData>("localServers.save", async (saveRequest, cancellationToken) =>
             {
@@ -62,65 +84,53 @@ namespace AxoClient.App.Bridge
                 return new { folderRef = await _files.Add(folder), info = serverImportInfo };
             });
 
-            router.On<ServerImageData>("localServers.setImage", async (request, cancellationToken) =>
+            router.On("localServers.lanAddress", () => Task.FromResult<object?>(ServerNetwork.LanAddress()));
+
+            router.On<ServerInviteData>("localServers.invite", async (request, cancellationToken) =>
             {
-                byte[]? bytes;
-                try
-                {
-                    bytes = request.Base64 == null ? null : Convert.FromBase64String(request.Base64);
-                }
-                catch (FormatException)
-                {
-                    throw new AxoException("errors.invalidImage");
-                }
-                await _localServers.SetImage(request.Id, request.Banner, bytes, cancellationToken);
+                var friends = _social.Friends.Where(friend => friend.Relation == Relation.Friends && request.Recipients.Contains(friend.Uuid)).ToList();
+                var names = friends.Select(friend => friend.Name).ToList();
+                var (name, version) = await _remoteHosts.Invite(request.Id, request.Whitelist ? names : [])
+                    ?? await allowLocal(request.Id, request.Whitelist ? names : [], cancellationToken);
+                await _inbox.SendInvite(request.Address.Trim(), name, version, friends.Select(friend => friend.Uuid).ToList(), cancellationToken);
                 return null;
             });
 
-            router.On<IdData>("localServers.delete", async (request, cancellationToken) =>
+            router.On<ModConfigFileData>("serverConfig.reveal", async (request, _) =>
             {
-                await _localServers.Delete(request.Id, cancellationToken);
+                await OpenInExplorer(await _configs.FullPath(request.Id, request.Path));
                 return null;
             });
 
-            router.On<IdData>("localServers.start", async (request, _) => await StartJob(_localServers.Start(request.Id)));
-
-            router.On<IdData>("localServers.stop", async (request, _) =>
+            router.On("remoteHosts.list", () => Task.FromResult<object?>(_remoteHosts.Hosts));
+            router.On<HostPairData>("remoteHosts.pair", async (request, cancellationToken) => await _remoteHosts.Pair(request.Code, cancellationToken));
+            router.On<HostUpdateData>("remoteHosts.update", async (request, _) =>
             {
-                await _localServers.Stop(request.Id);
+                await _remoteHosts.Update(request.Id, request.Name, request.Address);
                 return null;
             });
-
-            router.On<IdData>("localServers.players", async (request, cancellationToken) => await _admin.Players(request.Id, cancellationToken));
-            router.On<ServerPlayerActionData>("localServers.playerAction", async (request, cancellationToken) =>
-                await _admin.PlayerAction(request.Id, request.Action, request.Name, cancellationToken));
-            router.On<IdData>("localServers.properties", async (request, cancellationToken) => await _admin.Properties(request.Id, cancellationToken));
-            router.On<ServerPropertiesData>("localServers.saveProperties", async (request, cancellationToken) =>
-                await _admin.SaveProperties(request.Id, request.Values, cancellationToken));
-            router.On<IdData>("localServers.addons", async (request, cancellationToken) => await _admin.Addons(request.Id, cancellationToken));
-            router.On<ServerAddonSearchData>("localServers.searchAddons", async (request, cancellationToken) =>
-                await _admin.SearchAddons(request.Id, request.Text, request.Sort, request.Categories ?? [], request.Page, request.PageSize, cancellationToken));
-            router.On<ServerAddonData>("localServers.installAddon", async (request, _) =>
+            router.On<IdData>("remoteHosts.remove", async (request, _) =>
             {
-                await _jobs.Run("server.addon", new TextRef("localServers.addons.installTitle"), job => _admin.InstallAddon(request.Id, request.ProjectId, request.VersionId, job), request.Id);
-                return await _admin.Addons(request.Id);
-            });
-            router.On<ServerAddonFileData>("localServers.setAddonEnabled", async (request, cancellationToken) =>
-            {
-                await _admin.SetAddonEnabled(request.Id, request.File, request.Enabled, cancellationToken);
-                return await _admin.Addons(request.Id, cancellationToken);
-            });
-            router.On<ServerAddonFileData>("localServers.removeAddon", async (request, cancellationToken) =>
-            {
-                await _admin.RemoveAddon(request.Id, request.File, cancellationToken);
-                return await _admin.Addons(request.Id, cancellationToken);
-            });
-
-            router.On<CrashActionData>("localServers.crashAction", async (request, _) =>
-            {
-                await _localServers.RunCrashAction(request.Id, request.Action, request.File);
+                await _remoteHosts.Remove(request.Id);
                 return null;
             });
+            // Beantwortet immer der andere Rechner: die Nachrichten tragen "host" und gehen über Forward hinaus.
+            foreach (var type in new[] { "remote.folders", "remote.createFolder", "remote.autostart" })
+            {
+                router.On(type, () => throw new AxoException("remote.offline"));
+            }
+        }
+
+        // Erst freischalten, dann Bescheid geben, sonst steht ein Freund vor verschlossener Tür.
+        private async Task<(string Name, string Version)> allowLocal(string id, IReadOnlyList<string> names, CancellationToken cancellationToken)
+        {
+            var server = await _localServers.Get(id, cancellationToken);
+            if (names.Count > 0)
+            {
+                await _admin.AddToWhitelist(id, names, cancellationToken);
+            }
+
+            return (server.Name, server.Version);
         }
     }
 }

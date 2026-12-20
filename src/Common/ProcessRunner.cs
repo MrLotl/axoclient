@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace AxoClient.Common
 {
@@ -25,6 +26,12 @@ namespace AxoClient.Common
             processStartInfo.CreateNoWindow = true;
             processStartInfo.StandardOutputEncoding = System.Text.Encoding.UTF8;
             processStartInfo.StandardErrorEncoding = System.Text.Encoding.UTF8;
+
+            // Kindprozesse erben "Strg+C ignorieren". Ein zurückgelassener Server ließe sich dann nicht mehr sauber beenden.
+            if (OperatingSystem.IsWindows())
+            {
+                SetConsoleCtrlHandler(IntPtr.Zero, false);
+            }
 
             var running = new RunningProcess(key, new Process { StartInfo = processStartInfo }, _logRedactor);
             await running.Start();
@@ -72,6 +79,9 @@ namespace AxoClient.Common
                 return _running.Values.Any(value => !value.HasExited && (filter == null || filter(value.Key)));
             }
         }
+
+        [DllImport("kernel32.dll")]
+        private static extern bool SetConsoleCtrlHandler(IntPtr handler, bool add);
 
         private async Task watch(RunningProcess running)
         {

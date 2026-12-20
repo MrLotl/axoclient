@@ -31,7 +31,7 @@ Stand steht in der Tabelle `meta`), bestehende Daten bleiben.
 3. Im Ordner `service`: `npx wrangler deploy`
 4. Erst danach den neuen Launcher veröffentlichen: er braucht die neuen Routen.
 
-Der Deploy legt die Durable Objects `LiveRoom` und `PushHub` an (Abschnitte `[[migrations]]`), dazu den täglichen Cron und
+Der Deploy legt die Durable Objects `LiveRoom`, `PushHub` und `RemoteRoom` an (Abschnitte `[[migrations]]`), dazu den täglichen Cron und
 die Rate-Limits. Ohne `PUSH` läuft alles weiter, der Launcher fragt dann nur öfter nach. Ohne `LIVE` fehlen nur die Emotes.
 
 Der Worker besteht aus mehreren Dateien; Einfügen im Dashboard-Editor geht daher nicht mehr.
@@ -63,6 +63,15 @@ mit „error code: 1042“.
 - Sichtbar bleibt für den Dienst: wer wann wem schreibt und wie lang die Nachricht ungefähr ist, dazu Titel von Paketen
   und Name und Notiz geteilter Instanzen.
 - Wer ein neues Gerät anmeldet oder die Schlüssel verliert (z. B. neues Windows), kann ältere Nachrichten dort nicht lesen.
+
+## Server fernsteuern
+
+`/v2/remote/<raum>` verbindet das Server-Programm `axoserver` (läuft auf dem Linux-Rechner) mit den gekoppelten Launchern.
+Das Durable Object `RemoteRoom` reicht die Nachrichten nur weiter: sie sind zwischen Rechner und Launcher verschlüsselt, der
+Dienst kennt weder Code noch Schlüssel. Ohne `REMOTE` fehlt nur die Fernsteuerung.
+
+Auf dem eigenen PC ausprobieren: `npm run dev` startet den Dienst ohne Anmeldung. Server-Programm und Launcher finden ihn
+über die Umgebungsvariable `AXOCLIENT_REMOTE=ws://127.0.0.1:8787/v2`.
 
 ## Zwei-Faktor für Admins
 

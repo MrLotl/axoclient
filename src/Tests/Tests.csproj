@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="AxoClient.Remote" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,6 +40,8 @@
     <ProjectReference Include="..\Launch\Launch.csproj" />
     <ProjectReference Include="..\Servers.Contract\Servers.Contract.csproj" />
     <ProjectReference Include="..\Servers\Servers.csproj" />
+    <ProjectReference Include="..\Remote\Remote.csproj" />
+    <ProjectReference Include="..\Agent\Agent.csproj" />
     <ProjectReference Include="..\Skins.Contract\Skins.Contract.csproj" />
     <ProjectReference Include="..\Skins\Skins.csproj" />
     <ProjectReference Include="..\Social.Contract\Social.Contract.csproj" />

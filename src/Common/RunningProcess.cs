@@ -30,6 +30,9 @@ namespace AxoClient.Common
 
         public event Action<LogLine>? LineReceived;
 
+        // Zeilen, für die das true liefert, erscheinen nirgends. So bleiben Antworten auf eigene Abfragen aus der Konsole.
+        public Func<string, bool>? Hide { get; set; }
+
         public Task<IReadOnlyList<LogLine>> Lines(int max = MaxLines)
         {
             lock (_lock)
@@ -113,6 +116,11 @@ namespace AxoClient.Common
         private async Task add(string? text, bool stdErr)
         {
             if (text == null)
+            {
+                return;
+            }
+
+            if (Hide?.Invoke(text) == true)
             {
                 return;
             }

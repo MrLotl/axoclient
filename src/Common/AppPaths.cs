@@ -1,13 +1,19 @@
+using System.Collections.Concurrent;
 using System.IO.Abstractions;
+using System.Text.Json;
 
 namespace AxoClient.Common
 {
     public sealed class AppPaths
     {
+        private readonly Lazy<ConcurrentDictionary<string, string>> _serverPlaces;
+
         public AppPaths(string root, IFileSystem? fileSystem = null)
         {
             Fs = fileSystem ?? new FileSystem();
             Root = Fs.Path.GetFullPath(root);
+            Servers = combine("servers");
+            _serverPlaces = new(readServerPlaces);
         }
 
         public AppPaths()
@@ -19,13 +25,14 @@ namespace AxoClient.Common
         public string Root { get; }
 
         public string LauncherJson => combine("launcher.json");
+        public string RemoteHostsJson => combine("remote-hosts.json");
         public string AccountsJson => combine("accounts.json");
         public string StateJson => combine("state.json");
         public string TokensFile => combine("tokens.dat");
         public string NotificationsJson => combine("notifications.json");
 
         public string Instances => combine("instances");
-        public string Servers => combine("servers");
+        public string Servers { get; init; }
         public string Skins => combine("skins");
         public string SkinLibrary => combine("skins", "library.json");
         public string Capes => combine("capes");
@@ -61,10 +68,37 @@ namespace AxoClient.Common
         public Task<string> InstanceBackups(string id) => Task.FromResult(combine("instances", id, "backups"));
         public string GameDirectory(string id) => combine("instances", id, "minecraft");
 
-        public string Server(string id) => combine("servers", id);
-        public Task<string> ServerJson(string id) => Task.FromResult(combine("servers", id, "server.json"));
-        public Task<string> UptimeJson(string id) => Task.FromResult(combine("servers", id, "uptime.json"));
-        public string ServerData(string id) => combine("servers", id, "data");
+        public string Server(string id) => _serverPlaces.Value.GetValueOrDefault(id) ?? Fs.Path.Combine(Servers, id);
+
+        // Server liegen im Server-Ordner oder dort, wo sie beim Erstellen hingelegt wurden.
+        public IReadOnlyList<string> ServerDirectories() =>
+            (Fs.Directory.Exists(Servers) ? Fs.Directory.EnumerateDirectories(Servers) : []).Concat(_serverPlaces.Value.Values).Distinct().ToList();
+
+        public void PlaceServer(string id, string? directory)
+        {
+            if (directory != null)
+            {
+                _serverPlaces.Value[id] = directory;
+            }
+            else if (!_serverPlaces.Value.TryRemove(id, out _))
+            {
+                return;
+            }
+
+            Fs.Directory.CreateDirectory(Root);
+            Fs.File.WriteAllText(serverPlacesJson, JsonSerializer.Serialize(_serverPlaces.Value));
+        }
+
+        private string serverPlacesJson => combine("server-places.json");
+
+        private ConcurrentDictionary<string, string> readServerPlaces() =>
+            Fs.File.Exists(serverPlacesJson)
+                ? new(JsonSerializer.Deserialize<Dictionary<string, string>>(Fs.File.ReadAllText(serverPlacesJson)) ?? [])
+                : new();
+
+        public Task<string> ServerJson(string id) => Task.FromResult(Fs.Path.Combine(Server(id), "server.json"));
+        public Task<string> UptimeJson(string id) => Task.FromResult(Fs.Path.Combine(Server(id), "uptime.json"));
+        public string ServerData(string id) => Fs.Path.Combine(Server(id), "data");
 
         public Task EnsureCreated()
         {

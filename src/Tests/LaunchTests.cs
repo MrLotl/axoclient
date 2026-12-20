@@ -159,6 +159,30 @@ namespace AxoClient.Tests
     public class AxoModInstallerTests
     {
         [Fact]
+        public async Task EmbeddedJarsMatchLoaderAndManifest()
+        {
+            var installer = new AxoModInstaller(new TextHelper(), new AppInfo(), new JsonHelper());
+            foreach (var (loader, versions) in installer.VersionsByLoader)
+            {
+                foreach (var version in versions)
+                {
+                    var entry = await installer.Find(version, Enum.Parse<LoaderType>(loader, true));
+                    Assert.NotNull(entry);
+                    var bytes = await installer.ReadJar(entry, CancellationToken.None);
+                    using var jar = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
+                    Assert.NotNull(jar.GetEntry(loader == "forge" ? "META-INF/mods.toml" : "fabric.mod.json"));
+                }
+            }
+
+            Assert.Contains("1.20.1", installer.VersionsByLoader["forge"]);
+            Assert.Contains("1.20.1", installer.VersionsByLoader["fabric"]);
+            Assert.Null(await installer.Find("1.20.1", LoaderType.NeoForge));
+            Assert.Null(await installer.Find("1.20.1", LoaderType.Vanilla));
+            Assert.Equal((await installer.Find("1.20.1", LoaderType.Fabric))?.File,
+                (await installer.Find("1.20.1", LoaderType.Quilt))?.File);
+        }
+
+        [Fact]
         public async Task ReplacesJarWhenContentDiffers()
         {
             var path = Path.Combine(Path.GetTempPath(), $"axomod-{Guid.NewGuid():N}.jar");

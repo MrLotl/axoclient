@@ -31,8 +31,27 @@ namespace AxoClient.Common
                 return ((long)(status.TotalPhys / 1024 / 1024), (long)(status.AvailPhys / 1024 / 1024));
             }
 
+            if (OperatingSystem.IsLinux() && readMemInfo() is { } memory)
+            {
+                return memory;
+            }
+
             var memoryInfo = GC.GetGCMemoryInfo();
             return (memoryInfo.TotalAvailableMemoryBytes / 1024 / 1024, memoryInfo.TotalAvailableMemoryBytes / 1024 / 1024 / 2);
+        }
+
+        private static (long TotalMb, long FreeMb)? readMemInfo()
+        {
+            try
+            {
+                var values = File.ReadLines("/proc/meminfo").Select(line => line.Split([':', ' '], StringSplitOptions.RemoveEmptyEntries))
+                    .Where(parts => parts.Length >= 2).ToDictionary(parts => parts[0], parts => long.TryParse(parts[1], out var value) ? value / 1024 : 0);
+                return (values["MemTotal"], values.GetValueOrDefault("MemAvailable"));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or KeyNotFoundException)
+            {
+                return null;
+            }
         }
 
         public Task<long> FreeDiskBytes(string path)
@@ -75,6 +94,11 @@ namespace AxoClient.Common
         public Task<IReadOnlyList<(string Name, string Driver)>> GraphicsCards()
         {
             var cards = new List<(string Name, string Driver)>();
+            if (!OperatingSystem.IsWindows())
+            {
+                return Task.FromResult<IReadOnlyList<(string Name, string Driver)>>(cards);
+            }
+
             try
             {
                 using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEMCurrentControlSetControlClass{4d36e968-e325-11ce-bfc1-08002be10318}");

@@ -13,6 +13,8 @@ namespace AxoClient.DataModel.Servers
         bool OpenToInternet,
         bool EulaAccepted,
         bool Running,
+        bool Stopping,
+        bool Detached,
         int OnlinePlayers,
         IReadOnlyList<string> Players,
         long? MemoryUsedMb,
@@ -21,6 +23,8 @@ namespace AxoClient.DataModel.Servers
         TextRef? InternetProblem,
         string IconUrl,
         string? BannerUrl,
+        bool GradientOnly,
+        int PanoramaView,
         int? ModCount,
         long TotalUptimeSeconds);
 }

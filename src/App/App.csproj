@@ -22,6 +22,9 @@
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+    <Using Include="AxoClient.Remote" />
+    <Using Include="AxoClient.Remote.Hosts" />
+    <Using Include="AxoClient.Remote.Requests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -48,6 +51,7 @@
     <ProjectReference Include="..\Launch\Launch.csproj" />
     <ProjectReference Include="..\Servers.Contract\Servers.Contract.csproj" />
     <ProjectReference Include="..\Servers\Servers.csproj" />
+    <ProjectReference Include="..\Remote\Remote.csproj" />
     <ProjectReference Include="..\Skins.Contract\Skins.Contract.csproj" />
     <ProjectReference Include="..\Skins\Skins.csproj" />
     <ProjectReference Include="..\Social.Contract\Social.Contract.csproj" />

@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using AxoClient.Common;
 
-namespace AxoClient.App.Bridge
+namespace AxoClient.Remote
 {
     public sealed record BridgeRequest(long Id, string Type, JsonElement Data);
 
@@ -22,6 +22,9 @@ namespace AxoClient.App.Bridge
             _appLog = appLog;
             _exceptionHelper = exceptionHelper;
         }
+
+        // Nachrichten für entfernte Server gehen hier ab. Liefert es null, ist die Nachricht für diesen PC.
+        public Func<string, JsonElement, CancellationToken, Task<object?>?>? Forward { get; set; }
 
         public IReadOnlyCollection<string> Types => _handlers.Keys;
 
@@ -96,14 +99,15 @@ namespace AxoClient.App.Bridge
 
         private async Task execute(BridgeRequest request, Func<string, Task> target)
         {
-            if (!_handlers.TryGetValue(request.Type, out var handler))
+            var handler = _handlers.GetValueOrDefault(request.Type);
+            if (handler == null)
             {
                 await reply(target, request.Id, false, null, new TextRef("errors.unknownMessage"));
                 return;
             }
             try
             {
-                var result = await Task.Run(() => handler(request.Data, CancellationToken.None));
+                var result = await Task.Run(() => Forward?.Invoke(request.Type, request.Data, CancellationToken.None) ?? handler(request.Data, CancellationToken.None));
                 await reply(target, request.Id, true, result, null);
             }
             catch (OperationCanceledException)

@@ -1,3 +1,5 @@
+import { parseYaml, yamlItems, yamlToken } from './yamlConfig';
+
 export type ConfigKind = 'bool' | 'number' | 'string' | 'enum' | 'list' | 'raw';
 
 export interface ConfigEntry {
@@ -14,16 +16,31 @@ export interface ConfigEntry {
   max?: number;
   options?: string[];
   defaultValue?: string;
+  label?: string;
+  optionLabels?: Record<string, string>;
   quote?: '"' | "'";
   start?: number;
   end?: number;
   jsonPath?: (string | number)[];
+  // YAML-Liste mit einem Wert je Zeile.
+  block?: { first: number; last: number; indent: number };
+}
+
+// Kategorie der Smart-Ansicht. Eine Auswahl ("shortcut") zeigt Einstellungen, die zusätzlich in ihrer eigentlichen Kategorie stehen.
+export interface ConfigCategory {
+  id: string;
+  label: string;
+  hint: string;
+  icon: string;
+  shortcut?: boolean;
+  keys: string[];
 }
 
 export interface ConfigModel {
-  format: 'toml' | 'properties' | 'json';
+  format: 'toml' | 'properties' | 'json' | 'yaml';
   entries: ConfigEntry[];
   sections: string[];
+  categories?: ConfigCategory[];
 }
 
 const numberPattern = /^[+-]?(\d[\d_]*)(\.\d[\d_]*)?([eE][+-]?\d+)?$/;
@@ -339,6 +356,9 @@ export function parseConfig(format: string, text: string): ConfigModel | null {
   if (format === 'json') {
     return parseJson(text);
   }
+  if (format === 'yaml') {
+    return parseYaml(text, readComment);
+  }
   return null;
 }
 
@@ -360,7 +380,7 @@ export function validateValue(entry: ConfigEntry, value: string): string | null 
     if (!value.trim().startsWith('[') || !value.trim().endsWith(']')) {
       return 'list';
     }
-    if (entry.jsonPath) {
+    if (entry.jsonPath || entry.block) {
       try {
         if (!Array.isArray(JSON.parse(value))) {
           return 'list';
@@ -419,6 +439,19 @@ export function updateConfig(format: string, text: string, entry: ConfigEntry, v
     const trailing = /\r?\n$/.test(text) ? eol : '';
     return JSON.stringify(root, null, jsonIndent(text)).replace(/\n/g, eol) + trailing;
   }
+  if (entry.block) {
+    const lines = splitLines(text);
+    const { first, last } = entry.block;
+    const cr = lines[entry.line]?.cr ?? false;
+    const items = yamlItems(entry, value);
+    if (items.length === 0) {
+      // Eine leere Liste braucht die Kurzform, sonst läse der Server "kein Wert".
+      const head = lines[entry.line]!;
+      head.text = head.text.replace(/:\s*(#.*)?$/, (_, comment?: string) => `: []${comment ? ` ${comment}` : ''}`);
+    }
+    lines.splice(first, last - first + 1, ...items.map((item) => ({ text: item, cr })));
+    return joinLines(lines);
+  }
   if (entry.start === undefined || entry.end === undefined) {
     return text;
   }
@@ -427,7 +460,7 @@ export function updateConfig(format: string, text: string, entry: ConfigEntry, v
   if (!line) {
     return text;
   }
-  const token = format === 'toml' ? tomlToken(entry, value) : value;
+  const token = format === 'toml' ? tomlToken(entry, value) : format === 'yaml' ? (entry.start === entry.end ? ' ' : '') + yamlToken(entry, value) : value;
   line.text = line.text.slice(0, entry.start) + token + line.text.slice(entry.end);
   return joinLines(lines);
 }

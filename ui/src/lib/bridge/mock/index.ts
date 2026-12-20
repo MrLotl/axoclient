@@ -1,4 +1,4 @@
-import type { InitData, InstanceSummary, LauncherSettings, UiState } from '../../types';
+import type { InitData, InstanceSummary, LauncherSettings, TextRef, UiState } from '../../types';
 import {
   account,
   createContent,
@@ -17,7 +17,7 @@ import {
   toInstance,
   type Scenario
 } from './data';
-import { createServerMocks } from './servers';
+import { createServerMocks, friends } from './servers';
 
 type Handler = (data: any) => unknown;
 type Listener = (message: string) => void;
@@ -62,7 +62,7 @@ export class MockBridge {
       const result = handler ? await handler(data) : null;
       this.send({ kind: 'reply', id, ok: true, data: result ?? null });
     } catch (error) {
-      this.send({ kind: 'reply', id, ok: false, error: { code: 'errors.unexpected', params: { message: String(error) } } });
+      this.send({ kind: 'reply', id, ok: false, error: (error as TextRef)?.code ? error : { code: 'errors.unexpected', params: { message: String(error) } } });
     }
   }
 
@@ -111,6 +111,7 @@ export class MockBridge {
         serviceAvailable: true,
         totalRamMb: 32768,
         axoModVersions: ['1.21.4', '1.21.1', '1.20.1'],
+        axoModByLoader: { fabric: ['1.21.4', '1.21.1', '1.20.1'], forge: ['1.20.1'] },
         presets
       }),
       'settings.save': (d: { settings: LauncherSettings }) => (this.settings = d.settings),
@@ -275,7 +276,7 @@ export class MockBridge {
           return { name: choice.name, instanceId: created.id, notes: [], error: null };
         }),
 
-      'social.state': () => ({ friends: [], inbox: [], me: this.accounts.length ? { uuid: account.uuid, name: account.name, role: 'admin' } : null, available: true }),
+      'social.state': () => ({ friends: this.accounts.length ? friends : [], inbox: [], me: this.accounts.length ? { uuid: account.uuid, name: account.name, role: 'admin' } : null, available: true }),
       'social.blocked': empty,
       'notifications.list': () => ({ items: [], unread: 0 }),
       'packs.list': empty,

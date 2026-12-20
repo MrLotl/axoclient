@@ -23,8 +23,9 @@ let nextId = 1;
 let connected = false;
 
 const tokenKey = 'axo.bridge';
-const photino = typeof window !== 'undefined' && !!host() && typeof host().sendMessage === 'function';
-const browserToken = photino ? null : readBrowserToken();
+// Erst beim Aufruf prüfen: die Test-Brücke im Dev-Server wird nach diesem Modul installiert.
+const photino = () => typeof window !== 'undefined' && !!host() && typeof host().sendMessage === 'function';
+const browserToken = photino() ? null : readBrowserToken();
 let socket: WebSocket | null = null;
 const outbox: string[] = [];
 
@@ -45,7 +46,7 @@ function readBrowserToken(): string | null {
 }
 
 function hasHost(): boolean {
-  return photino || browserToken !== null;
+  return photino() || browserToken !== null;
 }
 
 function openSocket() {
@@ -68,7 +69,7 @@ function openSocket() {
 }
 
 function send(message: string) {
-  if (photino) {
+  if (photino()) {
     host().sendMessage(message);
   } else if (socket?.readyState === WebSocket.OPEN) {
     socket.send(message);
@@ -82,7 +83,7 @@ function connect() {
     return;
   }
   connected = true;
-  if (photino) {
+  if (photino()) {
     host().receiveMessage(receive);
   } else {
     openSocket();
@@ -146,5 +147,5 @@ export function isHosted(): boolean {
 }
 
 export function inBrowser(): boolean {
-  return !photino && browserToken !== null;
+  return !photino() && browserToken !== null;
 }

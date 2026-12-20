@@ -1,6 +1,27 @@
-import type { ContentProject, LogLine, SearchPage, ServerAddon, ServerPlayers, ServerView, SnapshotInfo } from '../../types';
+import type { ContentProject, Friend, LogLine, RemoteHost, SearchPage, ServerAddon, ServerAddonUpdate, ServerPlayers, ServerSample, ServerView, SnapshotInfo } from '../../types';
 
 type Handler = (data: any) => unknown;
+
+export const friends: Friend[] = [
+  { uuid: '853c80ef3c3749fdaa49938b674adae6', name: 'Alex', relation: 'friends', state: 'ingame', since: null, join: null },
+  { uuid: '069a79f444e94726a5befca90e38aaf5', name: 'Notch', relation: 'friends', state: 'launcher', since: null, join: null },
+  { uuid: '61699b2ed3274a019f1e0ea8c3f06bc6', name: 'Dinnerbone', relation: 'friends', state: 'offline', since: Date.now() - 3_600_000, join: null }
+];
+
+// Eine Dreiviertelstunde Verlauf mit einem Ruckler in der Mitte.
+function samplesOf(count: number): ServerSample[] {
+  return Array.from({ length: count }, (_, i) => {
+    const players = i < 40 ? 0 : i < 110 ? 1 : i < 200 ? 3 : 2;
+    const lag = i > 150 && i < 162;
+    return {
+      at: new Date(Date.now() - (count - 1 - i) * 10_000).toISOString(),
+      memoryMb: Math.round(1500 + i * 2.2 + (i % 24) * 22),
+      players,
+      tps: players === 0 ? null : Math.min(20, lag ? 11 + (i % 5) : 19.4 + Math.sin(i / 7) * 0.8),
+      lagMs: i === 151 ? 4200 : i === 157 ? 2600 : null
+    };
+  });
+}
 
 // Testdaten für lokale Server, Konsole und Sicherungspunkte.
 export function createServerMocks(full: boolean, emit: (type: string, data?: unknown) => void): Record<string, Handler> {
@@ -11,6 +32,8 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     openToInternet: false,
     eulaAccepted: true,
     running: false,
+    stopping: false,
+    detached: false,
     onlinePlayers: 0,
     players: [],
     memoryUsedMb: null,
@@ -19,6 +42,8 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     internetProblem: null,
     iconUrl: '',
     bannerUrl: null,
+    gradientOnly: false,
+    panoramaView: 0,
     modCount: null,
     totalUptimeSeconds: 0,
     ...s
@@ -27,11 +52,27 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
   const servers: ServerView[] = full
     ? [
         base({ id: 'survival', name: 'Survival mit Freunden', software: 'paper', version: '1.21.4', port: 25565, running: true, onlinePlayers: 2, players: ['Alex', 'Steve_'], memoryUsedMb: 2210, startedAt: started, totalUptimeSeconds: 86000 }),
-        base({ id: 'kreativ', name: 'Kreativ', software: 'fabric', version: '1.21.1', port: 25566, modCount: 2, totalUptimeSeconds: 7200 })
+        base({ id: 'kreativ', name: 'Kreativ', software: 'fabric', version: '1.21.1', port: 25566, modCount: 2, totalUptimeSeconds: 7200 }),
+        base({ id: 'h1.vanilla', name: 'Dauerserver', software: 'paper', version: '1.21.4', port: 25565, running: true, onlinePlayers: 1, players: ['Alex'], memoryUsedMb: 1800, startedAt: started, totalUptimeSeconds: 912000, host: { id: 'h1', name: 'Hetzner-Server', address: '203.0.113.5' } })
       ]
     : [];
 
+  const linux = { system: 'Debian GNU/Linux 13', defaultFolder: '/Minecraft-Server', memoryMb: 7900, autostart: true, version: '1.0.0' };
+  const hosts: RemoteHost[] = full
+    ? [
+        { id: 'h1', name: 'Hetzner-Server', online: true, problem: null, address: '203.0.113.5', customAddress: null, info: linux },
+        { id: 'h2', name: 'raspberrypi', online: false, problem: { code: 'remote.offline' }, address: '192.168.2.40', customAddress: null, info: null }
+      ]
+    : [];
+  const folders: Record<string, string[]> = { '/': ['etc', 'home', 'Minecraft-Server', 'opt', 'root', 'srv'], '/home': ['alex'], '/Minecraft-Server': [] };
+  const foldersOf = (path: string | null) => {
+    const at = path || '/';
+    const names = folders[at] ?? [];
+    return { path: at, parent: at === '/' ? null : at.slice(0, at.lastIndexOf('/')) || '/', folders: names.map((name) => ({ name, path: `${at === '/' ? '' : at}/${name}` })) };
+  };
+
   const players: Record<string, ServerPlayers> = {
+    'h1.vanilla': { whitelistOn: true, onlineMode: true, whitelist: [{ name: 'Alex', uuid: null, reason: null, created: null }], ops: [], banned: [] },
     survival: {
       whitelistOn: true,
       onlineMode: true,
@@ -61,11 +102,13 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     'level-seed': ''
   };
   const properties: Record<string, Record<string, string>> = {
+    'h1.vanilla': { ...defaults, motd: 'Dauerserver' },
     survival: { ...defaults, motd: 'Survival mit Freunden', difficulty: 'normal' },
     kreativ: { ...defaults, motd: 'Kreativ', gamemode: 'creative', pvp: 'false' }
   };
 
   const addons: Record<string, ServerAddon[]> = {
+    'h1.vanilla': [],
     survival: [
       { file: 'EssentialsX-2.21.0.jar', name: 'EssentialsX', enabled: true, size: 3_200_000, projectId: 'hXiIvTyT', version: '2.21.0', iconUrl: null },
       { file: 'bluemap-5.5-paper.jar', name: 'BlueMap', enabled: true, size: 12_400_000, projectId: 'swbUV1cr', version: '5.5', iconUrl: null },
@@ -106,18 +149,178 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const findServer = (id: string) => servers.find((s) => s.id === id)!;
 
+  const propertyFiles: Record<string, string> = {};
+  const propertyBackups: Record<string, { id: string; at: string; size: number; text: string }[]> = {};
+  const propertiesDoc = (id: string) => {
+    const extra = {
+      'server-port': findServer(id).port, 'server-ip': '', 'max-players': findServer(id).maxPlayers, 'white-list': 'true', 'enforce-whitelist': 'true', 'level-name': 'world',
+      'level-type': 'minecraft\\:normal', 'generate-structures': 'true', 'spawn-monsters': 'true', 'op-permission-level': 4, 'max-tick-time': 60000, 'network-compression-threshold': 256,
+      'sync-chunk-writes': 'true', 'player-idle-timeout': 0, 'resource-pack': '', 'require-resource-pack': 'false', 'enable-rcon': 'false', 'rcon.port': 25575, 'rcon.password': '',
+      'enable-query': 'false', 'query.port': 25565, 'bug-report-link': ''
+    };
+    const text = propertyFiles[id] ?? ['#Minecraft server properties', '#Sat Dec 19 12:00:00 CET 2026', ...Object.entries({ ...properties[id], ...extra }).map(([k, v]) => `${k}=${v}`), ''].join('\n');
+    return { path: 'server.properties', format: 'properties', text, version: String(text.length), modified: started };
+  };
+
+  const configs: Record<string, { format: string; text: string }> = {
+    'config/create/create-client.toml': { format: 'toml', text: '[client]\n#Show tooltips\ntooltips = true\n#Range: 1 ~ 10\nscale = 3\n' },
+    'config/sodium-options.json': { format: 'json', text: '{\n  "quality": {\n    "weather": "FAST"\n  }\n}\n' }
+  };
+  const pluginConfigs: Record<string, { format: string; text: string }> = {
+    'bukkit.yml': { format: 'yaml', text: 'settings:\n  allow-end: true\n  warn-on-overload: true\n  shutdown-message: Server closed\nspawn-limits:\n  monsters: 70\n  animals: 10\n' },
+    'config/paper-global.yml': { format: 'yaml', text: 'packet-limiter:\n  all-packets:\n    action: KICK\n    interval: 7.0\n    max-packet-rate: 500.0\nwatchdog:\n  early-warning-delay: 10000\n' },
+    'plugins/BlueMap/core.conf': { format: 'text', text: '# Anzahl Threads\nrender-thread-count: 1\n' },
+    'plugins/EssentialsX/config.yml': {
+      format: 'yaml',
+      text: "# Farbe der Namen von OPs\nops-name-color: '4'\n\n# Sekunden zwischen zwei Teleports\nteleport-cooldown: 0\nteleport-safety: true\n\n# Diese Befehle sind abgeschaltet\ndisabled-commands:\n  - nick\n  - clear\n\nsethome-multiple:\n  # Homes je Rang\n  default: 3\n  vip: 5\n\nmotd: |\n  Willkommen\n  auf dem Server\n"
+    }
+  };
+  const samples = samplesOf(270);
+  const updates: Record<string, ServerAddonUpdate[]> = {
+    survival: [
+      { file: 'bluemap-5.5-paper.jar', name: 'BlueMap', oldVersion: '5.5', newVersion: '5.7', projectId: 'swbUV1cr', versionId: 'neu1', iconUrl: null },
+      { file: 'EssentialsX-2.21.0.jar', name: 'EssentialsX', oldVersion: '2.21.0', newVersion: '2.21.2', projectId: 'hXiIvTyT', versionId: 'neu2', iconUrl: null }
+    ]
+  };
+  const configDoc = (path: string) => ({ path, ...configs[path], version: String(configs[path].text.length), modified: started });
+
   return {
+    'modConfig.list': () => Object.entries(configs).map(([path, c]) => ({ path, format: c.format, size: c.text.length, modified: started, modName: path.includes('create') ? 'Create' : 'Sodium', iconUrl: null })),
+    'modConfig.read': (d: { path: string }) => configDoc(d.path),
+    'modConfig.save': (d: { path: string; text: string }) => {
+      configs[d.path].text = d.text;
+      return configDoc(d.path);
+    },
+    'modConfig.search': (d: { query: string }) =>
+      Object.entries(configs).flatMap(([path, c]) => c.text.split('\n').flatMap((text, i) => (text.toLowerCase().includes(d.query) ? [{ path, line: i + 1, text }] : []))),
+    'modConfig.backups': () => [],
+    'serverConfig.list': (d: { id: string }) => Object.entries(pluginConfigs).filter(() => d.id === 'survival').map(([path, c]) => ({ path, format: c.format, size: c.text.length, modified: started, modName: path.startsWith('plugins/') ? path.split('/')[1] : 'Paper', iconUrl: null })),
+    'serverConfig.read': (d: { path: string }) => ({ path: d.path, format: pluginConfigs[d.path].format, text: pluginConfigs[d.path].text, version: String(pluginConfigs[d.path].text.length), modified: started }),
+    'serverConfig.save': (d: { path: string; text: string }) => {
+      pluginConfigs[d.path].text = d.text;
+      return { path: d.path, format: pluginConfigs[d.path].format, text: d.text, version: String(d.text.length), modified: new Date().toISOString() };
+    },
+    'serverConfig.search': (d: { query: string }) =>
+      Object.entries(pluginConfigs).flatMap(([path, c]) => c.text.split('\n').flatMap((text, i) => (text.toLowerCase().includes(d.query) ? [{ path, line: i + 1, text }] : []))),
+    'serverConfig.backups': () => [],
+    'localServers.performance': (d: { id: string }) => (d.id === 'survival' ? samples : []),
+    'localServers.lanAddress': () => '192.168.178.20',
+    'localServers.invite': async (d: { id: string; recipients: string[]; whitelist: boolean }) => {
+      await wait(700);
+      if (d.whitelist) {
+        const added = friends.filter((f) => d.recipients.includes(f.uuid)).map((f) => ({ name: f.name, uuid: f.uuid, reason: null, created: null }));
+        players[d.id].whitelist = [...players[d.id].whitelist.filter((p) => !added.some((a) => a.name === p.name)), ...added];
+      }
+      return null;
+    },
+    'localServers.addonUpdates': async (d: { id: string }) => {
+      await wait(500);
+      return updates[d.id] ?? [];
+    },
+    'localServers.updateAddons': async (d: { id: string; updates: ServerAddonUpdate[] }) => {
+      await wait(1200);
+      for (const u of d.updates) {
+        addons[d.id] = addons[d.id].map((a) => (a.file === u.file ? { ...a, version: u.newVersion } : a));
+        updates[d.id] = updates[d.id].filter((x) => x.file !== u.file);
+      }
+      return addons[d.id];
+    },
     'localServers.list': () => servers,
+    'remoteHosts.list': () => hosts,
+    'remoteHosts.pair': async (d: { code: string }) => {
+      await wait(700);
+      if (d.code.startsWith('0000')) {
+        throw { code: 'remote.codeUnknown' };
+      }
+      const host: RemoteHost = { id: `h${hosts.length + 1}`, name: 'mein-vserver', online: true, problem: null, address: '198.51.100.7', customAddress: null, info: { ...linux, autostart: false } };
+      hosts.push(host);
+      emit('remoteHosts.changed');
+      return host;
+    },
+    'remoteHosts.update': (d: { id: string; name: string; address: string | null }) => {
+      const host = hosts.find((h) => h.id === d.id)!;
+      Object.assign(host, { name: d.name, customAddress: d.address, address: d.address ?? host.address });
+      emit('remoteHosts.changed');
+    },
+    'remoteHosts.remove': (d: { id: string }) => {
+      hosts.splice(hosts.findIndex((h) => h.id === d.id), 1);
+      servers.splice(0, servers.length, ...servers.filter((s) => s.host?.id !== d.id));
+      emit('remoteHosts.changed');
+      emit('servers.changed');
+    },
+    'remote.folders': (d: { path: string | null }) => foldersOf(d.path),
+    'remote.createFolder': (d: { path: string; name: string }) => {
+      folders[d.path] = [...(folders[d.path] ?? []), d.name];
+      return foldersOf(`${d.path === '/' ? '' : d.path}/${d.name}`);
+    },
+    'remote.autostart': (d: { host: string; enabled: boolean }) => {
+      hosts.find((h) => h.id === d.host)!.info!.autostart = d.enabled;
+      emit('remoteHosts.changed');
+    },
     'localServers.start': (d: { id: string }) => {
       Object.assign(findServer(d.id), { running: true, startedAt: new Date().toISOString(), memoryUsedMb: 900 });
       emit('servers.changed');
       return 'job';
     },
-    'localServers.stop': (d: { id: string }) => {
-      Object.assign(findServer(d.id), { running: false, startedAt: null, memoryUsedMb: null, players: [], onlinePlayers: 0 });
+    'localServers.stop': async (d: { id: string }) => {
+      Object.assign(findServer(d.id), { stopping: true });
+      emit('servers.changed');
+      await wait(2500);
+      Object.assign(findServer(d.id), { running: false, stopping: false, detached: false, startedAt: null, memoryUsedMb: null, players: [], onlinePlayers: 0 });
       emit('servers.changed');
       return null;
     },
+    'localServers.versions': (d: { software: string }) =>
+      (d.software === 'velocity' ? ['3.4.0', '3.3.0'] : ['1.21.11', '1.21.4', '1.21.1', '1.20.1']).map((version) => ({ version, stable: true })),
+    'localServers.nextPort': () => 25567,
+    'localServers.save': (d: Partial<Omit<ServerView, 'host'>> & { id: string | null; host?: string }) => {
+      const at = hosts.find((h) => h.id === d.host);
+      const server = d.id ? findServer(d.id) : base({ id: (at ? `${at.id}.` : '') + crypto.randomUUID(), host: at ? { id: at.id, name: at.name, address: at.address } : null, name: d.name!, software: d.software!, version: d.version!, port: d.port! });
+      const { name, software, version, port, maxPlayers, memoryMb, openToInternet, eulaAccepted } = d;
+      Object.assign(server, { name, software, version, port, maxPlayers, memoryMb, openToInternet, eulaAccepted });
+      if (!d.id) {
+        servers.push(server);
+        players[server.id] = { whitelistOn: false, onlineMode: true, whitelist: [], ops: [], banned: [] };
+        properties[server.id] = { ...defaults };
+        addons[server.id] = [];
+      }
+      emit('servers.changed');
+      return server;
+    },
+    'localServers.setBackdrop': (d: { id: string; gradientOnly: boolean; panoramaView: number }) => {
+      Object.assign(findServer(d.id), { gradientOnly: d.gradientOnly, panoramaView: d.panoramaView, bannerUrl: null });
+      emit('servers.changed');
+      return null;
+    },
+    'localServers.propertiesFile': (d: { id: string }) => propertiesDoc(d.id),
+    'localServers.savePropertiesFile': (d: { id: string; text: string }) => {
+      propertyBackups[d.id] = [{ id: String(Date.now()), at: new Date().toISOString(), size: propertiesDoc(d.id).text.length, text: propertiesDoc(d.id).text }, ...(propertyBackups[d.id] ?? [])];
+      propertyFiles[d.id] = d.text;
+      return propertiesDoc(d.id);
+    },
+    'localServers.propertiesBackups': (d: { id: string }) => propertyBackups[d.id] ?? [],
+    'localServers.restoreProperties': (d: { id: string; backup: string }) => {
+      propertyFiles[d.id] = propertyBackups[d.id].find((b) => b.id === d.backup)!.text;
+      return propertiesDoc(d.id);
+    },
+    'localServers.delete': (d: { id: string }) => {
+      servers.splice(servers.indexOf(findServer(d.id)), 1);
+      emit('servers.changed');
+      return null;
+    },
+    'localServers.setImage': (d: { id: string; banner: boolean; base64: string | null }) => {
+      const url = d.base64 ? `data:image/png;base64,${d.base64}` : null;
+      Object.assign(findServer(d.id), d.banner ? { bannerUrl: url } : { iconUrl: url ?? '' });
+      emit('servers.changed');
+      return null;
+    },
+    'localServers.crashAction': (d: { id: string; action: string }) => {
+      if (d.action === 'acceptEula') {
+        findServer(d.id).eulaAccepted = true;
+      }
+      return null;
+    },
+    'games.join': (d: { address: string }) => ({ instanceId: 'main', name: 'Main', sent: !d.address.endsWith(':25566') }),
     'localServers.players': (d: { id: string }) => players[d.id],
     'localServers.playerAction': async (d: { id: string; action: string; name: string | null }) => {
       await wait(400);
@@ -156,8 +359,6 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
       }
       return p;
     },
-    'localServers.properties': (d: { id: string }) => properties[d.id],
-    'localServers.saveProperties': (d: { id: string; values: Record<string, string> }) => (properties[d.id] = { ...properties[d.id], ...d.values }),
     'localServers.addons': (d: { id: string }) => addons[d.id] ?? [],
     'localServers.searchAddons': async (d: { id: string; text: string; categories?: string[]; page: number; pageSize: number }): Promise<SearchPage> => {
       await wait(250);

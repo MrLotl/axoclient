@@ -20,6 +20,7 @@ namespace AxoClient.App
         private readonly ICapeManager _capes;
         private readonly IAxoCapeManager _axoCapes;
         private readonly IPanoramaManager _panoramas;
+        private readonly IRemoteHosts _remoteHosts;
         private readonly Assembly _assembly = typeof(SchemeHandler).Assembly;
 
         private readonly Dictionary<string, string> _mime = new(StringComparer.OrdinalIgnoreCase)
@@ -38,7 +39,7 @@ namespace AxoClient.App
 
         public SchemeHandler(IImageFormats imageFormats, IInstanceManager instances, IWorldManager worlds, IScreenshotManager screenshots,
             IServerListManager serverLists, ILocalServerManager localServers, ISkinManager skins, ICapeManager capes, IAxoCapeManager axoCapes,
-            IPanoramaManager panoramas)
+            IPanoramaManager panoramas, IRemoteHosts remoteHosts)
         {
             _imageFormats = imageFormats;
             _instances = instances;
@@ -50,6 +51,7 @@ namespace AxoClient.App
             _capes = capes;
             _axoCapes = axoCapes;
             _panoramas = panoramas;
+            _remoteHosts = remoteHosts;
         }
 
         public Task<Stream?> App(string url, out string contentType)
@@ -101,6 +103,8 @@ namespace AxoClient.App
                     "world-icon" when parts.Length == 2 => readFile(_worlds.IconPath(parts[0], parts[1])),
                     "screenshot" when parts.Length == 2 => readFile(_screenshots.PathOf(parts[0], parts[1])),
                     "server-icon" when parts.Length == 2 && int.TryParse(parts[1], out var index) => _serverLists.Icon(parts[0], index),
+                    "server-icon-local" or "server-banner-local" when parts.Length == 1 && parts[0].Contains('.') =>
+                        runSync(() => _remoteHosts.Image(parts[0], kind == "server-banner-local", uri.Query)),
                     "server-icon-local" when parts.Length == 1 => readFile(_localServers.IconPath(parts[0])),
                     "server-banner-local" when parts.Length == 1 => readFile(_localServers.BannerPath(parts[0])),
                     "skin-file" when parts.Length == 1 => readFile(_skins.FilePath(parts[0])),
@@ -121,7 +125,7 @@ namespace AxoClient.App
                 contentType = _imageFormats.MimeOf(bytes);
                 return new MemoryStream(bytes);
             }
-            catch (Exception exception) when (exception is UriFormatException or IOException or AxoException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is UriFormatException or IOException or AxoException or UnauthorizedAccessException or TimeoutException)
             {
                 contentType = "text/plain";
                 return new MemoryStream();

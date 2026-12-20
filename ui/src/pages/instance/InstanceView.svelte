@@ -168,7 +168,17 @@
             <Icon name="image" size={16} />
           </button>
           {#if backdropOpen}
-            <BackdropPicker instance={s!} onclose={() => (backdropOpen = false)} onchanged={backdropChanged} />
+            <BackdropPicker
+              source={s!}
+              onclose={() => (backdropOpen = false)}
+              onpick={async (gradientOnly, panoramaView) => {
+                await call('instances.setBackdrop', { id, gradientOnly, panoramaView });
+                await backdropChanged();
+              }}
+              onimage={async (base64) => {
+                await call('instances.setImage', { id, banner: true, base64, fileRef: null });
+                await backdropChanged();
+              }} />
           {/if}
         </div>
         <button class="icon-btn md" aria-label={t('instance.openFolder')} title={t('instance.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instance', id })}>

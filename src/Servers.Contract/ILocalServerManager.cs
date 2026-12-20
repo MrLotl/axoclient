@@ -21,6 +21,8 @@ namespace AxoClient.Servers.Contract
 
         Task SetImage(string id, bool banner, byte[]? data, CancellationToken cancellationToken = default);
 
+        Task SetBackdrop(string id, bool gradientOnly, int panoramaView, CancellationToken cancellationToken = default);
+
         Task<LocalServer> Create(ServerRequest request, CancellationToken cancellationToken = default);
 
         Task<LocalServer> Import(ServerRequest request, string folder, JobContext job);
@@ -31,9 +33,14 @@ namespace AxoClient.Servers.Contract
 
         Task Delete(string id, CancellationToken cancellationToken = default);
 
+        // Auch wahr, wenn der Server noch aus einer früheren Sitzung läuft.
+        Task<bool> IsRunning(string id);
+
         Task Start(string id);
 
         Task Stop(string id);
+
+        Task StopAll();
 
         Task SendCommand(string id, string command);
 

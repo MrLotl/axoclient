@@ -136,7 +136,7 @@
   <div class="shell" class:side={sideNav} in:fadeSlide={{ y: 0, duration: DUR.slow }}>
     {#if sideNav}<Sidebar />{/if}
     <div class="column">
-    <Stage mode={app.route.page === 'home' ? 'home' : app.route.page === 'instance' || app.route.page === 'instanceCreate' ? 'instance' : 'page'} />
+    <Stage mode={app.route.page === 'home' ? 'home' : app.route.page === 'instance' || app.route.page === 'instanceCreate' || app.route.page === 'localServer' ? 'instance' : 'page'} />
     <TitleBar side={sideNav} />
     <div class="frame">
       <main class="content">

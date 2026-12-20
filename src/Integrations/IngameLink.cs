@@ -643,6 +643,53 @@ namespace AxoClient.Integrations
             }
         }
 
+        // Schickt ein laufendes Spiel auf den Server, statt es neu zu starten. Null, wenn keines (bzw. die gewünschte Instanz nicht) läuft.
+        public async Task<RunningJoin?> JoinRunning(string address, string? name, string? instanceId)
+        {
+            if (!await _serverPing.IsValidAddress(address))
+            {
+                throw new AxoException("servers.addressInvalid");
+            }
+
+            var running = _games.Running.Where(game => instanceId == null || game.InstanceId == instanceId)
+                .OrderByDescending(game => game.StartedAt).ToList();
+            if (running.Count == 0)
+            {
+                return null;
+            }
+
+            var able = new List<RunningGame>();
+            foreach (var game in running)
+            {
+                if (await _bridge.CanJoin(game.InstanceId))
+                {
+                    able.Add(game);
+                }
+            }
+
+            if (able.Count == 0)
+            {
+                return new RunningJoin(running[0].InstanceId, running[0].Name, running[0].Pid, false);
+            }
+
+            var target = able[0];
+            if (able.Count > 1)
+            {
+                var version = (await getPing(address))?.Version;
+                foreach (var game in able)
+                {
+                    if (await VersionFits(version, (await _instances.Get(game.InstanceId)).Minecraft.Version) == true)
+                    {
+                        target = game;
+                        break;
+                    }
+                }
+            }
+
+            await _bridge.Send(target.InstanceId, "connect", new { address, name = name ?? address });
+            return new RunningJoin(target.InstanceId, target.Name, target.Pid, true);
+        }
+
         public Task InstallMissing(string instanceId, string address, IReadOnlyList<(string Source, string ProjectId, string? VersionId)> mods) =>
             _jobs.Run("content.install", new TextRef("ingame.installingMissing"), async job =>
             {

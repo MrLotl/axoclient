@@ -90,6 +90,7 @@ namespace AxoClient.App
             {
             }
             _mutex.Dispose();
+            _mutex = null;
         }
     }
 

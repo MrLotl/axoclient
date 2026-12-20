@@ -49,7 +49,17 @@ jobs:
         with:
           node-version: 22
 
-      # Ein JDK 25 baut alle Mod-Versionen (ältere mit --release 21)
+      # ForgeGradle 6 verwendet Java 17, Loom läuft anschließend mit Java 25.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Java für Forge merken
+        shell: pwsh
+        run: '"JAVA17_HOME=$env:JAVA_HOME" >> $env:GITHUB_ENV'
+
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -65,19 +75,29 @@ jobs:
           npm run check
           npm test
 
-      - name: Launcher-Tests
-        shell: pwsh
-        run: dotnet test src/Tests -c Release -p:SkipMod=true -p:SkipUi=true
-
       - name: Mod bauen
         shell: pwsh
         run: ./mod/build-all.ps1
+
+      - name: Launcher-Tests
+        shell: pwsh
+        run: dotnet test src/Tests -c Release -p:SkipMod=true -p:SkipUi=true
 
       - name: Launcher bauen
         shell: pwsh
         run: |
           dotnet publish src/App -c Release -r win-x64 -p:Version=$env:VERSION -p:SkipMod=true -o publish
           Copy-Item publish/AxoClient.exe AxoClient-Setup.exe
+
+      # Die Namen enden wie die Ausgabe von "uname -m", so lädt der Befehl aus dem Launcher die richtige Datei
+      - name: Server-Programm für Linux bauen
+        shell: pwsh
+        run: |
+          foreach ($target in @(@('linux-x64', 'x86_64'), @('linux-arm64', 'aarch64'))) {
+            dotnet publish src/Agent -c Release -r $target[0] -p:Version=$env:VERSION -p:SkipMod=true -o "agent/$($target[1])"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Copy-Item "agent/$($target[1])/axoserver" "axoserver-linux-$($target[1])"
+          }
 
       # Nur mit hinterlegtem Zertifikat (Secrets SIGN_PFX = PFX als Base64, SIGN_PASSWORD); sonst bleibt die EXE unsigniert
       - name: EXE signieren
@@ -96,4 +116,4 @@ jobs:
         run: |
           $extra = @()
           if ($env:CHANNEL -eq 'beta') { $extra += '--prerelease' }
-          gh release create "v$env:VERSION" AxoClient-Setup.exe --title "AxoClient $env:VERSION" --generate-notes --target $env:GITHUB_SHA @extra
+          gh release create "v$env:VERSION" AxoClient-Setup.exe axoserver-linux-x86_64 axoserver-linux-aarch64 --title "AxoClient $env:VERSION" --generate-notes --target $env:GITHUB_SHA @extra

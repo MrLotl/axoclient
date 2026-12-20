@@ -103,6 +103,7 @@ namespace AxoClient.App.Bridge
                 serviceAvailable = _online.Available,
                 totalRamMb = _systemInfo.Memory().TotalMb,
                 axoModVersions = _axoMod.SupportedMinecraftVersions,
+                axoModByLoader = _axoMod.VersionsByLoader,
                 presets = _appearance.Presets
             });
 

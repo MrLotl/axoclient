@@ -4,6 +4,7 @@
     <File Path="Directory.Build.props" />
   </Folder>
   <Project Path="src/Accounts/Accounts.csproj" />
+  <Project Path="src/Agent/Agent.csproj" />
   <Project Path="src/Accounts.Contract/Accounts.Contract.csproj" />
   <Project Path="src/App/App.csproj" />
   <Project Path="src/Common/Common.csproj" />
@@ -22,6 +23,7 @@
   <Project Path="src/Integrations.Contract/Integrations.Contract.csproj" />
   <Project Path="src/Launch/Launch.csproj" />
   <Project Path="src/Launch.Contract/Launch.Contract.csproj" />
+  <Project Path="src/Remote/Remote.csproj" />
   <Project Path="src/Servers/Servers.csproj" />
   <Project Path="src/Servers.Contract/Servers.Contract.csproj" />
   <Project Path="src/Settings/Settings.csproj" />

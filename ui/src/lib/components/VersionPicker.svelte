@@ -71,8 +71,9 @@
     loadLoaderVersions();
   });
 
-  const shown = $derived(versions.filter((v) => !axoOnly || v.axo));
-  const unsupported = $derived(!!minecraft && app.axoModVersions.length > 0 && !app.axoModVersions.includes(minecraft));
+  const compatible = $derived(new Set(app.axoVersionsFor(loader)));
+  const shown = $derived(versions.filter((v) => !axoOnly || !compatible.size || compatible.has(v.id)));
+  const unsupported = $derived(!!minecraft && app.axoModVersions.length > 0 && !compatible.has(minecraft));
   const noLoaderVersion = $derived(loader !== 'vanilla' && !!minecraft && !loadingLoader && loaderVersions.length === 0);
 </script>
 
@@ -97,7 +98,7 @@
         bind:value={minecraft}
         label={t('versions.minecraft')}
         placeholder={t('common.loading')}
-        options={shown.map((v) => ({ value: v.id, label: v.id, badge: v.axo ? 'Axo' : undefined, hint: v.type === 'snapshot' ? 'Snapshot' : v.type === 'old' ? 'Alpha/Beta' : undefined }))} />
+        options={shown.map((v) => ({ value: v.id, label: v.id, badge: compatible.has(v.id) ? 'Axo' : undefined, hint: v.type === 'snapshot' ? 'Snapshot' : v.type === 'old' ? 'Alpha/Beta' : undefined }))} />
     </div>
     {#if loader !== 'vanilla'}
       <div class="label">
@@ -111,8 +112,8 @@
     {/if}
   </div>
   <div class="filters">
-    <span title={app.axoModVersions.length ? '' : t('versions.axoNone')}>
-      <Checkbox bind:checked={axoOnly} label={t('versions.axoOnly')} small disabled={app.axoModVersions.length === 0} />
+    <span title={compatible.size ? '' : t('versions.axoNone')}>
+      <Checkbox bind:checked={axoOnly} label={t('versions.axoOnly')} small disabled={!compatible.size} />
     </span>
     <Checkbox bind:checked={snapshots} label={t('versions.snapshots')} small onchange={loadVersions} />
     <Checkbox bind:checked={old} label={t('versions.old')} small onchange={loadVersions} />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call, on } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
@@ -8,48 +8,116 @@
   import Tabs from '../../lib/components/Tabs.svelte';
   import ImageBox from '../../lib/components/ImageBox.svelte';
   import EmptyState from '../../lib/components/EmptyState.svelte';
-  import ServerDialog from './ServerDialog.svelte';
+  import PowerButton from './PowerButton.svelte';
+  import OverviewTab from './OverviewTab.svelte';
   import PlayersTab from './PlayersTab.svelte';
-  import PropertiesTab from './PropertiesTab.svelte';
   import AddonsTab from './AddonsTab.svelte';
-  import { megabytes } from '../../lib/util/format';
-  import { fadeOnly } from '../../lib/util/motion';
-  import type { ServerView } from '../../lib/types';
+  import SettingsTab from './SettingsTab.svelte';
+  import PropertiesTab from './PropertiesTab.svelte';
+  import InviteDialog from './InviteDialog.svelte';
+  import BackdropPicker from '../../lib/components/BackdropPicker.svelte';
+  import { expand, fadeOnly } from '../../lib/util/motion';
+  import { backdropSource, joinServer, phaseLabel, phaseOf, serverArt, softwareName } from '../../lib/util/localServer';
+  import { remoteHostId } from '../../lib/util/remoteHost';
+  import type { RemoteHost, ServerView } from '../../lib/types';
 
   let { id }: { id: string } = $props();
 
-  type Tab = 'players' | 'properties' | 'addons';
+  type Tab = 'overview' | 'players' | 'addons' | 'settings' | 'properties';
 
   let server = $state<ServerView | null>(null);
   let missing = $state(false);
-  let editing = $state(false);
+  let unreachable = $state<RemoteHost | null>(null);
   let addonCount = $state<number | null>(null);
+  let restarting = $state(false);
 
+  const phase = $derived(server ? phaseOf(server) : 'stopped');
   const proxy = $derived(server?.software === 'velocity');
-  const addons = $derived(server ? server.software !== 'vanilla' : false);
   const tabs = $derived<{ value: Tab; label: string; count?: number | null; live?: boolean }[]>([
+    { value: 'overview', label: t('localServers.tabs.overview') },
     ...(proxy ? [] : [{ value: 'players' as Tab, label: t('localServers.tabs.players'), count: server?.running ? server.onlinePlayers : null, live: !!server?.running && server.onlinePlayers > 0 }]),
-    ...(proxy ? [] : [{ value: 'properties' as Tab, label: t('localServers.tabs.properties') }]),
-    ...(addons ? [{ value: 'addons' as Tab, label: t(server?.software === 'fabric' ? 'localServers.tabs.mods' : 'localServers.tabs.plugins'), count: addonCount }] : [])
+    ...(server && server.software !== 'vanilla' ? [{ value: 'addons' as Tab, label: t(server.software === 'fabric' ? 'localServers.tabs.mods' : 'localServers.tabs.plugins'), count: addonCount }] : []),
+    { value: 'settings', label: t('localServers.tabs.settings') },
+    ...(proxy ? [] : [{ value: 'properties' as Tab, label: t('localServers.tabs.properties') }])
   ]);
-  let tab = $state<Tab>((app.route.tab as Tab) ?? 'players');
-  const current = $derived<Tab>(tabs.some((x) => x.value === tab) ? tab : (tabs[0]?.value ?? 'players'));
+  let tab = $state<Tab>((app.route.tab as Tab) ?? 'overview');
+  const current = $derived<Tab>(tabs.some((x) => x.value === tab) ? tab : 'overview');
 
-  const job = $derived(app.jobFor('server.start', id));
-  const softwareName: Record<string, string> = { vanilla: 'Vanilla', paper: 'Paper', fabric: 'Fabric', velocity: 'Velocity' };
+  let dirty = $state(false);
+  let backdropOpen = $state(false);
+  let inviting = $state(false);
+  let playersVersion = $state(0);
+
+  function selectTab(next: Tab) {
+    if (next === current) {
+      return;
+    }
+    if (!dirty) {
+      tab = next;
+      return;
+    }
+    app.dialog = {
+      kind: 'confirm',
+      data: {
+        title: t('modConfig.discardTitle'),
+        text: t('localServers.discardText'),
+        confirm: t('modConfig.discard'),
+        danger: true,
+        icon: 'warning',
+        onconfirm: () => {
+          dirty = false;
+          tab = next;
+        }
+      }
+    };
+  }
+
+  // Merkt sich, welcher Lauf noch mit den alten Einstellungen läuft. Nach einem Neustart ist der Hinweis von selbst weg.
+  let outdatedRun = $state<string | null>(null);
+  const restartNeeded = $derived(phase === 'running' && outdatedRun !== null && outdatedRun === server?.startedAt);
+  const markChanged = () => (outdatedRun = server?.startedAt ?? null);
+
+  const art = $derived(server ? serverArt(server) : null);
+  $effect(() => {
+    app.stageOverride = art;
+  });
+  onDestroy(() => (app.stageOverride = null));
 
   async function load() {
+    // Beim Verlassen der Seite ist die id schon weg, während sie noch ausblendet.
+    if (!id) {
+      return;
+    }
     try {
       const list = await call<ServerView[]>('localServers.list');
-      server = list.find((s) => s.id === id) ?? null;
+      const found = list.find((s) => s.id === id) ?? null;
+      const hostId = remoteHostId(id);
+      const hosts = !found && hostId ? await call<RemoteHost[]>('remoteHosts.list') : [];
+      unreachable = hosts.find((h) => h.id === hostId && !h.online) ?? null;
+      // Reißt nur die Verbindung ab, bleibt der letzte Stand stehen.
+      if (!unreachable) {
+        server = found;
+      }
       missing = server === null;
     } catch (e) {
       app.error(e);
     }
   }
 
+  async function countAddons() {
+    try {
+      addonCount = (await call<unknown[]>('localServers.addons', { id })).length;
+    } catch {
+      addonCount = null;
+    }
+  }
+
   onMount(() => {
-    load();
+    load().then(() => {
+      if (server && server.software !== 'vanilla') {
+        countAddons();
+      }
+    });
     const off = on('servers.changed', load);
     const timer = setInterval(() => server?.running && load(), 5000);
     return () => {
@@ -58,36 +126,19 @@
     };
   });
 
-  async function toggle() {
-    if (!server) {
-      return;
-    }
-    try {
-      if (server.running) {
-        await call('localServers.stop', { id });
-      } else {
-        if (!server.eulaAccepted && !proxy) {
-          editing = true;
-          app.toast(t('servers.eulaMissing'), 'error');
-          return;
-        }
-        await call('localServers.start', { id });
-      }
-    } catch (e) {
-      app.error(e);
-    }
-  }
-
   async function restart() {
+    restarting = true;
     try {
       await call('localServers.stop', { id });
       await call('localServers.start', { id });
     } catch (e) {
       app.error(e);
+    } finally {
+      restarting = false;
     }
   }
 
-  async function setImage(base64: string | null) {
+  async function setIcon(base64: string | null) {
     try {
       await call('localServers.setImage', { id, banner: false, base64 });
       await load();
@@ -95,85 +146,162 @@
       app.error(e);
     }
   }
+
+  async function changeBackdrop(type: string, data: object) {
+    await call(type, { id, ...data });
+    backdropOpen = false;
+    await load();
+    app.toast(t('backdrop.saved'), 'success');
+  }
 </script>
 
 <div class="page">
   {#if server}
-    <PageHeader title={server.name} large crumb={t('app.nav.localServers')} oncrumb={() => app.navigate({ page: 'localServers' })}>
+    <PageHeader title={server.name} large crumb={t('localServers.title')} oncrumb={() => app.navigate({ page: 'localServers' })}>
       {#snippet tile()}
-        <ImageBox url={server!.iconUrl} fallbackIcon="servers" width={72} radius={10} pixelated droppable editable outputWidth={64}
-          cropTitle={t('localServers.icon')} onchange={(b64) => setImage(b64)} />
+        <ImageBox url={server!.iconUrl} fallbackIcon="servers" width={72} radius={10} pixelated droppable editable removable={!server!.iconUrl.endsWith('?v=0') && !!server!.iconUrl} outputWidth={64}
+          cropTitle={t('localServers.icon')} editLabel={t('localServers.chooseIcon')} onchange={setIcon} />
       {/snippet}
       {#snippet sub()}
+        <span class="glass state {phase}"><i aria-hidden="true"></i>{phaseLabel(phase)}</span>
         <span class="glass">{softwareName[server!.software]} {server!.version}</span>
-        <span class="glass mono">localhost:{server!.port}</span>
-        {#if server!.running}
-          <span class="glass live"><i aria-hidden="true"></i>{t('common.running')}</span>
-          {#if server!.memoryUsedMb}<span class="glass">{megabytes(server!.memoryUsedMb)} / {megabytes(server!.memoryMb)}</span>{/if}
-        {/if}
-        {#if server!.publicAddress}<span class="glass">{t('localServers.internet', { address: server!.publicAddress })}</span>{/if}
+        {#if server!.host}<span class="glass host"><Icon name="globe" size={12} />{server!.host.name}</span>{/if}
       {/snippet}
       {#snippet actions()}
-        <button class="icon-btn md" aria-label={t('localServers.logs', { name: server!.name })} title={t('localServers.logsShort')} onclick={() => app.navigate({ page: 'console', id: `server:${id}` })}><Icon name="terminal" size={16} /></button>
-        <button class="icon-btn md" aria-label={t('localServers.folder', { name: server!.name })} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'server', id })}><Icon name="folder" size={16} /></button>
-        <button class="icon-btn md" aria-label={t('localServers.edit', { name: server!.name })} title={t('common.edit')} onclick={() => (editing = true)}><Icon name="settings" size={16} /></button>
-        <button class="btn lg start {server!.running ? 'btn-secondary' : 'btn-primary'}" disabled={!!job} onclick={toggle}>
-          {#if job}<span class="spinner dark"></span>{:else}<Icon name={server!.running ? 'stop' : 'play'} size={14} />{/if}
-          {server!.running ? t('common.stop') : t('common.start')}
-        </button>
+        <div class="backdrop-area">
+          <button
+            class="icon-btn md"
+            class:open={backdropOpen}
+            aria-label={t('backdrop.change')}
+            title={t('backdrop.change')}
+            aria-haspopup="dialog"
+            aria-expanded={backdropOpen}
+            onclick={() => (backdropOpen = !backdropOpen)}>
+            <Icon name="image" size={16} />
+          </button>
+          {#if backdropOpen}
+            <BackdropPicker
+              source={backdropSource(server!)}
+              onclose={() => (backdropOpen = false)}
+              onpick={(gradientOnly, panoramaView) => changeBackdrop('localServers.setBackdrop', { gradientOnly, panoramaView })}
+              onimage={(base64) => changeBackdrop('localServers.setImage', { banner: true, base64 })} />
+          {/if}
+        </div>
+        {#if !server!.host}
+          <button class="icon-btn md" aria-label={t('localServers.folder', { name: server!.name })} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'server', id })}><Icon name="folder" size={16} /></button>
+        {/if}
+        {#if server!.running}
+          <button class="icon-btn md" disabled={restarting || phase !== 'running'} aria-label={t('localServers.restart')} title={t('localServers.restart')} onclick={restart}><Icon name="refresh" size={16} /></button>
+        {/if}
+        <PowerButton server={server!} large />
+        {#if phase === 'running' && !proxy}
+          <button class="btn btn-primary lg join" onclick={() => joinServer(server!)}><Icon name="play" size={14} />{t('common.join')}</button>
+        {/if}
       {/snippet}
     </PageHeader>
 
-    {#if tabs.length > 1}
-      <Tabs value={current} label={t('localServers.areas')} {tabs} onchange={(v) => (tab = v)} />
+    <Tabs value={current} label={t('localServers.areas')} {tabs} onchange={selectTab} />
+
+    {#if unreachable}
+      <div class="notice" transition:expand>
+        <Icon name="warning" size={15} />
+        <span class="grow">{t('remote.unreachable', { name: unreachable.name })}</span>
+      </div>
+    {:else if server.detached && phase === 'running'}
+      <div class="notice" transition:expand>
+        <Icon name="info" size={15} />
+        <span class="grow">{t('localServers.detached')}</span>
+        <button class="btn btn-secondary sm" onclick={restart}><Icon name="refresh" size={13} />{t('localServers.restartNow')}</button>
+      </div>
+    {:else if restartNeeded}
+      <div class="notice" transition:expand>
+        <Icon name="info" size={15} />
+        <span class="grow">{t('localServers.restartNeeded')}</span>
+        <button class="btn btn-secondary sm" onclick={restart}><Icon name="refresh" size={13} />{t('localServers.restartNow')}</button>
+      </div>
     {/if}
 
     {#key current}
       <div class="tab-body" in:fadeOnly={{ duration: 150 }}>
-        {#if current === 'players'}
-          <PlayersTab {server} />
-        {:else if current === 'properties'}
-          <PropertiesTab {server} onrestart={restart} />
+        {#if current === 'overview'}
+          <OverviewTab {server} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
+        {:else if current === 'players'}
+          <PlayersTab {server} version={playersVersion} oninvite={() => (inviting = true)} />
         {:else if current === 'addons'}
-          <AddonsTab {server} bind:count={addonCount} />
+          <AddonsTab {server} bind:count={addonCount} bind:dirty onchanged={markChanged} />
+        {:else if current === 'properties'}
+          <PropertiesTab {server} bind:dirty onsaved={load} onchanged={markChanged} />
+        {:else}
+          <SettingsTab {server} bind:dirty onsaved={load} onchanged={markChanged} />
         {/if}
       </div>
     {/key}
+
+    {#if inviting}
+      <InviteDialog {server} onclose={() => (inviting = false)} onsettings={() => (tab = 'settings')} onsent={() => playersVersion++} />
+    {/if}
   {:else if missing}
-    <EmptyState icon="servers" title={t('servers.notFound')} text="">
+    <EmptyState icon="servers" title={unreachable ? t('remote.unreachable', { name: unreachable.name }) : t('servers.notFound')}>
       {#snippet action()}<button class="btn btn-secondary" onclick={() => app.navigate({ page: 'localServers' })}>{t('common.back')}</button>{/snippet}
     </EmptyState>
   {/if}
 </div>
 
-{#if editing && server}
-  <ServerDialog {server} draft={null} onclose={() => (editing = false)} onsaved={load} />
-{/if}
-
 <style>
+  .backdrop-area {
+    position: relative;
+  }
+  .backdrop-area .icon-btn.open {
+    background: rgba(255, 255, 255, 0.22);
+  }
   .tab-body {
     flex-grow: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
   }
-  .start {
-    min-width: 150px;
+  .join {
+    min-width: 130px;
   }
-  .mono {
-    font-family: var(--mono);
-    font-size: 11.5px;
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
   }
-  .live {
+  .host {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--green);
   }
-  .live i {
-    width: 6px;
-    height: 6px;
+  .state i {
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: currentColor;
+  }
+  .state.running {
+    color: var(--green);
+  }
+  .state.starting {
+    color: var(--accent-text);
+  }
+  .state.stopping {
+    color: var(--yellow);
+  }
+  .state.starting i,
+  .state.stopping i {
+    animation: axo-pulse 1s ease-in-out infinite;
+  }
+  .notice {
+    flex-shrink: 0;
+    padding: 9px 10px 9px 14px;
+    border-radius: var(--radius-l);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-ring);
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import Dialog from '../../lib/components/Dialog.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import Select from '../../lib/components/Select.svelte';
@@ -10,25 +10,36 @@
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import ImageBox from '../../lib/components/ImageBox.svelte';
-  import type { ServerImportDraft, ServerSoftware, ServerView } from '../../lib/types';
+  import HostFolderDialog from './HostFolderDialog.svelte';
+  import type { RemoteHost, ServerImportDraft, ServerSoftware } from '../../lib/types';
 
   let {
-    server,
     draft = null,
+    hosts = [],
+    hostId = null,
     onclose,
     onsaved
-  }: { server: ServerView | null; draft?: ServerImportDraft | null; onclose: () => void; onsaved: () => void } = $props();
+  }: { draft?: ServerImportDraft | null; hosts?: RemoteHost[]; hostId?: string | null; onclose: () => void; onsaved: () => void } = $props();
+
+  // Wo der Server laufen soll: auf diesem PC oder auf einem gekoppelten Rechner.
+  const HERE = '';
+  let place = $state(untrack(() => hostId ?? HERE));
+  const host = $derived(hosts.find((h) => h.id === place) ?? null);
+  const at = $derived(host ? { host: host.id } : {});
+  let folder = $state<string | null>(null);
+  let picking = $state(false);
+  const placeFolder = $derived(folder ?? host?.info?.defaultFolder ?? '');
 
   const seed = untrack(() => draft?.info);
 
-  let name = $state(untrack(() => server?.name ?? seed?.name ?? ''));
-  let software = $state<ServerSoftware>(untrack(() => server?.software ?? seed?.software ?? 'paper'));
-  let version = $state<string | null>(untrack(() => server?.version ?? seed?.version ?? null));
-  let port = $state(untrack(() => server?.port ?? seed?.port ?? 25565));
-  let maxPlayers = $state(untrack(() => server?.maxPlayers ?? seed?.maxPlayers ?? 10));
-  let memory = $state(untrack(() => server?.memoryMb ?? 4096));
-  let openToInternet = $state(untrack(() => server?.openToInternet ?? false));
-  let eula = $state(untrack(() => server?.eulaAccepted ?? seed?.eulaAccepted ?? false));
+  let name = $state(untrack(() => seed?.name ?? ''));
+  let software = $state<ServerSoftware>(untrack(() => seed?.software ?? 'paper'));
+  let version = $state<string | null>(untrack(() => seed?.version ?? null));
+  let port = $state(untrack(() => seed?.port ?? 25565));
+  let maxPlayers = $state(untrack(() => seed?.maxPlayers ?? 10));
+  let memory = $state(4096);
+  let openToInternet = $state(false);
+  let eula = $state(untrack(() => seed?.eulaAccepted ?? false));
   let snapshots = $state(false);
   let versions = $state<{ version: string; stable: boolean }[]>([]);
   let busy = $state(false);
@@ -36,8 +47,8 @@
   type PendingImage = { base64: string | null; url: string | null };
   let icon = $state<PendingImage | undefined>(undefined);
   let banner = $state<PendingImage | undefined>(undefined);
-  const iconSrc = $derived(icon ? icon.url : (server?.iconUrl ?? null));
-  const bannerSrc = $derived(banner ? banner.url : (server?.bannerUrl ?? null));
+  const iconSrc = $derived(icon?.url ?? null);
+  const bannerSrc = $derived(banner?.url ?? null);
   const pending = (base64: string | null, url: string | null): PendingImage => ({ base64, url });
 
   const softwares: { id: ServerSoftware; name: string; text: string }[] = [
@@ -48,9 +59,14 @@
   ];
 
   async function loadVersions() {
+    const wanted = software;
     versions = [];
     try {
-      versions = await call('localServers.versions', { software });
+      const list = await call<typeof versions>('localServers.versions', { ...at, software: wanted });
+      if (wanted !== software) {
+        return;
+      }
+      versions = list;
       if (!version || !versions.some((v) => v.version === version)) {
         version = versions.find((v) => v.stable)?.version ?? versions[0]?.version ?? null;
       }
@@ -59,15 +75,22 @@
     }
   }
 
-  onMount(async () => {
-    if (!server && !seed) {
-      port = await call<number>('localServers.nextPort').catch(() => 25565);
-    }
+  // Jeder Rechner hat eigene Server, Ordner und Grenzen.
+  $effect(() => {
+    void place;
+    untrack(async () => {
+      folder = null;
+      memory = Math.min(memory, host?.info ? Math.max(2048, Math.floor((host.info.memoryMb * 0.5) / 1024) * 1024) : memory);
+      if (!seed) {
+        port = await call<number>('localServers.nextPort', { ...at }).catch(() => 25565);
+      }
+    });
   });
 
   $effect(() => {
-    software;
-    loadVersions();
+    void software;
+    void place;
+    untrack(loadVersions);
   });
 
   const shown = $derived(versions.filter((v) => snapshots || v.stable));
@@ -77,7 +100,7 @@
   async function save() {
     busy = true;
     try {
-      const saved = await call<{ id: string }>('localServers.save', { id: server?.id ?? null, name: name.trim(), software, version, port, maxPlayers, memoryMb: memory, openToInternet, eulaAccepted: eula, importRef: draft?.folderRef ?? null });
+      const saved = await call<{ id: string }>('localServers.save', { id: null, name: name.trim(), software, version, port, maxPlayers, memoryMb: memory, openToInternet: !host && openToInternet, eulaAccepted: eula, importRef: draft?.folderRef ?? null, folder, ...at });
       if (icon) {
         await call('localServers.setImage', { id: saved.id, banner: false, base64: icon.base64 });
       }
@@ -95,8 +118,8 @@
 </script>
 
 <Dialog
-  title={server ? t('localServers.editTitle') : draft ? t('localServers.import.dialogTitle') : t('localServers.createTitle')}
-  subtitle={server ? t('localServers.editHint') : draft ? t('localServers.import.dialogHint') : ''} icon="servers" width={860} {onclose}>
+  title={draft ? t('localServers.import.dialogTitle') : t('localServers.createTitle')}
+  subtitle={draft ? t('localServers.import.dialogHint') : ''} icon="servers" width={860} {onclose}>
   <div class="form">
   {#if seed}
     <p class="import-note">
@@ -106,6 +129,22 @@
         {#if !seed.version}<strong> {t('localServers.import.noVersion')}</strong>{/if}
       </span>
     </p>
+  {/if}
+  {#if hosts.length && !draft}
+    <div class="two">
+      <div class="label">
+        <span>{t('remote.place')}</span>
+        <Select bind:value={place} label={t('remote.place')} options={[{ value: HERE, label: t('remote.thisPc') }, ...hosts.filter((h) => h.online).map((h) => ({ value: h.id, label: h.name, hint: h.address ?? undefined }))]} />
+      </div>
+      {#if host}
+        <div class="label">
+          <span>{t('remote.folder.label')}</span>
+          <button class="field folder" onclick={() => (picking = true)} title={placeFolder}>
+            <Icon name="folder" size={15} /><span class="mono truncate grow">{placeFolder}</span><span class="change">{t('remote.folder.change')}</span>
+          </button>
+        </div>
+      {/if}
+    </div>
   {/if}
   <div class="head">
     <div class="label icon-col">
@@ -122,9 +161,9 @@
         <span class="field"><input bind:value={name} maxlength="60" placeholder={t('localServers.namePlaceholder')} data-autofocus /></span>
       </label>
       <div class="label">
-        <span>{t('localServers.banner')}</span>
+        <span>{t('backdrop.title')}</span>
         <ImageBox url={bannerSrc} placeholder={t('localServers.bannerHint')} width="100%" height={63} radius={12} dashed editable removable
-          aspect={4} outputWidth={1200} cropTitle={t('localServers.banner')} editLabel={t('localServers.chooseBanner')}
+          aspect={16 / 9} outputWidth={1920} cropTitle={t('backdrop.cropTitle')} editLabel={t('backdrop.change')}
           onchange={(b64, url) => (banner = pending(b64, url))} />
       </div>
     </div>
@@ -153,8 +192,9 @@
   </div>
   <div class="label">
     <span>{t('memory.label')}</span>
-    <MemorySlider bind:value={memory} />
+    <MemorySlider bind:value={memory} total={host?.info?.memoryMb} />
   </div>
+  {#if !host}
   <div class="internet">
     <div class="row" style="justify-content: space-between">
       <span class="col" style="gap: 3px">
@@ -165,6 +205,7 @@
     </div>
     {#if openToInternet}<p class="warn"><Icon name="shield" size={14} />{t('localServers.internetWarning')}</p>{/if}
   </div>
+  {/if}
   {#if needsEula}
     <div class="row">
       <Checkbox bind:checked={eula} label={t('localServers.eula')} small />
@@ -174,12 +215,35 @@
   </div>
   {#snippet footer()}
     <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={!valid || busy} onclick={save}>{server ? t('common.save') : t('localServers.create')}</button>
+    <button class="btn btn-grad" disabled={!valid || busy} onclick={save}>{t('localServers.create')}</button>
   {/snippet}
 </Dialog>
 
+{#if picking && host}
+  <HostFolderDialog {host} path={placeFolder} onclose={() => (picking = false)} onpick={(path) => {
+    folder = path;
+    picking = false;
+  }} />
+{/if}
 
 <style>
+  .folder {
+    width: 100%;
+    border: 0;
+    color: var(--text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .folder :global(svg) {
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  .change {
+    flex-shrink: 0;
+    font-size: 12.5px;
+    color: var(--accent-text);
+  }
   .form {
     display: flex;
     flex-direction: column;

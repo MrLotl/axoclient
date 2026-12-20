@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <!-- Läuft auch im Server-Programm für Linux (src/Agent). -->
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Common\Common.csproj" />
     <ProjectReference Include="..\DataModel\DataModel.csproj" />
@@ -18,7 +23,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ModSource Include="$(ModDir)\src\**\*;$(ModDir)\versions\*.properties;$(ModDir)\build.gradle;$(ModDir)\settings.gradle;$(ModDir)\gradle.properties;$(ModDir)\build-all.ps1" />
+    <ModSource Include="$(ModDir)\src\**\*;$(ModDir)\checks\*.java;$(ModDir)\forge\src\**\*;$(ModDir)\forge\*.gradle;$(ModDir)\forge\gradle\wrapper\*;$(ModDir)\versions\*.properties;$(ModDir)\build.gradle;$(ModDir)\settings.gradle;$(ModDir)\gradle.properties;$(ModDir)\build-all.ps1" />
     <UpToDateCheckInput Include="@(ModSource)" />
   </ItemGroup>
 

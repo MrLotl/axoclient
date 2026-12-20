@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using AxoClient.Common;
+using AxoClient.Servers.Contract;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AxoClient.App
@@ -76,6 +78,7 @@ namespace AxoClient.App
                 return 1;
             }
 
+            var reopen = false;
             await appLog.Info($"AxoClient {provider.GetRequiredService<IAppInfo>().Version} startet");
             try
             {
@@ -89,6 +92,9 @@ namespace AxoClient.App
             }
             finally
             {
+                // Server würden sonst unsichtbar weiterlaufen und ihre Welt sperren. Wer AxoClient währenddessen öffnet, bekommt es gleich danach.
+                single.Activated += _ => reopen = true;
+                await stopServers(provider.GetRequiredService<ILocalServerManager>(), appLog);
                 try
                 {
                     await host.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
@@ -97,7 +103,25 @@ namespace AxoClient.App
                 {
                 }
             }
+
+            if (reopen && Environment.ProcessPath is { } executable)
+            {
+                single.Dispose();
+                Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false })?.Dispose();
+            }
             return 0;
+        }
+
+        private static async Task stopServers(ILocalServerManager servers, IAppLog appLog)
+        {
+            try
+            {
+                await servers.StopAll().WaitAsync(TimeSpan.FromSeconds(60));
+            }
+            catch (Exception exception)
+            {
+                appLog.Error("Server konnten beim Beenden nicht gestoppt werden", exception);
+            }
         }
     }
 }

@@ -28,7 +28,7 @@ export function artLayers(seed: string, minecraft: string | null | undefined, pa
   return url ? `url('${url}'), ${gradient(seed)}` : gradient(seed);
 }
 
-type BackdropSource = {
+export type BackdropSource = {
   id: string;
   artSeed?: string;
   minecraftVersion: string;

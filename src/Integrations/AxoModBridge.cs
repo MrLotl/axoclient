@@ -26,6 +26,7 @@ namespace AxoClient.Integrations
 
         private readonly ConcurrentDictionary<string, string> _tokens = new();
         private readonly ConcurrentDictionary<string, WebSocket> _sockets = new();
+        private readonly ConcurrentDictionary<string, bool> _canJoin = new();
         private readonly SemaphoreSlim _sendLock = new(1, 1);
         private TcpListener? _listener;
         private CancellationTokenSource? _cts;
@@ -76,6 +77,7 @@ namespace AxoClient.Integrations
         Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
         {
             _tokens.TryRemove(context.Instance.Id, out _);
+            _canJoin.TryRemove(context.Instance.Id, out _);
             if (_sockets.TryRemove(context.Instance.Id, out var socket))
             {
                 socket.Abort();
@@ -116,6 +118,8 @@ namespace AxoClient.Integrations
         public IReadOnlyList<string> ConnectedInstances => _sockets.Where(socket => socket.Value.State == WebSocketState.Open).Select(socket => socket.Key).ToList();
 
         public Task<bool> IsConnected(string instanceId) => Task.FromResult(_sockets.TryGetValue(instanceId, out var value) && value.State == WebSocketState.Open);
+
+        public async Task<bool> CanJoin(string instanceId) => await IsConnected(instanceId) && _canJoin.GetValueOrDefault(instanceId);
 
         private async Task acceptLoop(CancellationToken cancellationToken)
         {
@@ -201,6 +205,8 @@ namespace AxoClient.Integrations
                         var type = document.RootElement.GetProperty("type").GetString();
                         if (type == "hello")
                         {
+                            _canJoin[instance] = document.RootElement.TryGetProperty("data", out var hello) && hello.ValueKind == JsonValueKind.Object
+                                                 && hello.TryGetProperty("connect", out var connect) && connect.ValueKind == JsonValueKind.True;
                             await Send(instance, "welcome", new { protocol = 2, features = Features });
                         }
 

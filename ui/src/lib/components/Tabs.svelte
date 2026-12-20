@@ -58,8 +58,12 @@
     if (v === value) {
       return;
     }
-    value = v;
-    onchange?.(v);
+    // Mit onchange entscheidet die Seite, ob gewechselt wird, etwa nach einer Rückfrage.
+    if (onchange) {
+      onchange(v);
+    } else {
+      value = v;
+    }
   }
 </script>
 

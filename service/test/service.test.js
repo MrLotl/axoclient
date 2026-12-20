@@ -16,6 +16,44 @@ async function friends() {
   return { service, anna, ben, db: service.env.DB };
 }
 
+// ---------- Fernsteuerung ----------
+
+test("Fernsteuerung: in einen Raum kommt als Server nur, wer seinen Schlüssel kennt, und als AxoClient nur mit Anmeldung", async () => {
+  const opened = [];
+  const REMOTE = {
+    idFromName: name => name,
+    get: room => ({
+      fetch: async request => {
+        opened.push({ room, role: request.headers.get("X-AxoClient-Role"), token: request.headers.get("Authorization") });
+        return new Response(null, { status: 204 });
+      }
+    })
+  };
+  const { call, env, player } = await createService({ REMOTE });
+  const key = new Uint8Array(32).fill(7);
+  const token = Buffer.from(key).toString("base64url");
+  const room = Buffer.from(await crypto.subtle.digest("SHA-256", key)).toString("hex");
+  const open = (role, bearer, target = room) => call("GET", "/v2/remote/" + target + "?role=" + role, { token: bearer, headers: { Upgrade: "websocket" } });
+
+  assert.equal((await call("GET", "/v2/remote/" + room + "?role=host", { token })).status, 426);
+  assert.equal((await open("host")).status, 403);
+  assert.equal((await open("host", token, "0".repeat(64))).status, 403);
+  assert.equal((await open("client")).status, 401);
+  assert.equal((await open("client", token)).status, 401);
+  assert.equal((await open("egal", token)).status, 400);
+  assert.equal(opened.length, 0);
+
+  const anna = await player("Anna");
+  assert.equal((await open("host", token)).status, 204);
+  assert.equal((await open("client", anna.token)).status, 204);
+  // Der Raum sieht nur die Rolle, nie ein Token
+  assert.deepEqual(opened, [{ room, role: "host", token: null }, { room, role: "client", token: null }]);
+
+  env.REMOTE_OPEN = "1";
+  assert.equal((await open("client")).status, 204);
+  assert.equal((await open("host")).status, 403);
+});
+
 // ---------- Grundlagen ----------
 
 test("Migration läuft auch auf einer bestehenden Datenbank und nur einmal", async () => {

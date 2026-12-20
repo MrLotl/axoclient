@@ -3,8 +3,6 @@ using AxoClient.DataModel.Game;
 
 namespace AxoClient.App.Bridge.Requests
 {
-    public sealed record IdData(string Id);
-
     public sealed record RepairOneData(string Id, string IssueId, string? ActionId);
 
     public sealed record IgnoreIssueData(string Id, string IssueId);
@@ -19,8 +17,6 @@ namespace AxoClient.App.Bridge.Requests
             bool ResetMemory, string? JavaArgs, bool? BannerAuto, bool? AxoMod, bool? SyncSettings = null);
 
     public sealed record ImageData(string Id, bool Banner, string? FileRef, string? Base64);
-
-    public sealed record BackdropData(string Id, bool GradientOnly, int PanoramaView);
 
     public sealed record CopyData(string Id, string Name);
 

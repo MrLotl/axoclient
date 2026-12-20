@@ -27,12 +27,16 @@ namespace AxoClient.Servers
         private readonly IAppLog _appLog;
         private readonly IImageFormats _imageFormats;
         private readonly IServerImport _serverImport;
+        private readonly IServerLeftovers _leftovers;
+        private readonly IServerPerformance _performance;
         private readonly IGameVersionHelper _gameVersionHelper;
         private readonly IJsonStoreFactory _jsonStoreFactory;
         private readonly Dictionary<ServerSoftware, IServerSoftware> _softwares;
         private readonly ConcurrentDictionary<string, HashSet<string>> _players = new();
+        private readonly ConcurrentDictionary<string, Task> _watches = new();
         private readonly ConcurrentDictionary<string, PortMapping> _mappings = new();
         private readonly ConcurrentDictionary<string, TextRef> _internetProblems = new();
+        private readonly ConcurrentDictionary<string, Task> _stoppingLeftovers = new();
 
         public LocalServerManager(
             AppPaths paths,
@@ -50,6 +54,8 @@ namespace AxoClient.Servers
             IAppLog appLog,
             IImageFormats imageFormats,
             IServerImport serverImport,
+            IServerLeftovers leftovers,
+            IServerPerformance performance,
             IGameVersionHelper gameVersionHelper,
             IJsonStoreFactory jsonStoreFactory)
         {
@@ -67,6 +73,8 @@ namespace AxoClient.Servers
             _appLog = appLog;
             _imageFormats = imageFormats;
             _serverImport = serverImport;
+            _leftovers = leftovers;
+            _performance = performance;
             _gameVersionHelper = gameVersionHelper;
             _jsonStoreFactory = jsonStoreFactory;
             _softwares = softwares.ToDictionary(software => software.Type);
@@ -83,13 +91,21 @@ namespace AxoClient.Servers
 
         public async Task<IReadOnlyList<ServerView>> List(CancellationToken cancellationToken = default)
         {
-            if (!Directory.Exists(_paths.Servers))
+            var directories = _paths.ServerDirectories();
+            if (directories.Count == 0)
             {
                 return [];
             }
 
+            // Meist läuft nichts von früher, dann reicht eine Suche je Ablageort.
+            var anyServerProcess = false;
+            foreach (var place in directories.Select(directory => Path.GetDirectoryName(directory)!).Distinct())
+            {
+                anyServerProcess |= (await _leftovers.Find(place)).Count > 0;
+            }
+
             var views = new List<ServerView>();
-            foreach (var directory in Directory.EnumerateDirectories(_paths.Servers))
+            foreach (var directory in directories)
             {
                 var id = Path.GetFileName(directory);
                 if (!_textHelper.IsValidId(id) || !File.Exists(await _paths.ServerJson(id)))
@@ -97,7 +113,7 @@ namespace AxoClient.Servers
                     continue;
                 }
 
-                views.Add(await view(await (await store(id)).Load(cancellationToken), cancellationToken));
+                views.Add(await view(await (await store(id)).Load(cancellationToken), anyServerProcess, cancellationToken));
             }
             return views.OrderByDescending(serverView => serverView.Running).ThenBy(serverView => serverView.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -114,18 +130,27 @@ namespace AxoClient.Servers
             return server;
         }
 
-        private async Task<ServerView> view(LocalServer server, CancellationToken cancellationToken)
+        private async Task<ServerView> view(LocalServer server, bool anyServerProcess, CancellationToken cancellationToken)
         {
             var running = await _processes.Get(await ProcessKey(server.Id));
+            var processId = running?.Pid;
+            if (running == null && anyServerProcess && await leftoversOf(server.Id) is { Count: > 0 } leftovers)
+            {
+                processId = leftovers[0];
+            }
+
+            var detached = running == null && processId != null;
             long? memory = null;
-            if (running != null)
+            var startedAt = running?.StartedAt;
+            if (processId != null)
             {
                 try
                 {
-                    using var process = Process.GetProcessById(running.Pid);
+                    using var process = Process.GetProcessById(processId.Value);
                     memory = process.WorkingSet64 / 1024 / 1024;
+                    startedAt ??= process.StartTime;
                 }
-                catch (ArgumentException)
+                catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
                 }
             }
@@ -137,11 +162,13 @@ namespace AxoClient.Servers
                 : (int?)null;
             var players = _players.TryGetValue(server.Id, out var set) && running != null ? set.Order().ToList() : [];
             return new ServerView(server.Id, server.Name, server.Software, server.Version, server.Port, server.MaxPlayers,
-                server.MemoryMb, server.OpenToInternet, server.EulaAccepted, running != null, players.Count, players, memory,
-                running?.StartedAt,
+                server.MemoryMb, server.OpenToInternet, server.EulaAccepted, processId != null,
+                running?.StopRequested == true || (detached && _stoppingLeftovers.ContainsKey(server.Id)), detached, players.Count, players, memory,
+                startedAt,
                 _mappings.TryGetValue(server.Id, out var mapping) ? $"{mapping.PublicIp}:{mapping.Port}" : null,
                 _internetProblems.GetValueOrDefault(server.Id),
-                $"/axo/server-icon-local/{server.Id}?v={await iconVersion(server.Id)}", await bannerUrl(server.Id), mods, uptime.TotalSeconds);
+                $"/axo/server-icon-local/{server.Id}?v={await iconVersion(server.Id)}", await bannerUrl(server.Id),
+                server.GradientOnly, server.PanoramaView, mods, uptime.TotalSeconds);
         }
 
         private Task<long> iconVersion(string id)
@@ -207,6 +234,16 @@ namespace AxoClient.Servers
             _events.Publish("servers.changed");
         }
 
+        public async Task SetBackdrop(string id, bool gradientOnly, int panoramaView, CancellationToken cancellationToken = default)
+        {
+            var server = await Get(id, cancellationToken);
+            File.Delete(Path.Combine(_paths.Server(id), "banner.img"));
+            server.GradientOnly = gradientOnly;
+            server.PanoramaView = Math.Clamp(panoramaView, 0, 3);
+            await (await store(id)).Save(server, cancellationToken);
+            _events.Publish("servers.changed");
+        }
+
         public async Task<LocalServer> Create(ServerRequest request, CancellationToken cancellationToken = default)
         {
             var server = await validate(new LocalServer { CreatedAt = DateTimeOffset.UtcNow }, request);
@@ -217,6 +254,11 @@ namespace AxoClient.Servers
             }
 
             server.Id = id;
+            if (request.Folder != null)
+            {
+                _paths.PlaceServer(id, Directory.CreateDirectory(Path.Combine(request.Folder, id)).FullName);
+            }
+
             Directory.CreateDirectory(_paths.ServerData(id));
             await (await store(id)).Save(server, cancellationToken);
             _events.Publish("servers.changed");
@@ -284,7 +326,7 @@ namespace AxoClient.Servers
 
         public async Task Delete(string id, CancellationToken cancellationToken = default)
         {
-            if (await _processes.Get(await ProcessKey(id)) != null)
+            if (await IsRunning(id))
             {
                 throw new AxoException("servers.running");
             }
@@ -292,12 +334,18 @@ namespace AxoClient.Servers
             var directory = _paths.Server(_textHelper.RequireId(id));
             if (Directory.Exists(directory))
             {
-                await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(directory,
-                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin), cancellationToken);
+                await Task.Run(() => Recycle.Directory(directory), cancellationToken);
             }
+
+            _paths.PlaceServer(id, null);
 
             _events.Publish("servers.changed");
         }
+
+        private Task<IReadOnlyList<int>> leftoversOf(string id) => _leftovers.Find(_paths.Server(_textHelper.RequireId(id)));
+
+        public async Task<bool> IsRunning(string id) =>
+            await _processes.Get(await ProcessKey(id)) != null || (await leftoversOf(id)).Count > 0;
 
         public async Task Start(string id)
         {
@@ -323,6 +371,18 @@ namespace AxoClient.Servers
 
                 var data = _paths.ServerData(id);
                 Directory.CreateDirectory(data);
+                if (await leftoversOf(id) is { Count: > 0 } leftovers)
+                {
+                    _appLog.Warn($"Server \"{id}\" läuft noch aus einer früheren Sitzung und wird beendet");
+                    await job.Status("servers.stoppingLeftover");
+                    await _leftovers.Stop(leftovers, TimeSpan.FromSeconds(40), job.Token);
+                }
+
+                if (await _leftovers.IsWorldLocked(data))
+                {
+                    throw new AxoException("servers.worldInUse");
+                }
+
                 var jarName = $"{server.Software.ToString().ToLowerInvariant()}-{server.Version}.jar";
                 var jar = Path.Combine(_paths.Server(id), jarName);
                 if (server.InstalledFor != $"{server.Software}:{server.Version}" || !File.Exists(jar))
@@ -356,7 +416,8 @@ namespace AxoClient.Servers
                 _players[id] = [];
                 var running = await _processes.Start(await ProcessKey(id), processStartInfo);
                 running.LineReceived += line => _ = onLine(server, line);
-                _ = watch(server, running);
+                _watches[id] = watch(server, running);
+                _performance.Watch(server, running, () => _players.TryGetValue(id, out var online) ? online.Count : 0);
 
                 if (server.OpenToInternet)
                 {
@@ -375,16 +436,49 @@ namespace AxoClient.Servers
             var running = await _processes.Get(await ProcessKey(id));
             if (running == null)
             {
+                await _stoppingLeftovers.GetOrAdd(id, stopLeftovers);
                 return;
             }
 
             var server = await Get(id);
-            await running.Stop(_softwares[server.Software].IsProxy ? "end" : "stop", TimeSpan.FromSeconds(40));
+            var stopping = running.Stop(_softwares[server.Software].IsProxy ? "end" : "stop", TimeSpan.FromSeconds(40));
+            // Ab hier meldet die Ansicht "wird gestoppt", bis der Server seine Welt gespeichert hat.
+            _events.Publish("servers.changed");
+            await stopping;
+        }
+
+        // Server, die ein hart beendetes AxoClient zurückgelassen hat.
+        private async Task stopLeftovers(string id)
+        {
+            await Task.Yield();
+            try
+            {
+                if (await leftoversOf(id) is { Count: > 0 } leftovers)
+                {
+                    _events.Publish("servers.changed");
+                    await _leftovers.Stop(leftovers, TimeSpan.FromSeconds(40));
+                }
+            }
+            finally
+            {
+                _stoppingLeftovers.TryRemove(id, out _);
+                _events.Publish("servers.changed");
+            }
+        }
+
+        public async Task StopAll()
+        {
+            var ids = _processes.All.Where(process => !process.HasExited && process.Key.StartsWith("server:")).Select(process => process.Key["server:".Length..]).ToList();
+            var leftovers = (await List()).Where(serverView => serverView.Detached).Select(serverView => serverView.Id).ToList();
+            await Task.WhenAll(ids.Concat(leftovers).Select(Stop));
+            // Danach noch Laufzeit speichern und Portfreigabe schließen.
+            await Task.WhenAll(ids.Select(id => _watches.GetValueOrDefault(id, Task.CompletedTask)));
         }
 
         public async Task SendCommand(string id, string command)
         {
-            var running = await _processes.Get(await ProcessKey(id)) ?? throw new AxoException("servers.notRunning");
+            var running = await _processes.Get(await ProcessKey(id))
+                ?? throw new AxoException(await IsRunning(id) ? "servers.detached" : "servers.notRunning");
             var clean = (await _textHelper.Clean(command, 500)).TrimStart('/');
             if (clean.Length > 0)
             {

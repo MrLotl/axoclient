@@ -1,4 +1,4 @@
-namespace AxoClient.App.Bridge.Requests
+namespace AxoClient.Remote.Requests
 {
     public sealed record ModConfigFileData(string Id, string Path);
 

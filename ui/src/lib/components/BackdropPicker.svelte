@@ -1,27 +1,34 @@
 <script lang="ts">
   import { app } from '../stores/app.svelte';
-  import { call } from '../bridge/bridge';
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
   import ImageCropDialog from './ImageCropDialog.svelte';
-  import { gradient, panoramaUrl } from '../util/art';
+  import { gradient, panoramaUrl, type BackdropSource } from '../util/art';
   import { pickImage } from '../util/files';
   import { pop, DUR } from '../util/motion';
-  import type { InstanceSummary } from '../types';
 
-  let { instance, onclose, onchanged }: { instance: InstanceSummary; onclose: () => void; onchanged: () => void } = $props();
+  let {
+    source,
+    onclose,
+    onpick,
+    onimage
+  }: {
+    source: BackdropSource;
+    onclose: () => void;
+    onpick: (gradientOnly: boolean, view: number) => Promise<void>;
+    onimage: (base64: string) => Promise<void>;
+  } = $props();
 
   let busy = $state(false);
   let cropping = $state<string | null>(null);
 
-  const seed = $derived(instance.artSeed ?? instance.id);
-  const current = $derived(instance.bannerUrl ? 'custom' : instance.gradientOnly ? 'gradient' : `view${instance.panoramaView ?? 0}`);
+  const seed = $derived(source.artSeed ?? source.id);
+  const current = $derived(source.bannerUrl ? 'custom' : source.gradientOnly ? 'gradient' : `view${source.panoramaView ?? 0}`);
 
-  async function setBackdrop(gradientOnly: boolean, view: number) {
+  async function run(change: Promise<void>) {
     busy = true;
     try {
-      await call('instances.setBackdrop', { id: instance.id, gradientOnly, panoramaView: view });
-      onchanged();
+      await change;
     } catch (e) {
       app.error(e);
     } finally {
@@ -41,15 +48,7 @@
       URL.revokeObjectURL(cropping);
     }
     cropping = null;
-    busy = true;
-    try {
-      await call('instances.setImage', { id: instance.id, banner: true, base64, fileRef: null });
-      onchanged();
-    } catch (e) {
-      app.error(e);
-    } finally {
-      busy = false;
-    }
+    await run(onimage(base64));
   }
 </script>
 
@@ -65,6 +64,7 @@
     <button class="icon-btn flat" aria-label={t('common.close')} onclick={onclose}><Icon name="x" size={14} /></button>
   </div>
 
+  {#if source.minecraftVersion}
   <span class="label">{t('backdrop.panorama')}</span>
   <div class="views">
     {#each [0, 1, 2, 3] as v (v)}
@@ -74,16 +74,17 @@
         disabled={busy}
         aria-pressed={current === `view${v}`}
         aria-label={t('backdrop.view', { n: v + 1 })}
-        style="background-image: url('{panoramaUrl(instance.minecraftVersion, v)}'), {gradient(seed)}"
-        onclick={() => setBackdrop(false, v)}>
+        style="background-image: url('{panoramaUrl(source.minecraftVersion, v)}'), {gradient(seed)}"
+        onclick={() => run(onpick(false, v))}>
         <span class="tag">{t('backdrop.view', { n: v + 1 })}</span>
       </button>
     {/each}
   </div>
-  <p class="hint">{t('backdrop.panoramaHint', { version: instance.minecraftVersion })}</p>
+  <p class="hint">{t('backdrop.panoramaHint', { version: source.minecraftVersion })}</p>
+  {/if}
 
   <div class="two">
-    <button class="tile wide" class:on={current === 'gradient'} disabled={busy} aria-pressed={current === 'gradient'} style="background-image: {gradient(seed)}" onclick={() => setBackdrop(true, instance.panoramaView ?? 0)}>
+    <button class="tile wide" class:on={current === 'gradient'} disabled={busy} aria-pressed={current === 'gradient'} style="background-image: {gradient(seed)}" onclick={() => run(onpick(true, source.panoramaView ?? 0))}>
       <span class="tag">{t('backdrop.gradient')}</span>
     </button>
     <button
@@ -91,10 +92,10 @@
       class:on={current === 'custom'}
       disabled={busy}
       aria-pressed={current === 'custom'}
-      style={instance.bannerUrl ? `background-image: url('${instance.bannerUrl}')` : ''}
+      style={source.bannerUrl ? `background-image: url('${source.bannerUrl}')` : ''}
       onclick={chooseImage}>
-      {#if !instance.bannerUrl}<Icon name="image" size={18} />{/if}
-      <span class="tag">{instance.bannerUrl ? t('backdrop.replace') : t('backdrop.choose')}</span>
+      {#if !source.bannerUrl}<Icon name="image" size={18} />{/if}
+      <span class="tag">{source.bannerUrl ? t('backdrop.replace') : t('backdrop.choose')}</span>
     </button>
   </div>
 </div>

@@ -2,9 +2,12 @@
   import { app } from '../stores/app.svelte';
   import { t } from '../i18n';
 
-  let { value = $bindable(4096), mods = 0 }: { value?: number; mods?: number } = $props();
+  // "total" ist der Speicher des Rechners, auf dem es läuft. Ohne Angabe ist es dieser PC.
+  let { value = $bindable(4096), mods = 0, total = undefined }: { value?: number; mods?: number; total?: number } = $props();
 
-  const max = $derived(Math.max(4096, Math.min(32768, Math.floor((app.totalRamMb * 0.85) / 1024) * 1024)));
+  const limit = $derived(total === undefined ? Math.max(4096, Math.min(32768, Math.floor((app.totalRamMb * 0.85) / 1024) * 1024)) : Math.max(2048, Math.min(32768, Math.floor((total * 0.9) / 1024) * 1024)));
+  // Ein schon höher eingestellter Wert bleibt erhalten, sonst würde ihn der Regler still kürzen.
+  const max = $derived(Math.max(limit, value));
   const recommended = $derived(mods === 0 ? [2048, 4096] : mods < 30 ? [4096, 6144] : mods < 100 ? [6144, 8192] : [8192, 12288]);
   const hint = $derived(
     value < recommended[0] ? t('memory.tooLow') : value > recommended[1] + 2048 ? t('memory.tooMuch') : t('memory.recommended', { from: recommended[0] / 1024, to: recommended[1] / 1024 })

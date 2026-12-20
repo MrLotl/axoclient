@@ -60,6 +60,12 @@ namespace AxoClient.Game
             _manifest.Entries.Where(zipEntry => _assembly.GetManifestResourceInfo(ResourcePrefix + zipEntry.File) != null)
                 .SelectMany(zipEntry => zipEntry.Minecraft).Distinct().ToList();
 
+        public IReadOnlyDictionary<string, string[]> VersionsByLoader =>
+            _manifest.Entries.Where(entry => _assembly.GetManifestResourceInfo(ResourcePrefix + entry.File) != null)
+                .SelectMany(entry => entry.Loaders.Select(loader => (loader, entry.Minecraft)))
+                .GroupBy(item => item.loader.ToString().ToLowerInvariant())
+                .ToDictionary(group => group.Key, group => group.SelectMany(item => item.Minecraft).Distinct().ToArray());
+
         public async Task<byte[]> ReadJar(AxoModEntry entry, CancellationToken cancellationToken)
         {
             await using var stream = _assembly.GetManifestResourceStream(ResourcePrefix + entry.File)

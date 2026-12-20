@@ -6,6 +6,7 @@ namespace AxoClient.App
     public partial class GameWindow
     {
         private const int SwMaximize = 3;
+        private const int SwRestore = 9;
 
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -18,6 +19,36 @@ namespace AxoClient.App
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool IsZoomed(IntPtr hWnd);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool IsIconic(IntPtr hWnd);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool SetForegroundWindow(IntPtr hWnd);
+
+        public Task Focus(int processId)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(processId);
+                var handle = process.MainWindowHandle;
+                if (handle != IntPtr.Zero)
+                {
+                    if (IsIconic(handle))
+                    {
+                        ShowWindow(handle, SwRestore);
+                    }
+
+                    SetForegroundWindow(handle);
+                }
+            }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+            {
+            }
+            return Task.CompletedTask;
+        }
 
         public Task MaximizeWhenShown(int processId)
         {

@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using AxoClient.Common;
 
-namespace AxoClient.App.Bridge
+namespace AxoClient.Remote
 {
     public sealed class EventForwarder : IDisposable
     {
@@ -9,13 +9,16 @@ namespace AxoClient.App.Bridge
         private readonly MessageRouter _router;
         private readonly ConcurrentQueue<object> _lines = new();
         private readonly Timer _timer;
+        private readonly bool _notify;
 
-        public EventForwarder(IEventHub events, MessageRouter router)
+        // "notify" wertet AxoClient selbst aus. Das Server-Programm hat niemanden dafür und gibt es weiter.
+        public EventForwarder(IEventHub events, MessageRouter router, int intervalMs = 100, bool notify = false)
         {
             _events = events;
             _router = router;
+            _notify = notify;
             _events.Published += onEvent;
-            _timer = new Timer(value => _ = flush(), null, TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100));
+            _timer = new Timer(value => _ = flush(), null, TimeSpan.FromMilliseconds(intervalMs), TimeSpan.FromMilliseconds(intervalMs));
         }
 
         private void onEvent(string type, object? data)
@@ -29,7 +32,7 @@ namespace AxoClient.App.Bridge
 
                 return;
             }
-            if (type == "notify")
+            if (type == "notify" && !_notify)
             {
                 return;
             }

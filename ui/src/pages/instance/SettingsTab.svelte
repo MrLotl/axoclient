@@ -30,7 +30,7 @@
   const axoSupported = $derived(
     minecraft === original.minecraft.version && loader === original.loader.type
       ? details.axoModSupported
-      : !!minecraft && (loader === 'fabric' || loader === 'quilt') && app.axoModVersions.includes(minecraft)
+      : !!minecraft && app.axoVersionsFor(loader).includes(minecraft)
   );
   $effect(() => {
     if (!axoSupported) {

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --no-warnings --test",
+    "dev": "wrangler dev --var REMOTE_OPEN:1",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

@@ -14,6 +14,8 @@ namespace AxoClient.DataModel.Servers
         public int MemoryMb { get; set; } = 4096;
         public bool OpenToInternet { get; set; }
         public bool EulaAccepted { get; set; }
+        public bool GradientOnly { get; set; }
+        public int PanoramaView { get; set; }
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
         public string? InstalledJar { get; set; }
