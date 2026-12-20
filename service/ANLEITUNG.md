@@ -45,7 +45,8 @@ mit „error code: 1042“. Bisherige Launcher kennen nur diese Adresse, sie dar
 | Adresse | Zweck |
 |---|---|
 | `api.axoclient.app` | der Dienst, im Launcher fest eingetragen (`src/Common/AppInfo.cs`) |
-| `install.axoclient.app` | Installationsskript für `axoserver` (`src/site.js`): `curl -fsSL https://install.axoclient.app \| sh` |
+| `install-server.axoclient.app` | Installationsskript für `axoserver` (`src/site.js`): `curl -fsSL https://install-server.axoclient.app \| sh` |
+| `install.axoclient.app` | dasselbe Skript, diese Adresse zeigt noch die Beta 3.0.0 an |
 | `axoclient.app`, `www.axoclient.app` | Weiterleitung zum neuesten Release auf GitHub |
 
 Die Adressen stehen in `wrangler.toml` unter `routes`, DNS-Einträge und Zertifikate legt `npx wrangler deploy` selbst an.

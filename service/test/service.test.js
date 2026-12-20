@@ -60,15 +60,16 @@ test("Domain: install liefert das Skript, axoclient.app führt zum Download, der
   const { env, worker } = await createService();
   const open = (url, method = "GET") => worker.fetch(new Request(url, { method }), env, { waitUntil() { } });
 
-  const script = await open("https://install.axoclient.app/");
+  const script = await open("https://install-server.axoclient.app/");
   assert.equal(script.status, 200);
   const text = await script.text();
   assert.match(text, /^#!\/bin\/sh\n/);
   assert.match(text, /file="axoserver-linux-\$arch"/);
   assert.match(text, /releases\/latest\/download\/\$file"/);
   assert.match(text, /\nmain\n$/);
-  assert.equal((await open("https://install.axoclient.app/v2/health")).status, 404);
-  assert.equal((await open("https://install.axoclient.app/", "POST")).status, 404);
+  assert.equal(await (await open("https://install.axoclient.app/")).text(), text);
+  assert.equal((await open("https://install-server.axoclient.app/v2/health")).status, 404);
+  assert.equal((await open("https://install-server.axoclient.app/", "POST")).status, 404);
 
   for (const host of ["axoclient.app", "www.axoclient.app"]) {
     const page = await open("https://" + host + "/");

@@ -12,7 +12,7 @@
   let { onclose, onpaired }: { onclose: () => void; onpaired: (host: RemoteHost) => void } = $props();
 
   // Das Skript (service/src/site.js) lädt das passende Programm und startet es.
-  const command = 'curl -fsSL https://install.axoclient.app | sh';
+  const command = 'curl -fsSL https://install-server.axoclient.app | sh';
 
   let code = $state('');
   let busy = $state(false);

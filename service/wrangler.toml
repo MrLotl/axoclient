@@ -10,7 +10,8 @@ workers_dev = true
 # Adressen der eigenen Domain. DNS-Einträge und Zertifikate legt der Deploy an.
 routes = [
   { pattern = "api.axoclient.app", custom_domain = true }, # Dienst
-  { pattern = "install.axoclient.app", custom_domain = true }, # Installationsskript für axoserver
+  { pattern = "install-server.axoclient.app", custom_domain = true }, # Installationsskript für axoserver
+  { pattern = "install.axoclient.app", custom_domain = true }, # dasselbe, steht noch in der Beta 3.0.0
   { pattern = "axoclient.app", custom_domain = true },     # Weiterleitung zum Download
   { pattern = "www.axoclient.app", custom_domain = true }
 ]
