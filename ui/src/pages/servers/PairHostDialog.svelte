@@ -11,9 +11,8 @@
   // Verbindet AxoClient mit dem Server-Programm auf einem anderen Rechner: Befehl dort ausführen, Code hier eingeben.
   let { onclose, onpaired }: { onclose: () => void; onpaired: (host: RemoteHost) => void } = $props();
 
-  // Das Programm heißt je Prozessor anders, den richtigen Namen setzt die Konsole selbst ein.
-  const command =
-    'curl -fLo axoserver https://github.com/MrLotl/AxoClient/releases/latest/download/axoserver-linux-$(uname -m) && chmod +x axoserver && ./axoserver';
+  // Das Skript (service/src/site.js) lädt das passende Programm und startet es.
+  const command = 'curl -fsSL https://install.axoclient.app | sh';
 
   let code = $state('');
   let busy = $state(false);

@@ -54,6 +54,31 @@ test("Fernsteuerung: in einen Raum kommt als Server nur, wer seinen Schlüssel k
   assert.equal((await open("host")).status, 403);
 });
 
+// ---------- Domain ----------
+
+test("Domain: install liefert das Skript, axoclient.app führt zum Download, der Rest ist der Dienst", async () => {
+  const { env, worker } = await createService();
+  const open = (url, method = "GET") => worker.fetch(new Request(url, { method }), env, { waitUntil() { } });
+
+  const script = await open("https://install.axoclient.app/");
+  assert.equal(script.status, 200);
+  const text = await script.text();
+  assert.match(text, /^#!\/bin\/sh\n/);
+  assert.match(text, /releases\/latest\/download\/axoserver-linux-\$arch"/);
+  assert.match(text, /\nmain\n$/);
+  assert.equal((await open("https://install.axoclient.app/v2/health")).status, 404);
+  assert.equal((await open("https://install.axoclient.app/", "POST")).status, 404);
+
+  for (const host of ["axoclient.app", "www.axoclient.app"]) {
+    const page = await open("https://" + host + "/");
+    assert.equal(page.status, 302);
+    assert.equal(page.headers.get("Location"), "https://github.com/MrLotl/AxoClient/releases/latest");
+  }
+
+  for (const host of ["api.axoclient.app", "alt.workers.dev"])
+    assert.deepEqual(await (await open("https://" + host + "/v2")).json(), { ok: true, service: "axoclient", api: 2 });
+});
+
 // ---------- Grundlagen ----------
 
 test("Migration läuft auch auf einer bestehenden Datenbank und nur einmal", async () => {

@@ -17,6 +17,7 @@ Stand steht in der Tabelle `meta`), bestehende Daten bleiben.
 | `src/index.js` | Einstieg, Bindungen |
 | `src/v2/…` | v2, je Bereich eine Datei; alle Routen in `src/v2/index.js` |
 | `src/legacy.js` | alte Schnittstelle |
+| `src/site.js` | Installationsskript und Weiterleitung zum Download |
 | `src/push.js`, `src/live-room.js` | Durable Objects (Push je Spieler, Emotes je Server) |
 | `src/cron.js` | tägliches Aufräumen |
 | `test/…` | Tests ohne Cloudflare: `npm test` (braucht nur Node 22.5 oder neuer) |
@@ -37,7 +38,19 @@ die Rate-Limits. Ohne `PUSH` läuft alles weiter, der Launcher fragt dann nur ö
 Der Worker besteht aus mehreren Dateien; Einfügen im Dashboard-Editor geht daher nicht mehr.
 
 Im Dashboard unter *Settings → Domains & Routes* muss die `workers.dev`-Adresse aktiv sein, sonst antwortet Cloudflare
-mit „error code: 1042“.
+mit „error code: 1042“. Bisherige Launcher kennen nur diese Adresse, sie darf also nicht abgeschaltet werden.
+
+## Domain
+
+| Adresse | Zweck |
+|---|---|
+| `api.axoclient.app` | der Dienst, im Launcher fest eingetragen (`src/Common/AppInfo.cs`) |
+| `install.axoclient.app` | Installationsskript für `axoserver` (`src/site.js`): `curl -fsSL https://install.axoclient.app \| sh` |
+| `axoclient.app`, `www.axoclient.app` | Weiterleitung zum neuesten Release auf GitHub |
+
+Die Adressen stehen in `wrangler.toml` unter `routes`, DNS-Einträge und Zertifikate legt `npx wrangler deploy` selbst an.
+Die Domain muss dafür im selben Cloudflare-Konto liegen. Sie darf nicht auslaufen, solange jemand AxoClient benutzt: wer sie
+übernimmt, könnte über das Installationsskript eigene Programme verteilen.
 
 ## Emotes (Echtzeit)
 

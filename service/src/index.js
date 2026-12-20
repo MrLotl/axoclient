@@ -21,6 +21,7 @@ import { cleanUp } from "./cron.js";
 import { legacyError, v2Error } from "./http.js";
 import { handleLegacy } from "./legacy.js";
 import { ensureSchema } from "./schema.js";
+import { publicPage } from "./site.js";
 import { handleV2 } from "./v2/index.js";
 
 export { LiveRoom } from "./live-room.js";
@@ -29,6 +30,10 @@ export { RemoteRoom } from "./remote-room.js";
 
 export default {
   async fetch(request, env, execution) {
+    const page = publicPage(request);
+    if (page)
+      return page;
+
     const { pathname } = new URL(request.url);
     const isV2 = pathname === "/v2" || pathname.startsWith("/v2/");
     try {

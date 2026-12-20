@@ -2030,7 +2030,7 @@
       "title": "Rechner verbinden",
       "subtitle": "Steuere Minecraft-Server auf einem anderen Rechner, zum Beispiel einem gemieteten Linux-Server.",
       "runTitle": "Führe das in der Linux-Konsole aus",
-      "runHint": "Als root ausgeführt legt es die Server unter /Minecraft-Server ab, sonst in deinem Benutzerordner.",
+      "runHint": "Als root liegen die Server unter /Minecraft-Server, sonst in deinem Benutzerordner. Mit „| sudo sh“ am Ende läuft es als root.",
       "copy": "Befehl kopieren",
       "codeTitle": "Gib den Code ein, der dort erscheint",
       "secure": "Die Verbindung ist durchgehend verschlüsselt. Der AxoClient-Dienst leitet sie nur weiter und kann nichts mitlesen.",

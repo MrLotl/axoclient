@@ -11,7 +11,7 @@ namespace AxoClient.Common
         public string ServiceUrl { get; } =
             (Environment.GetEnvironmentVariable("AXOCLIENT_API") is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out _)
                 ? url
-                : "https://mclauncher-badge.bernhardtfinn0.workers.dev").TrimEnd('/');
+                : "https://api.axoclient.app").TrimEnd('/');
 
         public const bool CurseForgeEnabled = false;
 

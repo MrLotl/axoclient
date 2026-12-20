@@ -4,6 +4,17 @@ name = "mclauncher-badge"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
 
+# Bisherige Launcher (bis 2.x) kennen nur die workers.dev-Adresse. Ohne diese Zeile schaltet wrangler sie ab, sobald es "routes" gibt.
+workers_dev = true
+
+# Adressen der eigenen Domain. DNS-Einträge und Zertifikate legt der Deploy an.
+routes = [
+  { pattern = "api.axoclient.app", custom_domain = true }, # Dienst
+  { pattern = "install.axoclient.app", custom_domain = true }, # Installationsskript für axoserver
+  { pattern = "axoclient.app", custom_domain = true },     # Weiterleitung zum Download
+  { pattern = "www.axoclient.app", custom_domain = true }
+]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "axoclient"
