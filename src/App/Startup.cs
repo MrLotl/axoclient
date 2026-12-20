@@ -281,6 +281,7 @@ namespace AxoClient.App
             services.AddSingleton<ServerRoutes>();
             services.AddSingleton<IRelayAccess, RelayAccess>();
             services.AddSingleton<IRemoteHosts, RemoteHostManager>();
+            services.AddSingleton<IServerNames, ServerNames>();
             return Task.CompletedTask;
         }
 

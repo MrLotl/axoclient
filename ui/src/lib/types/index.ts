@@ -392,6 +392,13 @@ export interface ServerView {
   host?: { id: string; name: string; address: string | null } | null;
 }
 
+export interface ServerNameList {
+  available: boolean;
+  domain: string | null;
+  max: number;
+  names: { server: string; name: string; address: string; ip: string; port: number }[];
+}
+
 export interface RemoteHost {
   id: string;
   name: string;

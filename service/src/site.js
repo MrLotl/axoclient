@@ -43,19 +43,8 @@ main() {
       wait "$pid" 2>/dev/null || true
     fi
     rm -f "$part"
-    [ "$colors" = 0 ] || printf '\033[0m\033[?25h' >&2
   }
 
-  # Farben für den Balken. Über SSH und sudo ist COLORTERM meist nicht gesetzt, dann gibt es den Verlauf in 256 Farben.
-  colors=0
-  truecolor="$(printenv COLORTERM || true)"
-  term="$(printenv TERM || true)"
-  if [ -t 2 ]; then
-    case "$truecolor:$term" in
-      truecolor:*|24bit:*) colors=full ;;
-      *:*256color*) colors=256 ;;
-    esac
-  fi
   trap cleanup EXIT
   trap 'exit 1' HUP INT TERM
 
@@ -81,7 +70,6 @@ main() {
   # Nach den Weiterleitungen zählt die letzte Angabe.
   size="$(printf '%s\n' "$info" | tr -d '\r' | sed -n 's/^ *[Cc]ontent-[Ll]ength: *\([0-9][0-9]*\).*/\1/p' | tail -n 1)"
 
-  esc="$(printf '\033')"
   bar() {
     percent=$(($1 * 100 / size))
     [ "$percent" -le 100 ] || percent=100
@@ -89,20 +77,10 @@ main() {
     line=
     i=0
     while [ "$i" -lt 30 ]; do
-      if [ "$colors" = 0 ]; then
-        if [ "$i" -lt "$filled" ]; then line="$line#"; else line="$line."; fi
-      elif [ "$i" -ge "$filled" ]; then
-        line="$line$esc[48;5;238m "
-      elif [ "$colors" = full ]; then
-        line="$line$esc[48;2;$((244 - i * 120 / 29));$((63 - i * 5 / 29));$((148 + i * 89 / 29))m "
-      else
-        case $((i / 5)) in 0) c=205 ;; 1) c=169 ;; 2) c=170 ;; 3) c=134 ;; 4) c=98 ;; *) c=99 ;; esac
-        line="$line$esc[48;5;$c""m "
-      fi
+      if [ "$i" -lt "$filled" ]; then line="$line#"; else line="$line."; fi
       i=$((i + 1))
     done
-    [ "$colors" = 0 ] || line="$line$esc[0m"
-    printf '\r  %s %3d %%' "$line" "$percent" >&2
+    printf '\r  [%s] %3d %%' "$line" "$percent" >&2
   }
 
   echo '  axoserver wird heruntergeladen'
@@ -111,7 +89,6 @@ main() {
   pid=$!
   # Den Balken gibt es nur, wenn jemand zusieht.
   if [ -t 2 ] && [ -n "$size" ]; then
-    [ "$colors" = 0 ] || printf '\033[?25l' >&2
     while kill -0 "$pid" 2>/dev/null; do
       if [ -f "$part" ]; then bar "$(wc -c < "$part")"; else bar 0; fi
       sleep 0.1 2>/dev/null || sleep 1
@@ -122,7 +99,6 @@ main() {
   if [ -t 2 ] && [ -n "$size" ]; then
     [ "$ok" = 0 ] || bar "$size"
     echo >&2
-    [ "$colors" = 0 ] || printf '\033[?25h' >&2
   fi
   [ "$ok" = 1 ] || fail 'Der Download hat nicht geklappt. Versuche es später noch einmal.'
   chmod +x "$part"

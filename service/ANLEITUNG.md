@@ -47,6 +47,7 @@ mit „error code: 1042“. Bisherige Launcher kennen nur diese Adresse, sie dar
 | `api.axoclient.app` | der Dienst, im Launcher fest eingetragen (`src/Common/AppInfo.cs`) |
 | `install-server.axoclient.app` | Installationsskript für `axoserver` (`src/site.js`): `curl -fsSL https://install-server.axoclient.app \| sh` |
 | `install.axoclient.app` | dasselbe Skript, diese Adresse zeigt noch die Beta 3.0.0 an |
+| `<name>.play.axoclient.app` | Minecraft-Server der Spieler (siehe unten) |
 | `axoclient.app`, `www.axoclient.app` | Weiterleitung zum neuesten Release auf GitHub |
 
 Die Adressen stehen in `wrangler.toml` unter `routes`, DNS-Einträge und Zertifikate legt `npx wrangler deploy` selbst an.
@@ -86,6 +87,25 @@ Dienst kennt weder Code noch Schlüssel. Ohne `REMOTE` fehlt nur die Fernsteueru
 
 Auf dem eigenen PC ausprobieren: `npm run dev` startet den Dienst ohne Anmeldung. Server-Programm und Launcher finden ihn
 über die Umgebungsvariable `AXOCLIENT_REMOTE=ws://127.0.0.1:8787/v2`.
+
+## Namen für Minecraft-Server
+
+Spieler geben ihrem Server in AxoClient einen Namen, z. B. `lukas.play.axoclient.app`. Der Dienst trägt bei Cloudflare die IP ein
+(A-Eintrag) und, wenn der Port nicht 25565 ist, auch den Port (SRV-Eintrag). Die Verbindung geht direkt zum Server, der Port muss
+also offen sein. Das prüft der Dienst, bevor er einen Namen vergibt.
+
+Einmalig einrichten:
+1. Im Cloudflare-Dashboard (Profil → API Tokens → Create Token) die Vorlage „Edit zone DNS“ wählen, als Zone nur `axoclient.app`.
+2. Im Ordner `service`: `npx wrangler secret put DNS_TOKEN` und das Token einfügen.
+
+Ohne `DNS_TOKEN` bietet AxoClient keine Namen an, alles andere läuft weiter.
+
+- Zwei Namen je Spieler. Namen wie `admin` oder `hypixel` sind gesperrt (`src/constants.js`).
+- Wer AxoClient 60 Tage nicht startet, gesperrt wird oder sein Online-Konto löscht, verliert den Namen.
+- Cloudflare begrenzt die Zahl der Einträge je Domain. Ist sie erreicht, meldet der Dienst `names_full`.
+- Einen Namen von Hand entziehen: den Spieler sperren oder
+  `npx wrangler d1 execute axoclient --remote --command "UPDATE server_names SET uuid = '', server = name, ip = '', used = 0 WHERE name = '<name>'"`,
+  das Aufräumen in der Nacht löscht dann die Einträge.
 
 ## Zwei-Faktor für Admins
 
@@ -140,6 +160,7 @@ Einmalig einrichten:
 | `/v2/packs…` | geteilte Instanzen: anlegen, neue Fassung, einladen, abonnieren, installierte Fassung melden |
 | `POST /v2/reports` | Spieler melden |
 | `POST /v2/inbox`, `GET|DELETE /v2/inbox/{id}` | Pakete und Einladungen |
+| `GET /v2/names`, `PUT|DELETE /v2/names/{server}` | Namen für Minecraft-Server ansehen, vergeben oder ändern (`{ name, ip, port }`), freigeben |
 | `GET /v2/capes`, `GET /v2/capes/{id}.png`, `PUT /v2/capes/active` | Umhänge |
 | `POST|DELETE /v2/capes/submissions` | eigenes Cape einreichen / zurückziehen |
 | `DELETE /v2/capes/custom/{localId}` | eigenes freigegebenes Cape löschen |

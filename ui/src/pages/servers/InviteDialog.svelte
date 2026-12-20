@@ -10,10 +10,10 @@
   import { localAddress } from '../../lib/util/localServer';
   import type { ServerPlayers, ServerView } from '../../lib/types';
 
-  let { server, onclose, onsettings, onsent }: { server: ServerView; onclose: () => void; onsettings: () => void; onsent: () => void } = $props();
+  let { server, name, onclose, onsettings, onsent }: { server: ServerView; name: string | null; onclose: () => void; onsettings: () => void; onsent: () => void } = $props();
 
   let selected = $state<string[]>([]);
-  let address = $state(untrack(() => (server.host ? localAddress(server) : (server.publicAddress ?? ''))));
+  let address = $state(untrack(() => name ?? (server.host ? localAddress(server) : (server.publicAddress ?? ''))));
   let edited = false;
   let whitelist = $state(true);
   let whitelistOn = $state<boolean | null>(null);
@@ -37,7 +37,7 @@
 
   // Die öffentliche Adresse kommt erst, wenn der Router den Port freigegeben hat.
   $effect(() => {
-    if (server.publicAddress && !edited) {
+    if (server.publicAddress && !edited && !name) {
       address = server.publicAddress;
     }
   });

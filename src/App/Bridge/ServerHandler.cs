@@ -20,6 +20,7 @@ namespace AxoClient.App.Bridge
         private readonly IServerConfigManager _configs;
         private readonly ISocialManager _social;
         private readonly IInboxManager _inbox;
+        private readonly IServerNames _names;
 
         public ServerHandler(
             ServerRoutes routes,
@@ -32,6 +33,7 @@ namespace AxoClient.App.Bridge
             IServerConfigManager configs,
             ISocialManager social,
             IInboxManager inbox,
+            IServerNames names,
             IAppLog appLog,
             ITextHelper textHelper)
             : base(appLog, textHelper)
@@ -46,6 +48,7 @@ namespace AxoClient.App.Bridge
             _configs = configs;
             _social = social;
             _inbox = inbox;
+            _names = names;
         }
 
         public override void Register(MessageRouter router, MainWindow window)
@@ -99,6 +102,14 @@ namespace AxoClient.App.Bridge
             router.On<ModConfigFileData>("serverConfig.reveal", async (request, _) =>
             {
                 await OpenInExplorer(await _configs.FullPath(request.Id, request.Path));
+                return null;
+            });
+
+            router.On("serverNames.list", async cancellationToken => await _names.List(cancellationToken));
+            router.On<ServerNameData>("serverNames.set", async (request, cancellationToken) => await _names.Set(request.Id, request.Name, cancellationToken));
+            router.On<IdData>("serverNames.release", async (request, cancellationToken) =>
+            {
+                await _names.Release(request.Id, cancellationToken);
                 return null;
             });
 

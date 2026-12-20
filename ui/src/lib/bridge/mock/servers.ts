@@ -1,4 +1,4 @@
-import type { ContentProject, Friend, LogLine, RemoteHost, SearchPage, ServerAddon, ServerAddonUpdate, ServerPlayers, ServerSample, ServerView, SnapshotInfo } from '../../types';
+import type { ContentProject, Friend, LogLine, RemoteHost, SearchPage, ServerAddon, ServerAddonUpdate, ServerNameList, ServerPlayers, ServerSample, ServerView, SnapshotInfo } from '../../types';
 
 type Handler = (data: any) => unknown;
 
@@ -64,6 +64,7 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
         { id: 'h2', name: 'raspberrypi', online: false, problem: { code: 'remote.offline' }, address: '192.168.2.40', customAddress: null, info: null }
       ]
     : [];
+  const names: ServerNameList = { available: full, domain: 'play.axoclient.app', max: 2, names: [] };
   const folders: Record<string, string[]> = { '/': ['etc', 'home', 'Minecraft-Server', 'opt', 'root', 'srv'], '/home': ['alex'], '/Minecraft-Server': [] };
   const foldersOf = (path: string | null) => {
     const at = path || '/';
@@ -226,6 +227,22 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
       return addons[d.id];
     },
     'localServers.list': () => servers,
+    'serverNames.list': () => structuredClone(names),
+    'serverNames.set': async (d: { id: string; name: string }) => {
+      await wait(900);
+      const problem = d.name === 'hypixel' ? 'service.name_taken' : d.id === 'kreativ' ? 'serverNames.notOpen' : d.name === 'zu-hause' ? 'service.name_unreachable' : null;
+      if (problem) {
+        throw { code: problem };
+      }
+      const entry = { server: d.id, name: d.name, address: `${d.name}.${names.domain}`, ip: '203.0.113.5', port: 25565 };
+      names.names = [...names.names.filter((n) => n.server !== d.id), entry];
+      emit('serverNames.changed');
+      return entry;
+    },
+    'serverNames.release': (d: { id: string }) => {
+      names.names = names.names.filter((n) => n.server !== d.id);
+      emit('serverNames.changed');
+    },
     'remoteHosts.list': () => hosts,
     'remoteHosts.pair': async (d: { code: string }) => {
       await wait(700);

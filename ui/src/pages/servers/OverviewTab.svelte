@@ -12,7 +12,7 @@
   import { localAddress, softwareName } from '../../lib/util/localServer';
   import type { ServerSample, ServerView } from '../../lib/types';
 
-  let { server, onplayers, onsettings, oninvite }: { server: ServerView; onplayers: () => void; onsettings: () => void; oninvite: () => void } = $props();
+  let { server, address: named, onname, onplayers, onsettings, oninvite }: { server: ServerView; address: string | null; onname: (() => void) | null; onplayers: () => void; onsettings: () => void; oninvite: () => void } = $props();
 
   let panel = $state<'console' | 'performance'>('console');
   let samples = $state<ServerSample[]>([]);
@@ -123,6 +123,13 @@
           <div><dt>{t('localServers.softwareLabel')}</dt><dd>{softwareName[server.software]}</dd></div>
           <div><dt>{t('localServers.version')}</dt><dd>{server.version}</dd></div>
           <div><dt>{t('localServers.port')}</dt><dd class="mono">{server.port}</dd></div>
+          {#if named || onname}
+            <div class="named">
+              <dt>{t('serverNames.row')}</dt>
+              <dd>{#if onname}<button class="btn btn-quiet sm" onclick={onname}>{named ? t('localServers.overview.change') : t('serverNames.choose')}</button>{/if}</dd>
+              {#if named}<button class="link mono" title={t('localServers.copyAddress', { address: named })} onclick={() => copy(named)}><span class="truncate">{named}</span><Icon name={copied === named ? 'check' : 'copy'} size={12} /></button>{/if}
+            </div>
+          {/if}
           {#if server.host}
             <div><dt>{t('remote.label')}</dt><dd>{server.host.name}</dd></div>
           {:else}
@@ -324,7 +331,19 @@
     font-size: 12px;
     font-weight: 500;
   }
+  dl > .named {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .named .btn {
+    margin-right: -10px;
+  }
+  .named .link {
+    flex-basis: 100%;
+    padding-bottom: 10px;
+  }
   .link {
+    min-width: 0;
     padding: 0;
     border: 0;
     background: none;

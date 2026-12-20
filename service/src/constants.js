@@ -79,6 +79,16 @@ export const MAX_PACK_CHARS = 250_000;           // Klartext; prüft der Launche
 
 export const MAX_REPORTS_PER_DAY = 10;
 export const ADMIN_LOG_DAYS = 365;
+// ---------- Namen für Minecraft-Server ----------
+
+export const MAX_NAMES = 2;                     // je Spieler
+export const NAME_IDLE_DAYS = 60;               // so lange ohne AxoClient, dann wird der Name frei
+export const SERVER_NAME = /^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/;
+export const SERVER_ID = /^[A-Za-z0-9._-]{1,120}$/;
+export const RESERVED_NAMES = ["admin", "administrator", "api", "beta", "dev", "help", "hilfe", "install", "login", "mail", "minecraft", "mod",
+  "official", "offiziell", "owner", "play", "root", "security", "server", "status", "support", "team", "test", "www"];
+export const RESERVED_PARTS = ["axoclient", "axoserver", "hypixel", "microsoft", "mojang"];
+
 export const MAX_PUSH_FANOUT = 40;            // Free-Plan: höchstens 50 Unteranfragen je Aufruf
 
 // ---------- Ende-zu-Ende-Verschlüsselung (Chat) ----------

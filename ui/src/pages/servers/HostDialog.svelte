@@ -43,16 +43,18 @@
   }
 
   function remove() {
+    // Nach dem Schließen ist host leer, die Rückfrage braucht die Werte aber noch.
+    const { id, name } = host;
     onclose();
     app.dialog = {
       kind: 'confirm',
       data: {
-        title: t('remote.host.removeTitle', { name: host.name }),
+        title: t('remote.host.removeTitle', { name }),
         text: t('remote.host.removeText'),
         confirm: t('remote.host.remove'),
         danger: true,
         icon: 'trash',
-        onconfirm: () => call('remoteHosts.remove', { id: host.id }).catch((e) => app.error(e))
+        onconfirm: () => call('remoteHosts.remove', { id }).catch((e) => app.error(e))
       }
     };
   }

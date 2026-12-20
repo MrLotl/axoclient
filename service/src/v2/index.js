@@ -14,6 +14,7 @@ import { v2Chat, v2ChatRead, v2ChatSend, v2PartyChat, v2PartyChatRead, v2PartyCh
 import { v2Accept, v2Block, v2Blocks, v2Decline, v2FriendProfile, v2ReadNotifications, v2Request, v2Unblock, v2Unfriend } from "./friends.js";
 import { v2InboxDelete, v2InboxGet, v2InboxSend, v2InviteWithdraw } from "./inbox.js";
 import { v2GetKeys, v2PartyKeys, v2PutKeys } from "./keys.js";
+import { v2DeleteName, v2Names, v2SetName } from "./names.js";
 import { v2CreatePack, v2DeletePack, v2GetPack, v2InvitePack, v2Packs, v2PackInstalled, v2RemovePackMember, v2SubscribePack,
   v2UpdatePack } from "./packs.js";
 import { v2CreateParty, v2DeclineParty, v2InviteParty, v2JoinParty, v2KickParty, v2LeaveParty, v2MoveParty } from "./party.js";
@@ -89,6 +90,10 @@ const ROUTES = [
   ["GET", path("/inbox/:id"), "user", v2InboxGet],
   ["DELETE", path("/inbox/:id"), "user", v2InboxDelete],
   ["DELETE", path("/invites/:id"), "user", v2InviteWithdraw],
+
+  ["GET", path("/names"), "user", v2Names],
+  ["PUT", path("/names/([A-Za-z0-9._-]{1,120})"), "user", v2SetName, "SEND"],
+  ["DELETE", path("/names/([A-Za-z0-9._-]{1,120})"), "user", v2DeleteName, "SEND"],
 
   ["GET", path("/capes"), "public", v2Capes],
   ["GET", path("/capes/([a-z0-9_-]{1,32})\\.png"), "public", capeImage],

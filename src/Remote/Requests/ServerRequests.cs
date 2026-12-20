@@ -50,6 +50,8 @@ namespace AxoClient.Remote.Requests
 
     public sealed record HostAutostartData(bool Enabled);
 
+    public sealed record ServerNameData(string Id, string Name);
+
     public sealed record ServerInviteData(string Id, string Address, List<string> Recipients, bool Whitelist);
 
     public sealed record ServerAddonFileData(string Id, string File, bool Enabled = true);

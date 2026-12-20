@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { cleanUp } from "../src/cron.js";
 import { DAY, HOUR } from "../src/constants.js";
 import { ensureSchema } from "../src/schema.js";
+import { cleanUpNames, isFreeToUse, isPublicIpv4 } from "../src/v2/names.js";
 import { totpCode } from "../src/v2/totp.js";
 import { certificate, envelope, toBase64, uploadKeys } from "./crypto.js";
 import { capeForm, createService, Database, OWNER } from "./helpers.js";
@@ -714,4 +715,138 @@ test("Screenshots gehen verschlüsselt ins Postfach, auch große", async () => {
   assert.deepEqual(inbox.map(item => [item.kind, item.title]), [["screenshot", "2026-12-01_20.10.00.png"]]);
   const plain = await anna.send("POST", "/inbox", { kind: "screenshot", title: "x", payload: "{}", recipients: [ben.uuid] });
   assert.equal(plain.status, 400);
+});
+
+// ---------- Namen für Minecraft-Server ----------
+
+/** Cloudflares DNS-Schnittstelle als Liste; broken: alle Änderungen schlagen fehl. */
+function fakeDns() {
+  const original = globalThis.fetch;
+  const dns = { records: [], error: null, restore: () => { globalThis.fetch = original; } };
+  let id = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    const { pathname, searchParams } = new URL(url);
+    assert.equal(init.headers.Authorization, "Bearer dns_test");
+    const answer = result => new Response(JSON.stringify({ success: true, result }));
+    if (pathname.endsWith("/zones"))
+      return answer(searchParams.get("name") === "axoclient.app" ? [{ id: "z1" }] : []);
+    if (init.method === "GET")
+      return answer(dns.records.filter(record => record.name === searchParams.get("name.exact")));
+    assert.equal(pathname, "/client/v4/zones/z1/dns_records/batch");
+    if (dns.error)
+      return new Response(JSON.stringify({ success: false, errors: [{ code: dns.error }] }), { status: 400 });
+    const { deletes, posts } = JSON.parse(init.body);
+    dns.records = dns.records.filter(record => !deletes.some(gone => gone.id === record.id)).concat(posts.map(post => ({ ...post, id: "r" + ++id })));
+    return answer({});
+  };
+  dns.targets = () => dns.records.map(record => [record.type, record.name, record.content ?? record.data.port]);
+  return dns;
+}
+
+async function namesService() {
+  const dns = fakeDns();
+  const open = new Set(["8.8.4.4:25565", "8.8.4.4:25570", "9.9.9.9:25565"]);
+  const CONNECT = ({ hostname, port }) => ({
+    opened: open.has(hostname + ":" + port) ? Promise.resolve({}) : Promise.reject(new Error("refused")), close: async () => { }
+  });
+  const service = await createService({ DNS_TOKEN: "dns_test", NAME_DOMAIN: "play.axoclient.app", CONNECT });
+  const set = (player, server, name, ip = "8.8.4.4", port = 25565) => player.send("PUT", "/names/" + server, { name, ip, port });
+  return { dns, service, set, anna: await service.player("Anna"), ben: await service.player("Ben"), db: service.env.DB };
+}
+
+test("Servernamen: vergeben, Port als SRV, neue IP, umbenennen, freigeben", async () => {
+  const { dns, set, anna, ben } = await namesService();
+  try {
+    assert.deepEqual((await set(anna, "h1.survival-1", "annas-welt", "8.8.4.4", 25570)).data,
+      { server: "h1.survival-1", name: "annas-welt", address: "annas-welt.play.axoclient.app", ip: "8.8.4.4", port: 25570 });
+    assert.deepEqual(dns.targets(), [["A", "annas-welt.play.axoclient.app", "8.8.4.4"], ["SRV", "_minecraft._tcp.annas-welt.play.axoclient.app", 25570]]);
+    assert.ok(dns.records[0].proxied === false);
+    assert.equal((await set(ben, "x", "annas-welt")).code, "name_taken");
+
+    // Eine neue Adresse gilt auch, wenn der Server gerade aus ist
+    assert.equal((await set(anna, "h1.survival-1", "annas-welt", "1.2.3.4")).status, 200);
+    assert.deepEqual(dns.targets(), [["A", "annas-welt.play.axoclient.app", "1.2.3.4"]]);
+
+    assert.equal((await set(anna, "h1.survival-1", "anna2")).status, 200);
+    assert.deepEqual(dns.targets(), [["A", "anna2.play.axoclient.app", "8.8.4.4"]]);
+    assert.deepEqual((await anna.send("GET", "/names")).data.names.map(entry => [entry.server, entry.name]), [["h1.survival-1", "anna2"]]);
+    assert.equal((await set(ben, "x", "annas-welt")).status, 200);
+
+    assert.equal((await ben.send("DELETE", "/names/h1.survival-1")).status, 200);
+    assert.equal((await anna.send("GET", "/names")).data.names.length, 1);
+    assert.equal((await anna.send("DELETE", "/names/h1.survival-1")).status, 200);
+    assert.deepEqual(dns.targets(), [["A", "annas-welt.play.axoclient.app", "8.8.4.4"]]);
+  } finally {
+    dns.restore();
+  }
+});
+
+test("Servernamen: nur erreichbare Server, höchstens zwei, keine gesperrten Namen und internen Adressen", async () => {
+  const { dns, set, anna, ben, service } = await namesService();
+  try {
+    assert.equal((await set(anna, "a", "anna", "8.8.4.4", 25999)).code, "name_unreachable");
+    for (const name of ["ab", "-abc", "abc-", "a--b", "Anna", "a.b", "a_b", "x".repeat(25), null])
+      assert.equal((await set(anna, "a", name)).code, "name_invalid", String(name));
+    assert.equal((await set(anna, "a", "hy-pixel")).code, "name_taken");
+    assert.equal((await set(anna, "a", "anna", "192.168.2.5")).code, "name_address");
+    assert.equal(dns.records.length, 0);
+    assert.equal((await anna.send("GET", "/names")).data.names.length, 0);
+
+    assert.equal((await set(anna, "a", "anna")).status, 200);
+    assert.equal((await set(anna, "b", "anna-b")).status, 200);
+    assert.equal((await set(anna, "c", "anna-c")).code, "names_limit");
+    assert.equal((await set(anna, "b", "anna-neu")).status, 200);
+    // Zwei wollen gleichzeitig denselben Namen
+    const codes = (await Promise.all([set(ben, "x", "beliebt"), set(await service.player("Cleo"), "y", "beliebt")])).map(answer => answer.status);
+    assert.deepEqual(codes.sort(), [200, 409]);
+    assert.equal((await service.call("GET", "/v2/names")).status, 401);
+  } finally {
+    dns.restore();
+  }
+
+  for (const ip of ["8.8.8.8", "172.32.0.1", "100.128.0.1"])
+    assert.ok(isPublicIpv4(ip), ip);
+  for (const ip of ["10.0.0.1", "127.0.0.1", "172.16.0.1", "100.64.0.1", "169.254.1.1", "0.0.0.0", "224.0.0.1", "256.1.1.1", "08.8.8.8", "::1", "8.8.8", null])
+    assert.ok(!isPublicIpv4(ip), String(ip));
+  assert.ok(isFreeToUse("lukas-minecraft") && !isFreeToUse("admin") && !isFreeToUse("axo-client-team"));
+});
+
+test("Servernamen: Fehler bei Cloudflare lassen nichts halb stehen, Verwaistes wird nachgeholt", async () => {
+  const { dns, set, anna, ben, service, db } = await namesService();
+  try {
+    dns.error = 81045;
+    assert.equal((await set(anna, "a", "anna")).code, "names_full");
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM server_names").first()).n, 0);
+    dns.error = null;
+    await set(anna, "a", "anna");
+    await set(ben, "b", "ben");
+
+    // Freigegeben ist ein Name erst, wenn auch seine Einträge weg sind
+    dns.error = 1000;
+    assert.equal((await anna.send("DELETE", "/names/a")).status, 200);
+    assert.equal((await anna.send("GET", "/names")).data.names.length, 0);
+    dns.error = null;
+    assert.equal((await set(ben, "c", "anna")).code, "name_taken");
+    await cleanUpNames(service.env, db);
+    assert.deepEqual(dns.targets().map(([, name]) => name), ["ben.play.axoclient.app"]);
+    assert.equal((await set(ben, "c", "anna")).status, 200);
+
+    // Konto löschen gibt alles frei, lange Abwesenheit auch
+    await ben.send("DELETE", "/me");
+    await cleanUpNames(service.env, db);
+    assert.equal(dns.records.length, 0);
+    await set(anna, "a", "anna");
+    await cleanUpNames(service.env, db, Date.now() + 59 * DAY);
+    assert.equal(dns.records.length, 1);
+    await cleanUpNames(service.env, db, Date.now() + 61 * DAY);
+    assert.equal(dns.records.length, 0);
+  } finally {
+    dns.restore();
+  }
+});
+
+test("Servernamen ohne Token: AxoClient bietet sie nicht an", async () => {
+  const anna = await (await createService()).player("Anna");
+  assert.equal((await anna.send("GET", "/names")).data.available, false);
+  assert.equal((await anna.send("PUT", "/names/a", { name: "anna", ip: "8.8.4.4", port: 25565 })).code, "names_unavailable");
 });

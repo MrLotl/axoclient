@@ -92,6 +92,8 @@ export function deleteServer(s: ServerView, ondeleted: () => void): void {
       onconfirm: async () => {
         try {
           await call('localServers.delete', { id: s.id });
+          // Klappt das nicht, lässt sich der Name später beim nächsten Server freigeben.
+          call('serverNames.release', { id: s.id }).catch(() => {});
           ondeleted();
         } catch (e) {
           app.error(e);

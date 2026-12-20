@@ -33,12 +33,13 @@ namespace AxoClient.App
         private readonly IAppLog _appLog;
         private readonly ISystemInfo _systemInfo;
         private readonly IRemoteHosts _remoteHosts;
+        private readonly IServerNames _serverNames;
 
         public AppHost(AppPaths paths, IEventHub events, ISettingsManager settings, IAccountManager accounts, IDiscordIntegration discord,
             IAxoModBridge bridge, IIngameLink ingame, ISocialManager social, IUpdateManager launcherUpdates, IInstanceManager instances,
             IUpdateScanner updates, INotificationManager notifications, IModrinthProvider modrinth, IAxoCapeManager axoCapes,
             IGameActivity playActivity, ILiveChannel live, SocialHookProxy socialHook, IJsonHelper jsonHelper, IAppLog appLog,
-            ISystemInfo systemInfo, IRemoteHosts remoteHosts)
+            ISystemInfo systemInfo, IRemoteHosts remoteHosts, IServerNames serverNames)
         {
             _paths = paths;
             _events = events;
@@ -58,6 +59,7 @@ namespace AxoClient.App
             _appLog = appLog;
             _systemInfo = systemInfo;
             _remoteHosts = remoteHosts;
+            _serverNames = serverNames;
 
             socialHook.Target = social;
             playActivity.JoinAddressChanged += address => _ = social.SetJoinAddress(address);
@@ -77,6 +79,7 @@ namespace AxoClient.App
             await _ingame.Start();
             await _social.Start();
             await _remoteHosts.Start();
+            await _serverNames.Start();
             await _launcherUpdates.StartBackgroundChecks();
             _ = dailyModUpdateCheck();
             _ = watchDiskSpace();

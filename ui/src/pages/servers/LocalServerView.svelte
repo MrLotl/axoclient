@@ -15,11 +15,12 @@
   import SettingsTab from './SettingsTab.svelte';
   import PropertiesTab from './PropertiesTab.svelte';
   import InviteDialog from './InviteDialog.svelte';
+  import ServerNameDialog from './ServerNameDialog.svelte';
   import BackdropPicker from '../../lib/components/BackdropPicker.svelte';
   import { expand, fadeOnly } from '../../lib/util/motion';
   import { backdropSource, joinServer, phaseLabel, phaseOf, serverArt, softwareName } from '../../lib/util/localServer';
   import { remoteHostId } from '../../lib/util/remoteHost';
-  import type { RemoteHost, ServerView } from '../../lib/types';
+  import type { RemoteHost, ServerNameList, ServerView } from '../../lib/types';
 
   let { id }: { id: string } = $props();
 
@@ -47,6 +48,9 @@
   let backdropOpen = $state(false);
   let inviting = $state(false);
   let playersVersion = $state(0);
+  let names = $state<ServerNameList | null>(null);
+  let naming = $state(false);
+  const address = $derived(names?.names.find((n) => n.server === id)?.address ?? null);
 
   function selectTab(next: Tab) {
     if (next === current) {
@@ -85,14 +89,18 @@
 
   async function load() {
     // Beim Verlassen der Seite ist die id schon weg, während sie noch ausblendet.
-    if (!id) {
+    const wanted = id;
+    if (!wanted) {
       return;
     }
     try {
       const list = await call<ServerView[]>('localServers.list');
-      const found = list.find((s) => s.id === id) ?? null;
-      const hostId = remoteHostId(id);
+      const found = list.find((s) => s.id === wanted) ?? null;
+      const hostId = remoteHostId(wanted);
       const hosts = !found && hostId ? await call<RemoteHost[]>('remoteHosts.list') : [];
+      if (wanted !== id) {
+        return;
+      }
       unreachable = hosts.find((h) => h.id === hostId && !h.online) ?? null;
       // Reißt nur die Verbindung ab, bleibt der letzte Stand stehen.
       if (!unreachable) {
@@ -101,6 +109,14 @@
       missing = server === null;
     } catch (e) {
       app.error(e);
+    }
+  }
+
+  async function loadNames() {
+    try {
+      names = await call<ServerNameList>('serverNames.list');
+    } catch {
+      // Ohne Online-Service geht alles außer den Namen.
     }
   }
 
@@ -118,10 +134,13 @@
         countAddons();
       }
     });
+    loadNames();
     const off = on('servers.changed', load);
+    const offNames = on('serverNames.changed', loadNames);
     const timer = setInterval(() => server?.running && load(), 5000);
     return () => {
       off();
+      offNames();
       clearInterval(timer);
     };
   });
@@ -224,7 +243,7 @@
     {#key current}
       <div class="tab-body" in:fadeOnly={{ duration: 150 }}>
         {#if current === 'overview'}
-          <OverviewTab {server} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
+          <OverviewTab {server} {address} onname={names?.available ? () => (naming = true) : null} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
         {:else if current === 'players'}
           <PlayersTab {server} version={playersVersion} oninvite={() => (inviting = true)} />
         {:else if current === 'addons'}
@@ -238,7 +257,10 @@
     {/key}
 
     {#if inviting}
-      <InviteDialog {server} onclose={() => (inviting = false)} onsettings={() => (tab = 'settings')} onsent={() => playersVersion++} />
+      <InviteDialog {server} name={address} onclose={() => (inviting = false)} onsettings={() => (tab = 'settings')} onsent={() => playersVersion++} />
+    {/if}
+    {#if naming && names}
+      <ServerNameDialog {server} {names} onclose={() => (naming = false)} />
     {/if}
   {:else if missing}
     <EmptyState icon="servers" title={unreachable ? t('remote.unreachable', { name: unreachable.name }) : t('servers.notFound')}>

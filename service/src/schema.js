@@ -119,7 +119,13 @@ const MIGRATIONS = [
     // Pakete und geteilte Instanzen Ende-zu-Ende verschlüsselt: "payload" enthält dann einen Umschlag statt Klartext
     await addColumn(db, "inbox", "sealed INTEGER");
     await addColumn(db, "packs", "sealed INTEGER");
-  }
+  },
+  // Namen für Minecraft-Server. Ohne "uuid" wartet ein Name nur noch darauf, dass seine DNS-Einträge verschwinden
+  db => db.batch([
+    "CREATE TABLE IF NOT EXISTS server_names (name TEXT PRIMARY KEY, uuid TEXT NOT NULL, server TEXT NOT NULL, ip TEXT NOT NULL, " +
+    "port INTEGER NOT NULL, created INTEGER NOT NULL, used INTEGER NOT NULL)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS server_names_owner ON server_names (uuid, server)"
+  ].map(sql => db.prepare(sql)))
 ];
 
 /** Läuft gleichzeitig eine zweite Worker-Instanz, kann die Spalte inzwischen da sein. */

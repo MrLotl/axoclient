@@ -307,7 +307,15 @@
     "release_forbidden": "GitHub lehnt das Token ab. Es braucht Actions und Contents mit Lesen und Schreiben.",
     "release_failed": "GitHub hat die Anfrage abgelehnt. Versuche es gleich noch einmal.",
     "version_exists": "Diese Version ist nicht höher als die letzte.",
-    "invalid_version": "Die Version braucht drei Teile, z. B. 2.1.1."
+    "invalid_version": "Die Version braucht drei Teile, z. B. 2.1.1.",
+    "name_taken": "Dieser Name ist schon vergeben oder gesperrt.",
+    "name_invalid": "Dieser Name geht nicht. Erlaubt sind Buchstaben, Zahlen und einzelne Bindestriche.",
+    "name_unreachable": "Von außen kommt niemand auf diesen Server. Starte ihn und gib seinen Port im Router oder in der Firewall frei.",
+    "name_address": "Dein Anschluss hat keine eigene öffentliche IPv4-Adresse. So kommt von außen niemand auf den Server.",
+    "names_limit": "Du hast schon die Höchstzahl an Namen.",
+    "names_full": "Es sind gerade keine Namen mehr frei.",
+    "names_failed": "Der Name konnte nicht eingetragen werden. Versuche es gleich noch einmal.",
+    "names_unavailable": "Servernamen sind beim Dienst noch nicht eingerichtet."
   },
   "game": {
     "loaderUnsupported": "{loader} unterstützt Minecraft {version} nicht."
@@ -2004,6 +2012,26 @@
       "whitelistOff": "Die Whitelist ist aus, auf den Server kommt jeder mit der Adresse."
     }
   },
+  "serverNames": {
+    "row": "Name",
+    "choose": "Namen wählen",
+    "title": "Name im Internet",
+    "subtitle": "Damit treten Freunde bei, ohne IP und Port zu kennen.",
+    "label": "Name",
+    "hint": "Der Server muss laufen und von außen erreichbar sein. Wer den Namen kennt, kann deine IP-Adresse herausfinden.",
+    "length": "Der Name braucht 3 bis 24 Zeichen.",
+    "characters": "Nur Buchstaben ohne Umlaute, Zahlen und einzelne Bindestriche, aber nicht am Anfang oder Ende.",
+    "checking": "Wird geprüft …",
+    "saved": "{address} gehört jetzt zu deinem Server",
+    "release": "Freigeben",
+    "others": "Deine anderen Namen",
+    "full": "Du hast schon {count} Namen. Gib einen frei, um diesem Server einen zu geben.",
+    "notOpen": "Der Server ist nicht fürs Internet freigegeben. Schalte das zuerst in seinen Einstellungen ein.",
+    "startFirst": "Starte den Server zuerst.",
+    "opening": "Der Port wird gerade freigegeben. Versuche es gleich noch einmal.",
+    "portProblem": "Dein Router hat den Port nicht freigegeben. Den Grund siehst du in der Übersicht des Servers.",
+    "noIpv4": "Dieser Rechner hat keine öffentliche IPv4-Adresse. Trage sie beim Rechner unter „Adresse zum Beitreten“ ein."
+  },
   "remote": {
     "label": "Rechner",
     "place": "Wo soll der Server laufen?",
@@ -2256,7 +2284,7 @@
     "streamerModeHint": "Blendet Server-Adressen im Discord-Status und im Overlay aus",
     "privacy": {
       "service": "Online-Service",
-      "serviceText": "Der Online-Service kennt deinen Namen, deine Freunde, deinen Online-Status, gemeinsame Spielzeiten mit Freunden (90 Tage), Nachrichten (30 Tage, Ende-zu-Ende verschlüsselt: lesen können sie nur du und die Empfänger), geteilte Instanzen und Pakete, die Freunde dir schicken. Deine Einstellungen, Welten und Skins bleiben auf deinem PC.",
+      "serviceText": "Der Online-Service kennt deinen Namen, deine Freunde, deinen Online-Status, gemeinsame Spielzeiten mit Freunden (90 Tage), Nachrichten (30 Tage, Ende-zu-Ende verschlüsselt: lesen können sie nur du und die Empfänger), geteilte Instanzen, Pakete, die Freunde dir schicken, und für Servernamen die IP-Adresse des Servers. Deine Einstellungen, Welten und Skins bleiben auf deinem PC.",
       "deleteTitle": "Online-Konto löschen",
       "deleteHint": "Freunde, Pakete und Capes werden beim Service gelöscht",
       "deleteText": "Alle deine Daten beim Online-Service werden endgültig gelöscht. Lokale Instanzen bleiben erhalten.",

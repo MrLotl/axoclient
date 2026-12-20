@@ -6,6 +6,7 @@ import { json, need } from "../http.js";
 import { disconnect, pushSync } from "../push.js";
 import { cleanText, isString, randomHex, sha256 } from "../util.js";
 import { leaveStatements } from "./party.js";
+import { abandon, removeAbandoned } from "./names.js";
 
 export async function v2Register({ db, body }) {
   need(isString(body.uuid, UUID) && isString(body.name, PLAYER_NAME)
@@ -81,6 +82,7 @@ export async function v2DeleteMe(context) {
   const { results: friends } = await db.prepare("SELECT friend AS uuid FROM friends WHERE owner = ?1 LIMIT 40").bind(me).all();
   await db.batch([
     ...await leaveStatements(db, me),
+    abandon(db, "uuid = ?1", me),
     ...[
       "DELETE FROM tokens WHERE uuid = ?1",
       "DELETE FROM status WHERE uuid = ?1",
@@ -106,6 +108,7 @@ export async function v2DeleteMe(context) {
       "DELETE FROM users WHERE uuid = ?1"
     ].map(sql => db.prepare(sql).bind(me))
   ]);
+  context.execution.waitUntil(removeAbandoned(context.env, db));
   disconnect(context, me);
   pushSync(context, friends.map(row => row.uuid));
   return json({ ok: true });

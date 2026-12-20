@@ -8,6 +8,7 @@ import { adminLog, areMutualFriends } from "../shared.js";
 import { cleanText, isString, randomHex } from "../util.js";
 import { dmChannel } from "./chat.js";
 import { verifyMessage } from "./keys.js";
+import { abandon, removeAbandoned } from "./names.js";
 
 const REPORT_KINDS = ["name", "chat", "cape", "harassment", "other"];
 const MAX_BAN_DAYS = 3650;
@@ -115,8 +116,10 @@ export async function v2Ban(context, uuid) {
     db.prepare("DELETE FROM status WHERE uuid = ?1").bind(uuid),
     db.prepare("DELETE FROM cape_submissions WHERE uuid = ?1").bind(uuid),
     db.prepare("DELETE FROM reports WHERE target = ?1").bind(uuid),
+    abandon(db, "uuid = ?1", uuid),
     adminLog(db, me, "ban", uuid, [days == null ? "unbefristet" : days + " Tage", reason].filter(Boolean).join(": "))
   ]);
+  context.execution.waitUntil(removeAbandoned(context.env, db));
   disconnect(context, uuid);
   return json({ ok: true });
 }
