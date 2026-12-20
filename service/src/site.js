@@ -2,6 +2,7 @@
 // axoclient.app und www führen zum Download des Launchers. Der Dienst selbst läuft unter api.axoclient.app.
 
 const RELEASES = "https://github.com/MrLotl/AxoClient/releases/latest";
+const API = "https://api.github.com/repos/MrLotl/AxoClient/releases?per_page=30";
 
 // Alles steht in main: bricht der Download mittendrin ab, führt sh nichts Halbes aus.
 const SCRIPT = `#!/bin/sh
@@ -36,14 +37,20 @@ main() {
   trap 'rm -f "$part"' EXIT
   trap 'exit 1' HUP INT TERM
 
-  url="${RELEASES}/download/axoserver-linux-$arch"
-  echo '  axoserver wird heruntergeladen ...'
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL -o "$part" "$url" || fail 'Der Download hat nicht geklappt. Versuche es später noch einmal.'
+    load() { curl -fsSL "$1" 2>/dev/null; }
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$part" "$url" || fail 'Der Download hat nicht geklappt. Versuche es später noch einmal.'
+    load() { wget -qO- "$1" 2>/dev/null; }
   else
     fail 'Zum Herunterladen fehlt curl oder wget.'
+  fi
+
+  file="axoserver-linux-$arch"
+  echo '  axoserver wird heruntergeladen ...'
+  # Liegt es in der neuesten Version nicht, tut es die neueste Beta.
+  if ! load "${RELEASES}/download/$file" > "$part"; then
+    url="$(load '${API}' | grep -o "https://github.com/[^ ]*/$file" | head -n 1 || true)"
+    [ -n "$url" ] && load "$url" > "$part" || fail 'Der Download hat nicht geklappt. Versuche es später noch einmal.'
   fi
   chmod +x "$part"
   mv -f "$part" "$target"

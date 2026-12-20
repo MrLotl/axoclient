@@ -64,7 +64,8 @@ test("Domain: install liefert das Skript, axoclient.app führt zum Download, der
   assert.equal(script.status, 200);
   const text = await script.text();
   assert.match(text, /^#!\/bin\/sh\n/);
-  assert.match(text, /releases\/latest\/download\/axoserver-linux-\$arch"/);
+  assert.match(text, /file="axoserver-linux-\$arch"/);
+  assert.match(text, /releases\/latest\/download\/\$file"/);
   assert.match(text, /\nmain\n$/);
   assert.equal((await open("https://install.axoclient.app/v2/health")).status, 404);
   assert.equal((await open("https://install.axoclient.app/", "POST")).status, 404);
