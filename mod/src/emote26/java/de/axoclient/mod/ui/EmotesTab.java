@@ -8,6 +8,30 @@ import java.util.List;
 final class EmotesTab {
 	private final MenuScreen m;
 	private int slot = firstEmpty();
+	private final int[] slotX = new int[8], slotY = new int[8];
+	private String held;
+	private int startX, startY;
+	private boolean moved;
+
+	void cancelDrag() {
+		held = null;
+		moved = false;
+	}
+
+	void release(int mx, int my) {
+		if (held == null) return;
+		boolean click = !moved && Math.abs(mx - startX) + Math.abs(my - startY) < 6;
+		if (click) put(held);
+		else {
+			for (int i = 0; i < 8; i++) {
+				if (!Gfx.inside(mx, my, slotX[i], slotY[i], 50, 50)) continue;
+				slot = i;
+				put(held);
+				break;
+			}
+		}
+		cancelDrag();
+	}
 
 	EmotesTab(MenuScreen m) {
 		this.m = m;
@@ -25,6 +49,8 @@ final class EmotesTab {
 		List<Emotes.Emote> all = Emotes.available();
 
 		// Linke Karte: das Rad
+		int listY = y;
+		y = m.y + MenuScreen.HEAD + 18;
 		int pw = 270;
 		g.rect(x, y, pw, h, 14, Theme.PANEL);
 		int px = x + 14;
@@ -46,6 +72,8 @@ final class EmotesTab {
 			double a = i * Math.PI / 4;
 			int sx = (int) Math.round(ccx + 96 * Math.sin(a)) - 25;
 			int sy = (int) Math.round(ccy - 96 * Math.cos(a)) - 25;
+			slotX[i] = sx;
+			slotY[i] = sy;
 			String id = MenuData.SLOTS.get(i);
 			Emotes.Emote e = id == null ? null : Emotes.find(id);
 			boolean on = slot == i;
@@ -75,7 +103,7 @@ final class EmotesTab {
 			Theme.TEXT_STRONG);
 
 		int ty = by + box + 12;
-		ty += MenuScreen.paragraph(g, "Platz wählen, dann rechts ein Emote antippen.", px, ty, pin, 12, Gfx.REGULAR, Theme.MUTED_2, 17.4F, true);
+		ty += MenuScreen.paragraph(g, "Emote auf einen Platz ziehen oder Platz und Emote anklicken.", px, ty, pin, 12, Gfx.REGULAR, Theme.MUTED_2, 17.4F, true);
 		ty += 12;
 		int clearW = Math.round(g.width("Platz leeren", 12, Gfx.MEDIUM)) + 24;
 		m.ghost(g, "Platz leeren", null, x + (pw - clearW) / 2, ty, 30, 12, 8, 12, Theme.BUTTON, Theme.TEXT_SOFT, Gfx.MEDIUM,
@@ -84,6 +112,7 @@ final class EmotesTab {
 				saveSlots();
 			});
 
+		y = listY;
 		// Rechts: alle Emotes
 		int rx = x + pw + 18;
 		int rw = w - pw - 18;
@@ -119,7 +148,12 @@ final class EmotesTab {
 			}
 			g.textMid(g.ellipsize(e.label(), 12.5F, Gfx.MEDIUM, cw - 12), cx + 6, cy + 6 + 52 + 6 + 9, 12.5F, Gfx.MEDIUM, Theme.TEXT);
 			g.textMid(e.imported() ? "Importiert" : "AxoClient", cx + 6, cy + 6 + 52 + 6 + 25, 10.5F, Gfx.REGULAR, Theme.MUTED_3);
-			ui.hit(cx, cy, cw, ch, () -> put(e.id()));
+			ui.hit(cx, cy, cw, ch, () -> {
+				held = e.id();
+				startX = ui.mx;
+				startY = ui.my;
+				moved = false;
+			});
 		}
 		int rows = (all.size() + 3) / 4;
 		int gridBottom = gy + rows * (ch + gap) - gap;
@@ -128,6 +162,13 @@ final class EmotesTab {
 		int hintY = Math.max(gridBottom + 16, y + h - 10);
 		int kw = g.kbd(Keys.label(Keys.wheel), rx, hintY, 20, 11, Theme.KBD, Theme.TEXT_SOFT);
 		g.textMid("halten öffnet das Rad · eigene Emotes importierst du im Launcher", rx + kw + 8, hintY, 12, Gfx.REGULAR, Theme.MUTED_2);
+		if (held != null) {
+			moved |= Math.abs(ui.mx - startX) + Math.abs(ui.my - startY) >= 6;
+			if (moved) {
+				g.rect(ui.mx - 22, ui.my - 22, 44, 44, 22, Theme.CHIP);
+				g.emote(held, ui.mx - 19, ui.my - 19, 38, Theme.TEXT_FROM);
+			}
+		}
 		return Math.max(h, hintY + 10 - y);
 	}
 

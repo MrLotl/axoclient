@@ -13,8 +13,20 @@ import net.minecraft.text.Text;
 public class HudScreen extends Screen {
 	private final HudEditor editor = new HudEditor(AxoHud.config());
 
+	private final Screen previous;
+
+	public HudScreen(boolean edit) {
+		this();
+		if (edit) editor.startEditing();
+	}
+
 	public HudScreen() {
-		super(Text.literal("AxoClient-Anzeigen"));
+		this(null);
+	}
+
+	public HudScreen(Screen previous) {
+		super(Text.literal("AxoClient"));
+		this.previous = previous;
 	}
 
 	@Override
@@ -72,7 +84,8 @@ public class HudScreen extends Screen {
 	@Override
 	public void close() {
 		editor.close();
-		super.close();
+		if (previous != null && client != null) client.setScreen(previous);
+		else super.close();
 	}
 
 	/** Das Spiel soll weiterlaufen, damit FPS und Ping sich beim Einstellen aktualisieren. */

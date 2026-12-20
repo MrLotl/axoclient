@@ -22,7 +22,7 @@ buildscript {
 
 // "fabric-loom" ist die Variante für verschleierte Versionen (mit Namensliste),
 // "net.fabricmc.fabric-loom" die für Minecraft 26.x, wo der Code schon lesbare Namen hat.
-apply plugin: settings.yarn ? "fabric-loom" : "net.fabricmc.fabric-loom"
+apply plugin: (settings.yarn || settings.official) ? "fabric-loom" : "net.fabricmc.fabric-loom"
 
 version = "${project.mod_version}+${mc}"
 group = project.maven_group
@@ -54,7 +54,10 @@ repositories {
 
 dependencies {
 	minecraft "com.mojang:minecraft:${mc}"
-	if (settings.yarn) {
+	if (settings.official) {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${settings.loader}"
+	} else if (settings.yarn) {
 		// Verschleierte Version: Namensliste (Yarn) nötig, und der Loader wird mit umgeschrieben
 		mappings "net.fabricmc:yarn:${settings.yarn}:v2"
 		modImplementation "net.fabricmc:fabric-loader:${settings.loader}"

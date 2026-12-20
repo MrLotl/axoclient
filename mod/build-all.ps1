@@ -34,6 +34,25 @@ foreach ($version in $versions) {
     Copy-Item "build\libs\axoclient-$modVersion+$version.jar" (Join-Path $target "axoclient-$version.jar") -Force
 }
 
+# ForgeGradle 6 läuft mit Gradle 8 und Java 17, unabhängig von Loom und Java 25.
+$forgeJar = Join-Path $target 'axoclient-forge-1.20.1.jar'
+if (-not $Only -or $Only -contains '1.20.1') {
+    $previousJava = $env:JAVA_HOME
+    try {
+        $jdk = @($env:JAVA17_HOME, (Join-Path $env:ProgramFiles 'Java\jdk-17'), $previousJava) |
+            Where-Object { $_ -and (Test-Path (Join-Path $_ 'release')) -and
+                (Select-String -Path (Join-Path $_ 'release') -Pattern '^JAVA_VERSION="17[."]' -Quiet) } |
+            Select-Object -First 1
+        if (-not $jdk) { throw 'Für Forge 1.20.1 bitte JAVA17_HOME auf ein JDK 17 setzen.' }
+        $env:JAVA_HOME = $jdk
+        & .\forge\gradlew.bat -p forge build --console=plain -q
+        if ($LASTEXITCODE -ne 0) { throw 'Forge-Build für 1.20.1 fehlgeschlagen.' }
+        Copy-Item "forge\build\libs\axoclient-forge-$modVersion+1.20.1.jar" $forgeJar -Force
+    } finally {
+        $env:JAVA_HOME = $previousJava
+    }
+}
+
 $entries = foreach ($version in $versions) {
     $jar = Join-Path $target "axoclient-$version.jar"
     if (-not (Test-Path $jar)) { continue }
@@ -42,8 +61,17 @@ $entries = foreach ($version in $versions) {
         minecraft = @($settings['minecraft'] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
         loaders   = @('fabric')
         file      = "axoclient-$version.jar"
-        level     = 'full'
+        level     = if ($settings['level']) { $settings['level'] } else { 'full' }
         sha256    = (Get-FileHash $jar -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+}
+if (Test-Path $forgeJar) {
+    $entries = @($entries) + [ordered]@{
+        minecraft = @('1.20.1')
+        loaders   = @('forge')
+        file      = 'axoclient-forge-1.20.1.jar'
+        level     = 'hud'
+        sha256    = (Get-FileHash $forgeJar -Algorithm SHA256).Hash.ToLowerInvariant()
     }
 }
 $manifest = [ordered]@{ formatVersion = 1; entries = @($entries) }

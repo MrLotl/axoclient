@@ -1,0 +1,35 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+group = 'de.axoclient'
+def shared = new Properties()
+file('../gradle.properties').withInputStream { shared.load(it) }
+version = shared.mod_version + '+1.20.1'
+processResources {
+    from('../src/main/resources') { include 'assets/axoclient/**' }
+    inputs.property 'version', shared.mod_version
+    filesMatching('META-INF/mods.toml') { expand version: shared.mod_version }
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+minecraft { mappings channel: 'official', version: '1.20.1' }
+repositories { mavenCentral() }
+dependencies { minecraft 'net.minecraftforge:forge:1.20.1-47.4.0' }
+sourceSets.main.java.srcDirs += ['../src/main/java', '../src/mc1201/java']
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+jar.finalizedBy('reobfJar')
+
+sourceSets {
+    smoke {
+        java.srcDir '../checks'
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
+tasks.register('hudSmoke', JavaExec) {
+    dependsOn smokeClasses
+    classpath = sourceSets.smoke.runtimeClasspath
+    mainClass = 'HudSmoke'
+    enableAssertions = true
+}
+check.dependsOn hudSmoke

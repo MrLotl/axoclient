@@ -28,6 +28,8 @@ public final class MenuConfig {
 		{ "share", "Etwas geschickt bekommen" }
 	};
 
+	public static int zoom = 100;
+	public static boolean sounds = true;
 	public static boolean toastsOn = true;
 	/** Privat: nur über das Launcher-Fenster (nicht im Stream); ohne dieses Fenster im Spiel. */
 	public static boolean toastsPrivate = true;
@@ -64,6 +66,8 @@ public final class MenuConfig {
 			return;
 		try {
 			JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+			zoom = Math.max(80, Math.min(115, integer(json, "zoom", 100)));
+			sounds = bool(json, "sounds", true);
 			JsonObject t = json.has("toasts") && json.get("toasts").isJsonObject() ? json.getAsJsonObject("toasts") : new JsonObject();
 			toastsOn = bool(t, "on", toastsOn);
 			toastsPrivate = bool(t, "privat", toastsPrivate);
@@ -89,6 +93,8 @@ public final class MenuConfig {
 
 	public static void save() {
 		JsonObject json = new JsonObject();
+		json.addProperty("zoom", zoom);
+		json.addProperty("sounds", sounds);
 		JsonObject t = new JsonObject();
 		t.addProperty("on", toastsOn);
 		t.addProperty("privat", toastsPrivate);

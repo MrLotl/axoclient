@@ -22,6 +22,20 @@ public final class HudKeys {
 
 	private HudKeys() {}
 
+	/** Flankenerkennung auch bei offenem Menü, damit eine gehaltene Taste es nicht erneut öffnet. */
+	public static final class Shortcuts {
+		private boolean menuDown, editDown;
+
+		public void poll(HudConfig config, Predicate<String> down, boolean free, java.util.function.Consumer<Boolean> open) {
+			boolean menu = pressed(config.menuKey, 0, down);
+			boolean edit = !"key.keyboard.right.shift".equals(config.menuKey) && down.test("key.keyboard.right.shift");
+			if (free && menu && !menuDown) open.accept(false);
+			else if (free && edit && !editDown) open.accept(true);
+			menuDown = menu;
+			editDown = edit;
+		}
+	}
+
 	public static String label(String name) {
 		if (name == null || name.isEmpty())
 			return "Keine";

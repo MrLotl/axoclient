@@ -13,13 +13,10 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Das Axo-Menü im Spiel (Mockup "Ingame"): Fenster mit Tabs Freunde, Emotes, Overlay und Cape. Gezeichnet in
- * Design-Pixeln ({@link Gfx}), bedient über {@link Ui}.
- */
+/** Zentrierte Navigation mit gemeinsamen Kopf- und Fußzeilen. */
 public final class MenuScreen extends Screen {
 	public enum Tab {
-		FRIENDS("Freunde"), EMOTES("Emotes"), OVERLAY("Overlay"), CAPE("Cape"), KEYS("Tasten");
+		OVERLAY("HUD"), FRIENDS("Freunde"), EMOTES("Emotes"), CAPE("Capes"), KEYS("Tasten"), SETTINGS("Einstellungen");
 
 		final String label;
 
@@ -28,14 +25,16 @@ public final class MenuScreen extends Screen {
 		}
 	}
 
-	public static final int WIDTH = 720;
-	public static final int HEIGHT = 610;
-	private static final int HEAD = 64;
+	public static final int WIDTH = 884;
+	public static final int HEIGHT = 662;
+	static final int HEAD = 100;
 	private static final int FOOT = 44;
 
 	/** Zuletzt gewählter Tab (beim nächsten Öffnen wieder). */
-	private static Tab lastTab = Tab.FRIENDS;
+	private static Tab lastTab = Tab.OVERLAY;
 
+	private Screen previous;
+	final SettingsTab settings = new SettingsTab(this);
 	final Ui ui = new Ui();
 	Tab tab = lastTab;
 	private final int[] scroll = new int[Tab.values().length];
@@ -47,6 +46,7 @@ public final class MenuScreen extends Screen {
 	final OverlayTab overlay = new OverlayTab(this);
 	final CapeTab cape = new CapeTab(this);
 	final KeysTab keys = new KeysTab(this);
+	final ProfileDialog profiles = new ProfileDialog(this);
 	final JoinDialog join = new JoinDialog(this);
 
 	/** Kurzer Hinweis unten im Fenster (z. B. "Einladung an … gesendet") und was "Zurückziehen" tut. */
@@ -67,6 +67,9 @@ public final class MenuScreen extends Screen {
 
 	public static MenuScreen open(Tab tab) {
 		MenuScreen screen = new MenuScreen();
+		Screen current = Minecraft.getInstance().gui.screen();
+		if (current instanceof net.minecraft.client.gui.screens.PauseScreen)
+			screen.previous = current;
 		if (tab != null)
 			screen.tab = tab;
 		Minecraft.getInstance().setScreenAndShow(screen);
@@ -97,14 +100,15 @@ public final class MenuScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
-		Gfx g = Gfx.begin(graphics, width, height);
+		Gfx g = Gfx.begin(graphics, width, height, MenuConfig.zoom / 100f);
 		try {
 			ui.begin(g, g.mx(mouseX), g.my(mouseY));
-			ui.inert = join.open();
+			ui.inert = join.open() || profiles.open();
 			draw(g);
 			ui.inert = false;
 			if (join.open())
 				join.render(g, x, y, WIDTH, HEIGHT);
+			if (profiles.open()) profiles.draw(g);
 			ui.finish();
 		} finally {
 			g.end();
@@ -146,6 +150,7 @@ public final class MenuScreen extends Screen {
 			case EMOTES -> emotes.render(g, innerX, innerY, innerW, innerH);
 			case OVERLAY -> overlay.render(g, innerX, innerY, innerW, innerH);
 			case CAPE -> cape.render(g, innerX, innerY, innerW, innerH);
+			case SETTINGS -> settings.render(g, innerX, innerY, innerW);
 			case KEYS -> keys.render(g, innerX, innerY, innerW, innerH);
 		} + 38;
 		ui.popClip();
@@ -158,107 +163,47 @@ public final class MenuScreen extends Screen {
 	}
 
 	private void header(Gfx g) {
-		int cy = y + HEAD / 2;
-		float lx = x + 20;
-		lx += g.gradientText("Axo", lx, cy, 20, Gfx.BOLD);
-		g.textMid("Client", lx, cy, 20, Gfx.MEDIUM, Theme.MUTED_2);
-		lx += g.width("Client", 20, Gfx.MEDIUM) + 12;
-
-		int tx = Math.round(lx);
-		boolean offline = !MenuData.connected();
+		int cy = y + 29;
+		float end = x + 22;
+		end += g.gradientText("Axo", end, cy, 22, Gfx.BOLD);
+		g.textMid("Client", end, cy, 22, Gfx.SEMIBOLD, Theme.TEXT_STRONG);
+		boolean online = MenuData.connected();
+		g.dot(x + WIDTH - 202, cy, 8, online ? Theme.GREEN : Theme.YELLOW);
+		g.textMid(online ? "Launcher verbunden" : "Launcher getrennt", x + WIDTH - 190, cy, 13, Gfx.MEDIUM, Theme.TEXT_DIM);
+		int close = x + WIDTH - 50;
+		if (ui.hover(close, cy - 17, 34, 34))
+			g.rect(close, cy - 17, 34, 34, 8, Theme.BUTTON_HOVER);
+		g.icon(Icons.CLOSE, close + 10, cy - 7, 14, Theme.TEXT);
+		ui.hit(close, cy - 17, 34, 34, this::onClose);
+		int step = (WIDTH - 32) / Tab.values().length;
 		for (Tab t : Tab.values()) {
-			boolean on = t == tab;
-			int weight = on ? Gfx.SEMIBOLD : Gfx.MEDIUM;
-			float tw = g.width(t.label, 13.5F, weight);
-			int badge = t == Tab.FRIENDS && !offline ? requestCount() : t == Tab.KEYS ? KeysTab.count() : 0;
-			boolean warn = t == Tab.FRIENDS && offline;
-			int extra = badge > 0 ? 7 + Math.max(18, Math.round(g.width(String.valueOf(badge), 10.5F, Gfx.BOLD)) + 10) : warn ? 7 + 7 : 0;
-			int w = Math.round(tw) + 22 + extra;
-			boolean hover = ui.hover(tx, cy - 17, w, 34);
-			if (on) {
-				g.gradient(tx, cy - 17, w, 34, 9, Theme.alpha(0xFFEC4899, 0.16F), Theme.alpha(0xFF8B5CF6, 0.16F));
-				g.outline(tx, cy - 17, w, 34, 9, Theme.alpha(0xFFD68CE6, 0.2F));
-			} else if (hover)
-				g.rect(tx, cy - 17, w, 34, 9, 0xFF2E2E2E);
-			g.textMid(t.label, tx + 11, cy, 13.5F, weight, on ? Theme.ACCENT_TEXT : hover ? Theme.TEXT_SOFT : Theme.MUTED);
-			int bx = Math.round(tx + 11 + tw + 7);
-			if (badge > 0) {
-				String text = String.valueOf(badge);
-				int bw = Math.max(18, Math.round(g.width(text, 10.5F, Gfx.BOLD)) + 10);
-				g.accent(bx, cy - 9, bw, 18, 9);
-				g.textCentered(text, bx + bw / 2.0F, cy, 10.5F, Gfx.BOLD, Theme.WHITE);
-			} else if (warn)
-				g.dot(bx + 3, cy, 7, Theme.YELLOW);
-			ui.hit(tx, cy - 17, w, 34, () -> select(t));
-			tx += w + 4;
+			int left = x + 16 + step * t.ordinal();
+			int top = y + HEAD - 44;
+			boolean active = t == tab;
+			boolean hover = ui.hover(left, top, step, 43);
+			if (hover) g.rect(left + 3, top, step - 6, 39, 7, Theme.PANEL);
+			if (active) g.fill(left + 4, top + 40, step - 8, 3, Theme.TEXT_FROM);
+			int count = t == Tab.FRIENDS && online ? requestCount() : t == Tab.KEYS ? KeysTab.count() : 0;
+			String label = t.label + (count > 0 ? "  (" + count + ")" : "");
+			g.textCentered(label, left + step / 2, top + 20, 14, Gfx.SEMIBOLD,
+				active ? Theme.TEXT_FROM : hover ? Theme.TEXT : Theme.TEXT_DIM);
+			ui.hit(left, top, step, 43, () -> select(t));
 		}
+	}
 
-		// Rechts: wo man spielt bzw. "Launcher getrennt", dann Schließen
-		int right = x + WIDTH - 14;
-		int closeX = right - 34;
-		boolean closeHover = ui.hover(closeX, cy - 17, 34, 34);
-		if (closeHover)
-			g.rect(closeX, cy - 17, 34, 34, 9, Theme.BUTTON_HOVER);
-		g.icon(Icons.CLOSE, closeX + 10, cy - 7, 14, Theme.MUTED);
-		ui.hit(closeX, cy - 17, 34, 34, this::onClose);
-
-		int chipRight = closeX - 12;
-		// Nur so breit, wie neben den Tabs Platz ist
-		int room = chipRight - (tx + 8);
-		if (offline) {
-			String text = "Launcher getrennt";
-			if (12 + 14 + 8 + g.width(text, 12.5F, Gfx.MEDIUM) + 12 > room)
-				text = "Getrennt";
-			if (12 + 14 + 8 + g.width(text, 12.5F, Gfx.MEDIUM) + 12 > room)
-				text = "";
-			int w = text.isEmpty() ? 12 + 14 + 12 : 12 + 14 + 8 + Math.round(g.width(text, 12.5F, Gfx.MEDIUM)) + 12;
-			int cx = chipRight - w;
-			g.box(cx, cy - 16, w, 32, 8, Theme.alpha(Theme.YELLOW, 0.12F), Theme.alpha(Theme.YELLOW, 0.28F));
-			g.icon(Icons.OFFLINE, cx + 12, cy - 7, 14, Theme.YELLOW_TEXT);
-			g.textMid(text, cx + 34, cy, 12.5F, Gfx.MEDIUM, Theme.YELLOW_TEXT);
-		} else if (MenuData.here != null && room > 90) {
-			MenuData.Here here = MenuData.here;
-			boolean icon = MenuData.hereIcon() != null;
-			int fixed = 6 + (icon ? 22 + 8 : 6) + 8 + 7 + 12;
-			// Wo man spielt: der Name aus der Serverliste, beim Standardnamen lieber die Adresse
-			String place = here.world() ? "Offene Welt"
-				: here.name() == null || here.name().isBlank() || here.name().equalsIgnoreCase("Minecraft Server") ? here.address() : here.name();
-			String text = g.ellipsize(place, 12.5F, Gfx.REGULAR, Math.min(170, room - fixed));
-			int w = 6 + (icon ? 22 + 8 : 6) + Math.round(g.width(text, 12.5F, Gfx.REGULAR)) + 8 + 7 + 12;
-			int cx = chipRight - w;
-			g.rect(cx, cy - 16, w, 32, 8, Theme.CHIP);
-			int at = cx + 6;
-			if (icon) {
-				g.image(MenuData.hereIcon(), at, cy - 11, 22, 22, 0, 0, 64, 64, 64, 64, 0xFFFFFFFF);
-				g.cornerMask(at, cy - 11, 22, 22, 5, Theme.CHIP);
-				at += 30;
-			} else
-				at += 6;
-			g.textMid(text, at, cy, 12.5F, Gfx.REGULAR, Theme.TEXT_SOFT);
-			g.dot(Math.round(at + g.width(text, 12.5F, Gfx.REGULAR) + 8 + 3), cy, 7, Theme.GREEN);
-		}
+	@Override
+	public void onClose() {
+		if (previous == null) super.onClose();
+		else Minecraft.getInstance().setScreenAndShow(previous);
 	}
 
 	private void footer(Gfx g) {
 		int cy = y + HEIGHT - FOOT / 2;
-		int at = x + 20;
-		at += g.kbd("Esc", at, cy, 20, 11, Theme.KBD, Theme.TEXT_SOFT) + 7;
-		g.textMid("oder", at, cy, 12, Gfx.REGULAR, Theme.MUTED_2);
-		at += Math.round(g.width("oder", 12, Gfx.REGULAR)) + 7;
-		at += g.kbd(Keys.label(Keys.menu), at, cy, 20, 11, Theme.KBD, Theme.TEXT_SOFT) + 7;
-		g.textMid("Schließen", at, cy, 12, Gfx.REGULAR, Theme.MUTED_2);
-		at += Math.round(g.width("Schließen", 12, Gfx.REGULAR)) + 18;
-		at += g.kbd("Tab", at, cy, 20, 11, Theme.KBD, Theme.TEXT_SOFT) + 7;
-		g.textMid("Bereich wechseln", at, cy, 12, Gfx.REGULAR, Theme.MUTED_2);
-		at += Math.round(g.width("Bereich wechseln", 12, Gfx.REGULAR)) + 18;
-		// Rechts der Hinweis zur Tastenbelegung – nur so lang, wie Platz ist (nie über den Tasten links)
-		int right = x + WIDTH - 20;
-		for (String hint : new String[] { "Taste ändern: Optionen → Steuerung → Tastenbelegung → AxoClient",
-			"Taste ändern: Optionen → Steuerung → AxoClient", "Optionen → Steuerung → AxoClient" })
-			if (right - g.width(hint, 12, Gfx.REGULAR) >= at) {
-				g.textRight(hint, right, cy, 12, Gfx.REGULAR, Theme.MUTED_2);
-				break;
-			}
+		g.textMid("Esc   Zurück        Tab   Bereich wechseln", x + 22, cy, 13, Gfx.MEDIUM, Theme.TEXT_DIM);
+		int left = x + WIDTH - 126;
+		g.rect(left, cy - 16, 106, 32, 7, ui.hover(left, cy - 16, 106, 32) ? Theme.BUTTON_HOVER : Theme.BUTTON);
+		g.textCentered("Zum Spiel", left + 53, cy, 13, Gfx.SEMIBOLD, Theme.TEXT);
+		ui.hit(left, cy - 16, 106, 32, () -> { previous = null; onClose(); });
 	}
 
 	private void scrollbar(Gfx g, int top) {
@@ -317,6 +262,9 @@ public final class MenuScreen extends Screen {
 	}
 
 	void select(Tab t) {
+		emotes.cancelDrag();
+		keys.cancel();
+		if (tab == Tab.OVERLAY) overlay.closed();
 		// Nochmal auf "Overlay": zurück zur Liste
 		if (t == Tab.OVERLAY && tab == Tab.OVERLAY && overlay.detail.open()) {
 			overlay.detail.close();
@@ -335,7 +283,7 @@ public final class MenuScreen extends Screen {
 	// ---------- Eingabe ----------
 
 	private Gfx measure() {
-		return Gfx.measure(width, height);
+		return Gfx.measure(width, height, MenuConfig.zoom / 100f);
 	}
 
 	@Override
@@ -362,13 +310,17 @@ public final class MenuScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		if (tab == Tab.EMOTES && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			Gfx g = measure();
+			emotes.release(g.mx(event.x()), g.my(event.y()));
+		}
 		ui.release();
 		return true;
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-		if (join.open())
+		if (join.open() || profiles.open())
 			return true;
 		if (tab == Tab.CAPE) {
 			cape.scroll(vertical);
@@ -381,6 +333,7 @@ public final class MenuScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (profiles.open()) { profiles.key(event); return true; }
 		// Neu belegen: der nächste Tastendruck gehört der Belegung, auch Esc (bricht ab) und Tab
 		if (tab == Tab.KEYS && keys.keyPressed(event))
 			return true;
@@ -408,6 +361,7 @@ public final class MenuScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (profiles.open()) profiles.type(event.codepoint());
 		return true;
 	}
 
@@ -418,6 +372,7 @@ public final class MenuScreen extends Screen {
 
 	@Override
 	public void removed() {
+		profiles.close();
 		overlay.closed();
 		super.removed();
 	}

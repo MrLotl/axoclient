@@ -62,6 +62,8 @@ public final class AxoLink {
 	public static synchronized void start(String minecraftVersion) {
 		if (uri != null)
 			return;
+		HANDLERS.putIfAbsent("social", SocialSnapshot::update);
+		HANDLERS.putIfAbsent("inviteState", SocialSnapshot::invitation);
 		minecraft = minecraftVersion == null ? "" : minecraftVersion;
 		String ipc = System.getProperty("axoclient.ipc");
 		String token = System.getProperty("axoclient.token");
@@ -196,6 +198,7 @@ public final class AxoLink {
 				return;
 			socket = null;
 			FEATURES.clear();
+			SocialSnapshot.current = SocialSnapshot.EMPTY;
 		}
 		System.out.println("[AxoClient] Launcher-Verbindung getrennt");
 		retry();
@@ -234,6 +237,7 @@ public final class AxoLink {
 			JsonObject hello = new JsonObject();
 			hello.addProperty("protocol", PROTOCOL);
 			hello.addProperty("minecraft", minecraft);
+			hello.addProperty("connect", HANDLERS.containsKey(LiveJoin.MESSAGE));
 			hello.addProperty("pid", ProcessHandle.current().pid());
 			send("hello", hello);
 			ws.request(1);

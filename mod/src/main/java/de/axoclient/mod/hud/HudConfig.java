@@ -232,6 +232,7 @@ public final class HudConfig {
 	public int gridSize = 8;
 	/** An anderen Anzeigen und am Bildrand einrasten. */
 	public boolean snap = true;
+	public boolean streamerMode;
 	/** Zuletzt benutzte Art, Farben einzustellen: 0 = RGB, 1 = HSL, 2 = Hex. */
 	public int colorMode;
 	/** Fullbright: alles so hell, als stünde überall eine Fackel (Taste oder im Menü). */
@@ -242,7 +243,7 @@ public final class HudConfig {
 	public int fullbrightModifier;
 
 	public static final String DEFAULT_FULLBRIGHT_KEY = "key.keyboard.g";
-	public static final String DEFAULT_MENU_KEY = "key.keyboard.right.shift";
+	public static final String DEFAULT_MENU_KEY = "key.keyboard.k";
 	/** Taste, die das AxoClient-Fenster öffnet; leer = nur über den Knopf im Pausenmenü. */
 	public String menuKey = DEFAULT_MENU_KEY;
 	public static final String DEFAULT_EMOTE_KEY = "key.keyboard.b";
@@ -364,6 +365,7 @@ public final class HudConfig {
 			if (raster.has("weite"))
 				gridSize = clampGrid(raster.get("weite").getAsInt());
 		}
+		streamerMode = json.has("streamerMode") && json.get("streamerMode").getAsBoolean();
 		if (json.has("einrasten"))
 			snap = json.get("einrasten").getAsBoolean();
 		if (json.has("farbmodus"))
@@ -527,6 +529,7 @@ public final class HudConfig {
 			raster.addProperty("weite", gridSize);
 			json.add("raster", raster);
 			json.addProperty("einrasten", snap);
+			json.addProperty("streamerMode", streamerMode);
 			json.addProperty("farbmodus", colorMode);
 			json.addProperty("fullbright", fullbright);
 			json.addProperty("fullbrightTaste", fullbrightKey);
@@ -647,7 +650,11 @@ public final class HudConfig {
 	}
 
 	public boolean isEnabled(HudModule module) {
-		return entries.get(module).enabled;
+		return entries.get(module).enabled && !hiddenForStream(module);
+	}
+
+	public boolean hiddenForStream(HudModule module) {
+		return streamerMode && (module == HudModule.COORDS || module == HudModule.CHUNK || module == HudModule.BIOME);
 	}
 
 	/** Ob diese Anzeige privat ist - selbst so markiert oder als Mitglied einer privaten Gruppe. */

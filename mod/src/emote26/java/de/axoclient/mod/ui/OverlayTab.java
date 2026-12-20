@@ -28,6 +28,8 @@ final class OverlayTab {
 
 	private final MenuScreen m;
 	private boolean dirty;
+	private int group;
+	private HudModule selected = HudModule.FPS;
 	/** Detailansicht eines Widgets (statt der Liste), siehe {@link WidgetDetail}. */
 	final WidgetDetail detail;
 
@@ -44,6 +46,7 @@ final class OverlayTab {
 
 		// Profile
 		int cy = y + 15;
+
 		g.textMid("Profil", x, cy, 12, Gfx.SEMIBOLD, Theme.MUTED);
 		int px = x + Math.round(g.width("Profil", 12, Gfx.SEMIBOLD)) + 10;
 		List<String> profiles = HudProfiles.list(config);
@@ -51,6 +54,8 @@ final class OverlayTab {
 			boolean on = name.equals(config.activeProfile);
 			int weight = on ? Gfx.SEMIBOLD : Gfx.MEDIUM;
 			int cw = Math.round(g.width(name, 12.5F, weight)) + 24;
+			if (px + cw > x + w - 42) { px = x; cy += 36; }
+
 			boolean hover = ui.hover(px, cy - 15, cw, 30);
 			if (on) {
 				g.gradient(px, cy - 15, cw, 30, 8, Theme.alpha(0xFFEC4899, 0.16F), Theme.alpha(0xFF8B5CF6, 0.16F));
@@ -59,74 +64,62 @@ final class OverlayTab {
 				g.rect(px, cy - 15, cw, 30, 8, hover ? 0xFF3A3A3A : 0xFF333333);
 			g.textMid(name, px + 12, cy, 12.5F, weight, on ? Theme.ACCENT_TEXT : Theme.TEXT_DIM);
 			ui.hit(px, cy - 15, cw, 30, () -> {
+				closed();
 				HudProfiles.load(config, name);
 				config.save();
 			});
 			px += cw + 6;
 		}
-		if (profiles.size() < 8) {
+		{
 			boolean hover = ui.hover(px, cy - 15, 30, 30);
 			g.rect(px, cy - 15, 30, 30, 8, hover ? 0xFF3A3A3A : 0xFF333333);
-			g.icon(Icons.PLUS, px + 8, cy - 7, 14, Theme.TEXT_DIM);
-			ui.hit(px, cy - 15, 30, 30, () -> {
-				String name = HudProfiles.freeName(config);
-				HudProfiles.save(config, name);
-				config.save();
-				m.notice("Profil „" + name + "“ angelegt", null, null);
+			g.icon(Icons.SETTINGS, px + 8, cy - 7, 14, Theme.TEXT_DIM);
+			ui.hit(px, cy - 15, 30, 30, m.profiles::show);
+		}
+
+		int at = cy + 84;
+		int step = w / GROUPS.length;
+		for (int i = 0; i < GROUPS.length; i++) {
+			int index = i;
+			int left = x + i * step;
+			boolean on = group == i;
+			g.rect(left, at, step - 5, 34, 7, on ? Theme.BUTTON_HOVER : Theme.PANEL);
+			g.textCentered(GROUPS[i].name(), left + step / 2, at + 17, 12, Gfx.SEMIBOLD, on ? Theme.TEXT_FROM : Theme.TEXT_DIM);
+			ui.hit(left, at, step - 5, 34, () -> {
+				group = index;
+				selected = GROUPS[index].modules()[0];
+				m.resetScroll();
 			});
 		}
-
-		// Widgets, nach Themen
-		int at = y + 30 + 10;
-		boolean privacy = HudPrivacy.available();
-		java.util.Set<HudModule> listed = java.util.EnumSet.noneOf(HudModule.class);
-		for (Group group : GROUPS)
-			java.util.Collections.addAll(listed, group.modules());
-		java.util.List<HudModule> rest = new java.util.ArrayList<>();
-		for (HudModule module : HudModule.values())
-			if (!listed.contains(module))
-				rest.add(module);
-		for (int gi = 0; gi <= GROUPS.length; gi++) {
-			String name = gi < GROUPS.length ? GROUPS[gi].name() : "Weitere";
-			java.util.List<HudModule> modules = gi < GROUPS.length ? java.util.List.of(GROUPS[gi].modules()) : rest;
-			boolean server = gi == GROUPS.length - 1;
-			if (modules.isEmpty() && !server)
-				continue;
-			at += 16;
-			MenuScreen.heading(g, name, x, at + 7);
-			at += 14 + 8;
-			for (HudModule module : modules) {
-				HudConfig.Entry entry = config.get(module);
-				row(g, x, at, w, module.label, ANCHOR_NAMES[Math.max(0, Math.min(8, entry.anchorY * 3 + entry.anchorX))], entry.enabled,
-					entry.privat && privacy && HudPrivacy.reasonAgainst(config, module) == null, () -> {
-						entry.enabled = !entry.enabled;
-						dirty = true;
-					}, () -> open(module));
-				at += 40 + 4;
-			}
-			// Einblendungen sind ein eigenes Widget des Menüs und gehören zum Server
-			if (server) {
-				row(g, x, at, w, "Einblendungen", ANCHOR_NAMES[MenuConfig.toastAnchor], MenuConfig.toastsOn, MenuConfig.toastsPrivate && privacy,
-					() -> {
-						MenuConfig.toastsOn = !MenuConfig.toastsOn;
-						MenuConfig.save();
-					}, () -> {
-						closed();
-						detail.showToasts();
-						m.resetScroll();
-					});
-				at += 40 + 4;
-			}
+		at += 46;
+		int listWidth = (w - 20) / 2;
+		preview(g, config, x + listWidth + 20, at, w - listWidth - 20);
+		int bottom = at + 288;
+		for (HudModule module : GROUPS[group].modules()) {
+			HudConfig.Entry entry = config.get(module);
+			row(g, x, at, listWidth, module.label, ANCHOR_NAMES[Math.max(0, Math.min(8, entry.anchorY * 3 + entry.anchorX))],
+				entry.enabled, entry.privat && HudPrivacy.available() && HudPrivacy.reasonAgainst(config, module) == null,
+				() -> { selected = module; entry.enabled = !entry.enabled; dirty = true; },
+				() -> { if (selected == module) open(module); else selected = module; });
+			if (selected == module) g.rect(x, at + 6, 3, 28, 1, Theme.TEXT_FROM);
+			at += 44;
 		}
-		at += 12;
-
-		// In den Bearbeiten-Modus
+		if (group == GROUPS.length - 1) {
+			row(g, x, at, listWidth, "Einblendungen", ANCHOR_NAMES[MenuConfig.toastAnchor], MenuConfig.toastsOn,
+				MenuConfig.toastsPrivate && HudPrivacy.available(), () -> {
+					MenuConfig.toastsOn = !MenuConfig.toastsOn;
+					MenuConfig.save();
+				}, () -> { closed(); detail.showToasts(); m.resetScroll(); });
+			at += 44;
+		}
+		bottom = Math.max(bottom, at);
+		at = cy + 24;
 		boolean hover = ui.hover(x, at, w, 48);
 		g.shadow(x, at, w, 48, 11, 10, 6, 0.28F);
 		int from = hover ? Theme.mix(Theme.ACCENT_FROM, 0xFFFFFFFF, 0.12F) : Theme.ACCENT_FROM;
 		int to = hover ? Theme.mix(Theme.ACCENT_TO, 0xFFFFFFFF, 0.12F) : Theme.ACCENT_TO;
 		g.gradient(x, at, w, 48, 11, from, to);
-		String label = "Overlay bearbeiten";
+		String label = "Layout bearbeiten";
 		String key = Keys.label(Keys.edit);
 		float lw = g.width(label, 14, Gfx.SEMIBOLD);
 		float kw = g.width(key, 11, Gfx.SEMIBOLD) + 14;
@@ -142,7 +135,43 @@ final class OverlayTab {
 			Minecraft.getInstance().setScreenAndShow(new OverlayEditScreen(m));
 		});
 		at += 48;
-		return at - y;
+		return bottom - y;
+	}
+
+	private void preview(Gfx g, HudConfig config, int x, int y, int w) {
+		HudConfig.Entry entry = config.get(selected);
+		Ui ui = m.ui;
+		g.rect(x, y, w, 288, 10, Theme.PANEL);
+		int left = x + 16, right = x + w - 16;
+		g.textMid(selected.label, left, y + 24, 15, Gfx.SEMIBOLD, Theme.TEXT);
+		g.toggle(right - 36, y + 14, entry.enabled);
+		ui.hit(right - 44, y + 8, 44, 32, () -> { entry.enabled = !entry.enabled; dirty = true; });
+		g.gradient(left, y + 48, w - 32, 75, 7, 0xFF3B555B, 0xFF30453C);
+		String value = config.hiddenForStream(selected) ? "Ausgeblendet" : AxoHud.texts().get(selected);
+		if (value == null || value.isBlank()) value = selected.label;
+		value = de.axoclient.mod.hud.HudText.plain(value).split("\n", 2)[0];
+		float size = 15 * entry.scale / 100f;
+		value = g.ellipsize(value, size, Gfx.MEDIUM, w - 68);
+		int width = Math.round(g.width(value, size, Gfx.MEDIUM)) + 18;
+		if (entry.background) g.rect(x + (w - width) / 2, y + 62, width, 47, 5, entry.backgroundArgb());
+		g.textCentered(value, x + w / 2, y + 85, size, Gfx.MEDIUM, entry.textArgb());
+		g.textMid("Größe", left, y + 152, 13, Gfx.MEDIUM, Theme.TEXT);
+		g.textRight(entry.scale + " %", right, y + 152, 13, Gfx.MEDIUM, Theme.TEXT_DIM);
+		int track = w - 32;
+		int pos = Math.round(track * (entry.scale - 50) / 200f);
+		g.rect(left, y + 174, track, 5, 2, Theme.OUTLINE);
+		if (pos > 0) g.rect(left, y + 174, pos, 5, 2, Theme.TEXT_FROM);
+		g.dot(left + pos, y + 176, 12, Theme.TEXT_FROM);
+		ui.drag(left, y + 165, track, 23, mx -> {
+			entry.scale = HudConfig.clampScale(50 + 5 * Math.round(40f * (mx - left) / track));
+			dirty = true;
+		});
+		g.textMid("Hintergrund", left, y + 210, 13, Gfx.MEDIUM, Theme.TEXT);
+		g.toggle(right - 36, y + 200, entry.background);
+		ui.hit(left, y + 193, track, 34, () -> { entry.background = !entry.background; dirty = true; });
+		g.rect(left, y + 237, track, 36, 7, ui.hover(left, y + 237, track, 36) ? Theme.BUTTON_HOVER : Theme.BUTTON);
+		g.textCentered("Alle Einstellungen", x + w / 2, y + 255, 13, Gfx.SEMIBOLD, Theme.TEXT_FROM);
+		ui.hit(left, y + 237, track, 36, () -> open(selected));
 	}
 
 	/** Detailansicht eines Widgets öffnen. */

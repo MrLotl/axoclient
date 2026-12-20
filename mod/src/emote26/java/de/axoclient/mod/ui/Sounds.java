@@ -20,7 +20,7 @@ public final class Sounds {
 
 	/** Der Klick der Minecraft-Knöpfe. */
 	public static void click() {
-		play(1.0F);
+		if (MenuConfig.sounds) play(1.0F);
 	}
 
 	private static void play(float pitch) {

@@ -46,10 +46,10 @@ public abstract class GameMenuScreenMixin extends Screen {
 		axoclient$axo = ButtonWidget
 			.builder(Text.empty(), button -> {
 				if (this.client != null)
-					this.client.setScreen(new HudScreen());
+					this.client.setScreen(new HudScreen(this));
 			})
 			.dimensions(0, 0, SIZE, SIZE)
-			.tooltip(Tooltip.of(Text.literal("AxoClient-Anzeigen")))
+			.tooltip(Tooltip.of(Text.literal("AxoClient")))
 			.build();
 		axoclient$place();
 		this.addDrawableChild(axoclient$axo);

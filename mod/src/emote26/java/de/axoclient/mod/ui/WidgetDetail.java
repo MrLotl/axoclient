@@ -145,8 +145,8 @@ final class WidgetDetail {
 			sx += size + 8;
 		}
 		at += size + 18;
-		at = slider(g, px, at, pw, "Größe", e.scale + " %", (e.scale - 50) / 150.0F, t -> {
-			e.scale = HudConfig.clampScale(Math.round((50 + t * 150) / 10.0F) * 10);
+		at = slider(g, px, at, pw, "Größe", e.scale + " %", (e.scale - 50) / 200.0F, t -> {
+			e.scale = HudConfig.clampScale(Math.round((50 + t * 200) / 10.0F) * 10);
 			changed();
 		});
 		at += 18;

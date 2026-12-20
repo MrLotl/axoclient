@@ -1,5 +1,8 @@
 package de.axoclient.mod.hud;
 
+import de.axoclient.mod.AxoLink;
+import de.axoclient.mod.SocialSnapshot;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -7,15 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/**
- * Das Menü der Anzeigen, aufgebaut wie ein Einstellungsfenster: links die Kategorien, rechts alle
- * Anzeigen als Kacheln mit Schalter und Suche. Ein Klick auf eine Kachel öffnet ihre Einstellungen
- * mit Vorschau, alles in einer scrollbaren Liste mit Abschnitten. "Overlay bearbeiten" ersetzt das
- * Fenster durch eine schmale Leiste und gibt alle Anzeigen zum Ziehen frei.
- *
- * Die Bedienung ist für alle Minecraft-Versionen gleich; die jeweilige Version liefert nur das
- * Fenster und das Zeichnen.
- */
+/** Zentriertes Menü mit horizontaler Navigation und separatem HUD-Editor. */
 public final class HudEditor {
 	// ---------- Maße des Fensters ----------
 	private static final int MAX_WIDTH = 540;
@@ -23,10 +18,8 @@ public final class HudEditor {
 	/** Mindestabstand des Fensters zum Bildrand. */
 	private static final int MARGIN = 12;
 	private static final int PAD = 8;
-	private static final int SIDE_WIDTH = 104;
 	private static final int TOP_HEIGHT = 16;
 	private static final int NAV_HEIGHT = 16;
-	private static final int NAV_STEP = 18;
 	private static final int TILE_HEIGHT = 20;
 	private static final int TILE_GAP = 4;
 	/** Rechter Teil einer Kachel mit dem Schalter. */
@@ -82,9 +75,9 @@ public final class HudEditor {
 		{ HudModule.ARMOR, HudModule.CPS, HudModule.KEYS },
 		{ HudModule.EFFECTS, HudModule.SCOREBOARD }
 	};
-	/** Die Bereiche in der Seitenleiste. */
+	/** Die Bereiche der Kopfzeile. */
 	private enum Nav {
-		SKINS("Skins & Capes"), OVERLAY("Overlay"), SETTINGS("Einstellungen");
+		OVERLAY("HUD"), FRIENDS("Freunde"), SKINS("Skins & Capes"), SETTINGS("Einstellungen");
 
 		final String label;
 
@@ -94,7 +87,7 @@ public final class HudEditor {
 	}
 
 	/** Zuletzt offener Bereich; das Fenster öffnet sich beim nächsten Mal wieder dort. */
-	private static View lastView = View.SKINS;
+	private static View lastView = View.OVERVIEW;
 	private static final int CHIP_HEIGHT = 13;
 	private static final int BOTTOM_BAR = 16;
 
@@ -105,7 +98,7 @@ public final class HudEditor {
 	private enum Slider { GROUP_ALPHA, GRID, RED, GREEN, BLUE, HUE, SATURATION, LIGHTNESS, WIDGET }
 
 	/** Was rechts im Fenster zu sehen ist. */
-	private enum View { OVERVIEW, DETAIL, PROFILES, SETTINGS, SKINS }
+	private enum View { OVERVIEW, DETAIL, PROFILES, SETTINGS, FRIENDS, SKINS }
 
 	/** Für welche Farbe der Wähler gerade offen ist. */
 	private enum Colour { NONE, TEXT, BACKGROUND, RULE, GROUP, PRESS, AXIS }
@@ -114,6 +107,24 @@ public final class HudEditor {
 	private HudModule selected = HudModule.values()[0];
 	/** Im Bearbeiten-Modus verschwindet das Menü und alles im Bild lässt sich ziehen. */
 	private boolean editing;
+	private com.google.gson.JsonObject beforeEdit;
+
+	public void startEditing() {
+		beforeEdit = config.toJson();
+		editing = true;
+		multi.clear();
+		nameFocus = false;
+	}
+
+	private void cancelEditing() {
+		if (!editing) return;
+		config.reset();
+		config.apply(beforeEdit);
+		editing = false;
+		multi.clear();
+		drag = Drag.NONE;
+		config.save();
+	}
 	private View view = View.OVERVIEW;
 	/** Gewählte Kategorie in der Seitenleiste; -1 = alle. */
 	private int category = -1;
@@ -178,7 +189,14 @@ public final class HudEditor {
 	/** "Skins & Capes"; null, wenn die Minecraft-Version das nicht anbindet. Erst beim ersten Öffnen angelegt. */
 	private SkinsView skinsView;
 
+	private final boolean fullbrightSupported;
+
 	public HudEditor(HudConfig config) {
+		this(config, true);
+	}
+
+	public HudEditor(HudConfig config, boolean fullbrightSupported) {
+		this.fullbrightSupported = fullbrightSupported;
 		this.config = config;
 		HudOverlay.sampleMode = true;
 		view = lastView == View.SKINS && AxoPlatform.current() == null ? View.OVERVIEW
@@ -186,13 +204,14 @@ public final class HudEditor {
 	}
 
 	private List<Nav> navs() {
-		return AxoPlatform.current() == null ? List.of(Nav.OVERLAY, Nav.SETTINGS) : List.of(Nav.values());
+		return AxoPlatform.current() == null ? List.of(Nav.OVERLAY, Nav.FRIENDS, Nav.SETTINGS) : List.of(Nav.values());
 	}
 
 	private Nav navOf(View view) {
 		return switch (view) {
 			case SKINS -> Nav.SKINS;
 			case SETTINGS -> Nav.SETTINGS;
+			case FRIENDS -> Nav.FRIENDS;
 			default -> Nav.OVERLAY;
 		};
 	}
@@ -255,7 +274,7 @@ public final class HudEditor {
 		}
 
 		// Das Fenster in einem Raster mit ganzen Bildschirmpunkten je Pixel zeichnen: Pixelschrift und Ecken bleiben scharf
-		menuScale = painter.menuScale();
+		menuScale = menuScale(painter, width, height);
 		int menuMouseX = Math.round(mouseX / menuScale);
 		int menuMouseY = Math.round(mouseY / menuScale);
 		Frame frame = frame(Math.round(width / menuScale), Math.round(height / menuScale));
@@ -270,6 +289,10 @@ public final class HudEditor {
 
 	/** Verkleinerung des Fensters gegenüber der GUI (siehe {@link HudPainter#menuScale}); nur außerhalb des Bearbeitens. */
 	private float menuScale = 1.0F;
+
+	private static float menuScale(HudPainter painter, int width, int height) {
+		return Math.min(painter.menuScale(), Math.min(width / 410f, height / 275f));
+	}
 
 	private int menu(int guiCoordinate) {
 		return editing ? guiCoordinate : Math.round(guiCoordinate / menuScale);
@@ -293,7 +316,7 @@ public final class HudEditor {
 
 	private void renderWindow(HudPainter painter, Frame f, Map<HudModule, String> shown, int mouseX, int mouseY) {
 		HudSkin.card(painter, f.x, f.y, f.width, f.height);
-		renderSide(painter, f, mouseX, mouseY);
+		renderNavigation(painter, f, mouseX, mouseY);
 		renderTop(painter, f, mouseX, mouseY);
 		switch (view) {
 			case OVERVIEW -> {
@@ -305,7 +328,7 @@ public final class HudEditor {
 				renderPreview(painter, f, shown);
 				renderRows(painter, f, mouseX, mouseY);
 			}
-			case PROFILES, SETTINGS -> renderRows(painter, f, mouseX, mouseY);
+			case PROFILES, FRIENDS, SETTINGS -> renderRows(painter, f, mouseX, mouseY);
 			case SKINS -> {
 				if (skinsView != null)
 					skinsView.render(painter, f.mainX, f.contentY, f.mainWidth, f.y + f.height - PAD - f.contentY,
@@ -339,66 +362,36 @@ public final class HudEditor {
 		return painter.textWidth(label) + 14;
 	}
 
-	/** Leiste unter der Übersicht: Profile, Standard und "Overlay im Bild bearbeiten". */
+	/** Leiste unter der Übersicht: Profile, Standard und "Layout bearbeiten". */
 	private void renderBottom(HudPainter painter, Frame f, int mouseX, int mouseY) {
 		int y = f.bottomBarY;
 		HudSkin.button(painter, f.mainX, y, 50, BOTTOM_BAR, "Profile", inside(mouseX, mouseY, f.mainX, y, 50, BOTTOM_BAR), false);
 		HudSkin.button(painter, f.mainX + 54, y, 54, BOTTOM_BAR, "Standard",
 			inside(mouseX, mouseY, f.mainX + 54, y, 54, BOTTOM_BAR), false);
 		int editX = f.mainX + f.mainWidth - EDIT_WIDTH - 24;
-		HudSkin.button(painter, editX, y, EDIT_WIDTH + 24, BOTTOM_BAR, "Overlay im Bild bearbeiten",
+		HudSkin.button(painter, editX, y, EDIT_WIDTH + 24, BOTTOM_BAR, "Layout bearbeiten",
 			inside(mouseX, mouseY, editX, y, EDIT_WIDTH + 24, BOTTOM_BAR), true);
 	}
 
-	/** Links: Logo, die drei Bereiche und unten der Spieler. */
-	private void renderSide(HudPainter painter, Frame f, int mouseX, int mouseY) {
-		HudSkin.rounded(painter, f.sideX, f.sideY, f.sideWidth, f.sideHeight, 5, HudSkin.SIDEBAR);
+	private void renderNavigation(HudPainter painter, Frame f, int mouseX, int mouseY) {
+		int y = f.y + PAD;
+		painter.text("AxoClient", f.mainX, y + 4, HudSkin.ACCENT_TEXT, false);
 		AxoPlatform platform = AxoPlatform.current();
-		int logoX = f.sideX + 8;
-		int logoY = f.sideY + 9;
-		Object logo = platform == null ? null : platform.logo();
-		if (logo != null)
-			painter.image(logo, logoX, logoY + 2, 16, 12, 0, 0, 60, 46, 60, 46);
-		else
-			HudSkin.gradient(painter, logoX, logoY, 16, 16, 4, HudSkin.ACCENT, HudSkin.ACCENT_END);
-		painter.text("AxoClient", logoX + 21, logoY, HudSkin.TEXT, false);
-		painter.text("Ingame-Menü", logoX + 21, logoY + 10, HudSkin.MUTED, false);
-
-		List<Nav> navs = navs();
-		for (int i = 0; i < navs.size(); i++) {
-			int y = navY(f, i);
-			boolean hovered = inside(mouseX, mouseY, f.sideX + 4, y, f.sideWidth - 8, NAV_HEIGHT);
-			HudSkin.nav(painter, f.sideX + 4, y, f.sideWidth - 8, NAV_HEIGHT, navs.get(i).label, null,
-				navOf(view) == navs.get(i), hovered);
+		if (platform != null)
+			painter.text(fit(painter, platform.playerName(), f.mainWidth - 120), f.mainX + 65, y + 4, HudSkin.TEXT_DIM, false);
+		int back = f.mainX + f.mainWidth - 48;
+		backButton(painter, back, y, 48, NAV_HEIGHT, "Zurück", mouseX, mouseY);
+		List<Nav> tabs = navs();
+		int width = f.mainWidth / tabs.size();
+		for (int i = 0; i < tabs.size(); i++) {
+			int x = f.mainX + i * width;
+			boolean active = navOf(view) == tabs.get(i);
+			if (inside(mouseX, mouseY, x, y + 20, width, NAV_HEIGHT))
+				HudSkin.rounded(painter, x, y + 20, width - 2, NAV_HEIGHT, 3, HudSkin.HOVER);
+			HudSkin.centered(painter, tabs.get(i).label, x + width / 2, y + 24,
+				active ? HudSkin.ACCENT_TEXT : HudSkin.TEXT_DIM);
+			if (active) painter.fill(x + 2, y + 36, width - 4, 1, HudSkin.ACCENT);
 		}
-		int backY = backY(f);
-		boolean backHovered = inside(mouseX, mouseY, f.sideX + 4, backY, f.sideWidth - 8, NAV_HEIGHT);
-		if (backHovered)
-			HudSkin.rounded(painter, f.sideX + 4, backY, f.sideWidth - 8, NAV_HEIGHT, 4, 0xFF221F28);
-		int backColour = backHovered ? HudSkin.TEXT : HudSkin.TEXT_DIM;
-		HudSkin.chevron(painter, f.sideX + 13, backY + NAV_HEIGHT / 2.0F, 6, true, backColour);
-		painter.text("Zurück", f.sideX + 19, backY + (NAV_HEIGHT - 8) / 2, backColour, false);
-
-		if (platform == null)
-			return;
-		int bottom = f.sideY + f.sideHeight - 24;
-		HudSkin.hairline(painter, f.sideX + 6, bottom - 4, f.sideWidth - 12, 0, HudSkin.LINE);
-		int headX = f.sideX + 8;
-		byte[] skin = skinsView == null ? null : skinsView.store.accountSkin;
-		Object head = skin == null ? null : platform.texture("account/" + skin.length, skin);
-		if (head != null) {
-			int[] size = SkinStore.size(skin);
-			int k = size == null ? 1 : Math.max(1, size[0] / 64);
-			int texW = size == null ? 64 : size[0];
-			int texH = size == null ? 64 : size[1];
-			painter.image(head, headX, bottom + 2, 14, 14, 8 * k, 8 * k, 8 * k, 8 * k, texW, texH);
-			painter.image(head, headX, bottom + 2, 14, 14, 40 * k, 8 * k, 8 * k, 8 * k, texW, texH);
-		} else {
-			HudSkin.rounded(painter, headX, bottom + 2, 14, 14, 3, 0xFF3A3642);
-			HudSkin.centered(painter, platform.playerName().substring(0, 1), headX + 7, bottom + 5, HudSkin.TEXT);
-		}
-		painter.text(fit(painter, platform.playerName(), f.sideWidth - 34), headX + 19, bottom + 1, HudSkin.TEXT, false);
-		painter.text("● online", headX + 19, bottom + 10, 0xFF5DCA8A, false);
 	}
 
 	/** Oben: Titel des Bereichs, in der Übersicht mit Suche, in einer Anzeige mit Zurück und Schalter. */
@@ -407,7 +400,7 @@ public final class HudEditor {
 		int right = f.mainX + f.mainWidth;
 		switch (view) {
 			case OVERVIEW -> {
-				int x = title(painter, "Overlay", f.mainX, textY);
+				int x = title(painter, "HUD", f.mainX, textY);
 				int on = 0;
 				for (HudModule module : HudModule.values())
 					if (config.isEnabled(module))
@@ -423,13 +416,14 @@ public final class HudEditor {
 						inside(mouseX, mouseY, right - SkinsView.PREVIEW_WIDTH, f.topY, SkinsView.PREVIEW_WIDTH, TOP_HEIGHT), false);
 				}
 			}
+			case FRIENDS -> title(painter, "Freunde", f.mainX, textY);
 			case SETTINGS -> title(painter, "Einstellungen", f.mainX, textY);
 			case PROFILES -> {
-				backButton(painter, f.mainX, f.topY, BACK_WIDTH + 18, TOP_HEIGHT, "Overlay", mouseX, mouseY);
+				backButton(painter, f.mainX, f.topY, BACK_WIDTH + 18, TOP_HEIGHT, "HUD", mouseX, mouseY);
 				title(painter, "Profile", f.mainX + BACK_WIDTH + 26, textY);
 			}
 			case DETAIL -> {
-				backButton(painter, f.mainX, f.topY, BACK_WIDTH + 18, TOP_HEIGHT, "Overlay", mouseX, mouseY);
+				backButton(painter, f.mainX, f.topY, BACK_WIDTH + 18, TOP_HEIGHT, "HUD", mouseX, mouseY);
 				int x = f.mainX + BACK_WIDTH + 26;
 				HudSkin.badge(painter, x, f.topY + 2, 12, selected.label.substring(0, 1),
 					CATEGORY_RGB[categoryOf(selected)]);
@@ -455,13 +449,6 @@ public final class HudEditor {
 		painter.text(label, start + 8, y + (height - 8) / 2, colour, false);
 	}
 
-	/** "Zurück" unten in der Seitenleiste (über dem Spieler): schließt das Fenster. */
-	private static int backY(Frame f) {
-		int bottom = f.sideY + f.sideHeight - 4;
-		if (AxoPlatform.current() != null)
-			bottom -= 28;
-		return bottom - NAV_HEIGHT;
-	}
 
 	/** Titel in der Minecraft-Schrift (unvergrößert, damit die Pixel scharf bleiben); gibt das rechte Ende zurück. */
 	private static int title(HudPainter painter, String text, int x, int y) {
@@ -515,6 +502,10 @@ public final class HudEditor {
 		HudSkin.rounded(painter, x, y, width, PREVIEW_HEIGHT, 3, 0x66000000);
 		HudSkin.outline(painter, x, y, width, PREVIEW_HEIGHT, 3, HudSkin.ROW_BORDER);
 		painter.text("Vorschau", x + 6, y + 5, HudSkin.MUTED);
+		if (config.hiddenForStream(selected)) {
+			HudSkin.centered(painter, "Im Streamermodus ausgeblendet", x + width / 2, y + 18, HudSkin.TEXT_DIM);
+			return;
+		}
 
 		HudElement element = HudElement.of(selected);
 		HudConfig.Entry entry = config.get(selected);
@@ -780,7 +771,7 @@ public final class HudEditor {
 	}
 
 	private void renderBar(HudPainter painter, Bar bar, int mouseX, int mouseY) {
-		HudSkin.centered(painter, "Ziehen · leere Fläche aufziehen wählt mehrere (dann Gruppe bilden) · Rechtsklick setzt zurück",
+		HudSkin.centered(painter, "Ziehen · Rechtsklick zurücksetzen · Esc abbrechen",
 			bar.x + BAR_WIDTH / 2, bar.y - 13, HudSkin.MUTED);
 		HudSkin.card(painter, bar.x, bar.y, BAR_WIDTH, BAR_HEIGHT);
 
@@ -827,7 +818,7 @@ public final class HudEditor {
 			return false;
 		}
 
-		menuScale = painter.menuScale();
+		menuScale = menuScale(painter, width, height);
 		mouseX = menu(mouseX);
 		mouseY = menu(mouseY);
 		Frame f = frame(menu(width), menu(height));
@@ -846,20 +837,21 @@ public final class HudEditor {
 		if (!inside(mouseX, mouseY, f.x, f.y, f.width, f.height))
 			return false; // außerhalb des Fensters passiert nichts; zum Verschieben gibt es den Modus
 
-		// Seitenleiste
+		// Navigation
 		List<Nav> navs = navs();
 		for (int i = 0; i < navs.size(); i++) {
-			if (!inside(mouseX, mouseY, f.sideX + 4, navY(f, i), f.sideWidth - 8, NAV_HEIGHT))
+			if (!inside(mouseX, mouseY, f.mainX + i * (f.mainWidth / navs.size()), f.y + PAD + 20, f.mainWidth / navs.size(), NAV_HEIGHT))
 				continue;
 			open(switch (navs.get(i)) {
 				case SKINS -> View.SKINS;
 				case OVERLAY -> View.OVERVIEW;
 				case SETTINGS -> View.SETTINGS;
+				case FRIENDS -> View.FRIENDS;
 			});
 			scroll[view.ordinal()] = 0;
 			return false;
 		}
-		if (inside(mouseX, mouseY, f.sideX + 4, backY(f), f.sideWidth - 8, NAV_HEIGHT))
+		if (inside(mouseX, mouseY, f.mainX + f.mainWidth - 48, f.y + PAD, 48, NAV_HEIGHT))
 			return true; // Fenster schließen, zurück ins Pausenmenü bzw. Spiel
 
 		// Oben
@@ -911,9 +903,7 @@ public final class HudEditor {
 				return changed(config::reset);
 			int editX = right - EDIT_WIDTH - 24;
 			if (inside(mouseX, mouseY, editX, y, EDIT_WIDTH + 24, BOTTOM_BAR)) {
-				editing = true;
-				multi.clear();
-				nameFocus = false;
+				startEditing();
 				return false;
 			}
 		}
@@ -1093,8 +1083,7 @@ public final class HudEditor {
 				return true;
 			}
 			if (editing) {
-				editing = false;
-				config.save();
+				cancelEditing();
 				return true;
 			}
 			if (view == View.DETAIL || view == View.PROFILES) {
@@ -1220,7 +1209,8 @@ public final class HudEditor {
 
 	/** Beim Schließen mit Esc sichern. */
 	public void close() {
-		config.save();
+		if (editing) cancelEditing();
+		else config.save();
 	}
 
 	// ---------- Verschieben ----------
@@ -1653,10 +1643,53 @@ public final class HudEditor {
 			profileRows(rows);
 		else if (view == View.SETTINGS)
 			settingsRows(rows);
+		else if (view == View.FRIENDS)
+			friendRows(rows);
 		return rows.list;
 	}
 
+	private void friendRows(Rows rows) {
+		var social = SocialSnapshot.current;
+		if (!AxoLink.connected()) {
+			rows.info("Launcher nicht verbunden");
+			if (AxoLink.configured()) rows.button("Erneut verbinden", false, AxoLink::reconnectNow);
+			return;
+		}
+		if (!social.available() || !AxoLink.supports("social")) {
+			rows.info("Freundesliste derzeit nicht verfügbar");
+			return;
+		}
+		if (social.friends().isEmpty()) rows.info("Noch keine Freunde");
+		for (var friend : social.friends()) {
+			String name = friend.name();
+			if (name.length() > 24) name = name.substring(0, 23) + "…";
+			if ("incoming".equals(friend.relation())) {
+				rows.heading(name + " · Anfrage");
+				rows.button("Annehmen", true, () -> SocialSnapshot.send("friendAccept", friend), 0, 2);
+				rows.button("Ablehnen", false, () -> SocialSnapshot.send("friendDecline", friend), 1, 2);
+			} else if ("pending".equals(friend.relation())) {
+				rows.heading(name + " · Anfrage gesendet");
+			} else {
+				boolean online = !"offline".equals(friend.state());
+				rows.heading(name + (online ? " · Online" : " · Offline"));
+				if (social.canInvite() && online) {
+					boolean sent = social.invited().contains(friend.uuid());
+					rows.button(sent ? "Einladung zurückziehen" : "Einladen", !sent,
+						() -> SocialSnapshot.send(sent ? "inviteUndo" : "invite", friend));
+				}
+			}
+		}
+	}
+
 	private void settingsRows(Rows rows) {
+		rows.heading("Privatsphäre");
+		rows.toggle("Streamermodus", "Koordinaten, Chunk und Biom ausblenden.", config.streamerMode,
+			() -> config.streamerMode = !config.streamerMode);
+		if (fullbrightSupported) fullbrightRows(rows);
+		menuRows(rows);
+	}
+
+	private void fullbrightRows(Rows rows) {
 		rows.heading("Fullbright");
 		rows.toggle("Fullbright", "Alles hell, auch nachts und in Höhlen.", config.fullbright,
 			() -> config.fullbright = !config.fullbright);
@@ -1675,6 +1708,9 @@ public final class HudEditor {
 			capturingKey = false;
 		});
 
+	}
+
+	private void menuRows(Rows rows) {
 		rows.heading("Menü");
 		rows.cycle("Menü-Taste", capturingMenuKey ? "Jetzt eine Taste drücken – Esc: keine Taste"
 				: "Öffnet dieses Fenster direkt im Spiel.",
@@ -2199,10 +2235,6 @@ public final class HudEditor {
 		int y;
 		int width;
 		int height;
-		int sideX;
-		int sideY;
-		int sideWidth;
-		int sideHeight;
 		/** Chips der Kategorien und untere Leiste (nur Übersicht). */
 		int chipsY;
 		int bottomBarY;
@@ -2224,13 +2256,9 @@ public final class HudEditor {
 		f.height = Math.max(160, Math.min(MAX_HEIGHT, screenHeight - 2 * MARGIN));
 		f.x = (screenWidth - f.width) / 2;
 		f.y = Math.max(0, (screenHeight - f.height) / 2);
-		f.sideX = f.x + 6;
-		f.sideY = f.y + 6;
-		f.sideWidth = SIDE_WIDTH;
-		f.sideHeight = f.height - 12;
-		f.mainX = f.sideX + f.sideWidth + PAD;
+		f.mainX = f.x + PAD;
 		f.mainWidth = f.x + f.width - PAD - f.mainX;
-		f.topY = f.y + PAD;
+		f.topY = f.y + PAD + 44;
 		f.contentY = f.topY + TOP_HEIGHT + 8;
 		f.chipsY = f.contentY;
 		f.bottomBarY = f.y + f.height - PAD - BOTTOM_BAR;
@@ -2241,10 +2269,6 @@ public final class HudEditor {
 		return f;
 	}
 
-	/** Oberkante des i-ten Bereichs in der Seitenleiste. */
-	private static int navY(Frame f, int index) {
-		return f.sideY + 36 + index * NAV_STEP;
-	}
 
 	/** Der schwebende Farbwähler. */
 	private static final class Pick {

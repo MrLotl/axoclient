@@ -6,7 +6,7 @@ public final class Theme {
 	public static final int ACCENT_FROM = 0xFFDB2777;
 	public static final int ACCENT_TO = 0xFF7C3AED;
 	// Heller Verlauf für Schrift ("Axo", Werte im Overlay)
-	public static final int TEXT_FROM = 0xFFF472B6;
+	public static final int TEXT_FROM = 0xFFF4A8CC;
 	public static final int TEXT_TO = 0xFFA78BFA;
 	/** Schrift auf zartem Akzent-Hintergrund (gewählter Tab, "Eingeladen"). */
 	public static final int ACCENT_TEXT = 0xFFF5D0FB;
@@ -17,26 +17,26 @@ public final class Theme {
 	public static final int TEXT_SOFT = 0xFFD9D9D9;
 	public static final int TEXT_DIM = 0xFFBDBDBD;
 	public static final int MUTED = 0xFFA3A3A3;
-	public static final int MUTED_2 = 0xFF8A8A8A;
+	public static final int MUTED_2 = 0xFFAAA7B3;
 	public static final int MUTED_3 = 0xFF7A7A7A;
 	public static final int FAINT = 0xFF6B6B6B;
 	public static final int WHITE = 0xFFFFFFFF;
 
 	/** Fenster und Flächen. */
-	public static final int WINDOW = 0xFF262626;
-	public static final int WINDOW_LINE = 0xFF3A3A3A;
-	public static final int DIVIDER = 0xFF333333;
-	public static final int ROW = 0xFF303030;
-	public static final int CARD = 0xFF2C2C2C;
-	public static final int PANEL = 0xFF2A2A2A;
+	public static final int WINDOW = 0xFF17171C;
+	public static final int WINDOW_LINE = 0xFF424148;
+	public static final int DIVIDER = 0xFF39393F;
+	public static final int ROW = 0xFF29292F;
+	public static final int CARD = 0xFF24242B;
+	public static final int PANEL = 0xFF222227;
 	public static final int INSET = 0xFF242424;
 	public static final int WELL = 0xFF1F1F1F;
 	public static final int TRACK = 0xFF252525;
 	public static final int BUTTON = 0xFF353535;
-	public static final int BUTTON_HOVER = 0xFF3A3A3A;
+	public static final int BUTTON_HOVER = 0xFF424148;
 	public static final int BUTTON_2 = 0xFF383838;
 	public static final int CHIP = 0xFF2E2E2E;
-	public static final int KBD = 0xFF333333;
+	public static final int KBD = 0xFF39393F;
 	public static final int OUTLINE = 0xFF444444;
 
 	/** Status. */

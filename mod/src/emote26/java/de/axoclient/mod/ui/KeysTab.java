@@ -43,6 +43,8 @@ final class KeysTab {
 		return conflicts().size();
 	}
 
+	void cancel() { capturing = null; }
+
 	boolean capturing() {
 		return capturing != null;
 	}
@@ -68,6 +70,7 @@ final class KeysTab {
 
 	private void assign(KeyMapping mapping, InputConstants.Key key) {
 		Minecraft client = Minecraft.getInstance();
+		capturing = null;
 		mapping.setKey(key);
 		KeyMapping.resetMapping();
 		client.options.save();
@@ -87,6 +90,27 @@ final class KeysTab {
 		Ui ui = m.ui;
 		List<List<KeyMapping>> all = conflicts();
 		int at = y;
+		MenuScreen.heading(g, "AxoClient", x, at + 7);
+		at += 24;
+		for (KeyMapping mapping : new KeyMapping[]{Keys.menu, Keys.wheel, Keys.edit}) {
+			if (mapping == null) continue;
+			int top = at;
+			g.rect(x, top, w, 46, 8, Theme.PANEL);
+			String name = mapping == Keys.menu ? "AxoClient öffnen" : mapping == Keys.wheel ? "Emote-Rad" : "HUD bearbeiten";
+			g.textMid(name, x + 14, top + 23, 14, Gfx.SEMIBOLD, Theme.TEXT);
+			boolean waiting = capturing == mapping;
+			String label = waiting ? "Taste drücken …" : mapping.isUnbound() ? "Nicht belegt" : Keys.label(mapping);
+			int keyX = x + w - 404;
+			g.box(keyX, top + 7, 157, 32, 7, Theme.BUTTON, waiting ? Theme.TEXT_FROM : Theme.OUTLINE);
+			g.textCentered(g.ellipsize(label, 13, Gfx.MEDIUM, 145), keyX + 78, top + 23, 13, Gfx.MEDIUM, Theme.TEXT);
+			ui.hit(keyX, top + 7, 157, 32, () -> capturing = waiting ? null : mapping);
+			m.ghost(g, "Lösen", null, keyX + 168, top + 7, 32, 14, 7, 13, Theme.BUTTON, Theme.TEXT_DIM, Gfx.MEDIUM,
+				() -> assign(mapping, InputConstants.UNKNOWN));
+			m.ghost(g, "Standard", null, keyX + 260, top + 7, 32, 14, 7, 13, Theme.BUTTON, Theme.TEXT_DIM, Gfx.MEDIUM,
+				() -> assign(mapping, mapping.getDefaultKey()));
+			at += 51;
+		}
+		at += 14;
 		MenuScreen.heading(g, all.isEmpty() ? "Tastenbelegung" : "Tastenkonflikte: " + all.size(), x, at + 7);
 		at += 22;
 		if (all.isEmpty()) {

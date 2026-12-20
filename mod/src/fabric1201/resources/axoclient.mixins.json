@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "de.axoclient.mod.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "GuiMixin",
+    "PauseScreenMixin",
+    "MinecraftMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

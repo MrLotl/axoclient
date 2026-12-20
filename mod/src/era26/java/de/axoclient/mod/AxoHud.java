@@ -45,7 +45,7 @@ public final class AxoHud {
 	};
 
 	private static HudConfig config;
-	private static boolean keyWasDown;
+	private static final HudKeys.Shortcuts SHORTCUTS = new HudKeys.Shortcuts();
 	private static boolean fullbrightWasDown;
 	private static final Map<String, Integer> KEY_CODES = new HashMap<>();
 
@@ -62,10 +62,8 @@ public final class AxoHud {
 		Minecraft client = Minecraft.getInstance();
 		EmoteHooks.tick();
 		if (!MenuHooks.ownKeys) {
-			boolean down = HudKeys.pressed(config().menuKey, 0, name -> keyDown(client, name));
-			if (down && !keyWasDown && HudPlatform.noScreenOpen(client) && client.player != null)
-				HudPlatform.openScreen(client, new HudScreen());
-			keyWasDown = down;
+			SHORTCUTS.poll(config(), name -> keyDown(client, name), HudPlatform.noScreenOpen(client) && client.player != null,
+				edit -> HudPlatform.openScreen(client, new HudScreen(edit)));
 		}
 		boolean fullbrightDown = HudKeys.pressed(config().fullbrightKey, config().fullbrightModifier,
 			name -> keyDown(client, name));

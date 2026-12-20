@@ -39,6 +39,42 @@ public final class OverlayEditScreen extends Screen {
 	private final MenuScreen parent;
 	private final Ui ui = new Ui();
 	private final HudConfig config = AxoHud.config();
+	private record State(com.google.gson.JsonObject hud, int x, int y, int anchor, int scale, boolean enabled) {}
+	private final java.util.Deque<State> undo = new java.util.ArrayDeque<>();
+	private final java.util.Deque<State> redo = new java.util.ArrayDeque<>();
+	private State original = snapshot();
+
+	private State snapshot() {
+		return new State(config.toJson(), MenuConfig.toastX, MenuConfig.toastY, MenuConfig.toastAnchor,
+			MenuConfig.toastScale, MenuConfig.toastsOn);
+	}
+
+	private void restore(State state) {
+		config.reset();
+		config.apply(state.hud());
+		MenuConfig.toastX = state.x();
+		MenuConfig.toastY = state.y();
+		MenuConfig.toastAnchor = state.anchor();
+		MenuConfig.toastScale = state.scale();
+		MenuConfig.toastsOn = state.enabled();
+		selection.clear();
+		dragging = null;
+		resizing = false;
+	}
+
+	private void checkpoint() {
+		State current = snapshot();
+		if (!current.equals(undo.peek())) undo.push(current);
+		if (undo.size() > 40) undo.removeLast();
+		redo.clear();
+	}
+
+	private void profileChanged() {
+		original = snapshot();
+		undo.clear();
+		redo.clear();
+		selection.clear();
+	}
 
 	/** Ausgewählte Stücke (Schlüssel siehe {@link #key}); mehrere per Aufziehen oder Strg/Umschalt + Klick. */
 	private final java.util.Set<String> selection = new java.util.LinkedHashSet<>();
@@ -281,7 +317,7 @@ public final class OverlayEditScreen extends Screen {
 		int addW = Math.round(12 + 14 + 7 + g.width("Widget hinzufügen", 12.5F, Gfx.MEDIUM) + 12);
 		String resetLabel = System.currentTimeMillis() < resetArmedUntil ? "Wirklich zurücksetzen?" : "Zurücksetzen";
 		int resetW = Math.round(g.width(resetLabel, 12.5F, Gfx.MEDIUM) + 24);
-		int doneW = Math.round(16 + 13 + 7 + g.width("Fertig", 12.5F, Gfx.SEMIBOLD) + 16);
+		int doneW = Math.round(16 + 13 + 7 + g.width("Übernehmen", 12.5F, Gfx.SEMIBOLD) + 16);
 		int w = 6 + Math.round(6 + labelW + 8) + 4 + profileW + 4 + gridW + 4 + addW + 4 + 9 + resetW + 4 + doneW + 6;
 		int x = (g.width - w) / 2, y = 14;
 		toolbarX = x;
@@ -356,7 +392,6 @@ public final class OverlayEditScreen extends Screen {
 		ui.hit(bx, y + 6, resetW, 36, () -> {
 			if (System.currentTimeMillis() < resetArmedUntil) {
 				config.reset();
-				config.save();
 				resetArmedUntil = 0;
 			} else
 				resetArmedUntil = System.currentTimeMillis() + 3000;
@@ -369,7 +404,7 @@ public final class OverlayEditScreen extends Screen {
 		g.gradient(bx, y + 6, doneW, 36, 8, hover ? Theme.mix(Theme.ACCENT_FROM, 0xFFFFFFFF, 0.12F) : Theme.ACCENT_FROM,
 			hover ? Theme.mix(Theme.ACCENT_TO, 0xFFFFFFFF, 0.12F) : Theme.ACCENT_TO);
 		g.icon(Icons.CHECK, bx + 16, cy - 6.5F, 13, Theme.WHITE);
-		g.textMid("Fertig", bx + 16 + 13 + 7, cy, 12.5F, Gfx.SEMIBOLD, Theme.WHITE);
+		g.textMid("Übernehmen", bx + 16 + 13 + 7, cy, 12.5F, Gfx.SEMIBOLD, Theme.WHITE);
 		ui.hit(bx, y + 6, doneW, 36, this::onClose);
 	}
 
@@ -424,7 +459,9 @@ public final class OverlayEditScreen extends Screen {
 					g.icon(Icons.CHECK, x + 12, at + 9.5F, 13, Theme.ACCENT_TEXT);
 				g.textMid(name, x + 32, at + rowH / 2.0F, 12.5F, on ? Gfx.SEMIBOLD : Gfx.MEDIUM, on ? Theme.ACCENT_TEXT : Theme.TEXT);
 				ui.hit(x + 4, at, w - 8, rowH, () -> {
+					config.save();
 					HudProfiles.load(config, name);
+					profileChanged();
 					profileMenu = false;
 				});
 				at += rowH;
@@ -435,6 +472,7 @@ public final class OverlayEditScreen extends Screen {
 			g.textMid("Als neues Profil speichern", x + 32, at + rowH / 2.0F, 12.5F, Gfx.MEDIUM, Theme.TEXT_SOFT);
 			ui.hit(x + 4, at, w - 8, rowH, () -> {
 				HudProfiles.save(config, HudProfiles.freeName(config));
+				profileChanged();
 				profileMenu = false;
 			});
 		}
@@ -550,11 +588,18 @@ public final class OverlayEditScreen extends Screen {
 	private void openSettings(Piece p) {
 		config.save();
 		MenuConfig.save();
-		MenuScreen.openWidget(p.toasts() ? null : p.element().module());
+		if (parent == null) MenuScreen.openWidget(p.toasts() ? null : p.element().module());
+		else {
+			parent.select(MenuScreen.Tab.OVERLAY);
+			if (p.toasts()) parent.overlay.detail.showToasts();
+			else parent.overlay.detail.show(p.element().module());
+			parent.resetScroll();
+			Minecraft.getInstance().setScreenAndShow(parent);
+		}
 	}
 
 	private void hint(Gfx g) {
-		String[] parts = { "Ziehen zum Verschieben", "Ecken zum Skalieren", "Zahnrad für Einstellungen" };
+		String[] parts = { "Esc · Abbrechen", "Strg+Z / Y · Zurück / Vor", "Ecken zum Skalieren" };
 		float w = 14;
 		for (String p : parts)
 			w += g.width(p, 12, Gfx.REGULAR) + 28;
@@ -579,6 +624,17 @@ public final class OverlayEditScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && !menuOpen()) {
+			int mx = (int) (event.x() / hs), my = (int) (event.y() / hs);
+			for (int i = pieces.size() - 1; i >= 0; i--) {
+				Piece p = pieces.get(i);
+				if (Gfx.inside(mx, my, p.x(), p.y(), p.w(), p.h())) {
+					openSettings(p);
+					return true;
+				}
+			}
+		}
+		checkpoint();
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT)
 			return true;
 		Gfx g = Gfx.measure(width, height);
@@ -724,6 +780,7 @@ public final class OverlayEditScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+		checkpoint();
 		// Größe aller ausgewählten ändern
 		for (Piece p : selectedPieces()) {
 			if (p.toasts())
@@ -738,12 +795,25 @@ public final class OverlayEditScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (event.isEscape()) restore(original);
 		if (event.isEscape() || Keys.edit != null && Keys.edit.matches(event)) {
 			onClose();
 			return true;
 		}
 		// Strg+A: alle auswählen
 		boolean ctrl = down(InputConstants.KEY_LCONTROL) || down(InputConstants.KEY_RCONTROL);
+		if (ctrl && (event.key() == InputConstants.KEY_Z || event.key() == InputConstants.KEY_Y)) {
+			boolean forward = event.key() == InputConstants.KEY_Y || event.hasShiftDown();
+			var from = forward ? redo : undo;
+			var to = forward ? undo : redo;
+			State now = snapshot();
+			while (now.equals(from.peek())) from.pop();
+			if (!from.isEmpty()) {
+				to.push(now);
+				restore(from.pop());
+			}
+			return true;
+		}
 		if (ctrl && down(InputConstants.KEY_A)) {
 			for (Piece p : pieces)
 				selection.add(key(p));
@@ -754,6 +824,7 @@ public final class OverlayEditScreen extends Screen {
 		int dx = event.isLeft() ? -step : event.isRight() ? step : 0;
 		int dy = event.isUp() ? -step : event.isDown() ? step : 0;
 		if (dx != 0 || dy != 0) {
+			checkpoint();
 			List<Piece> chosen = selectedPieces();
 			for (Piece p : chosen) {
 				int[] o = outer(p);
@@ -779,7 +850,7 @@ public final class OverlayEditScreen extends Screen {
 		config.save();
 		MenuConfig.save();
 		if (parent != null)
-			MenuScreen.open(MenuScreen.Tab.OVERLAY);
+			Minecraft.getInstance().setScreenAndShow(parent);
 		else
 			super.onClose();
 	}

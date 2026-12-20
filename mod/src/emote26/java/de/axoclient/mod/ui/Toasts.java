@@ -27,7 +27,7 @@ public final class Toasts {
 
 	/** Hinweis auf doppelt belegte Tasten (einmal je Spielstart, sobald man in einer Welt ist). */
 	static void keyConflicts(int count) {
-		if (!MenuConfig.toastsOn)
+		if (de.axoclient.mod.AxoHud.config().streamerMode || !MenuConfig.toastsOn)
 			return;
 		long now = System.currentTimeMillis();
 		SHOWN.add(new Toast("keys", null, count == 1 ? "1 Tastenkonflikt" : count + " Tastenkonflikte", null, null, now, now + 12_000));
@@ -37,7 +37,7 @@ public final class Toasts {
 
 	static void add(JsonObject data) {
 		String kind = MenuData.str(data, "kind");
-		if (kind == null || !MenuConfig.toastsOn || !MenuConfig.TOAST_KIND_ON.getOrDefault(kind, true))
+		if (kind == null || de.axoclient.mod.AxoHud.config().streamerMode || !MenuConfig.toastsOn || !MenuConfig.TOAST_KIND_ON.getOrDefault(kind, true))
 			return;
 		long now = System.currentTimeMillis();
 		long seconds = "invite".equals(kind) ? 60 : "request".equals(kind) ? Math.max(20, MenuConfig.toastSeconds) : MenuConfig.toastSeconds;
@@ -49,6 +49,7 @@ public final class Toasts {
 
 	/** Im Spielbild (über den Anzeigen); nicht, solange das Menü oder der Bearbeiten-Modus offen ist. */
 	public static void render(Object graphics) {
+		if (!MenuConfig.toastsOn || de.axoclient.mod.AxoHud.config().streamerMode) SHOWN.clear();
 		if (!(graphics instanceof GuiGraphicsExtractor g) || SHOWN.isEmpty())
 			return;
 		Minecraft client = Minecraft.getInstance();

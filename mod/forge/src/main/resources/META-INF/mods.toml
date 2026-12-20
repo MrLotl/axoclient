@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="CC0-1.0"
+[[mods]]
+modId="axoclient"
+version="${version}"
+displayName="AxoClient"
+displayTest="IGNORE_ALL_VERSION"
+[[dependencies.axoclient]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="CLIENT"

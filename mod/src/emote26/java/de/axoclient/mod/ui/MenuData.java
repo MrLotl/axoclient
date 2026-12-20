@@ -162,7 +162,6 @@ public final class MenuData {
 			lastError = str(d, "code");
 			lastErrorAt = System.currentTimeMillis();
 		});
-		on("connect", d -> Joining.connect(str(d, "address"), str(d, "name")));
 		on("quit", d -> Minecraft.getInstance().stop());
 	}
 

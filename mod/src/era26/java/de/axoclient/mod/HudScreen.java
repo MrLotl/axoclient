@@ -15,6 +15,11 @@ public class HudScreen extends Screen {
 	/** Von wo das Fenster geöffnet wurde (meist das Pausenmenü); dahin geht es beim Schließen zurück. */
 	private final Screen parent = HudPlatform.currentScreen(net.minecraft.client.Minecraft.getInstance());
 
+	public HudScreen(boolean edit) {
+		this();
+		if (edit) editor.startEditing();
+	}
+
 	public HudScreen() {
 		super(Component.literal("AxoClient-Anzeigen"));
 	}

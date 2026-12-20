@@ -64,7 +64,11 @@ public final class Gfx {
 
 	/** Beginnt das Zeichnen (die Pose rechnet ab hier in Bildschirmpunkten); am Ende {@link #end()}. */
 	public static Gfx begin(GuiGraphicsExtractor g, int guiWidth, int guiHeight) {
-		float scale = scaleFor(guiWidth, guiHeight);
+		return begin(g, guiWidth, guiHeight, 1);
+	}
+
+	public static Gfx begin(GuiGraphicsExtractor g, int guiWidth, int guiHeight, float zoom) {
+		float scale = scaleFor(guiWidth, guiHeight) * zoom;
 		float gui = guiScale();
 		g.pose().pushMatrix();
 		g.pose().scale(1.0F / gui, 1.0F / gui);
@@ -73,7 +77,11 @@ public final class Gfx {
 
 	/** Nur zum Messen (Klicks): kein Zeichnen. */
 	public static Gfx measure(int guiWidth, int guiHeight) {
-		float scale = scaleFor(guiWidth, guiHeight);
+		return measure(guiWidth, guiHeight, 1);
+	}
+
+	public static Gfx measure(int guiWidth, int guiHeight, float zoom) {
+		float scale = scaleFor(guiWidth, guiHeight) * zoom;
 		return new Gfx(null, scale, guiScale() * scale, 0, 0, Math.round(guiWidth / scale), Math.round(guiHeight / scale));
 	}
 

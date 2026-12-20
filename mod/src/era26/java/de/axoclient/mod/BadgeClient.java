@@ -21,6 +21,7 @@ public class BadgeClient implements ClientModInitializer {
 		if (api == null || api.isBlank())
 			api = readConfig();
 		BadgeService.start(api);
+		LiveJoin.register(task -> net.minecraft.client.Minecraft.getInstance().execute(task), Joining::connect);
 		AxoLink.start(FabricLoader.getInstance().getModContainer("minecraft")
 			.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(""));
 		ServerStatus.start();
