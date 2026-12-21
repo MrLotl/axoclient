@@ -60,7 +60,6 @@ namespace AxoClient.Agent
             services.AddSingleton<IServerJava, ServerJava>();
             services.AddSingleton<IServerImport, ServerImport>();
             services.AddSingleton<IServerLeftovers, ServerLeftovers>();
-            services.AddSingleton<IPortForwarding, PortForwarding>();
             services.AddSingleton<ILocalServerManager, LocalServerManager>();
             services.AddSingleton<IServerPerformance, ServerPerformance>();
             services.AddSingleton<IServerAdmin, ServerAdmin>();

@@ -6,7 +6,7 @@ namespace AxoClient.Remote.Requests
     public sealed record SoftwareData(ServerSoftware Software);
 
     public sealed record ServerSaveData(string? Id, string Name, ServerSoftware Software, string Version, int Port, int MaxPlayers, int MemoryMb,
-            bool OpenToInternet, bool EulaAccepted, string? ImportRef = null, string? Folder = null);
+            bool EulaAccepted, string? ImportRef = null, string? Folder = null);
 
     public sealed record ServerImageData(string Id, bool Banner, string? Base64);
 

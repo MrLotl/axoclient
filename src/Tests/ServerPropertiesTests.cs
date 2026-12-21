@@ -17,7 +17,7 @@ namespace AxoClient.Tests
         }
 
         private async Task<LocalServer> server(ServerSoftware software = ServerSoftware.Paper) =>
-            await _servers.Create(new ServerRequest("Bauwelt", software, "1.21.4", 25570, 12, 2048, false, true));
+            await _servers.Create(new ServerRequest("Bauwelt", software, "1.21.4", 25570, 12, 2048, true));
 
         private string fileOf(LocalServer server) => Path.Combine(Paths.ServerData(server.Id), "server.properties");
 

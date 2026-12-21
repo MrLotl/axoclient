@@ -9,23 +9,10 @@ namespace AxoClient.Tests
 {
     public class ServerEndpointTests
     {
-        private static ServerView local(string? address, bool open = true, bool running = true, TextRef? problem = null) =>
-            new("a", "A", ServerSoftware.Paper, "1.21.4", 25565, 10, 2048, open, true, running, false, false, 0, [], null, null, address, problem, "", null, false, 0, null, 0);
-
         private static RemoteHostView host(string? publicIp, string? custom = null) =>
             new("h1", "VPS", true, null, null, custom, new HostInfo("Debian", "/srv", 4096, publicIp, "10.0.0.2", true, "3.0.1"));
 
         private static string code(Action action) => Assert.Throws<AxoException>(action).Code;
-
-        [Fact]
-        public void Local_server_uses_the_opened_port_or_says_what_is_missing()
-        {
-            Assert.Equal("8.8.4.4:25570", ServerEndpoint.Of(local("8.8.4.4:25570")).ToString());
-            Assert.Equal("serverNames.notOpen", code(() => ServerEndpoint.Of(local(null, open: false))));
-            Assert.Equal("serverNames.startFirst", code(() => ServerEndpoint.Of(local(null, running: false))));
-            Assert.Equal("serverNames.portProblem", code(() => ServerEndpoint.Of(local(null, problem: new TextRef("x")))));
-            Assert.Equal("serverNames.opening", code(() => ServerEndpoint.Of(local(null))));
-        }
 
         [Theory]
         [InlineData("8.8.4.4", null, "8.8.4.4:25566")]

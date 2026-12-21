@@ -12,7 +12,6 @@ namespace AxoClient.DataModel.Servers
         public int Port { get; set; } = 25565;
         public int MaxPlayers { get; set; } = 10;
         public int MemoryMb { get; set; } = 4096;
-        public bool OpenToInternet { get; set; }
         public bool EulaAccepted { get; set; }
         public bool GradientOnly { get; set; }
         public int PanoramaView { get; set; }

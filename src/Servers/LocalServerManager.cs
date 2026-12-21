@@ -20,7 +20,6 @@ namespace AxoClient.Servers
         private readonly IJobManager _jobs;
         private readonly IActivityTracker _activity;
         private readonly ICrashAnalyzer _crashAnalyzer;
-        private readonly IPortForwarding _upnp;
         private readonly IEventHub _events;
         private readonly ITextHelper _textHelper;
         private readonly IPathGuard _pathGuard;
@@ -34,8 +33,6 @@ namespace AxoClient.Servers
         private readonly Dictionary<ServerSoftware, IServerSoftware> _softwares;
         private readonly ConcurrentDictionary<string, HashSet<string>> _players = new();
         private readonly ConcurrentDictionary<string, Task> _watches = new();
-        private readonly ConcurrentDictionary<string, PortMapping> _mappings = new();
-        private readonly ConcurrentDictionary<string, TextRef> _internetProblems = new();
         private readonly ConcurrentDictionary<string, Task> _stoppingLeftovers = new();
 
         public LocalServerManager(
@@ -47,7 +44,6 @@ namespace AxoClient.Servers
             IJobManager jobs,
             IActivityTracker activity,
             ICrashAnalyzer crashAnalyzer,
-            IPortForwarding upnp,
             IEventHub events,
             ITextHelper textHelper,
             IPathGuard pathGuard,
@@ -66,7 +62,6 @@ namespace AxoClient.Servers
             _jobs = jobs;
             _activity = activity;
             _crashAnalyzer = crashAnalyzer;
-            _upnp = upnp;
             _events = events;
             _textHelper = textHelper;
             _pathGuard = pathGuard;
@@ -162,11 +157,9 @@ namespace AxoClient.Servers
                 : (int?)null;
             var players = _players.TryGetValue(server.Id, out var set) && running != null ? set.Order().ToList() : [];
             return new ServerView(server.Id, server.Name, server.Software, server.Version, server.Port, server.MaxPlayers,
-                server.MemoryMb, server.OpenToInternet, server.EulaAccepted, processId != null,
+                server.MemoryMb, server.EulaAccepted, processId != null,
                 running?.StopRequested == true || (detached && _stoppingLeftovers.ContainsKey(server.Id)), detached, players.Count, players, memory,
                 startedAt,
-                _mappings.TryGetValue(server.Id, out var mapping) ? $"{mapping.PublicIp}:{mapping.Port}" : null,
-                _internetProblems.GetValueOrDefault(server.Id),
                 $"/axo/server-icon-local/{server.Id}?v={await iconVersion(server.Id)}", await bannerUrl(server.Id),
                 server.GradientOnly, server.PanoramaView, mods, uptime.TotalSeconds);
         }
@@ -307,7 +300,6 @@ namespace AxoClient.Servers
             server.Port = serverRequest.Port is >= 1024 and <= 65535 ? serverRequest.Port : throw new AxoException("servers.portInvalid");
             server.MaxPlayers = Math.Clamp(serverRequest.MaxPlayers, 1, 500);
             server.MemoryMb = Math.Clamp(serverRequest.MemoryMb, 512, 32768);
-            server.OpenToInternet = serverRequest.OpenToInternet;
             server.EulaAccepted = serverRequest.EulaAccepted;
             return server;
         }
@@ -419,11 +411,6 @@ namespace AxoClient.Servers
                 _watches[id] = watch(server, running);
                 _performance.Watch(server, running, () => _players.TryGetValue(id, out var online) ? online.Count : 0);
 
-                if (server.OpenToInternet)
-                {
-                    _ = openPort(server);
-                }
-
                 _events.Publish("servers.changed");
                 await job.Report(1);
             }, id);
@@ -471,7 +458,7 @@ namespace AxoClient.Servers
             var ids = _processes.All.Where(process => !process.HasExited && process.Key.StartsWith("server:")).Select(process => process.Key["server:".Length..]).ToList();
             var leftovers = (await List()).Where(serverView => serverView.Detached).Select(serverView => serverView.Id).ToList();
             await Task.WhenAll(ids.Concat(leftovers).Select(Stop));
-            // Danach noch Laufzeit speichern und Portfreigabe schließen.
+            // Danach noch die Laufzeit speichern.
             await Task.WhenAll(ids.Select(id => _watches.GetValueOrDefault(id, Task.CompletedTask)));
         }
 
@@ -562,12 +549,6 @@ namespace AxoClient.Servers
         {
             var exit = await running.Exited;
             await _activity.AddSession(await _paths.UptimeJson(server.Id), ActivitySessionKind.Uptime, running.StartedAt, DateTimeOffset.Now);
-            if (_mappings.TryRemove(server.Id, out var mapping))
-            {
-                await _upnp.Close(mapping);
-            }
-
-            _internetProblems.TryRemove(server.Id, out _);
             _players.TryRemove(server.Id, out _);
             _events.Publish("servers.changed");
 
@@ -584,20 +565,6 @@ namespace AxoClient.Servers
                 serverId = server.Id
             });
             _events.Publish("server.crashed", new { serverId = server.Id, serverName = server.Name, analysis });
-        }
-
-        private async Task openPort(LocalServer server)
-        {
-            try
-            {
-                var mapping = await _upnp.Open(server.Port, $"AxoClient {server.Name}", CancellationToken.None);
-                _mappings[server.Id] = mapping;
-            }
-            catch (AxoException exception)
-            {
-                _internetProblems[server.Id] = exception.Text;
-            }
-            _events.Publish("servers.changed");
         }
 
         public async Task RunCrashAction(string id, string action, string? file)

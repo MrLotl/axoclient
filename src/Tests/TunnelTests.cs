@@ -319,8 +319,8 @@ namespace AxoClient.Tests
                 return targetMethod!.Name switch
                 {
                     "Get" => Task.FromResult(new LocalServer()),
-                    "List" => Task.FromResult<IReadOnlyList<ServerView>>([new ServerView("a", "Test", default, "1.21", setup.Port, 20, 2048, false, true, setup.Running, false,
-                        false, 0, [], null, null, null, null, "", null, false, 0, null, 0)]),
+                    "List" => Task.FromResult<IReadOnlyList<ServerView>>([new ServerView("a", "Test", default, "1.21", setup.Port, 20, 2048, true, setup.Running, false,
+                        false, 0, [], null, null, "", null, false, 0, null, 0)]),
                     _ => throw new NotSupportedException(targetMethod.Name)
                 };
             }

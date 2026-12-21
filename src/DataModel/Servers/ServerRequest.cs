@@ -7,7 +7,6 @@ namespace AxoClient.DataModel.Servers
         int Port,
         int MaxPlayers,
         int MemoryMb,
-        bool OpenToInternet,
         bool EulaAccepted,
         string? Folder = null);
 }

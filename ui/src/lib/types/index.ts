@@ -373,7 +373,6 @@ export interface ServerView {
   port: number;
   maxPlayers: number;
   memoryMb: number;
-  openToInternet: boolean;
   eulaAccepted: boolean;
   running: boolean;
   stopping: boolean;
@@ -382,8 +381,6 @@ export interface ServerView {
   players: string[];
   memoryUsedMb: number | null;
   startedAt: string | null;
-  publicAddress: string | null;
-  internetProblem: TextRef | null;
   iconUrl: string;
   bannerUrl: string | null;
   gradientOnly: boolean;

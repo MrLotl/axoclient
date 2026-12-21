@@ -399,7 +399,7 @@ namespace AxoClient.Servers
             if (server.Port != port || server.MaxPlayers != maxPlayers)
             {
                 await _servers.Update(server.Id, new ServerRequest(server.Name, server.Software, server.Version, port, maxPlayers, server.MemoryMb,
-                    server.OpenToInternet, server.EulaAccepted), cancellationToken);
+                    server.EulaAccepted), cancellationToken);
             }
         }
 

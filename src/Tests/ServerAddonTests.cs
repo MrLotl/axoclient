@@ -24,7 +24,7 @@ namespace AxoClient.Tests
 
         private async Task<(IServerAdmin Admin, string Id, string Data)> paper()
         {
-            var created = await (await _services.Get<ILocalServerManager>()).Create(new ServerRequest("Bauwelt", ServerSoftware.Paper, "1.21.4", 25570, 12, 2048, false, true));
+            var created = await (await _services.Get<ILocalServerManager>()).Create(new ServerRequest("Bauwelt", ServerSoftware.Paper, "1.21.4", 25570, 12, 2048, true));
             var data = _services.Paths.ServerData(created.Id);
             Directory.CreateDirectory(Path.Combine(data, "plugins"));
             return (await _services.Get<IServerAdmin>(), created.Id, data);

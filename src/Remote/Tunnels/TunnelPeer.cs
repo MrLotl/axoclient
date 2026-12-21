@@ -77,6 +77,8 @@ namespace AxoClient.Remote.Tunnels
 
         public Task Closed => _closed.Task;
 
+        public Task Connected => _connected.Task;
+
         public int Streams => _streams.Count;
 
         // Geht das Spiel über einen Zwischenserver? Dann ist der Ping höher.

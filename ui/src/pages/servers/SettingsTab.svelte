@@ -4,7 +4,6 @@
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
-  import Toggle from '../../lib/components/Toggle.svelte';
   import Select from '../../lib/components/Select.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
   import MemorySlider from '../../lib/components/MemorySlider.svelte';
@@ -27,8 +26,7 @@
     version: s.version as string | null,
     port: s.port as number | null,
     maxPlayers: s.maxPlayers as number | null,
-    memoryMb: s.memoryMb,
-    openToInternet: s.openToInternet
+    memoryMb: s.memoryMb
   });
   type Base = ReturnType<typeof baseOf>;
 
@@ -160,36 +158,24 @@
         {/if}
       </section>
 
-      <div class="side" class:single={!proxy && !!server.host}>
-        {#if proxy || !server.host}
+      <div class="side" class:single={!proxy}>
+        {#if proxy}
         <section class="group">
           {@render head(t('localServers.settings.access'), t('localServers.settings.accessHint'))}
-          {#if proxy}
-            <label class="item">
-              <span class="text">
-                <span class="name">{t('localServers.port')}</span>
-                <span class="desc">{t('localServers.settings.portHint')}</span>
-              </span>
-              <span class="field num" class:invalid={!portOk}><input type="number" min="1024" max="65535" bind:value={base.port} /></span>
-            </label>
-            <label class="item">
-              <span class="text">
-                <span class="name">{t('localServers.maxPlayersLabel')}</span>
-                <span class="desc">{t('localServers.settings.maxPlayersHint')}</span>
-              </span>
-              <span class="field num" class:invalid={!maxPlayersOk}><input type="number" min="1" max="500" bind:value={base.maxPlayers} /></span>
-            </label>
-          {/if}
-          {#if !server.host}
-          <div class="item">
-            <div class="text">
-              <span class="name">{t('localServers.openToInternet')}</span>
-              <span class="desc">{t('localServers.openToInternetHint')}</span>
-            </div>
-            <Toggle bind:checked={base.openToInternet} label={t('localServers.openToInternet')} />
-          </div>
-          {#if base.openToInternet}<p class="note" transition:expand><Icon name="shield" size={14} />{t('localServers.internetWarning')}</p>{/if}
-          {/if}
+          <label class="item">
+            <span class="text">
+              <span class="name">{t('localServers.port')}</span>
+              <span class="desc">{t('localServers.settings.portHint')}</span>
+            </span>
+            <span class="field num" class:invalid={!portOk}><input type="number" min="1024" max="65535" bind:value={base.port} /></span>
+          </label>
+          <label class="item">
+            <span class="text">
+              <span class="name">{t('localServers.maxPlayersLabel')}</span>
+              <span class="desc">{t('localServers.settings.maxPlayersHint')}</span>
+            </span>
+            <span class="field num" class:invalid={!maxPlayersOk}><input type="number" min="1" max="500" bind:value={base.maxPlayers} /></span>
+          </label>
         </section>
         {/if}
 

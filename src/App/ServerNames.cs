@@ -86,6 +86,11 @@ namespace AxoClient.App
                 // Ohne offenen Port bleibt der Weg über AxoClient. Ist auch der aus, behält der Server seinen Namen.
             }
 
+            if (target == null && tunnel == null && !known)
+            {
+                throw new AxoException("serverNames.notOpen");
+            }
+
             return await send(serverId, name, target, tunnel, cancellationToken);
         }
 
@@ -123,12 +128,12 @@ namespace AxoClient.App
             _events.Publish("serverNames.changed");
         }
 
-        private async Task<IPEndPoint> endpoint(string serverId, CancellationToken cancellationToken)
+        // Auf Server dieses PCs geht es nur über AxoClient, sie haben keine Adresse im Internet.
+        private async Task<IPEndPoint?> endpoint(string serverId, CancellationToken cancellationToken)
         {
             if (!serverId.Contains('.'))
             {
-                var local = (await _localServers.List(cancellationToken)).FirstOrDefault(server => server.Id == serverId) ?? throw new AxoException("servers.notFound");
-                return ServerEndpoint.Of(local);
+                return (await _localServers.List(cancellationToken)).Any(server => server.Id == serverId) ? null : throw new AxoException("servers.notFound");
             }
 
             var remote = (await _remoteHosts.Servers()).FirstOrDefault(server => server["id"]?.GetValue<string>() == serverId) ?? throw new AxoException("remote.offline");
@@ -194,7 +199,7 @@ namespace AxoClient.App
         private async Task update(ServerName entry)
         {
             string? tunnel;
-            IPEndPoint target;
+            IPEndPoint? target;
             try
             {
                 tunnel = await publicTunnel(entry.Server, CancellationToken.None);
@@ -203,6 +208,17 @@ namespace AxoClient.App
             catch (AxoException)
             {
                 // Aus, gerade nicht erreichbar oder auf einem anderen PC: dann bleibt der letzte Stand.
+                return;
+            }
+
+            if (target == null)
+            {
+                // Rest aus der Zeit, als AxoClient noch Ports im Router öffnete: Der Name soll nicht mehr auf diesen Anschluss zeigen.
+                if (entry.Ip.Length > 0)
+                {
+                    await send(entry.Server, entry.Name, null, tunnel, CancellationToken.None);
+                }
+
                 return;
             }
 

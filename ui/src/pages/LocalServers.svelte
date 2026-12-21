@@ -217,10 +217,6 @@
               <span class="truncate">{t('servers.stoppingHint')}</span>
               <div class="bar"><span style="width: 30%" class="indeterminate"></span></div>
             </div>
-          {:else if s.publicAddress}
-            <button class="addr-line" onclick={() => copy(s.publicAddress!)}><Icon name={copied === s.publicAddress ? 'check' : 'globe'} size={12} />{t('localServers.internet', { address: s.publicAddress })}</button>
-          {:else if s.internetProblem}
-            <span class="problem"><Icon name="warning" size={12} />{tr(s.internetProblem)}</span>
           {/if}
           {#if s.players.length}<div class="players">{#each s.players as p (p)}<span class="chip">{p}</span>{/each}</div>{/if}
 
@@ -519,25 +515,6 @@
   }
   .progress.stopping .bar span {
     background: var(--yellow);
-  }
-  .addr-line {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--green);
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-  }
-  .problem {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--yellow);
   }
   .players {
     display: flex;

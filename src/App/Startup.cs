@@ -274,7 +274,6 @@ namespace AxoClient.App
             services.AddSingleton<IServerSoftware, FabricServer>();
             services.AddSingleton<IServerSoftware, VelocityServer>();
             services.AddSingleton<IServerJava, ServerJava>();
-            services.AddSingleton<IPortForwarding, PortForwarding>();
             services.AddSingleton<ILocalServerManager, LocalServerManager>();
             services.AddSingleton<IServerPerformance, ServerPerformance>();
             services.AddSingleton<IServerAdmin, ServerAdmin>();

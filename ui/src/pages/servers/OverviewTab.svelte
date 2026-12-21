@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
-  import { t, tr } from '../../lib/i18n';
+  import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
   import Head from '../../lib/components/Head.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
@@ -204,26 +204,8 @@
           {/if}
           {#if server.host}
             <div><dt>{t('remote.label')}</dt><dd>{server.host.name}</dd></div>
-          {:else}
-          <div>
-            <dt>{t('localServers.overview.internet')}</dt>
-            <dd>
-              {#if server.publicAddress}
-                <button class="link mono" title={t('localServers.copyAddress', { address: server.publicAddress })} onclick={() => copy(server.publicAddress!)}>{server.publicAddress}<Icon name={copied === server.publicAddress ? 'check' : 'copy'} size={12} /></button>
-              {:else}
-                {server.openToInternet ? (server.running && !server.internetProblem ? t('localServers.overview.internetOpening') : t('localServers.overview.internetOn')) : t('localServers.overview.internetOff')}
-              {/if}
-            </dd>
-          </div>
           {/if}
         </dl>
-        {#if server.internetProblem}
-          {#if tunnel?.address && tunnel.supported && !proxy}
-            <p class="problem calm" title={tr(server.internetProblem)}><Icon name="info" size={14} />{t('tunnel.portNotNeeded')}</p>
-          {:else}
-            <p class="problem"><Icon name="warning" size={14} />{tr(server.internetProblem)}</p>
-          {/if}
-        {/if}
       </section>
     </div>
   </div>
@@ -444,21 +426,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-  .problem {
-    padding: 0 16px 14px;
-    font-size: 12.5px;
-    line-height: 1.45;
-    color: var(--yellow);
-    display: flex;
-    gap: 8px;
-  }
-  .problem.calm {
-    color: var(--muted);
-  }
-  .problem :global(svg) {
-    flex-shrink: 0;
-    margin-top: 2px;
   }
   @media (max-width: 1000px) {
     .lower {

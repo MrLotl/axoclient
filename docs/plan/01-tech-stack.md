@@ -69,7 +69,7 @@ Variablen, Parameter und Methoden heißen so, dass man ohne Nachschlagen versteh
 | Instances | `InstanceManager`, `WorldManager` (Welten, Backups), `ScreenshotManager`, `ServerListManager` (`servers.dat`) |
 | Content | `ContentManager` (Mods, Ressourcepacks, Shader), `IContentProvider` mit `ModrinthProvider` und `CurseForgeProvider`, `ModpackManager` (`.mrpack`) |
 | Launch | `LaunchPipeline` mit `ILaunchCheck`-Prüfungen, `CrashAnalyzer` mit Regeln für bekannte Fehlermuster |
-| Servers | `LocalServerManager`, `IServerSoftware` je Software (Vanilla, Paper, Fabric, Velocity), UPnP |
+| Servers | `LocalServerManager`, `IServerSoftware` je Software (Vanilla, Paper, Fabric, Velocity) |
 | Skins | `SkinManager`, `CapeManager` |
 | Social | Client für den Online-Service: Freunde, Status, Senden, Benachrichtigungen (später) |
 | Integrations | Discord-Status, e4mc |

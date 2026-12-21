@@ -6,24 +6,9 @@ using AxoClient.DataModel.Servers;
 
 namespace AxoClient.App
 {
-    // Unter welcher IP und welchem Port ein Server im Internet steht. Fehlt etwas, sagt die Ausnahme, was zu tun ist.
+    // Unter welcher IP und welchem Port ein Server auf einem entfernten Rechner im Internet steht. Fehlt etwas, sagt die Ausnahme, was zu tun ist.
     public static class ServerEndpoint
     {
-        public static IPEndPoint Of(ServerView server)
-        {
-            if (server.PublicAddress != null && IPEndPoint.TryParse(server.PublicAddress, out var address))
-            {
-                return address;
-            }
-
-            if (!server.OpenToInternet)
-            {
-                throw new AxoException("serverNames.notOpen");
-            }
-
-            throw new AxoException(!server.Running ? "serverNames.startFirst" : server.InternetProblem != null ? "serverNames.portProblem" : "serverNames.opening");
-        }
-
         public static IPEndPoint Of(JsonObject server, RemoteHostView host)
         {
             var port = server["port"]!.GetValue<int>();

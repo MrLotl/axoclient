@@ -244,6 +244,15 @@ namespace AxoClient.Remote.Tunnels
             async Task watch()
             {
                 _events.Publish("tunnels.changed");
+                if (await Task.WhenAny(peer.Connected, peer.Closed) == peer.Connected)
+                {
+                    _ = _appLog.Info("Jemand ist über AxoClient mit einem Server verbunden, " + (peer.Relayed ? "über einen Zwischenserver" : "direkt"));
+                }
+                else if (!share.Stop.IsCancellationRequested)
+                {
+                    _appLog.Warn("Jemand wollte über AxoClient auf einen Server, aber zwischen den Anschlüssen kam keine Verbindung zustande");
+                }
+
                 await peer.Closed;
                 share.Peers.TryRemove(peer, out _);
                 peer.Dispose();

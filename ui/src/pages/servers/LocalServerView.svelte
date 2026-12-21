@@ -53,6 +53,8 @@
   let tunnel = $state<TunnelView | null>(null);
   const named = $derived(names?.names.find((n) => n.server === id) ?? null);
   const address = $derived(named?.address ?? null);
+  // Auf Server dieses PCs führt ein Name nur über AxoClient. Wer schon einen hat, kann ihn noch freigeben.
+  const nameable = $derived(!!names?.available && (!!named || !!server?.host || (!proxy && !!tunnel?.supported)));
 
   function selectTab(next: Tab) {
     if (next === current) {
@@ -282,7 +284,7 @@
     {#key current}
       <div class="tab-body" in:fadeOnly={{ duration: 150 }}>
         {#if current === 'overview'}
-          <OverviewTab {server} {address} {tunnel} ontunnel={setTunnel} onpublic={setPublic} onname={names?.available ? () => (naming = true) : null} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
+          <OverviewTab {server} {address} {tunnel} ontunnel={setTunnel} onpublic={setPublic} onname={nameable ? () => (naming = true) : null} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
         {:else if current === 'players'}
           <PlayersTab {server} version={playersVersion} oninvite={() => (inviting = true)} />
         {:else if current === 'addons'}
@@ -296,7 +298,7 @@
     {/key}
 
     {#if inviting}
-      <InviteDialog {server} name={named && (named.ip || tunnel?.publicAddress) ? named.address : null} {tunnel} ontunnel={setTunnel} onclose={() => (inviting = false)} onsettings={() => (tab = 'settings')} onsent={() => playersVersion++} />
+      <InviteDialog {server} name={named && (named.ip || tunnel?.publicAddress) ? named.address : null} {tunnel} ontunnel={setTunnel} onclose={() => (inviting = false)} onsent={() => playersVersion++} />
     {/if}
     {#if naming && names}
       <ServerNameDialog {server} {names} {tunnel} onclose={() => (naming = false)} />

@@ -4,7 +4,6 @@
   import Icon from '../../lib/components/Icon.svelte';
   import Select from '../../lib/components/Select.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
-  import Toggle from '../../lib/components/Toggle.svelte';
   import MemorySlider from '../../lib/components/MemorySlider.svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
@@ -38,7 +37,6 @@
   let port = $state(untrack(() => seed?.port ?? 25565));
   let maxPlayers = $state(untrack(() => seed?.maxPlayers ?? 10));
   let memory = $state(4096);
-  let openToInternet = $state(false);
   let eula = $state(untrack(() => seed?.eulaAccepted ?? false));
   let snapshots = $state(false);
   let versions = $state<{ version: string; stable: boolean }[]>([]);
@@ -100,7 +98,7 @@
   async function save() {
     busy = true;
     try {
-      const saved = await call<{ id: string }>('localServers.save', { id: null, name: name.trim(), software, version, port, maxPlayers, memoryMb: memory, openToInternet: !host && openToInternet, eulaAccepted: eula, importRef: draft?.folderRef ?? null, folder, ...at });
+      const saved = await call<{ id: string }>('localServers.save', { id: null, name: name.trim(), software, version, port, maxPlayers, memoryMb: memory, eulaAccepted: eula, importRef: draft?.folderRef ?? null, folder, ...at });
       if (icon) {
         await call('localServers.setImage', { id: saved.id, banner: false, base64: icon.base64 });
       }
@@ -194,18 +192,6 @@
     <span>{t('memory.label')}</span>
     <MemorySlider bind:value={memory} total={host?.info?.memoryMb} />
   </div>
-  {#if !host}
-  <div class="internet">
-    <div class="row" style="justify-content: space-between">
-      <span class="col" style="gap: 3px">
-        <span class="strong">{t('localServers.openToInternet')}</span>
-        <span class="hint">{t('localServers.openToInternetHint')}</span>
-      </span>
-      <Toggle bind:checked={openToInternet} label={t('localServers.openToInternet')} />
-    </div>
-    {#if openToInternet}<p class="warn"><Icon name="shield" size={14} />{t('localServers.internetWarning')}</p>{/if}
-  </div>
-  {/if}
   {#if needsEula}
     <div class="row">
       <Checkbox bind:checked={eula} label={t('localServers.eula')} small />
@@ -314,25 +300,6 @@
   }
   .two.inner {
     gap: 10px;
-  }
-  .internet {
-    padding: 12px 14px;
-    border-radius: 10px;
-    background: var(--panel-2);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .strong {
-    font-size: 13.5px;
-    font-weight: 600;
-  }
-  .warn {
-    display: flex;
-    gap: 8px;
-    font-size: 12.5px;
-    line-height: 1.45;
-    color: var(--yellow);
   }
   .link {
     padding: 0;

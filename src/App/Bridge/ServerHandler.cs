@@ -63,7 +63,7 @@ namespace AxoClient.App.Bridge
 
             router.On<ServerSaveData>("localServers.save", async (saveRequest, cancellationToken) =>
             {
-                var request = new ServerRequest(saveRequest.Name, saveRequest.Software, saveRequest.Version, saveRequest.Port, saveRequest.MaxPlayers, saveRequest.MemoryMb, saveRequest.OpenToInternet, saveRequest.EulaAccepted);
+                var request = new ServerRequest(saveRequest.Name, saveRequest.Software, saveRequest.Version, saveRequest.Port, saveRequest.MaxPlayers, saveRequest.MemoryMb, saveRequest.EulaAccepted);
                 if (saveRequest.Id == null && saveRequest.ImportRef != null)
                 {
                     var folder = await _files.Resolve(saveRequest.ImportRef);

@@ -2,7 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
-  import { t, tr } from '../../lib/i18n';
+  import { t } from '../../lib/i18n';
   import Dialog from '../../lib/components/Dialog.svelte';
   import FriendPicker from '../../lib/components/FriendPicker.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
@@ -11,16 +11,18 @@
   import { localAddress } from '../../lib/util/localServer';
   import type { ServerPlayers, ServerView, TunnelView } from '../../lib/types';
 
-  let { server, name, tunnel, ontunnel, onclose, onsettings, onsent }: { server: ServerView; name: string | null; tunnel: TunnelView | null; ontunnel: (enabled: boolean) => Promise<TunnelView>; onclose: () => void; onsettings: () => void; onsent: () => void } = $props();
+  let { server, name, tunnel, ontunnel, onclose, onsent }: { server: ServerView; name: string | null; tunnel: TunnelView | null; ontunnel: (enabled: boolean) => Promise<TunnelView>; onclose: () => void; onsent: () => void } = $props();
 
   // Über AxoClient klappt es immer. Eine Adresse ist nur dann besser, wenn der Server von außen sicher erreichbar ist.
   type Way = 'axoclient' | 'address';
   let picked = $state<Way | null>(null);
-  const way = $derived<Way>(!tunnel?.supported ? 'address' : (picked ?? (name || server.publicAddress ? 'address' : 'axoclient')));
+  const way = $derived<Way>(!tunnel?.supported ? 'address' : (picked ?? (name ? 'address' : 'axoclient')));
 
   let selected = $state<string[]>([]);
-  let address = $state(untrack(() => name ?? (server.host ? localAddress(server) : (server.publicAddress ?? ''))));
-  let edited = false;
+  let address = $state(untrack(() => name ?? (server.host ? localAddress(server) : '')));
+  let edited = $state(false);
+  // Der Name führt über AxoClient zum Server, ganz ohne offenen Port.
+  const viaName = $derived(!!name && !!tunnel?.publicAddress && address.trim() === name);
   let whitelist = $state(true);
   let whitelistOn = $state<boolean | null>(null);
   let busy = $state(false);
@@ -38,13 +40,6 @@
       }
     } catch (e) {
       app.error(e);
-    }
-  });
-
-  // Die öffentliche Adresse kommt erst, wenn der Router den Port freigegeben hat.
-  $effect(() => {
-    if (server.publicAddress && !edited && !name) {
-      address = server.publicAddress;
     }
   });
 
@@ -79,23 +74,13 @@
   </label>
   {#if server.host}
     {#if !server.running}<p class="hint">{t('localServers.invite.off')}</p>{/if}
-  {:else if !server.publicAddress}
+  {:else if viaName}
+    <p class="hint">{t('tunnel.nameHint')}</p>
+    {#if !server.running}<p class="hint">{t('localServers.invite.off')}</p>{/if}
+  {:else if !edited}
     <div class="reach">
       <Icon name="warning" size={15} />
-      <p>
-        {#if !server.openToInternet}
-          {t('localServers.invite.lanOnly')}
-        {:else if !server.running}
-          {t('localServers.invite.startFirst')}
-        {:else if server.internetProblem}
-          {tr(server.internetProblem)} {t('localServers.invite.lanStill')}
-        {:else}
-          {t('localServers.invite.opening')}
-        {/if}
-      </p>
-      {#if !server.openToInternet}
-        <button class="btn btn-quiet sm" onclick={() => { onclose(); onsettings(); }}>{t('localServers.overview.change')}</button>
-      {/if}
+      <p>{t('localServers.invite.lanOnly')}</p>
     </div>
   {:else if !server.running}
     <p class="hint">{t('localServers.invite.off')}</p>

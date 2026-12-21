@@ -55,7 +55,7 @@ namespace AxoClient.Tests
         {
             var services = new TestServices();
             var manager = await services.Get<ILocalServerManager>();
-            var created = await manager.Create(new ServerRequest("Bauwelt", ServerSoftware.Paper, "1.21.4", 25570, 12, 2048, false, true));
+            var created = await manager.Create(new ServerRequest("Bauwelt", ServerSoftware.Paper, "1.21.4", 25570, 12, 2048, true));
             var process = await server(services.Paths.Server(created.Id));
             try
             {

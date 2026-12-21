@@ -43,9 +43,8 @@ namespace AxoClient.Agent
             router.On("localServers.list", async cancellationToken => await _servers.List(cancellationToken));
             router.On<ServerSaveData>("localServers.save", async (request, cancellationToken) =>
             {
-                // Die Freigabe im Router ist für Server zu Hause. Hier steht der Rechner meist selbst im Internet.
                 var server = new ServerRequest(request.Name, request.Software, request.Version, request.Port, request.MaxPlayers, request.MemoryMb,
-                    OpenToInternet: false, request.EulaAccepted, placeOf(request.Folder));
+                    request.EulaAccepted, placeOf(request.Folder));
                 return request.Id == null ? await _servers.Create(server, cancellationToken) : await _servers.Update(request.Id, server, cancellationToken);
             });
             router.On<ServerImageRequest>("localServers.image", async (request, cancellationToken) =>

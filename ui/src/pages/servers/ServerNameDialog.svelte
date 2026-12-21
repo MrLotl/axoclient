@@ -82,7 +82,7 @@
     {#if shareable}
       <div class="access">
         <Checkbox bind:checked={inviteOnly} label={t('tunnel.inviteOnly')} small />
-        <p class="hint">{t(inviteOnly ? 'serverNames.onlyInvited' : 'serverNames.everyone')}</p>
+        <p class="hint">{t(server.host ? (inviteOnly ? 'serverNames.onlyInvited' : 'serverNames.everyone') : inviteOnly ? 'serverNames.onlyInvitedLocal' : 'serverNames.everyoneLocal')}</p>
       </div>
     {/if}
   {/if}

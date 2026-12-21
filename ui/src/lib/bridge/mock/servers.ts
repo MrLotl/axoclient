@@ -29,7 +29,6 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
   const base = (s: Partial<ServerView> & Pick<ServerView, 'id' | 'name' | 'software' | 'version' | 'port'>): ServerView => ({
     maxPlayers: 10,
     memoryMb: 4096,
-    openToInternet: false,
     eulaAccepted: true,
     running: false,
     stopping: false,
@@ -38,8 +37,6 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     players: [],
     memoryUsedMb: null,
     startedAt: null,
-    publicAddress: null,
-    internetProblem: null,
     iconUrl: '',
     bannerUrl: null,
     gradientOnly: false,
@@ -256,11 +253,11 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     'serverNames.list': () => structuredClone(names),
     'serverNames.set': async (d: { id: string; name: string }) => {
       await wait(900);
-      const problem = d.name === 'hypixel' ? 'service.name_taken' : d.id === 'kreativ' && !open.has(d.id) ? 'serverNames.notOpen' : d.name === 'zu-hause' ? 'service.name_unreachable' : null;
+      const problem = d.name === 'hypixel' ? 'service.name_taken' : !d.id.includes('.') && !open.has(d.id) ? 'serverNames.notOpen' : d.name === 'zu-hause' ? 'service.name_unreachable' : null;
       if (problem) {
         throw { code: problem };
       }
-      const entry = { server: d.id, name: d.name, address: `${d.name}.${names.domain}`, ip: '203.0.113.5', port: 25565 };
+      const entry = { server: d.id, name: d.name, address: `${d.name}.${names.domain}`, ip: d.id.includes('.') ? '203.0.113.5' : '', port: d.id.includes('.') ? 25565 : 0 };
       names.names = [...names.names.filter((n) => n.server !== d.id), entry];
       emit('serverNames.changed');
       return entry;
@@ -319,8 +316,8 @@ export function createServerMocks(full: boolean, emit: (type: string, data?: unk
     'localServers.save': (d: Partial<Omit<ServerView, 'host'>> & { id: string | null; host?: string }) => {
       const at = hosts.find((h) => h.id === d.host);
       const server = d.id ? findServer(d.id) : base({ id: (at ? `${at.id}.` : '') + crypto.randomUUID(), host: at ? { id: at.id, name: at.name, address: at.address } : null, name: d.name!, software: d.software!, version: d.version!, port: d.port! });
-      const { name, software, version, port, maxPlayers, memoryMb, openToInternet, eulaAccepted } = d;
-      Object.assign(server, { name, software, version, port, maxPlayers, memoryMb, openToInternet, eulaAccepted });
+      const { name, software, version, port, maxPlayers, memoryMb, eulaAccepted } = d;
+      Object.assign(server, { name, software, version, port, maxPlayers, memoryMb, eulaAccepted });
       if (!d.id) {
         servers.push(server);
         players[server.id] = { whitelistOn: false, onlineMode: true, whitelist: [], ops: [], banned: [] };

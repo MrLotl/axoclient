@@ -1,5 +1,3 @@
-using AxoClient.Common;
-
 namespace AxoClient.DataModel.Servers
 {
     public sealed record ServerView(
@@ -10,7 +8,6 @@ namespace AxoClient.DataModel.Servers
         int Port,
         int MaxPlayers,
         int MemoryMb,
-        bool OpenToInternet,
         bool EulaAccepted,
         bool Running,
         bool Stopping,
@@ -19,8 +16,6 @@ namespace AxoClient.DataModel.Servers
         IReadOnlyList<string> Players,
         long? MemoryUsedMb,
         DateTimeOffset? StartedAt,
-        string? PublicAddress,
-        TextRef? InternetProblem,
         string IconUrl,
         string? BannerUrl,
         bool GradientOnly,

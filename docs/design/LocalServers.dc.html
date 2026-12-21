@@ -395,14 +395,6 @@ Beitreten
 <input id="srv-ram" class="ram-range" type="range" min="1" max="16" step="1" value="{{form.ram}}" onChange="{{onRam}}" style="{{ramFill}}">
 </div>
 
-<div style="display: flex; align-items: center; gap: 16px">
-<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px">
-<span id="lbl-open" style="font-size: 13.5px; font-weight: 500; color: #e6e6e6">Für Freunde im Internet öffnen</span>
-<span style="font-size: 12px; color: #8a8a8a; line-height: 1.45">Gibt den Port beim Start per UPnP im Router frei, damit Freunde über „Beitreten“ mitspielen können. Der Server ist dann aus dem Internet erreichbar – nutze eine Whitelist, wenn nicht jeder rein soll.</span>
-</div>
-<button role="switch" aria-labelledby="lbl-open" aria-checked="{{openChecked}}" onClick="{{toggleOpen}}" style="padding: 4px; margin: -4px; border: 0; background: transparent; cursor: pointer; display: flex; flex-shrink: 0"><span style="{{openTrack}}"><span style="{{openKnob}}"></span></span></button>
-</div>
-
 <sc-if value="{{isCreate}}" hint-placeholder-val="{{true}}">
 <label class="chk" style="padding: 10px 12px; border-radius: 9px; background: #232323">
 <input class="sr" type="checkbox" checked="{{form.eula}}" onChange="{{toggleEula}}">
@@ -528,10 +520,6 @@ snapBox: 'width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px;
 oldBox: 'width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #ffffff; ' + (f.old ? 'background: linear-gradient(135deg, #db2777, #7c3aed)' : 'background: #1f1f1f; box-shadow: inset 0 0 0 1.5px #4a4a4a'),
 toggleSnapshots: function () { setForm({ snapshots: !f.snapshots }); },
 toggleOld: function () { setForm({ old: !f.old }); },
-openChecked: f.open ? 'true' : 'false',
-openTrack: 'display: block; position: relative; width: 38px; height: 22px; border-radius: 11px; transition: background .15s ease; background: ' + (f.open ? 'linear-gradient(90deg, #ec4899, #8b5cf6); box-shadow: 0 0 10px rgba(217, 70, 239, 0.35)' : '#3d3d3d; box-shadow: inset 0 0 0 1px #4a4a4a'),
-openKnob: 'position: absolute; top: 3px; left: ' + (f.open ? '19px' : '3px') + '; width: 16px; height: 16px; border-radius: 8px; background: #ffffff; transition: left .15s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.3)',
-toggleOpen: function () { setForm({ open: !f.open }); },
 summary: runningCount === 0 ? 'keiner läuft' : runningCount === 1 ? '1 läuft' : runningCount + ' laufen',
 isGrid: (s.view || 'grid') === 'grid', isList: s.view === 'list',
 gridPressed: s.view === 'list' ? 'false' : 'true', listPressed: s.view === 'list' ? 'true' : 'false',
