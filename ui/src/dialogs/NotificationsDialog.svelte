@@ -143,7 +143,7 @@
       <Toggle checked={app.settings.notifications.windowsToasts} label={t('settings.toasts')} onchange={(v) => app.saveSettings((x) => (x.notifications.windowsToasts = v))} />
     </div>
     <div class="setting">
-      <div class="text"><span class="name">{t('settings.quietWhilePlaying')}</span><span class="desc">{t('settings.quietWhilePlayingHint')}</span></div>
+      <div class="text"><span class="name">{t('settings.quietWhilePlaying')}</span></div>
       <Toggle checked={app.settings.notifications.quietWhilePlaying} label={t('settings.quietWhilePlaying')} onchange={(v) => app.saveSettings((x) => (x.notifications.quietWhilePlaying = v))} />
     </div>
     <NotificationTypeTable />

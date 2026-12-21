@@ -712,36 +712,29 @@
           </section>
         </div>
       {:else if section === 'notifications'}
-        <div class="layout">
-          <section class="group wide">
-            {@render groupHead(t('settings.groups.delivery'), t('settings.groups.deliveryHint'))}
+        <div class="flow">
+          <section class="group">
+            {@render groupHead(t('settings.groups.delivery'))}
             <div class="item">
               <div class="text"><span class="name">{t('settings.toasts')}</span><span class="desc">{t('settings.toastsHint')}</span></div>
               <Toggle checked={s.notifications.windowsToasts} label={t('settings.toasts')} onchange={(v) => set((x) => (x.notifications.windowsToasts = v))} />
             </div>
-            <div class="item">
-              <div class="text"><span class="name">{t('settings.quietWhilePlaying')}</span><span class="desc">{t('settings.quietWhilePlayingHint')}</span></div>
-              <Toggle checked={s.notifications.quietWhilePlaying} label={t('settings.quietWhilePlaying')} onchange={(v) => set((x) => (x.notifications.quietWhilePlaying = v))} />
-            </div>
-            {#if s.notifications.quietWhilePlaying}
-              <div class="item sub" transition:expand>
-                <div class="text"><span class="name">{t('settings.invitesWhilePlaying')}</span></div>
-                <Toggle checked={s.notifications.invitesWhilePlaying} label={t('settings.invitesWhilePlaying')} onchange={(v) => set((x) => (x.notifications.invitesWhilePlaying = v))} />
+            {#if s.notifications.windowsToasts}
+              <div transition:expand>
+                <div class="item">
+                  <div class="text"><span class="name">{t('settings.quietWhilePlaying')}</span></div>
+                  <Toggle checked={s.notifications.quietWhilePlaying} label={t('settings.quietWhilePlaying')} onchange={(v) => set((x) => (x.notifications.quietWhilePlaying = v))} />
+                </div>
+                {#if s.notifications.quietWhilePlaying}
+                  <div class="item sub" transition:expand>
+                    <div class="text"><span class="name">{t('settings.invitesWhilePlaying')}</span></div>
+                    <Toggle checked={s.notifications.invitesWhilePlaying} label={t('settings.invitesWhilePlaying')} onchange={(v) => set((x) => (x.notifications.invitesWhilePlaying = v))} />
+                  </div>
+                {/if}
               </div>
             {/if}
-            <div class="item">
-              <div class="text"><span class="name">{t('settings.friendOnServerScope')}</span><span class="desc">{t('settings.friendOnServerScopeHint')}</span></div>
-              <Segmented
-                value={s.notifications.friendOnServerScope}
-                label={t('settings.friendOnServerScope')}
-                options={[{ value: 'active', label: t('settings.scopeActive') }, { value: 'all', label: t('settings.scopeAll') }]}
-                onchange={(v) => set((x) => (x.notifications.friendOnServerScope = v as 'active' | 'all'))} />
-            </div>
           </section>
-          <section class="group wide">
-            {@render groupHead(t('settings.notificationTypes'))}
-            <div class="table-wrap"><NotificationTypeTable /></div>
-          </section>
+          <NotificationTypeTable cards />
         </div>
       {:else if section === 'privacy'}
         <div class="layout">
@@ -923,6 +916,15 @@
     gap: 16px;
     align-items: stretch;
   }
+  /* Karten verschiedener Höhe, ohne Lücken untereinander. */
+  .flow {
+    columns: 400px 3;
+    column-gap: 16px;
+  }
+  .flow > .group {
+    margin-bottom: 16px;
+    break-inside: avoid;
+  }
   .wide {
     grid-column: 1 / -1;
   }
@@ -1043,9 +1045,6 @@
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 8px 16px;
     margin-top: 6px;
-  }
-  .table-wrap {
-    padding: 4px 0 12px;
   }
   .actions {
     display: flex;

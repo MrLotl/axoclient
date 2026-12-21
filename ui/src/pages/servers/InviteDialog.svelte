@@ -61,8 +61,10 @@
 
 <Dialog title={t('localServers.invite.title', { name: server.name })} subtitle={t('share.hint')} icon="addUser" width={480} {onclose}>
   {#if tunnel?.supported}
-    <Segmented value={way} label={t('tunnel.way')} onchange={(v) => (picked = v)}
-      options={[{ value: 'axoclient', label: t('tunnel.viaAxoclient') }, { value: 'address', label: t('tunnel.viaAddress') }]} />
+    <div class="way">
+      <Segmented value={way} label={t('tunnel.way')} onchange={(v) => (picked = v)}
+        options={[{ value: 'axoclient', label: t('tunnel.viaAxoclient') }, { value: 'address', label: t('tunnel.viaAddress') }]} />
+    </div>
   {/if}
   {#if way === 'axoclient'}
     <p class="hint">{t('tunnel.inviteHint')} {server.host ? t('tunnel.inviteHost', { name: server.host.name }) : t('tunnel.inviteLocal')}</p>
@@ -100,6 +102,10 @@
 </Dialog>
 
 <style>
+  /* Nur so breit wie die beiden Optionen, nicht über das ganze Fenster. */
+  .way {
+    display: flex;
+  }
   .reach {
     padding: 10px 12px;
     border-radius: 10px;

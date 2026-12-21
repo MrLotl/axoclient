@@ -11,7 +11,6 @@
   import PageHeader from '../lib/components/PageHeader.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import ServerDialog from './servers/ServerDialog.svelte';
-  import PairHostDialog from './servers/PairHostDialog.svelte';
   import HostDialog from './servers/HostDialog.svelte';
   import PowerButton from './servers/PowerButton.svelte';
   import ImageBox from '../lib/components/ImageBox.svelte';
@@ -27,8 +26,6 @@
   let copied = $state<string | null>(null);
   let tick = $state(0);
   let hosts = $state<RemoteHost[]>([]);
-  let pairing = $state(false);
-  let createAt = $state<string | null>(null);
   let openHost = $state<string | null>(null);
   const shownHost = $derived(hosts.find((h) => h.id === openHost) ?? null);
 
@@ -46,9 +43,7 @@
       await new Promise((done) => setTimeout(done, 250));
       await loadHosts();
     }
-    if (hosts.find((h) => h.id === host.id)?.online) {
-      create(host.id);
-    }
+    return hosts.find((h) => h.id === host.id)?.online ?? false;
   }
 
   async function load() {
@@ -101,9 +96,8 @@
     }
   }
 
-  function create(host: string | null = null) {
+  function create() {
     importDraft = null;
-    createAt = host;
     creating = true;
   }
 
@@ -138,8 +132,7 @@
     {#snippet actions()}
       <button class="icon-btn md" aria-label={t('localServers.openRoot')} title={t('localServers.openRoot')} onclick={() => call('shell.openFolder', { kind: 'servers' })}><Icon name="folder" size={16} /></button>
       <button class="icon-btn md" aria-label={t('localServers.import.button')} title={t('localServers.import.button')} onclick={importServer}><Icon name="import" size={16} /></button>
-      <button class="btn btn-secondary" onclick={() => (pairing = true)}><Icon name="globe" size={15} />{t('remote.pair.open')}</button>
-      <button class="btn btn-primary" onclick={() => create()}><Icon name="plus" size={15} stroke={2} />{t('localServers.create')}</button>
+      <button class="btn btn-primary" onclick={create}><Icon name="plus" size={15} stroke={2} />{t('localServers.create')}</button>
     {/snippet}
   </PageHeader>
 
@@ -243,15 +236,12 @@
   <ServerDialog
     draft={importDraft}
     {hosts}
-    hostId={createAt}
+    onpaired={afterPairing}
     onclose={() => {
       creating = false;
       importDraft = null;
     }}
     onsaved={load} />
-{/if}
-{#if pairing}
-  <PairHostDialog onclose={() => (pairing = false)} onpaired={afterPairing} />
 {/if}
 {#if shownHost}
   <HostDialog host={shownHost} onclose={() => (openHost = null)} />

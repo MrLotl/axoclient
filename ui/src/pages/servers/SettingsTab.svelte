@@ -6,19 +6,26 @@
   import Icon from '../../lib/components/Icon.svelte';
   import Select from '../../lib/components/Select.svelte';
   import Checkbox from '../../lib/components/Checkbox.svelte';
+  import Toggle from '../../lib/components/Toggle.svelte';
   import MemorySlider from '../../lib/components/MemorySlider.svelte';
   import { expand } from '../../lib/util/motion';
+  import { copyText } from '../../lib/util/clipboard';
   import { softwareName } from '../../lib/util/localServer';
-  import type { RemoteHost, ServerSoftware, ServerView } from '../../lib/types';
+  import type { RemoteHost, ServerSoftware, ServerView, TunnelView } from '../../lib/types';
 
   // Grunddaten des Servers, mit einer Speicherleiste. Die Spielregeln stehen im Reiter "server.properties".
   // Velocity hat diese Datei nicht, dort gehören Port und Spielerzahl hierher.
   let {
     server,
+    address: named,
+    tunnel,
+    ontunnel,
+    onpublic,
+    onname,
     dirty = $bindable(false),
     onsaved,
     onchanged
-  }: { server: ServerView; dirty?: boolean; onsaved: () => Promise<void>; onchanged: () => void } = $props();
+  }: { server: ServerView; address: string | null; tunnel: TunnelView | null; ontunnel: (enabled: boolean) => Promise<TunnelView>; onpublic: (enabled: boolean) => Promise<TunnelView>; onname: (() => void) | null; dirty?: boolean; onsaved: () => Promise<void>; onchanged: () => void } = $props();
 
   const baseOf = (s: ServerView) => ({
     name: s.name,
@@ -115,22 +122,63 @@
     }
   });
 
+  // Name und Beitreten über AxoClient gelten sofort, ohne die Speicherleiste.
+  // Der Schalter kippt beim Klick von selbst. Wer abbricht, soll ihn wieder so sehen, wie er wirklich steht.
+  let resets = $state(0);
+
+  async function share(enabled: boolean) {
+    try {
+      await ontunnel(enabled);
+    } catch (e) {
+      resets++;
+      app.error(e);
+    }
+  }
+
+  function toggleShare() {
+    if (!tunnel?.address || tunnel.friends === 0) {
+      share(!tunnel?.address);
+      return;
+    }
+    resets++;
+    app.dialog = {
+      kind: 'confirm',
+      data: { title: t('tunnel.offTitle'), text: t('tunnel.offText'), confirm: t('tunnel.offConfirm'), danger: true, icon: 'warning', onconfirm: () => share(false) }
+    };
+  }
+
+  async function inviteOnly(only: boolean) {
+    if (!only && !named) {
+      // Ohne Namen findet niemand den Server. Der Dialog stellt beides zusammen ein.
+      resets++;
+      onname?.();
+      return;
+    }
+    try {
+      await onpublic(!only);
+    } catch (e) {
+      resets++;
+      app.error(e);
+    }
+  }
+
+  let copied = $state(false);
+  async function copyName() {
+    await copyText(named!);
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
+
+  const reach = $derived(proxy || !!named || !!onname || !!tunnel);
   const softwares = Object.keys(softwareName) as ServerSoftware[];
   const valid = $derived(nameOk && portOk && maxPlayersOk && !!base.version);
 </script>
-
-{#snippet head(title: string, text: string)}
-  <header>
-    <h2 class="panel-title">{title}</h2>
-    <p class="panel-hint">{text}</p>
-  </header>
-{/snippet}
 
 <div class="settings">
   <div class="scroll">
     <div class="layout">
       <section class="group">
-        {@render head(t('localServers.settings.general'), t('localServers.settings.generalHint'))}
+        <header><h2 class="panel-title">{t('localServers.settings.general')}</h2></header>
         <label class="item column">
           <span class="name">{t('servers.name')}</span>
           <span class="field" class:invalid={!nameOk}><input bind:value={base.name} maxlength="60" /></span>
@@ -158,29 +206,65 @@
         {/if}
       </section>
 
-      <div class="side" class:single={!proxy}>
-        {#if proxy}
+      <div class="side" class:single={!reach}>
+        {#if reach}
         <section class="group">
-          {@render head(t('localServers.settings.access'), t('localServers.settings.accessHint'))}
-          <label class="item">
-            <span class="text">
-              <span class="name">{t('localServers.port')}</span>
-              <span class="desc">{t('localServers.settings.portHint')}</span>
-            </span>
-            <span class="field num" class:invalid={!portOk}><input type="number" min="1024" max="65535" bind:value={base.port} /></span>
-          </label>
-          <label class="item">
-            <span class="text">
-              <span class="name">{t('localServers.maxPlayersLabel')}</span>
-              <span class="desc">{t('localServers.settings.maxPlayersHint')}</span>
-            </span>
-            <span class="field num" class:invalid={!maxPlayersOk}><input type="number" min="1" max="500" bind:value={base.maxPlayers} /></span>
-          </label>
+          <header><h2 class="panel-title">{t('localServers.settings.access')}</h2></header>
+          {#if named || onname}
+            <div class="item">
+              <div class="text">
+                <span class="name">{t('serverNames.title')}</span>
+                {#if named}
+                  <button class="address" title={t('localServers.copyAddress', { address: named })} onclick={copyName}><span class="truncate">{named}</span><Icon name={copied ? 'check' : 'copy'} size={12} /></button>
+                {:else}
+                  <span class="desc">{t('serverNames.subtitle')}</span>
+                {/if}
+              </div>
+              {#if onname}<button class="btn btn-secondary sm" onclick={onname}>{named ? t('localServers.settings.changeName') : t('serverNames.choose')}</button>{/if}
+            </div>
+          {/if}
+          {#if tunnel && !proxy}
+            <div class="item">
+              <div class="text">
+                <span class="name">{t('tunnel.row')}</span>
+                {#if !tunnel.supported}<span class="desc">{t('tunnel.unsupported')}</span>{/if}
+              </div>
+              {#if tunnel.supported}
+                {#key `${tunnel.address} ${resets}`}<Toggle checked={!!tunnel.address} label={t('tunnel.toggle')} onchange={toggleShare} />{/key}
+              {:else}
+                <span class="desc">{t('tunnel.missing')}</span>
+              {/if}
+            </div>
+            {#if tunnel.address && tunnel.publicAddress !== undefined && (named || onname)}
+              <div class="item">
+                <div class="text">
+                  <span class="name">{t('tunnel.inviteOnly')}</span>
+                </div>
+                {#key `${tunnel.publicAddress} ${resets}`}<Toggle checked={!tunnel.publicAddress} label={t('tunnel.inviteOnly')} onchange={inviteOnly} />{/key}
+              </div>
+            {/if}
+          {/if}
+          {#if proxy}
+            <label class="item">
+              <span class="text">
+                <span class="name">{t('localServers.port')}</span>
+                <span class="desc">{t('localServers.settings.portHint')}</span>
+              </span>
+              <span class="field num" class:invalid={!portOk}><input type="number" min="1024" max="65535" bind:value={base.port} /></span>
+            </label>
+            <label class="item">
+              <span class="text">
+                <span class="name">{t('localServers.maxPlayersLabel')}</span>
+                <span class="desc">{t('localServers.settings.maxPlayersHint')}</span>
+              </span>
+              <span class="field num" class:invalid={!maxPlayersOk}><input type="number" min="1" max="500" bind:value={base.maxPlayers} /></span>
+            </label>
+          {/if}
         </section>
         {/if}
 
         <section class="group">
-          {@render head(t('localServers.settings.performance'), server.host ? t('remote.performanceHint', { name: server.host.name }) : t('localServers.settings.performanceHint'))}
+          <header><h2 class="panel-title">{t('localServers.settings.performance')}</h2></header>
           <div class="item column">
             <span class="name">{t('memory.label')}</span>
             <MemorySlider bind:value={base.memoryMb} total={hostMemory} />
@@ -253,9 +337,6 @@
   }
   header {
     padding-bottom: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
   }
   .item {
     min-height: 60px;
@@ -289,6 +370,20 @@
     font-size: 12.5px;
     line-height: 1.45;
     color: var(--muted-2);
+  }
+  .address {
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--green);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .num {
     width: 96px;

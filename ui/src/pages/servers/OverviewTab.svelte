@@ -6,15 +6,14 @@
   import Icon from '../../lib/components/Icon.svelte';
   import Head from '../../lib/components/Head.svelte';
   import Segmented from '../../lib/components/Segmented.svelte';
-  import Toggle from '../../lib/components/Toggle.svelte';
   import ServerConsole from './ServerConsole.svelte';
   import PerformancePanel from './PerformancePanel.svelte';
   import { duration, megabytes } from '../../lib/util/format';
   import { copyText } from '../../lib/util/clipboard';
-  import { localAddress, softwareName } from '../../lib/util/localServer';
-  import type { ServerSample, ServerView, TunnelView } from '../../lib/types';
+  import { localAddress } from '../../lib/util/localServer';
+  import type { ServerSample, ServerView } from '../../lib/types';
 
-  let { server, address: named, tunnel, ontunnel, onpublic, onname, onplayers, onsettings, oninvite }: { server: ServerView; address: string | null; tunnel: TunnelView | null; ontunnel: (enabled: boolean) => Promise<TunnelView>; onpublic: (enabled: boolean) => Promise<TunnelView>; onname: (() => void) | null; onplayers: () => void; onsettings: () => void; oninvite: () => void } = $props();
+  let { server, onplayers, oninvite }: { server: ServerView; onplayers: () => void; oninvite: () => void } = $props();
 
   let panel = $state<'console' | 'performance'>('console');
   let samples = $state<ServerSample[]>([]);
@@ -52,45 +51,6 @@
   const ram = $derived(server.running && server.memoryUsedMb ? Math.min(100, (server.memoryUsedMb / server.memoryMb) * 100) : 0);
   const uptime = $derived(server.startedAt ? duration((Date.now() - Date.parse(server.startedAt)) / 1000) : '–');
 
-  // Der Schalter kippt beim Klick von selbst. Wer abbricht, soll ihn wieder so sehen, wie er wirklich steht.
-  let resets = $state(0);
-
-  async function share(enabled: boolean) {
-    try {
-      await ontunnel(enabled);
-    } catch (e) {
-      resets++;
-      app.error(e);
-    }
-  }
-
-  function toggleShare() {
-    if (!tunnel?.address || tunnel.friends === 0) {
-      share(!tunnel?.address);
-      return;
-    }
-    resets++;
-    app.dialog = {
-      kind: 'confirm',
-      data: { title: t('tunnel.offTitle'), text: t('tunnel.offText'), confirm: t('tunnel.offConfirm'), danger: true, icon: 'warning', onconfirm: () => share(false) }
-    };
-  }
-
-  async function inviteOnly(only: boolean) {
-    if (!only && !named) {
-      // Ohne Namen findet niemand den Server. Der Dialog stellt beides zusammen ein.
-      resets++;
-      onname?.();
-      return;
-    }
-    try {
-      await onpublic(!only);
-    } catch (e) {
-      resets++;
-      app.error(e);
-    }
-  }
-
   let copied = $state<string | null>(null);
   async function copy(value: string) {
     await copyText(value);
@@ -125,7 +85,7 @@
     </div>
   </div>
 
-  <div class="lower">
+  <div class="lower" class:wide={proxy}>
     {#snippet panelHead()}
       <Segmented bind:value={panel} label={t('localServers.performance.views')}
         options={[{ value: 'console', label: t('localServers.overview.console') }, { value: 'performance', label: t('localServers.performance.title') }]} />
@@ -136,8 +96,8 @@
       <PerformancePanel {server} {samples} head={panelHead} />
     {/if}
 
-    <div class="side">
-      {#if !proxy}
+    {#if !proxy}
+      <div class="side">
         <section class="card players">
           <header class="panel-head">
             <h2 class="panel-title">{t('localServers.players.online')}</h2>
@@ -153,61 +113,8 @@
             <p class="none">{server.running ? t('localServers.players.nobodyOnline') : t('localServers.overview.serverOff')}</p>
           {/if}
         </section>
-      {/if}
-
-      <section class="card">
-        <header class="panel-head">
-          <h2 class="panel-title">{t('localServers.overview.details')}</h2>
-          <div class="end"><button class="btn btn-quiet sm" onclick={onsettings}>{t('localServers.overview.change')}</button></div>
-        </header>
-        <dl>
-          <div><dt>{t('localServers.softwareLabel')}</dt><dd>{softwareName[server.software]}</dd></div>
-          <div><dt>{t('localServers.version')}</dt><dd>{server.version}</dd></div>
-          <div><dt>{t('localServers.port')}</dt><dd class="mono">{server.port}</dd></div>
-          {#if named || onname}
-            <div class="named">
-              <dt>{t('serverNames.row')}</dt>
-              <dd>{#if onname}<button class="btn btn-quiet sm" onclick={onname}>{named ? t('localServers.overview.change') : t('serverNames.choose')}</button>{/if}</dd>
-              {#if named}<button class="link mono" title={t('localServers.copyAddress', { address: named })} onclick={() => copy(named)}><span class="truncate">{named}</span><Icon name={copied === named ? 'check' : 'copy'} size={12} /></button>{/if}
-            </div>
-          {/if}
-          {#if tunnel && !proxy}
-            <div class="tunnel">
-              <dt>{t('tunnel.row')}</dt>
-              <dd>
-                {#if tunnel.supported}
-                  {#key `${tunnel.address} ${resets}`}<Toggle checked={!!tunnel.address} label={t('tunnel.toggle')} onchange={toggleShare} />{/key}
-                {:else}
-                  {t('tunnel.missing')}
-                {/if}
-              </dd>
-              <span class="state" class:ready={tunnel.address && tunnel.online}>
-                {#if !tunnel.supported}
-                  {t('tunnel.unsupported')}
-                {:else if !tunnel.address}
-                  {t('tunnel.off')}
-                {:else if !server.running}
-                  {t('tunnel.waiting')}
-                {:else if !tunnel.online}
-                  {t('tunnel.connecting')}
-                {:else}
-                  {tunnel.friends ? t('tunnel.connected', { count: tunnel.friends }) : t(tunnel.publicAddress && named ? 'tunnel.readyAll' : 'tunnel.ready')}
-                {/if}
-              </span>
-            </div>
-            {#if tunnel.address && tunnel.publicAddress !== undefined && (named || onname)}
-              <div>
-                <dt>{t('tunnel.inviteOnly')}</dt>
-                <dd>{#key `${tunnel.publicAddress} ${resets}`}<Toggle checked={!tunnel.publicAddress} label={t('tunnel.inviteOnly')} onchange={inviteOnly} />{/key}</dd>
-              </div>
-            {/if}
-          {/if}
-          {#if server.host}
-            <div><dt>{t('remote.label')}</dt><dd>{server.host.name}</dd></div>
-          {/if}
-        </dl>
-      </section>
-    </div>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -364,68 +271,8 @@
     color: var(--muted-2);
     text-align: center;
   }
-  dl {
-    margin: 0;
-    padding: 0 16px 8px;
-  }
-  dl > div {
-    min-height: 36px;
-    border-top: 1px solid var(--line);
-    font-size: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  dt {
-    color: var(--muted-2);
-  }
-  dd {
-    min-width: 0;
-    margin: 0;
-    font-weight: 600;
-    color: var(--text);
-  }
-  dd.mono,
-  .link.mono {
-    font-size: 12px;
-    font-weight: 500;
-  }
-  dl > .tunnel {
-    flex-wrap: wrap;
-    row-gap: 2px;
-    padding: 9px 0;
-  }
-  .tunnel .state {
-    flex-basis: 100%;
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--muted-2);
-  }
-  .tunnel .ready {
-    color: var(--green);
-  }
-  dl > .named {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-  .named .btn {
-    margin-right: -10px;
-  }
-  .named .link {
-    flex-basis: 100%;
-    padding-bottom: 10px;
-  }
-  .link {
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--green);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  .lower.wide {
+    grid-template-columns: minmax(0, 1fr);
   }
   @media (max-width: 1000px) {
     .lower {

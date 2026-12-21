@@ -11,27 +11,40 @@
   let open = $state(false);
   let root = $state<HTMLElement | null>(null);
   let alignRight = $state(false);
-  const POP_WIDTH = 236;
+  let above = $state(false);
+  const GAP = 8;
   const EDGE_GAP = 12;
 
   function toggle() {
-    if (!open && root) {
-      alignRight = root.getBoundingClientRect().left + POP_WIDTH > visibleRight(root) - EDGE_GAP;
-    }
     open = !open;
   }
 
-  function visibleRight(node: HTMLElement): number {
-    let right = window.innerWidth;
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-      const overflow = getComputedStyle(parent).overflowX;
-      if (overflow !== 'visible') {
-        right = Math.min(right, parent.getBoundingClientRect().right);
-        break;
+  // Liegt über allem und bleibt im Launcher-Fenster, egal wie klein der Bereich um den Knopf ist.
+  function float(node: HTMLElement) {
+    const place = () => {
+      const button = root!.getBoundingClientRect();
+      const width = node.offsetWidth;
+      const height = node.offsetHeight;
+      const below = button.bottom + GAP;
+      alignRight = button.left + width > window.innerWidth - EDGE_GAP;
+      above = below + height > window.innerHeight - EDGE_GAP && button.top - GAP - height >= EDGE_GAP;
+      const left = alignRight ? button.right - width : button.left;
+      const top = above ? button.top - GAP - height : Math.min(below, window.innerHeight - EDGE_GAP - height);
+      node.style.left = `${Math.max(EDGE_GAP, left)}px`;
+      node.style.top = `${Math.max(EDGE_GAP, top)}px`;
+    };
+    node.showPopover();
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return {
+      destroy() {
+        window.removeEventListener('scroll', place, true);
+        window.removeEventListener('resize', place);
       }
-    }
-    return right;
+    };
   }
+
   let hsv = $state<Hsv>({ h: 0, s: 0, v: 1 });
   let hexText = $state('');
   let area = $state<HTMLElement | null>(null);
@@ -174,7 +187,7 @@
   </button>
 
   {#if open}
-    <div class="pop" class:right={alignRight} role="dialog" aria-label={label} in:pop={{ origin: alignRight ? 'top right' : 'top left', scale: 0.95, y: -4, duration: DUR.med }}>
+    <div class="pop" popover="manual" use:float role="dialog" aria-label={label} in:pop={{ origin: `${above ? 'bottom' : 'top'} ${alignRight ? 'right' : 'left'}`, scale: 0.95, y: above ? 4 : -4, duration: DUR.med }}>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
         class="area"
@@ -259,10 +272,12 @@
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   }
   .pop {
-    position: absolute;
-    top: 44px;
-    left: 0;
-    z-index: 30;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    border: 0;
+    overflow: visible;
+    color: inherit;
     width: 236px;
     padding: 12px;
     border-radius: var(--radius-l);
@@ -273,10 +288,6 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-  }
-  .pop.right {
-    left: auto;
-    right: 0;
   }
   .area {
     position: relative;

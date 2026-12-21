@@ -299,7 +299,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<main class="intro">
+<main class="intro" class:testing={preview}>
   {#if preview}
     <div class="preview-bar" role="status">
       <Icon name="eye" size={14} />
@@ -567,6 +567,10 @@
     place-items: center;
     padding: 28px clamp(16px, 5vw, 48px);
   }
+  /* Platz für die Leiste des Testmodus, damit sie nichts verdeckt. */
+  .intro.testing {
+    padding-top: 72px;
+  }
   .preview-bar {
     position: absolute;
     top: 14px;
@@ -686,8 +690,8 @@
     gap: 10px;
   }
   .panel {
-    width: min(100%, 860px);
-    height: min(100%, 680px);
+    width: min(100%, clamp(1080px, 50vw, 1320px));
+    height: min(100%, clamp(720px, 58vh, 860px));
     min-height: 520px;
     border-radius: var(--radius-xl);
     background: var(--glass-strong);
@@ -783,7 +787,7 @@
   }
   .presets {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
     gap: 10px;
     margin-bottom: 6px;
   }
@@ -1173,6 +1177,63 @@
     text-align: center;
     font-size: 12.5px;
     color: var(--muted-2);
+  }
+  /* Im großen Fenster wächst der Inhalt mit, statt Leere zu lassen. */
+  @media (min-width: 1200px) and (min-height: 800px) {
+    h2 {
+      font-size: 38px;
+    }
+    .progress,
+    .foot {
+      padding-inline: 36px;
+    }
+    .body {
+      padding: 32px 36px;
+      gap: 26px;
+    }
+    .head p {
+      font-size: 15px;
+    }
+    .design {
+      gap: 40px;
+    }
+    .design-controls {
+      gap: 16px;
+    }
+    .presets {
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .logo-choice {
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .item {
+      min-height: 66px;
+    }
+    .sample {
+      padding: 20px;
+      gap: 18px;
+    }
+    .sample-bar {
+      height: 44px;
+      padding: 0 14px;
+    }
+    .sample-card {
+      padding: 16px;
+      gap: 18px;
+    }
+    .sample-art {
+      width: 96px;
+      height: 96px;
+    }
+    .sample-info {
+      gap: 8px;
+      font-size: 13px;
+    }
+    .sample-info strong {
+      font-size: 17px;
+    }
   }
   @media (max-width: 760px) {
     .design,

@@ -284,7 +284,7 @@
     {#key current}
       <div class="tab-body" in:fadeOnly={{ duration: 150 }}>
         {#if current === 'overview'}
-          <OverviewTab {server} {address} {tunnel} ontunnel={setTunnel} onpublic={setPublic} onname={nameable ? () => (naming = true) : null} onplayers={() => (tab = 'players')} onsettings={() => (tab = 'settings')} oninvite={() => (inviting = true)} />
+          <OverviewTab {server} onplayers={() => (tab = 'players')} oninvite={() => (inviting = true)} />
         {:else if current === 'players'}
           <PlayersTab {server} version={playersVersion} oninvite={() => (inviting = true)} />
         {:else if current === 'addons'}
@@ -292,7 +292,7 @@
         {:else if current === 'properties'}
           <PropertiesTab {server} bind:dirty onsaved={load} onchanged={markChanged} />
         {:else}
-          <SettingsTab {server} bind:dirty onsaved={load} onchanged={markChanged} />
+          <SettingsTab {server} {address} {tunnel} ontunnel={setTunnel} onpublic={setPublic} onname={nameable ? () => (naming = true) : null} bind:dirty onsaved={load} onchanged={markChanged} />
         {/if}
       </div>
     {/key}

@@ -73,10 +73,7 @@
     <section class="box">
       <header>
         <span class="box-icon live" class:off={!server.running}><Icon name="party" size={15} /></span>
-        <div class="titles">
-          <h2 class="panel-title">{t('localServers.players.online')}</h2>
-          <p class="panel-hint">{t('localServers.players.onlineHint')}</p>
-        </div>
+        <h2 class="panel-title">{t('localServers.players.online')}</h2>
         <span class="count-pill">{server.running ? server.players.length : 0} / {server.maxPlayers}</span>
         <button class="btn btn-secondary sm" onclick={oninvite}><Icon name="addUser" size={13} />{t('localServers.invite.open')}</button>
       </header>
@@ -107,10 +104,7 @@
       <section class="box">
         <header>
           <span class="box-icon"><Icon name={list.icon} size={15} /></span>
-          <div class="titles">
-            <h2 class="panel-title">{t(`localServers.players.${list.key}`)}</h2>
-            <p class="panel-hint">{t(`localServers.players.${list.key}Hint`)}</p>
-          </div>
+          <h2 class="panel-title">{t(`localServers.players.${list.key}`)}</h2>
           {#if list.key === 'whitelist' && players}
             <Toggle checked={players.whitelistOn} label={t('localServers.players.whitelistToggle')} disabled={busy} onchange={(v) => act(v ? 'whitelistOn' : 'whitelistOff', null)} />
           {:else}
@@ -213,12 +207,9 @@
     background: rgba(255, 255, 255, 0.07);
     color: var(--muted);
   }
-  .titles {
+  header h2 {
     flex-grow: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
   }
   ul {
     flex: 1 1 0;

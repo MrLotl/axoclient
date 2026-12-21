@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Dialog from '../../lib/components/Dialog.svelte';
   import Icon from '../../lib/components/Icon.svelte';
   import { app } from '../../lib/stores/app.svelte';
   import { BridgeError, call } from '../../lib/bridge/bridge';
@@ -9,7 +8,8 @@
   import type { RemoteHost } from '../../lib/types';
 
   // Verbindet AxoClient mit dem Server-Programm auf einem anderen Rechner: Befehl dort ausführen, Code hier eingeben.
-  let { onclose, onpaired }: { onclose: () => void; onpaired: (host: RemoteHost) => void } = $props();
+  // "onpaired" wartet, bis der Rechner erreichbar ist, und sagt, ob es geklappt hat.
+  let { onpaired }: { onpaired: (host: RemoteHost) => Promise<boolean> } = $props();
 
   // Das Skript (service/src/site.js) lädt das passende Programm und startet es.
   const command = 'curl -fsSL https://install-server.axoclient.app | sh';
@@ -26,6 +26,8 @@
     setTimeout(() => (copied = false), 1500);
   }
 
+  const focus = (input: HTMLInputElement) => input.focus();
+
   async function pair() {
     if (!complete || busy) {
       return;
@@ -35,8 +37,9 @@
     try {
       const host = await call<RemoteHost>('remoteHosts.pair', { code });
       app.toast(t('remote.pair.done', { name: host.name }), 'success');
-      onclose();
-      onpaired(host);
+      if (!(await onpaired(host))) {
+        problem = t('remote.unreachable', { name: host.name });
+      }
     } catch (e) {
       if (e instanceof BridgeError) {
         problem = tr(e.text);
@@ -49,23 +52,23 @@
   }
 </script>
 
-<Dialog title={t('remote.pair.title')} subtitle={t('remote.pair.subtitle')} icon="globe" width={560} {onclose}>
-  <ol class="steps">
-    <li>
-      <span class="number" aria-hidden="true">1</span>
-      <div class="step">
-        <span class="name">{t('remote.pair.runTitle')}</span>
-        <span class="hint">{t('remote.pair.runHint')}</span>
-        <div class="command">
-          <code>{command}</code>
-          <button class="icon-btn small" aria-label={t('remote.pair.copy')} title={t('remote.pair.copy')} onclick={copy}><Icon name={copied ? 'check' : 'copy'} size={14} /></button>
-        </div>
+<ol class="steps">
+  <li>
+    <span class="number" aria-hidden="true">1</span>
+    <div class="step">
+      <span class="name">{t('remote.pair.runTitle')}</span>
+      <span class="hint">{t('remote.pair.runHint')}</span>
+      <div class="command">
+        <code>{command}</code>
+        <button class="icon-btn small" aria-label={t('remote.pair.copy')} title={t('remote.pair.copy')} onclick={copy}><Icon name={copied ? 'check' : 'copy'} size={14} /></button>
       </div>
-    </li>
-    <li>
-      <span class="number" aria-hidden="true">2</span>
-      <div class="step">
-        <label class="name" for="pair-code">{t('remote.pair.codeTitle')}</label>
+    </div>
+  </li>
+  <li>
+    <span class="number" aria-hidden="true">2</span>
+    <div class="step">
+      <label class="name" for="pair-code">{t('remote.pair.codeTitle')}</label>
+      <div class="enter">
         <span class="field code" class:invalid={!!problem}>
           <input
             id="pair-code"
@@ -78,18 +81,15 @@
             placeholder="XXXX-XXXX-XXXX-XXXX"
             autocomplete="off"
             spellcheck="false"
-            data-autofocus />
+            use:focus />
         </span>
-        {#if problem}<span class="error-text" role="alert">{problem}</span>{/if}
+        <button class="btn btn-grad" disabled={!complete || busy} onclick={pair}>{#if busy}<span class="spinner"></span>{/if}{t('remote.pair.connect')}</button>
       </div>
-    </li>
-  </ol>
-  <p class="secure"><Icon name="lock" size={14} />{t('remote.pair.secure')}</p>
-  {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={!complete || busy} onclick={pair}>{#if busy}<span class="spinner"></span>{/if}{t('remote.pair.connect')}</button>
-  {/snippet}
-</Dialog>
+      {#if problem}<span class="error-text" role="alert">{problem}</span>{/if}
+    </div>
+  </li>
+</ol>
+<p class="secure"><Icon name="lock" size={14} />{t('remote.pair.secure')}</p>
 
 <style>
   .steps {
@@ -134,7 +134,7 @@
     border-radius: var(--radius-m);
     background: var(--field);
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
   }
   .command code {
@@ -147,12 +147,17 @@
     overflow-wrap: anywhere;
     user-select: text;
   }
+  .enter {
+    display: flex;
+    gap: 8px;
+  }
   .code {
-    height: 46px;
+    flex-grow: 1;
+    min-width: 0;
   }
   .code input {
     font-family: var(--mono);
-    font-size: 18px;
+    font-size: 15px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
