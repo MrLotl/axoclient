@@ -28,11 +28,11 @@ namespace AxoClient.Launch
             }
         }
 
-        public Task<bool> SatisfiesLoosely(string version, string? range)
+        public bool SatisfiesLoosely(string version, string? range)
         {
             if (Satisfies(version, range))
             {
-                return Task.FromResult(true);
+                return true;
             }
 
             int[] own;
@@ -42,7 +42,7 @@ namespace AxoClient.Launch
             }
             catch (FormatException)
             {
-                return Task.FromResult(true);
+                return true;
             }
             foreach (Match token in versionToken().Matches(range ?? ""))
             {
@@ -51,14 +51,14 @@ namespace AxoClient.Launch
                     var tokenParts = getParts(token.Value);
                     if (tokenParts[0] == own[0] && tokenParts[1] == own[1])
                     {
-                        return Task.FromResult(true);
+                        return true;
                     }
                 }
                 catch (FormatException)
                 {
                 }
             }
-            return Task.FromResult(false);
+            return false;
         }
 
         [GeneratedRegex(@"\d+\.\d+(?:\.\d+)?")]

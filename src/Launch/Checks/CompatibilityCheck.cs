@@ -95,15 +95,15 @@ namespace AxoClient.Launch.Checks
                 var meta = mod.Meta;
                 var key = $"{mod.Meta?.ModId ?? mod.File}@{(mod.Hashes.Sha1 ?? "")[..Math.Min(8, mod.Hashes.Sha1?.Length ?? 0)]}";
 
-                if (meta is { Loaders.Count: > 0 } && loader != LoaderType.Vanilla && !await _modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
+                if (meta is { Loaders.Count: > 0 } && loader != LoaderType.Vanilla && !_modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
                 {
                     results.Add(new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.compat.wrongLoader", ("name", mod.Name),
-                            ("modLoader", await loaderLabel(meta.Loaders[0])), ("loader", await _loaderNames.Display(loader))),
+                            ("modLoader", await loaderLabel(meta.Loaders[0])), ("loader", _loaderNames.Display(loader))),
                         [await DisableAction(_content, ContentType.Mod, mod.File)], Key: $"wrong-loader:{key}"));
                     continue;
                 }
 
-                if (meta?.MinecraftRange is { } range && !await _versionRange.SatisfiesLoosely(minecraftVersion, range))
+                if (meta?.MinecraftRange is { } range && !_versionRange.SatisfiesLoosely(minecraftVersion, range))
                 {
                     var actions = new List<CheckAction>();
                     if (mod.ProjectId != null && mod.Source is ContentSource.Modrinth or ContentSource.CurseForge)
@@ -122,7 +122,7 @@ namespace AxoClient.Launch.Checks
                                                           && !_versionRange.Satisfies(await stripMinecraftPrefix(loaderVersion, minecraftVersion), loaderRange))
                 {
                     results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.loaderTooOld", ("name", mod.Name),
-                            ("loader", await _loaderNames.Display(loader))),
+                            ("loader", _loaderNames.Display(loader))),
                         [new CheckAction("updateLoader", new TextRef("pipeline.action.updateLoader"), updateLoader, true)],
                         Key: $"loader-old:{key}"));
                 }
@@ -256,8 +256,8 @@ namespace AxoClient.Launch.Checks
                 .OrderByDescending(async (LoaderVersionInfo loaderVersion, CancellationToken _) => await stripMinecraftPrefix(loaderVersion.Version, minecraftVersion), Comparer<string>.Create(_versionRange.Compare)).ToListAsync();
             async Task<bool> Fits(LoaderVersionInfo loaderVersion) => await ranges.ToAsyncEnumerable().AllAsync(async (string range, CancellationToken _) => _versionRange.Satisfies(await stripMinecraftPrefix(loaderVersion.Version, minecraftVersion), range));
             var pick = await versions.ToAsyncEnumerable().FirstOrDefaultAsync(async (LoaderVersionInfo version, CancellationToken _) => version.Stable && await Fits(version)) ?? await versions.ToAsyncEnumerable().FirstOrDefaultAsync(async (LoaderVersionInfo item, CancellationToken _) => await Fits(item))
-                       ?? throw new AxoException("pipeline.compat.noLoaderVersion", new() { ["loader"] = await _loaderNames.Display(loader) });
-            await _appLog.Info($"Loader für {context.Instance.Id}: {context.Instance.Loader.Version} → {pick.Version}");
+                       ?? throw new AxoException("pipeline.compat.noLoaderVersion", new() { ["loader"] = _loaderNames.Display(loader) });
+            _appLog.Info($"Loader für {context.Instance.Id}: {context.Instance.Loader.Version} → {pick.Version}");
             context.Instance = await _instances.Update(context.Instance.Id, new InstanceUpdate(Loader: loader, LoaderVersion: pick.Version),
                 job.Token);
             context.VersionName = null;
@@ -272,13 +272,13 @@ namespace AxoClient.Launch.Checks
 
             foreach (var mod in context.Content.Mods)
             {
-                if (mod.Meta is not { Loaders.Count: > 1 } meta || await _modCompatibility.LoaderFits([meta.Loaders[0]], loader, minecraftVersion) || !await _modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
+                if (mod.Meta is not { Loaders.Count: > 1 } meta || _modCompatibility.LoaderFits([meta.Loaders[0]], loader, minecraftVersion) || !_modCompatibility.LoaderFits(meta.Loaders, loader, minecraftVersion))
                 {
                     continue;
                 }
 
                 var path = Path.Combine(context.GameDir, "mods", mod.DiskName);
-                if (File.Exists(path) && (await _modMetadataReader.Read(path, await _loaderNames.ModrinthId(loader)))?.Meta is { } variant)
+                if (File.Exists(path) && (await _modMetadataReader.Read(path, _loaderNames.ModrinthId(loader)))?.Meta is { } variant)
                 {
                     mod.Meta = variant;
                 }

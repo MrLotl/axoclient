@@ -145,7 +145,7 @@ namespace AxoClient.Instances
             await _write.WaitAsync();
             try
             {
-                await _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, await _paths.PlacesJson(instanceId)).Update(log =>
+                await _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, _paths.PlacesJson(instanceId)).Update(log =>
                 {
                     var entry = log.Places.FirstOrDefault(place => place.Kind == kind && string.Equals(place.Id, id, StringComparison.OrdinalIgnoreCase));
                     if (entry == null)
@@ -169,7 +169,7 @@ namespace AxoClient.Instances
         }
 
         public async Task<PlacesLog> Load(string instanceId, CancellationToken cancellationToken = default) =>
-            await _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, await _paths.PlacesJson(_textHelper.RequireId(instanceId))).Load(cancellationToken);
+            await _jsonStoreFactory.Create<PlacesLog>(_paths.Fs, _paths.PlacesJson(_textHelper.RequireId(instanceId))).Load(cancellationToken);
 
         [GeneratedRegex(@"Connecting to ([A-Za-z0-9.\-]+), (\d{1,5})")]
         private partial Regex connecting();

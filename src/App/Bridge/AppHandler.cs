@@ -212,7 +212,7 @@ namespace AxoClient.App.Bridge
                 }
 
                 var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
-                if (!await _imageFormats.IsPngOrJpeg(bytes))
+                if (!_imageFormats.IsPngOrJpeg(bytes))
                 {
                     throw new AxoException("errors.invalidImage");
                 }
@@ -240,7 +240,7 @@ namespace AxoClient.App.Bridge
                 return new { id, name = await _files.NameOf(id) };
             });
 
-            router.On<TextData>("text.redact", async (request, _) => await _logRedactor.RedactForSharing(request.Text));
+            router.On<TextData>("text.redact", (request, _) => Task.FromResult<object?>(_logRedactor.RedactForSharing(request.Text)));
 
             router.On<TextData>("clipboard.write", (request, _) =>
             {

@@ -6,10 +6,10 @@ namespace AxoClient.Instances.Contract
     {
         Task<ServerStatus> Ping(string address, int timeoutMs = 4000, CancellationToken cancellationToken = default);
 
-        Task<string> Normalize(string address);
+        string Normalize(string address);
 
-        Task<(string Host, int Port)> ParseAddress(string address);
+        (string Host, int Port) ParseAddress(string address);
 
-        Task<bool> IsValidAddress(string? address);
+        bool IsValidAddress(string? address);
     }
 }

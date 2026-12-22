@@ -59,7 +59,7 @@ namespace AxoClient.Game
                 SkipIfAlreadyInstalled = true,
                 CancellationToken = context.Token
             };
-            return await _gameVersionHelper.IsSafeVersion(context.LoaderVersion)
+            return _gameVersionHelper.IsSafeVersion(context.LoaderVersion)
                 ? await forge.Install(context.MinecraftVersion, context.LoaderVersion!, options)
                 : await forge.Install(context.MinecraftVersion, options);
         }

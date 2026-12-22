@@ -22,10 +22,10 @@ namespace AxoClient.Servers
 
         public abstract Task<DownloadRequest> ResolveJar(string version, string targetPath, CancellationToken cancellationToken);
 
-        public virtual async Task<int> RequiredJava(string version)
+        public virtual Task<int> RequiredJava(string version)
         {
-            var java = await _gameVersionHelper.RequiredJava(version);
-            return java == 16 ? 17 : java;
+            var java = _gameVersionHelper.RequiredJava(version);
+            return Task.FromResult(java == 16 ? 17 : java);
         }
     }
 }

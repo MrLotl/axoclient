@@ -25,10 +25,10 @@ namespace AxoClient.Content
             var updates = new List<ContentUpdate>();
             foreach (var type in Enum.GetValues<ContentType>())
             {
-                var entries = await (await document.ListOf(type))
-                    .Where(entry => entry.Source == ContentSource.Modrinth && entry.Hashes.Sha1 != null).ToAsyncEnumerable()
-                    .Where(async (ContentEntry entry, CancellationToken _) => type != ContentType.Mod || !await instance.ModLock.IsLocked(entry))
-                    .ToListAsync();
+                var entries = document.ListOf(type)
+                    .Where(entry => entry.Source == ContentSource.Modrinth && entry.Hashes.Sha1 != null)
+                    .Where(entry => type != ContentType.Mod || !instance.ModLock.IsLocked(entry))
+                    .ToList();
                 if (entries.Count == 0)
                 {
                     continue;

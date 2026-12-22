@@ -192,6 +192,6 @@ namespace AxoClient.Common
         private string getCacheFile(string url) =>
             _fs.Path.Combine(_cacheDir, _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(url))[..32] + ".json");
 
-        public Task<AuthenticationHeaderValue> Bearer(string token) => Task.FromResult<AuthenticationHeaderValue>(new("Bearer", token));
+        public AuthenticationHeaderValue Bearer(string token) => new("Bearer", token);
     }
 }

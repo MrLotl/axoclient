@@ -36,7 +36,7 @@ namespace AxoClient.Content.Contract
 
         Task<ProjectKind> ToKind(ContentType type);
 
-        Task<bool> SupportsMods(Instance instance);
+        bool SupportsMods(Instance instance);
 
         Task Rollback(string instanceId, ContentType type, string file, CancellationToken cancellationToken = default);
 

@@ -10,7 +10,7 @@ namespace AxoClient.Game.Contract
 
         Task<MinecraftLauncher> CreateLauncher(MinecraftPath path);
 
-        Task<string?> InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion);
+        string? InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion);
 
         Task<bool> IsVersionPresent(string versionName);
 

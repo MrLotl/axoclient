@@ -16,12 +16,12 @@ namespace AxoClient.Skins
             _imageFormats = imageFormats;
         }
 
-        public async Task<bool> IsValidSkin(byte[] png) =>
-            png.Length <= MaxBytes && await _imageFormats.PngSize(png) is (64, 64) or (64, 32);
+        public bool IsValidSkin(byte[] png) =>
+            png.Length <= MaxBytes && _imageFormats.PngSize(png) is (64, 64) or (64, 32);
 
-        public async Task<bool> IsValidCape(byte[] png)
+        public bool IsValidCape(byte[] png)
         {
-            if (png.Length > 1_572_864 || await _imageFormats.PngSize(png) is not var (width, height))
+            if (png.Length > 1_572_864 || _imageFormats.PngSize(png) is not var (width, height))
             {
                 return false;
             }

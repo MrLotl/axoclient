@@ -27,13 +27,13 @@ namespace AxoClient.Launch.Checks
             var unknown = 0;
             foreach (var type in Enum.GetValues<ContentType>())
             {
-                var directory = Path.Combine(context.GameDir, await _contentFolders.Of(type));
+                var directory = Path.Combine(context.GameDir, _contentFolders.Of(type));
                 if (!Directory.Exists(directory))
                 {
                     continue;
                 }
 
-                var known = (await context.Content.ListOf(type)).Select(entry => entry.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var known = context.Content.ListOf(type).Select(entry => entry.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 unknown += await Directory.EnumerateFiles(directory).Select(Path.GetFileName).ToAsyncEnumerable()
                     .CountAsync(async (string? fileName, CancellationToken _) => await _content.IsContentFile(type, fileName!) && !known.Contains(await _content.BaseName(fileName!))
                                                                        && !await _axoMod.IsAxoModFile(fileName!));

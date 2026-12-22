@@ -163,9 +163,9 @@ namespace AxoClient.App.Bridge
             {
                 var freed = request.Area switch
                 {
-                    "backups" => await _storage.CleanBackups(),
+                    "backups" => _storage.CleanBackups(),
                     "game" => await _storage.CleanVersions(cancellationToken),
-                    "java" => _processes.AnyRunning() ? throw new AxoException("storage.busy") : await _storage.CleanJava(),
+                    "java" => _processes.AnyRunning() ? throw new AxoException("storage.busy") : _storage.CleanJava(),
                     "cache" => await _storage.CleanCache(),
                     "logs" => await _storage.CleanLogs(),
                     "gameLogs" => await _storage.CleanGameLogs(),

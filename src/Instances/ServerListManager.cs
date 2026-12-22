@@ -36,7 +36,7 @@ namespace AxoClient.Instances
         }
 
         public async Task<IReadOnlySet<string>> NormalizedAddresses(string instanceId) =>
-            await (await List(instanceId)).ToAsyncEnumerable().Select(async (ServerEntry server, CancellationToken _) => await _serverPing.Normalize(server.Address)).ToHashSetAsync();
+            (await List(instanceId)).Select(server => _serverPing.Normalize(server.Address)).ToHashSet();
 
         private ServerEntry toEntry(string instanceId, int index, NbtCompound nbtCompound)
         {
@@ -66,7 +66,7 @@ namespace AxoClient.Instances
 
         public async Task Add(string instanceId, string name, string address, int? atIndex = null)
         {
-            await validate(name, address);
+            validate(name, address);
             await change(instanceId, list =>
             {
                 var entry = new NbtCompound { ["name"] = _textHelper.Clean(name, 80), ["ip"] = address.Trim() };
@@ -85,7 +85,7 @@ namespace AxoClient.Instances
 
         public async Task Edit(string instanceId, int index, string name, string address)
         {
-            await validate(name, address);
+            validate(name, address);
             await change(instanceId, async list =>
             {
                 var entry = await get(list, index);
@@ -112,7 +112,7 @@ namespace AxoClient.Instances
             list.Insert(Math.Clamp(to, 0, list.Count), entry);
         });
 
-        public Task Replace(string instanceId, IReadOnlyList<(string Name, string Address)> servers) => change(instanceId, async list =>
+        public Task Replace(string instanceId, IReadOnlyList<(string Name, string Address)> servers) => change(instanceId, list =>
         {
             var existing = new Dictionary<string, NbtCompound>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in list.OfType<NbtCompound>())
@@ -127,7 +127,7 @@ namespace AxoClient.Instances
             foreach (var (name, address) in servers.Take(500))
             {
                 var cleanName = _textHelper.Clean(name, 80);
-                if (cleanName.Length == 0 || !await _serverPing.IsValidAddress(address))
+                if (cleanName.Length == 0 || !_serverPing.IsValidAddress(address))
                 {
                     continue;
                 }
@@ -136,19 +136,20 @@ namespace AxoClient.Instances
                 entry["name"] = cleanName;
                 list.Add(entry);
             }
+            return Task.CompletedTask;
         });
 
         private Task<NbtCompound> get(NbtList list, int index) =>
             Task.FromResult(index >= 0 && index < list.Count ? (NbtCompound)list[index] : throw new AxoException("errors.notFound"));
 
-        private async Task validate(string name, string address)
+        private void validate(string name, string address)
         {
             if (_textHelper.Clean(name, 80).Length == 0)
             {
                 throw new AxoException("servers.nameMissing");
             }
 
-            if (!await _serverPing.IsValidAddress(address))
+            if (!_serverPing.IsValidAddress(address))
             {
                 throw new AxoException("servers.addressInvalid");
             }

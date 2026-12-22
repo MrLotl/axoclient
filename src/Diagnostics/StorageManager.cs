@@ -37,10 +37,10 @@ namespace AxoClient.Diagnostics
             foreach (var instance in await _instances.List(cancellationToken))
             {
                 var game = _paths.GameDirectory(instance.Id);
-                var worlds = await _directoryHelper.Size(Path.Combine(game, "saves"));
-                var mods = await _directoryHelper.Size(Path.Combine(game, "mods"));
-                var all = await _directoryHelper.Size(_paths.Instance(instance.Id));
-                var instanceBackups = await _directoryHelper.Size(await _paths.InstanceBackups(instance.Id));
+                var worlds = _directoryHelper.Size(Path.Combine(game, "saves"));
+                var mods = _directoryHelper.Size(Path.Combine(game, "mods"));
+                var all = _directoryHelper.Size(_paths.Instance(instance.Id));
+                var instanceBackups = _directoryHelper.Size(_paths.InstanceBackups(instance.Id));
                 backups += instanceBackups;
                 list.Add(new InstanceStorage(instance.Id, instance.Name, worlds, mods, Math.Max(0, all - worlds - mods - instanceBackups)));
                 gameLogs += (await oldGameLogs(instance.Id)).Sum(file => file.Length);
@@ -49,11 +49,11 @@ namespace AxoClient.Diagnostics
                     inactive.Add(new InactiveInstance(instance.Id, instance.Name, all, instance.LastPlayed, instance.CreatedAt));
                 }
             }
-            var gameSize = await _directoryHelper.Size(_paths.Game);
-            var java = await _directoryHelper.Size(_paths.Java);
-            var cache = await _directoryHelper.Size(_paths.Cache) + await _directoryHelper.Size(_paths.Tmp);
-            var logs = await _directoryHelper.Size(_paths.Logs);
-            var servers = await _directoryHelper.Size(_paths.Servers);
+            var gameSize = _directoryHelper.Size(_paths.Game);
+            var java = _directoryHelper.Size(_paths.Java);
+            var cache = _directoryHelper.Size(_paths.Cache) + _directoryHelper.Size(_paths.Tmp);
+            var logs = _directoryHelper.Size(_paths.Logs);
+            var servers = _directoryHelper.Size(_paths.Servers);
             var total = list.Sum(instanceStorage => instanceStorage.Worlds + instanceStorage.Mods + instanceStorage.Rest) + backups + gameSize + java + cache + logs + servers;
             return new StorageOverview(list.OrderByDescending(instanceStorage => instanceStorage.Worlds + instanceStorage.Mods + instanceStorage.Rest).ToList(), backups, gameSize, java, cache, logs,
                 servers, total, gameLogs, inactive.OrderByDescending(inactiveInstance => inactiveInstance.Size).ToList());
@@ -62,7 +62,7 @@ namespace AxoClient.Diagnostics
         public async Task<long> CleanGameLogs()
         {
             long freed = 0;
-            foreach (var id in await _instances.Ids())
+            foreach (var id in _instances.Ids())
             {
                 foreach (var file in await oldGameLogs(id))
                 {
@@ -82,7 +82,7 @@ namespace AxoClient.Diagnostics
 
         private async Task<IReadOnlyList<FileInfo>> oldGameLogs(string instanceId)
         {
-            if (await _processes.Get(await _instances.ProcessKey(instanceId)) != null)
+            if (_processes.Get(await _instances.ProcessKey(instanceId)) != null)
             {
                 return [];
             }
@@ -112,12 +112,12 @@ namespace AxoClient.Diagnostics
             return files;
         }
 
-        public async Task<long> CleanBackups(int keepDays = 30)
+        public long CleanBackups(int keepDays = 30)
         {
             long freed = 0;
-            foreach (var id in await _instances.Ids())
+            foreach (var id in _instances.Ids())
             {
-                var directory = await _paths.InstanceBackups(id);
+                var directory = _paths.InstanceBackups(id);
                 if (!Directory.Exists(directory))
                 {
                     continue;
@@ -160,18 +160,18 @@ namespace AxoClient.Diagnostics
                     continue;
                 }
 
-                freed += await _directoryHelper.Size(directory);
+                freed += _directoryHelper.Size(directory);
                 Directory.Delete(directory, recursive: true);
             }
             return freed;
         }
 
-        public async Task<long> CleanJava()
+        public long CleanJava()
         {
             long freed = 0;
             foreach (var directory in Directory.Exists(_paths.Java) ? Directory.EnumerateDirectories(_paths.Java).ToList() : [])
             {
-                freed += await _directoryHelper.Size(directory);
+                freed += _directoryHelper.Size(directory);
                 try
                 {
                     Directory.Delete(directory, recursive: true);

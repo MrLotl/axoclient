@@ -1,4 +1,3 @@
-using System.Text;
 using AxoClient.Common;
 using AxoClient.DataModel.Diagnostics;
 using AxoClient.Diagnostics.Contract;
@@ -8,22 +7,13 @@ namespace AxoClient.Diagnostics
     public sealed class DiagnosticsManager : IDiagnosticsManager
     {
         private readonly IEnumerable<IDiagnosticCheck> _checks;
-        private readonly ILogRedactor _logRedactor;
-        private readonly ISystemInfo _systemInfo;
-        private readonly IAppInfo _appInfo;
         private readonly IExceptionHelper _exceptionHelper;
 
         public DiagnosticsManager(
             IEnumerable<IDiagnosticCheck> checks,
-            ILogRedactor logRedactor,
-            ISystemInfo systemInfo,
-            IAppInfo appInfo,
             IExceptionHelper exceptionHelper)
         {
             _checks = checks;
-            _logRedactor = logRedactor;
-            _systemInfo = systemInfo;
-            _appInfo = appInfo;
             _exceptionHelper = exceptionHelper;
         }
 
@@ -41,35 +31,11 @@ namespace AxoClient.Diagnostics
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     results.Add(new DiagnosticItem(list[index].Area, DiagnosticStatus.Error, new TextRef("diagnostics.checkFailed"),
-                        await _exceptionHelper.Describe(exception)));
+                        _exceptionHelper.Describe(exception)));
                 }
             }
             await job.Report(1);
             return results;
-        }
-
-        public async Task<string> Report(IReadOnlyList<DiagnosticItem> items, Func<TextRef, string> translate)
-        {
-            var text = new StringBuilder()
-                .AppendLine($"AxoClient {_appInfo.Version} · Diagnose {DateTime.Now:yyyy-MM-dd HH:mm}")
-                .AppendLine(_systemInfo.WindowsVersion)
-                .AppendLine();
-            foreach (var group in items.GroupBy(item => item.Area))
-            {
-                text.AppendLine($"[{group.Key}]");
-                foreach (var item in group)
-                {
-                    text.Append(item.Status switch { DiagnosticStatus.Ok => "  OK      ", DiagnosticStatus.Warning => "  WARNUNG ", _ => "  FEHLER  " })
-                        .Append(translate(item.Title));
-                    if (item.Detail != null)
-                    {
-                        text.Append(" – ").Append(translate(item.Detail));
-                    }
-
-                    text.AppendLine();
-                }
-            }
-            return await _logRedactor.RedactForSharing(text.ToString());
         }
     }
 }

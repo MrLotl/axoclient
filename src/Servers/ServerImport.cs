@@ -51,7 +51,7 @@ namespace AxoClient.Servers
             return new ServerImportInfo(
                 _textHelper.Clean(Path.GetFileName(directory.TrimEnd('\\', '/')), 60) is { Length: > 0 } folderName ? folderName : "Server",
                 software,
-                await detectVersion(directory, jars),
+                detectVersion(directory, jars),
                 int.TryParse(properties.GetValueOrDefault("server-port"), out var port) && port is >= 1024 and <= 65535 ? port : 25565,
                 int.TryParse(properties.GetValueOrDefault("max-players"), out var max) && max is >= 1 and <= 500 ? max : 20,
                 eula,
@@ -60,7 +60,7 @@ namespace AxoClient.Servers
                 await count(Path.Combine(directory, "mods"), "*.jar"));
         }
 
-        private async Task<string?> detectVersion(string directory, List<string> jars)
+        private string? detectVersion(string directory, List<string> jars)
         {
             foreach (var jar in jars)
             {
@@ -71,7 +71,7 @@ namespace AxoClient.Servers
                     {
                         using var stream = entry.Open();
                         using var document = JsonDocument.Parse(stream);
-                        if (document.RootElement.TryGetProperty("id", out var id) && id.GetString() is { } version && await _gameVersionHelper.IsSafeVersion(version))
+                        if (document.RootElement.TryGetProperty("id", out var id) && id.GetString() is { } version && _gameVersionHelper.IsSafeVersion(version))
                         {
                             return version;
                         }

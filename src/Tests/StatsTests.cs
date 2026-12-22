@@ -166,17 +166,17 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task RecommendationFollowsHardware()
+        public void RecommendationFollowsHardware()
         {
-            Assert.Equal(PerformanceProfiles.Quiet, await _profiles.Recommend(4096, true));
-            Assert.Equal(PerformanceProfiles.Quiet, await _profiles.Recommend(8192, false));
-            Assert.Equal(PerformanceProfiles.Balanced, await _profiles.Recommend(16384, false));
-            Assert.Equal(PerformanceProfiles.Balanced, await _profiles.Recommend(8192, true));
-            Assert.Equal(PerformanceProfiles.Max, await _profiles.Recommend(32768, true));
-            Assert.True(await _profiles.IsDedicated("NVIDIA GeForce RTX 4070"));
-            Assert.True(await _profiles.IsDedicated("AMD Radeon RX 7800 XT"));
-            Assert.False(await _profiles.IsDedicated("AMD Radeon(TM) Graphics"));
-            Assert.False(await _profiles.IsDedicated("Intel(R) UHD Graphics 620"));
+            Assert.Equal(PerformanceProfiles.Quiet, _profiles.Recommend(4096, true));
+            Assert.Equal(PerformanceProfiles.Quiet, _profiles.Recommend(8192, false));
+            Assert.Equal(PerformanceProfiles.Balanced, _profiles.Recommend(16384, false));
+            Assert.Equal(PerformanceProfiles.Balanced, _profiles.Recommend(8192, true));
+            Assert.Equal(PerformanceProfiles.Max, _profiles.Recommend(32768, true));
+            Assert.True(_profiles.IsDedicated("NVIDIA GeForce RTX 4070"));
+            Assert.True(_profiles.IsDedicated("AMD Radeon RX 7800 XT"));
+            Assert.False(_profiles.IsDedicated("AMD Radeon(TM) Graphics"));
+            Assert.False(_profiles.IsDedicated("Intel(R) UHD Graphics 620"));
         }
 
         [Fact]

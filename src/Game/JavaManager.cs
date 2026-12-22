@@ -19,11 +19,11 @@ namespace AxoClient.Game
             _gameVersionHelper = gameVersionHelper;
         }
 
-        public async Task<int> RequiredMajor(string versionId) => await readRequiredMajor(versionId, 0) ?? await _gameVersionHelper.RequiredJava(versionId);
+        public async Task<int> RequiredMajor(string versionId) => await readRequiredMajor(versionId, 0) ?? _gameVersionHelper.RequiredJava(versionId);
 
         private async Task<int?> readRequiredMajor(string versionId, int depth)
         {
-            if (depth > 4 || !await _gameVersionHelper.IsSafeVersion(versionId))
+            if (depth > 4 || !_gameVersionHelper.IsSafeVersion(versionId))
             {
                 return null;
             }

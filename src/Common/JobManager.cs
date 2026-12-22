@@ -18,8 +18,8 @@ namespace AxoClient.Common
 
         public IReadOnlyList<JobInfo> Active => _jobs.Values.Where(value => value.State == JobState.Running).Select(value => value.ToInfo()).ToList();
 
-        public Task<bool> IsRunning(string kind, string? subject = null) =>
-            Task.FromResult(_jobs.Values.Any(value => value.State == JobState.Running && value.Kind == kind && (subject == null || value.Subject == subject)));
+        public bool IsRunning(string kind, string? subject = null) =>
+            _jobs.Values.Any(value => value.State == JobState.Running && value.Kind == kind && (subject == null || value.Subject == subject));
 
         public async Task<T> Run<T>(string kind, TextRef title, Func<JobContext, Task<T>> work, string? subject = null,
             CancellationToken outer = default)
@@ -66,7 +66,7 @@ namespace AxoClient.Common
             catch (Exception exception)
             {
                 job.State = JobState.Failed;
-                job.Error = await _exceptionHelper.Describe(exception);
+                job.Error = _exceptionHelper.Describe(exception);
                 if (exception is not AxoException)
                 {
                     _appLog.Error($"Job {job.Kind} fehlgeschlagen", exception);

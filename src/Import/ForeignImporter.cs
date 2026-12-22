@@ -81,7 +81,7 @@ namespace AxoClient.Import
 
             var version = choice.MinecraftVersion.Trim();
             var sameSetup = source.Loader == choice.Loader && source.MinecraftVersion == version;
-            var loaderVersion = sameSetup && choice.Loader != LoaderType.Vanilla && await _gameVersionHelper.IsSafeVersion(source.LoaderVersion)
+            var loaderVersion = sameSetup && choice.Loader != LoaderType.Vanilla && _gameVersionHelper.IsSafeVersion(source.LoaderVersion)
                 ? source.LoaderVersion
                 : null;
             var modsFit = choice.Parts.Mods && choice.Loader != LoaderType.Vanilla

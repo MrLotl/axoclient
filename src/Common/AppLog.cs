@@ -28,11 +28,7 @@ namespace AxoClient.Common
             _writer.Start();
         }
 
-        public Task Info(string message)
-        {
-            write("INFO", message, null);
-            return Task.CompletedTask;
-        }
+        public void Info(string message) => write("INFO", message, null);
 
         public void Warn(string message, Exception? exception = null) => write("WARN", message, exception);
         public void Error(string message, Exception? exception = null) => write("ERROR", message, exception);

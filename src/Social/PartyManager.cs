@@ -76,7 +76,7 @@ namespace AxoClient.Social
 
         public async Task Move(string address, string? minecraft, CancellationToken cancellationToken)
         {
-            if (!await _serverPing.IsValidAddress(address))
+            if (!_serverPing.IsValidAddress(address))
             {
                 throw new AxoException("servers.addressInvalid");
             }

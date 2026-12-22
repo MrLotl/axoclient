@@ -135,7 +135,7 @@ namespace AxoClient.Content
 
         private async Task requireStopped(string instanceId)
         {
-            if (await _processes.Get(await _instances.ProcessKey(instanceId)) != null)
+            if (_processes.Get(await _instances.ProcessKey(instanceId)) != null)
             {
                 throw new AxoException("instances.running");
             }

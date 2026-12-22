@@ -4,7 +4,7 @@ namespace AxoClient.Common
     {
         void Initialize(string logsDirectory);
 
-        Task Info(string message);
+        void Info(string message);
 
         void Warn(string message, Exception? exception = null);
 

@@ -79,7 +79,7 @@ namespace AxoClient.App
             }
 
             var reopen = false;
-            await appLog.Info($"AxoClient {provider.GetRequiredService<IAppInfo>().Version} startet");
+            appLog.Info($"AxoClient {provider.GetRequiredService<IAppInfo>().Version} startet");
             try
             {
                 await window.Run(arguments);

@@ -4,7 +4,7 @@ namespace AxoClient.Common
     {
         IReadOnlyList<JobInfo> Active { get; }
 
-        Task<bool> IsRunning(string kind, string? subject = null);
+        bool IsRunning(string kind, string? subject = null);
 
         Task<T> Run<T>(string kind, TextRef title, Func<JobContext, Task<T>> work, string? subject = null,
         CancellationToken outer = default);

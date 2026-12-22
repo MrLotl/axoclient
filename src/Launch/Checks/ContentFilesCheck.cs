@@ -39,17 +39,17 @@ namespace AxoClient.Launch.Checks
             var redownload = new List<(ContentType Type, ContentEntry Entry)>();
             foreach (var type in Enum.GetValues<ContentType>())
             {
-                foreach (var entry in await context.Content.ListOf(type))
+                foreach (var entry in context.Content.ListOf(type))
                 {
                     if (entry.Source == ContentSource.AxoClient)
                     {
                         continue;
                     }
 
-                    var path = Path.Combine(context.GameDir, await _contentFolders.Of(type), entry.DiskName);
+                    var path = Path.Combine(context.GameDir, _contentFolders.Of(type), entry.DiskName);
                     if (!File.Exists(path))
                     {
-                        if (Directory.Exists(Path.Combine(context.GameDir, await _contentFolders.Of(type), entry.File)))
+                        if (Directory.Exists(Path.Combine(context.GameDir, _contentFolders.Of(type), entry.File)))
                         {
                             continue;
                         }
@@ -120,7 +120,7 @@ namespace AxoClient.Launch.Checks
                     throw new AxoException("pipeline.content.redownloadFailed", new() { ["name"] = entry.Name });
                 }
 
-                requests.Add(new DownloadRequest(file.Url, _pathGuard.Combine(Path.Combine(context.GameDir, await _contentFolders.Of(type)), entry.DiskName),
+                requests.Add(new DownloadRequest(file.Url, _pathGuard.Combine(Path.Combine(context.GameDir, _contentFolders.Of(type)), entry.DiskName),
                     file.Sha1, file.Sha512));
             }
             await job.Status("pipeline.content.downloading");

@@ -114,12 +114,13 @@ namespace AxoClient.Social
                         }
                         request.Headers.Add("X-AxoClient-Version", _appInfo.Version);
                         return Task.FromResult(request);
-                    }, cancellationToken, async request =>
+                    }, cancellationToken, request =>
                     {
                         if (token != null)
                         {
-                            request.Headers.Authorization = await _api.Bearer(token);
+                            request.Headers.Authorization = _api.Bearer(token);
                         }
+                        return Task.CompletedTask;
                     });
                 }
                 catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
@@ -233,7 +234,11 @@ namespace AxoClient.Social
             using var certResponse = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Post, CertificatesUrl)
             {
                 Content = new ByteArrayContent([]) { Headers = { ContentType = new MediaTypeHeaderValue("application/json") } }
-            }), cancellationToken, async request => request.Headers.Authorization = await _api.Bearer(session.AccessToken));
+            }), cancellationToken, request =>
+            {
+                request.Headers.Authorization = _api.Bearer(session.AccessToken);
+                return Task.CompletedTask;
+            });
             await _api.EnsureSuccess(certResponse, cancellationToken);
             using var cert = JsonDocument.Parse(await certResponse.Content.ReadAsStringAsync(cancellationToken));
             var root = cert.RootElement;
@@ -287,7 +292,11 @@ namespace AxoClient.Social
             try
             {
                 using var _ = await _api.Send(() => Task.FromResult(new HttpRequestMessage(HttpMethod.Delete, BaseUrl + "/auth/token")), cancellationToken,
-                    async request => request.Headers.Authorization = await _api.Bearer(token));
+                    request =>
+                    {
+                        request.Headers.Authorization = _api.Bearer(token);
+                        return Task.CompletedTask;
+                    });
             }
             catch (Exception exception) when (exception is HttpRequestException or AxoException)
             {

@@ -36,7 +36,7 @@ namespace AxoClient.Instances
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(outer);
             cts.CancelAfter(timeoutMs);
-            var (host, port) = await ParseAddress(await _tunnels.Open(address, cts.Token));
+            var (host, port) = ParseAddress(await _tunnels.Open(address, cts.Token));
             using var client = new TcpClient();
             var watch = System.Diagnostics.Stopwatch.StartNew();
             await client.ConnectAsync(host, port, cts.Token);
@@ -80,34 +80,34 @@ namespace AxoClient.Instances
                 root.TryGetProperty("version", out var version) && version.TryGetProperty("name", out var name) ? _textHelper.Clean(name.GetString(), 60) : null);
         }
 
-        public async Task<string> Normalize(string address)
+        public string Normalize(string address)
         {
-            var (host, port) = await ParseAddress(address);
+            var (host, port) = ParseAddress(address);
             return $"{host.ToLowerInvariant().TrimEnd('.')}:{port}";
         }
 
-        public Task<(string Host, int Port)> ParseAddress(string address)
+        public (string Host, int Port) ParseAddress(string address)
         {
             address = address.Trim();
             if (address.StartsWith('[') && address.Contains(']'))
             {
                 var end = address.IndexOf(']');
                 var hostV6 = address[1..end];
-                return Task.FromResult<(string Host, int Port)>((hostV6, address.Length > end + 2 && int.TryParse(address[(end + 2)..], out var parsed) ? parsed : 25565));
+                return (hostV6, address.Length > end + 2 && int.TryParse(address[(end + 2)..], out var parsed) ? parsed : 25565);
             }
             var colon = address.LastIndexOf(':');
             if (colon > 0 && address.IndexOf(':') == colon && int.TryParse(address[(colon + 1)..], out var port)
                 && port is > 0 and < 65536)
             {
-                return Task.FromResult<(string Host, int Port)>((address[..colon], port));
+                return (address[..colon], port);
             }
 
-            return Task.FromResult<(string Host, int Port)>((address, 25565));
+            return (address, 25565);
         }
 
-        public Task<bool> IsValidAddress(string? address) =>
-            Task.FromResult(!string.IsNullOrWhiteSpace(address) && address.Length <= 255 && !address.Any(char.IsWhiteSpace)
-            && !address.Contains('/') && !address.Contains('\\'));
+        public bool IsValidAddress(string? address) =>
+            !string.IsNullOrWhiteSpace(address) && address.Length <= 255 && !address.Any(char.IsWhiteSpace)
+            && !address.Contains('/') && !address.Contains('\\');
 
         private async Task<string> chatToText(JsonElement component, int depth) => depth > 20
             ? ""

@@ -26,7 +26,7 @@ namespace AxoClient.Launch.Checks
             }
 
             context.Offline = true;
-            var installed = await _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type,
+            var installed = _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type,
                 context.Instance.Loader.Version);
             if (installed != null && await _installer.IsVersionPresent(installed))
             {

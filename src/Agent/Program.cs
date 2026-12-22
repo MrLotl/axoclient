@@ -66,7 +66,7 @@ namespace AxoClient.Agent
                 try
                 {
                     await provider.GetRequiredService<AgentState>().Load();
-                    await appLog.Info($"axoserver {appInfo.Version} startet");
+                    appLog.Info($"axoserver {appInfo.Version} startet");
                     await ActivatorUtilities.CreateInstance<AgentService>(provider, folders, relayUrl).Run();
                     return 0;
                 }

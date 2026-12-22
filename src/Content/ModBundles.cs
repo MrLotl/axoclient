@@ -95,7 +95,7 @@ namespace AxoClient.Content
             var catalog = await Catalog(bundle);
             var instance = await _instances.Get(instanceId, cancellationToken);
             var loader = instance.Loader.Type.ToString().ToLowerInvariant();
-            if (!await _content.SupportsMods(instance))
+            if (!_content.SupportsMods(instance))
             {
                 return new ModBundlePreview(bundle, false, false, instance.Minecraft.Version, loader, []);
             }
@@ -116,7 +116,7 @@ namespace AxoClient.Content
                 projects = new Dictionary<string, ContentProject>();
             }
 
-            return new ModBundlePreview(bundle, true, !await instance.ModLock.CanAdd(), instance.Minecraft.Version, loader,
+            return new ModBundlePreview(bundle, true, !instance.ModLock.CanAdd(), instance.Minecraft.Version, loader,
                 await Evaluate(catalog, document.Mods, versions, projects));
         }
 

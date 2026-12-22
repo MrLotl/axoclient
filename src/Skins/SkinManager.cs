@@ -50,7 +50,7 @@ namespace AxoClient.Skins
 
         public async Task<SkinView> Add(byte[] png, string name, SkinModel model, SkinOrigin? origin = null, CancellationToken cancellationToken = default)
         {
-            if (!await _skinFiles.IsValidSkin(png))
+            if (!_skinFiles.IsValidSkin(png))
             {
                 throw new AxoException("skins.invalidImage");
             }

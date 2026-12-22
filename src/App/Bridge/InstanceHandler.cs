@@ -125,7 +125,7 @@ namespace AxoClient.App.Bridge
             });
 
             router.On<IdData>("instances.activity", async (request, cancellationToken) =>
-                await _activity.Load(await _paths.PlaytimeJson(TextHelper.RequireId(request.Id))));
+                await _activity.Load(_paths.PlaytimeJson(TextHelper.RequireId(request.Id))));
 
             router.On<IdData>("instances.places", async (request, cancellationToken) =>
             {
@@ -149,13 +149,13 @@ namespace AxoClient.App.Bridge
                 }).OrderByDescending(placeView => placeView.Seconds).ToListAsync();
             });
 
-            router.On<IdData>("instances.size", async (request, cancellationToken) => await Task.Run(async () =>
+            router.On<IdData>("instances.size", async (request, cancellationToken) => await Task.Run(() =>
             {
                 var root = _paths.Instance(TextHelper.RequireId(request.Id));
                 var game = _paths.GameDirectory(request.Id);
-                var worlds = await _directoryHelper.Size(Path.Combine(game, "saves"));
-                var mods = await _directoryHelper.Size(Path.Combine(game, "mods"));
-                var all = await _directoryHelper.Size(root);
+                var worlds = _directoryHelper.Size(Path.Combine(game, "saves"));
+                var mods = _directoryHelper.Size(Path.Combine(game, "mods"));
+                var all = _directoryHelper.Size(root);
                 return (object)new { worlds, mods, rest = Math.Max(0, all - worlds - mods) };
             }, cancellationToken));
 
@@ -333,13 +333,13 @@ namespace AxoClient.App.Bridge
                 await _snapshots.Delete(request.Id, request.File, cancellationToken);
                 return await _snapshots.List(request.Id, cancellationToken);
             });
-            router.On<IdData>("worlds.backups", async (request, _) => await _worlds.ListBackups(request.Id));
+            router.On<IdData>("worlds.backups", (request, _) => Task.FromResult<object?>(_worlds.ListBackups(request.Id)));
             router.On<BackupFileData>("worlds.restore", async (request, _) =>
                 await _jobs.Run("world.restore", new TextRef("worlds.restoring"), job => _worlds.RestoreBackup(request.Id, request.File, job), request.Id));
             router.On<BackupFileData>("worlds.deleteBackup", async (request, cancellationToken) =>
             {
                 await _worlds.DeleteBackup(request.Id, request.File, cancellationToken);
-                return await _worlds.ListBackups(request.Id);
+                return _worlds.ListBackups(request.Id);
             });
             router.On<WorldImportData>("worlds.import", async (request, _) =>
             {
@@ -394,7 +394,7 @@ namespace AxoClient.App.Bridge
                 return await _serverLists.List(request.Id);
             });
             router.On<AddressData>("server.ping", async (request, cancellationToken) =>
-                await _serverPing.IsValidAddress(request.Address) ? await _serverPing.Ping(request.Address, cancellationToken: cancellationToken) : throw new AxoException("servers.addressInvalid"));
+                _serverPing.IsValidAddress(request.Address) ? await _serverPing.Ping(request.Address, cancellationToken: cancellationToken) : throw new AxoException("servers.addressInvalid"));
 
             router.On<IdData>("keys.conflicts", async (request, _) => await _keybinds.Find(request.Id));
             router.On<KeyResolveData>("keys.resolve", async (request, cancellationToken) =>

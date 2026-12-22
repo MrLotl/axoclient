@@ -18,7 +18,7 @@ namespace AxoClient.Tests
             var jar = Path.Combine(directory ?? _directory, "paper-1.21.4.jar");
             File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), java);
             File.WriteAllText(jar, "jar");
-            return await new ProcessRunner(await new TestServices().Get<ILogRedactor>()).Start("server:test",
+            return new ProcessRunner(await new TestServices().Get<ILogRedactor>()).Start("server:test",
                 new ProcessStartInfo(java, $"/c \"ping -n 60 127.0.0.1 > nul < \"{jar}\"\""));
         }
 

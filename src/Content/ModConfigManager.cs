@@ -65,7 +65,7 @@ namespace AxoClient.Content
             try
             {
                 var document = await _content.Sync(instanceId, cancellationToken);
-                foreach (var mod in await document.ListOf(ContentType.Mod))
+                foreach (var mod in document.ListOf(ContentType.Mod))
                 {
                     foreach (var key in new[] { mod.Meta?.ModId, mod.Name })
                     {

@@ -32,7 +32,7 @@ namespace AxoClient.Game
                 return null;
             }
 
-            if (await _gameVersionHelper.IsSafeVersion(wanted))
+            if (_gameVersionHelper.IsSafeVersion(wanted))
             {
                 return wanted;
             }
@@ -40,7 +40,7 @@ namespace AxoClient.Game
             var versions = await ListVersions(type, minecraftVersion, cancellationToken);
             return (versions.FirstOrDefault(version => version.Recommended) ?? versions.FirstOrDefault(version => version.Stable) ?? versions.FirstOrDefault())?.Version
                    ?? throw new AxoException("game.loaderUnsupported",
-                       new() { ["loader"] = await _loaderNames.Display(type), ["version"] = minecraftVersion });
+                       new() { ["loader"] = _loaderNames.Display(type), ["version"] = minecraftVersion });
         }
     }
 }

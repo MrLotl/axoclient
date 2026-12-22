@@ -36,7 +36,7 @@ namespace AxoClient.Instances
             var places = new List<PlacePlaytime>();
             foreach (var instance in await _instances.LoadAll(cancellationToken))
             {
-                var log = await _jsonStoreFactory.Create<ActivityLog>(_paths.Fs, await _paths.PlaytimeJson(instance.Id)).Load(cancellationToken);
+                var log = await _jsonStoreFactory.Create<ActivityLog>(_paths.Fs, _paths.PlaytimeJson(instance.Id)).Load(cancellationToken);
                 logs.Add((instance, log));
                 places.AddRange(await placesOf(instance, cancellationToken));
             }

@@ -90,7 +90,7 @@ namespace AxoClient.Content
                 var entry = known.FirstOrDefault(knownEntry => knownEntry.File.Equals(file, StringComparison.OrdinalIgnoreCase));
                 var name = entry?.Name ?? (isFolder ? file : Path.GetFileNameWithoutExtension(file));
                 items.Add(new DatapackItem(file, name, entry?.Version, enabled, isFolder, entry?.Source ?? ContentSource.Local, entry?.ProjectId,
-                    entry?.IconUrl, entry?.Author, isFolder ? await _directoryHelper.Size(fileSystemEntry.FullName) : ((FileInfo)fileSystemEntry).Length));
+                    entry?.IconUrl, entry?.Author, isFolder ? _directoryHelper.Size(fileSystemEntry.FullName) : ((FileInfo)fileSystemEntry).Length));
             }
             return items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }

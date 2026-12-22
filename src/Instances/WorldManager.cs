@@ -33,7 +33,7 @@ namespace AxoClient.Instances
 
         private string savesDirectory(string id) => Path.Combine(_paths.GameDirectory(_textHelper.RequireId(id)), "saves");
 
-        public Task<IReadOnlyList<WorldInfo>> List(string instanceId, CancellationToken cancellationToken = default) => Task.Run(async () =>
+        public Task<IReadOnlyList<WorldInfo>> List(string instanceId, CancellationToken cancellationToken = default) => Task.Run(() =>
         {
             var saves = savesDirectory(instanceId);
             if (!Directory.Exists(saves))
@@ -41,17 +41,17 @@ namespace AxoClient.Instances
                 return (IReadOnlyList<WorldInfo>)[];
             }
 
-            return await Directory.EnumerateDirectories(saves)
-                .Where(directory => File.Exists(Path.Combine(directory, "level.dat"))).ToAsyncEnumerable()
-                .Select(async (string directory, CancellationToken _) => await read(instanceId, directory))
+            return Directory.EnumerateDirectories(saves)
+                .Where(directory => File.Exists(Path.Combine(directory, "level.dat")))
+                .Select(directory => read(instanceId, directory))
                 .OrderByDescending(worldInfo => worldInfo.LastPlayed ?? DateTimeOffset.MinValue)
-                .ToListAsync();
+                .ToList();
         }, cancellationToken);
 
         public Task<int> Count(string savesDirectory) =>
             Task.FromResult(Directory.Exists(savesDirectory) ? Directory.EnumerateDirectories(savesDirectory).Count(directory => File.Exists(Path.Combine(directory, "level.dat"))) : 0);
 
-        private async Task<WorldInfo> read(string instanceId, string directory)
+        private WorldInfo read(string instanceId, string directory)
         {
             var folder = Path.GetFileName(directory);
             string name = folder, mode = "survival";
@@ -81,7 +81,7 @@ namespace AxoClient.Instances
                 _appLog.Warn($"level.dat von {folder} nicht lesbar", exception);
             }
             var hasIcon = File.Exists(Path.Combine(directory, "icon.png"));
-            return new WorldInfo(folder, name, mode, hardcore, cheats, version, lastPlayed, await _directoryHelper.Size(directory),
+            return new WorldInfo(folder, name, mode, hardcore, cheats, version, lastPlayed, _directoryHelper.Size(directory),
                 hasIcon ? $"/axo/world-icon/{instanceId}/{Uri.EscapeDataString(folder)}" : null);
         }
 
@@ -105,7 +105,7 @@ namespace AxoClient.Instances
         public async Task<BackupInfo> Backup(string instanceId, string folder, JobContext job)
         {
             var directory = await WorldDirectory(instanceId, folder);
-            var backups = await _paths.InstanceBackups(instanceId);
+            var backups = _paths.InstanceBackups(instanceId);
             Directory.CreateDirectory(backups);
             var file = $"{folder}-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.zip";
             var target = Path.Combine(backups, file);
@@ -140,12 +140,12 @@ namespace AxoClient.Instances
                 return 0;
             }
 
-            var backups = await _paths.InstanceBackups(instanceId);
+            var backups = _paths.InstanceBackups(instanceId);
             Directory.CreateDirectory(backups);
             var needed = 512L << 20;
             foreach (var world in worlds)
             {
-                needed += await _directoryHelper.Size(world);
+                needed += _directoryHelper.Size(world);
             }
             var root = Path.GetPathRoot(Path.GetFullPath(backups));
             if (root != null && new DriveInfo(root).AvailableFreeSpace < needed)
@@ -161,9 +161,9 @@ namespace AxoClient.Instances
             return worlds.Count;
         }
 
-        public async Task<IReadOnlyList<BackupInfo>> ListBackups(string instanceId)
+        public IReadOnlyList<BackupInfo> ListBackups(string instanceId)
         {
-            var directory = await _paths.InstanceBackups(_textHelper.RequireId(instanceId));
+            var directory = _paths.InstanceBackups(_textHelper.RequireId(instanceId));
             if (!Directory.Exists(directory))
             {
                 return [];
@@ -188,7 +188,7 @@ namespace AxoClient.Instances
         public async Task<string> RestoreBackup(
 string instanceId, string backupFile, JobContext job)
         {
-            var zipPath = _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
+            var zipPath = _pathGuard.Combine(_paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
             var saves = savesDirectory(instanceId);
             Directory.CreateDirectory(saves);
             using var zip = ZipFile.OpenRead(zipPath);
@@ -282,7 +282,7 @@ string instanceId, string backupFile, JobContext job)
 
         public async Task DeleteBackup(string instanceId, string backupFile, CancellationToken cancellationToken = default)
         {
-            var zipPath = _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
+            var zipPath = _pathGuard.Combine(_paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
             if (!File.Exists(zipPath))
             {
                 throw new AxoException("errors.notFound");

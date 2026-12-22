@@ -69,7 +69,7 @@ namespace AxoClient.Social
             send("mod", title, mod, recipients, cancellationToken);
 
         public async Task SendServer(string name, string address, IReadOnlyCollection<string> recipients, CancellationToken cancellationToken) =>
-            await (await _serverPing.IsValidAddress(address)
+            await (_serverPing.IsValidAddress(address)
                 ? send("server", name, new RecipeServer(_textHelper.Clean(name, 80), address.Trim()), recipients, cancellationToken)
                 : throw new AxoException("servers.addressInvalid"));
 
@@ -80,7 +80,7 @@ namespace AxoClient.Social
         public async Task SendScreenshot(string fileName, string imageBase64, DateTimeOffset takenAt, string? instanceName,
             IReadOnlyCollection<string> recipients, CancellationToken cancellationToken)
         {
-            await readImage(imageBase64);
+            readImage(imageBase64);
             var payload = new ScreenshotPayload(_textHelper.Clean(fileName, 100), imageBase64, takenAt,
                 instanceName == null ? null : _textHelper.Clean(instanceName, 60));
             {
@@ -89,7 +89,7 @@ namespace AxoClient.Social
             }
         }
 
-        private async Task<byte[]> readImage(string base64)
+        private byte[] readImage(string base64)
         {
             byte[] image;
             try
@@ -101,7 +101,7 @@ namespace AxoClient.Social
                 throw new AxoException("inbox.invalid");
             }
 
-            return await _imageFormats.IsPngOrJpeg(image) ? image : throw new AxoException("inbox.invalid");
+            return _imageFormats.IsPngOrJpeg(image) ? image : throw new AxoException("inbox.invalid");
         }
 
         private async Task send(string kind, string title, object payload, IReadOnlyCollection<string> recipients, CancellationToken cancellationToken,
@@ -215,7 +215,7 @@ namespace AxoClient.Social
                 case "screenshot":
                     {
                         var shot = await ParseScreenshot(payloadText);
-                        await _screenshots.SaveReceived(await readImage(shot.Image), shot.File,
+                        await _screenshots.SaveReceived(readImage(shot.Image), shot.File,
                             new ReceivedScreenshot(item.Sender.Uuid, item.Sender.Name, shot.TakenAt, shot.Instance), cancellationToken);
                         result = _screenshots.FriendsId;
                         break;

@@ -70,7 +70,7 @@ namespace AxoClient.Agent
             await Task.WhenAll(listening, consoles);
             _tunnels.Dispose();
             await TunnelLibrary.Shutdown();
-            await _appLog.Info("Server werden gestoppt");
+            _appLog.Info("Server werden gestoppt");
             await _servers.StopAll();
         }
 
@@ -172,7 +172,7 @@ namespace AxoClient.Agent
                 _ = watch();
                 var name = await _pairing.Run(code => writer.WriteLineAsync("code " + code.Display), () => writer.WriteLineAsync("offline"), closed.Token);
                 _paired.TrySetResult();
-                await _appLog.Info($"Gekoppelt mit {name}");
+                _appLog.Info($"Gekoppelt mit {name}");
                 await writer.WriteLineAsync("paired " + name);
 
                 // Schließt jemand die Konsole, verfällt auch der Code.

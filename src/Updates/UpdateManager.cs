@@ -217,7 +217,7 @@ namespace AxoClient.Updates
             }
             catch (Exception exception) when (exception is HttpRequestException or AxoException or System.Text.Json.JsonException)
             {
-                await _appLog.Info($"Tags für Updates nicht abrufbar: {exception.Message}");
+                _appLog.Info($"Tags für Updates nicht abrufbar: {exception.Message}");
                 return listed;
             }
 
@@ -231,7 +231,7 @@ namespace AxoClient.Updates
                 }
                 catch (Exception exception) when (exception is HttpRequestException or AxoException or System.Text.Json.JsonException)
                 {
-                    await _appLog.Info($"Kein Release zu {tag.Name}: {exception.Message}");
+                    _appLog.Info($"Kein Release zu {tag.Name}: {exception.Message}");
                 }
             }
             return result;

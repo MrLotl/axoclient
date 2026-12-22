@@ -20,7 +20,7 @@ namespace AxoClient.Launch.Checks
 
         public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
-            IReadOnlyList<CheckResult> result = await _processes.Get(await _instances.ProcessKey(context.Instance.Id)) == null
+            IReadOnlyList<CheckResult> result = _processes.Get(await _instances.ProcessKey(context.Instance.Id)) == null
                 ? [await Ok()]
                 : [new CheckResult(Id, Severity.Warning, new TextRef("pipeline.running.warning"),
                     [new CheckAction("switch", new TextRef("pipeline.action.switchToGame"), (_, _) =>

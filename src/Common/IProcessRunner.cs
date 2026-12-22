@@ -8,9 +8,9 @@ namespace AxoClient.Common
 
         event Action<RunningProcess, int>? Exited;
 
-        Task<RunningProcess> Start(string key, ProcessStartInfo processStartInfo);
+        RunningProcess Start(string key, ProcessStartInfo processStartInfo);
 
-        Task<RunningProcess?> Get(string key);
+        RunningProcess? Get(string key);
 
         Task<RunningProcess?> GetIncludingExited(string key);
 

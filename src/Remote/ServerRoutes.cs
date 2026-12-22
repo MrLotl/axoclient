@@ -47,13 +47,13 @@ namespace AxoClient.Remote
         private void registerConsole(MessageRouter router)
         {
             router.On<ConsoleData>("console.lines", async (request, _) =>
-                await _processes.GetIncludingExited(request.Key) is { } process ? await process.Lines(Math.Clamp(request.Max, 1, 20_000)) : []);
+                await _processes.GetIncludingExited(request.Key) is { } process ? process.Lines(Math.Clamp(request.Max, 1, 20_000)) : []);
 
             router.On<ConsoleData>("console.copy", async (request, _) =>
             {
                 var process = await _processes.GetIncludingExited(request.Key);
-                var lines = process == null ? [] : await process.Lines(Math.Clamp(request.Max, 1, 20_000));
-                return await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
+                var lines = process == null ? [] : process.Lines(Math.Clamp(request.Max, 1, 20_000));
+                return _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
             });
             router.On<CommandData>("console.command", async (request, _) =>
             {

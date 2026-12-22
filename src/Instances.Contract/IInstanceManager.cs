@@ -6,15 +6,15 @@ namespace AxoClient.Instances.Contract
 {
     public interface IInstanceManager
     {
-        Task<JsonStore<Instance>> StoreOf(string id);
+        JsonStore<Instance> StoreOf(string id);
 
-        Task<JsonStore<ContentDocument>> ContentOf(string id);
+        JsonStore<ContentDocument> ContentOf(string id);
 
         Task<string> GameDirectory(string id);
 
         Task<string> ProcessKey(string id);
 
-        Task<IReadOnlyList<string>> Ids();
+        IReadOnlyList<string> Ids();
 
         Task<IReadOnlyList<Instance>> LoadAll(CancellationToken cancellationToken = default);
 

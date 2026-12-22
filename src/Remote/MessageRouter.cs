@@ -121,7 +121,7 @@ namespace AxoClient.Remote
                     _appLog.Error($"Bridge {request.Type} fehlgeschlagen", exception);
                 }
 
-                await reply(target, request.Id, false, null, await _exceptionHelper.Describe(exception));
+                await reply(target, request.Id, false, null, _exceptionHelper.Describe(exception));
             }
         }
 

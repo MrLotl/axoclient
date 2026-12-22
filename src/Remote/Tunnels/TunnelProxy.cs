@@ -69,7 +69,7 @@ namespace AxoClient.Remote.Tunnels
                     (await link.Call("tunnel.open", new TunnelOffer(offer, [.. link.Ice]), cancellationToken).WaitAsync(TimeSpan.FromSeconds(15), cancellationToken))
                         .Deserialize<TunnelAnswer>(_jsonHelper.Options)!.Sdp, cancellationToken);
                 await link.Close();
-                _ = _appLog.Info(peer.Relayed ? "Über einen Zwischenserver mit dem Server eines Freundes verbunden" : "Direkt mit dem Server eines Freundes verbunden");
+                _appLog.Info(peer.Relayed ? "Über einen Zwischenserver mit dem Server eines Freundes verbunden" : "Direkt mit dem Server eines Freundes verbunden");
                 return peer;
             }
             catch (TimeoutException)

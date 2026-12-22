@@ -65,7 +65,7 @@ namespace AxoClient.Instances
                             stream.ReadExactly(header);
                         }
 
-                        size = await _imageFormats.PngSize(header);
+                        size = _imageFormats.PngSize(header);
                     }
                     catch (Exception exception) when (exception is IOException or EndOfStreamException)
                     {
@@ -132,7 +132,7 @@ namespace AxoClient.Instances
 
         public async Task<ScreenshotInfo> SaveReceived(byte[] image, string fileName, ReceivedScreenshot meta, CancellationToken cancellationToken)
         {
-            if (image.Length > MaxReceivedBytes || !await _imageFormats.IsPngOrJpeg(image))
+            if (image.Length > MaxReceivedBytes || !_imageFormats.IsPngOrJpeg(image))
             {
                 throw new AxoException("inbox.invalid");
             }

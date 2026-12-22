@@ -14,6 +14,6 @@ namespace AxoClient.Content.Contract
         Task<IReadOnlyDictionary<string, ContentVersion>> LatestForHashes(IReadOnlyCollection<string> sha1,
         string minecraftVersion, LoaderType? loader, ProjectKind kind, CancellationToken cancellationToken);
 
-        Task<string[]> LoaderCategories(LoaderType loader);
+        string[] LoaderCategories(LoaderType loader);
     }
 }

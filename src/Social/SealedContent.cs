@@ -89,7 +89,7 @@ namespace AxoClient.Social
             }
             catch (AxoException exception)
             {
-                await _appLog.Info($"Absender nicht prüfbar: {exception.Message}");
+                _appLog.Info($"Absender nicht prüfbar: {exception.Message}");
                 return false;
             }
         }

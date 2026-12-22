@@ -99,7 +99,7 @@ namespace AxoClient.Instances
             }
 
             var instance = await _instances.Create(new CreateInstanceRequest(_instanceRules.CleanName(source.Name), source.Minecraft.Version,
-                source.Loader.Type, await _gameVersionHelper.IsSafeVersion(source.Loader.Version) ? source.Loader.Version : null,
+                source.Loader.Type, _gameVersionHelper.IsSafeVersion(source.Loader.Version) ? source.Loader.Version : null,
                 source.MemoryMb), OriginType.Import, job.Token);
             var root = _paths.Instance(instance.Id);
             var entries = zip.Entries.Where(zipEntry => !zipEntry.FullName.EndsWith('/') && zipEntry.FullName is not (ManifestName or "instance.json")).ToList();
@@ -129,7 +129,7 @@ namespace AxoClient.Instances
             instance.ModLock = new ModLock { Level = source.ModLock.Level, PackMods = [.. source.ModLock.PackMods.Take(5000)] };
             instance.Images = new InstanceImages
             {
-                Icon = File.Exists(Path.Combine(root, "icon.png")) && await _imageFormats.IsPngOrJpeg(await File.ReadAllBytesAsync(Path.Combine(root, "icon.png"), job.Token)) ? "icon.png" : null,
+                Icon = File.Exists(Path.Combine(root, "icon.png")) && _imageFormats.IsPngOrJpeg(await File.ReadAllBytesAsync(Path.Combine(root, "icon.png"), job.Token)) ? "icon.png" : null,
                 Banner = File.Exists(Path.Combine(root, "banner.png")) ? "banner.png" : null,
                 BannerAuto = source.Images.BannerAuto
             };

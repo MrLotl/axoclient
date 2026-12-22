@@ -24,7 +24,7 @@ namespace AxoClient.Launch.Checks
 
         public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
-            var installed = await _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type, context.Instance.Loader.Version);
+            var installed = _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type, context.Instance.Loader.Version);
             var needed = (installed == null ? NewVersionBytes : 0) + Reserve;
             var free = _systemInfo.FreeDiskBytes(_paths.Root);
             IReadOnlyList<CheckResult> result = free >= needed

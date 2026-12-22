@@ -133,7 +133,7 @@ namespace AxoClient.Import
 
         private async Task transferMods(Source source, Instance target, JobContext job, List<TextRef> notes)
         {
-            if (!await target.ModLock.CanAdd())
+            if (!target.ModLock.CanAdd())
             {
                 notes.Add(new TextRef("transfer.result.modsLocked"));
                 return;
@@ -178,7 +178,7 @@ namespace AxoClient.Import
                 notes.Add(new TextRef("transfer.result.modsMismatch", ("loader", source.Loader?.ToString() ?? "?"), ("version", source.Version ?? "?")));
                 return;
             }
-            var document = await (await _instances.ContentOf(source.OwnId)).Load(job.Token);
+            var document = await _instances.ContentOf(source.OwnId).Load(job.Token);
             var installed = (await _content.Sync(target.Id, job.Token)).Mods.Where(mod => mod.ProjectId != null).Select(mod => mod.ProjectId!).ToHashSet();
             var known = document.Mods.Where(mod => mod.Source == ContentSource.Modrinth && mod.ProjectId != null && !installed.Contains(mod.ProjectId)).ToList();
             var unknown = document.Mods.Count(mod => mod.Source is ContentSource.Local or ContentSource.Friend);
@@ -239,7 +239,7 @@ namespace AxoClient.Import
             foreach (var entry in list.OfType<NbtCompound>())
             {
                 var address = _textHelper.Clean(entry.Get<string>("ip"), 255);
-                if (address.Length == 0 || !await _serverPing.IsValidAddress(address) || !known.Add(await _serverPing.Normalize(address)))
+                if (address.Length == 0 || !_serverPing.IsValidAddress(address) || !known.Add(_serverPing.Normalize(address)))
                 {
                     continue;
                 }

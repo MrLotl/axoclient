@@ -5,18 +5,18 @@ namespace AxoClient.Content
 {
     public class ContentFolders : IContentFolders
     {
-        public Task<string> Of(ContentType type) => Task.FromResult(type switch
+        public string Of(ContentType type) => type switch
         {
             ContentType.Mod => "mods",
             ContentType.ResourcePack => "resourcepacks",
             _ => "shaderpacks"
-        });
+        };
 
-        public Task<string> ModrinthProjectType(ContentType type) => Task.FromResult(type switch
+        public string ModrinthProjectType(ContentType type) => type switch
         {
             ContentType.Mod => "mod",
             ContentType.ResourcePack => "resourcepack",
             _ => "shader"
-        });
+        };
     }
 }

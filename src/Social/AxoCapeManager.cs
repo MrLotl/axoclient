@@ -110,7 +110,7 @@ namespace AxoClient.Social
         {
             var view = (await _capes.List(cancellationToken)).FirstOrDefault(capeView => capeView.Id == capeId) ?? throw new AxoException("errors.notFound");
             var png = await _capes.Read(capeId, cancellationToken);
-            if (!await _skinFiles.IsValidCape(png))
+            if (!_skinFiles.IsValidCape(png))
             {
                 throw new AxoException("capes.invalidImage");
             }

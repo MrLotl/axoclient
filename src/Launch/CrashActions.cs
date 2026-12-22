@@ -151,14 +151,15 @@ namespace AxoClient.Launch
             var instance = await _instances.Get(instanceId, job.Token);
             var path = await _installer.PathFor(await _instances.GameDirectory(instanceId));
             await _installer.Install(path, instance.Minecraft.Version, instance.Loader.Type, instance.Loader.Version, job);
-            await _content.Change(instanceId, async document =>
+            await _content.Change(instanceId, document =>
             {
-                foreach (var entry in await Enum.GetValues<ContentType>().ToAsyncEnumerable().SelectMany<ContentType, ContentEntry>(async (ContentType item, CancellationToken _) => await document.ListOf(item)).ToListAsync())
+                foreach (var entry in Enum.GetValues<ContentType>().SelectMany(item => document.ListOf(item)).ToList())
                 {
                     entry.Modified = null;
                 }
 
                 document.CheckedAt = null;
+                return Task.CompletedTask;
             }, job.Token);
         }
 

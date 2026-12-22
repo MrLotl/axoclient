@@ -10,6 +10,6 @@ namespace AxoClient.Integrations.Contract
 
         Task<RunningJoin?> JoinRunning(string address, string? name, string? instanceId);
 
-        Task<bool> IsRelay(string address);
+        bool IsRelay(string address);
     }
 }

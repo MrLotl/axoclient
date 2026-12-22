@@ -82,12 +82,12 @@ namespace AxoClient.App.Shell
             return Task.CompletedTask;
         }
 
-        private async Task update()
+        private Task update()
         {
             var window = _window?.Invoke() ?? IntPtr.Zero;
             if (window == IntPtr.Zero)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             try
@@ -116,9 +116,10 @@ namespace AxoClient.App.Shell
             }
             catch (Exception exception) when (exception is COMException or InvalidCastException)
             {
-                await _appLog.Info($"Fortschritt in der Taskleiste: {exception.Message}");
+                _appLog.Info($"Fortschritt in der Taskleiste: {exception.Message}");
                 Dispose();
             }
+            return Task.CompletedTask;
         }
 
         [ComImport, Guid("56FDF344-FD6D-11D0-958A-006097C9A090")]

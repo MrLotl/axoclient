@@ -42,7 +42,7 @@ namespace AxoClient.Accounts
             _doc = await _store.Load();
             foreach (var account in _doc.Accounts)
             {
-                await _logRedactor.RegisterPlayerName(account.Name);
+                _logRedactor.RegisterPlayerName(account.Name);
             }
 
             if (_doc.Active == null || Active == null)
@@ -85,7 +85,7 @@ namespace AxoClient.Accounts
             {
                 _sessionLock.Release();
             }
-            await _logRedactor.RegisterPlayerName(session.Name);
+            _logRedactor.RegisterPlayerName(session.Name);
             await raiseChanged();
             return Active!;
         }

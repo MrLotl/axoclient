@@ -33,23 +33,23 @@ namespace AxoClient.Common
         // Zeilen, für die das true liefert, erscheinen nirgends. So bleiben Antworten auf eigene Abfragen aus der Konsole.
         public Func<string, bool>? Hide { get; set; }
 
-        public Task<IReadOnlyList<LogLine>> Lines(int max = MaxLines)
+        public IReadOnlyList<LogLine> Lines(int max = MaxLines)
         {
             lock (_lock)
             {
-                return Task.FromResult<IReadOnlyList<LogLine>>(_lines.Skip(Math.Max(0, _lines.Count - max)).ToList());
+                return _lines.Skip(Math.Max(0, _lines.Count - max)).ToList();
             }
         }
 
-        public Task<string> Tail(int count = 400)
+        public string Tail(int count = 400)
         {
             lock (_lock)
             {
-                return Task.FromResult(string.Join('\n', _lines.Skip(Math.Max(0, _lines.Count - count)).Select(line => line.Text)));
+                return string.Join('\n', _lines.Skip(Math.Max(0, _lines.Count - count)).Select(line => line.Text));
             }
         }
 
-        internal Task Start()
+        internal void Start()
         {
             _process.OutputDataReceived += (value, dataReceivedEventArgs) => _ = add(dataReceivedEventArgs.Data, false);
             _process.ErrorDataReceived += (value, dataReceivedEventArgs) => _ = add(dataReceivedEventArgs.Data, true);
@@ -70,7 +70,6 @@ namespace AxoClient.Common
             _process.Start();
             _process.BeginOutputReadLine();
             _process.BeginErrorReadLine();
-            return Task.CompletedTask;
         }
 
         public async Task WriteLine(string line)

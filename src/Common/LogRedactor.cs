@@ -7,19 +7,17 @@ namespace AxoClient.Common
         private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
         private readonly Lock _namesLock = new();
 
-        public Task RegisterPlayerName(string name)
+        public void RegisterPlayerName(string name)
         {
             if (name.Length < 3)
             {
-                return Task.CompletedTask;
+                return;
             }
 
             lock (_namesLock)
             {
                 _names.Add(name);
             }
-
-            return Task.CompletedTask;
         }
 
         public string Redact(string? text)
@@ -36,7 +34,7 @@ namespace AxoClient.Common
             return text;
         }
 
-        public Task<string> RedactForSharing(string? text)
+        public string RedactForSharing(string? text)
         {
             text = Redact(text);
             text = uuid().Replace(text, "<uuid>");
@@ -53,7 +51,7 @@ namespace AxoClient.Common
                     RegexOptions.IgnoreCase);
             }
             text = userProfilePath().Replace(text, @"$1<benutzer>");
-            return Task.FromResult(text);
+            return text;
         }
 
         private bool isLocalhost(string address) => address.StartsWith("127.") || address == "0.0.0.0";

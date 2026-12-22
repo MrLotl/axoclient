@@ -67,19 +67,19 @@ namespace AxoClient.Content
         }
 
         public async Task<string> Folder(string instanceId, ContentType type) =>
-            Path.Combine(await _instances.GameDirectory(instanceId), await _contentFolders.Of(type));
+            Path.Combine(await _instances.GameDirectory(instanceId), _contentFolders.Of(type));
 
         public async Task<IReadOnlyList<ContentItem>> List(string instanceId, ContentType type, CancellationToken cancellationToken = default)
         {
             var document = await Sync(instanceId, cancellationToken);
             var modLock = (await _instances.Get(instanceId, cancellationToken)).ModLock;
-            return await (await document.ListOf(type))
+            return document.ListOf(type)
                 .OrderBy(entry => entry.Source == ContentSource.AxoClient ? 0 : 1)
-                .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).ToAsyncEnumerable()
-                .Select(async (ContentEntry entry, CancellationToken _) => new ContentItem(entry.File, entry.Name, entry.Version, entry.Enabled, entry.Source, entry.ProjectId, entry.VersionId, entry.IconUrl,
-                    entry.Author, entry.Size, entry.AddedAt, entry.Source == ContentSource.AxoClient, type == ContentType.Mod && await modLock.IsLocked(entry),
+                .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(entry => new ContentItem(entry.File, entry.Name, entry.Version, entry.Enabled, entry.Source, entry.ProjectId, entry.VersionId, entry.IconUrl,
+                    entry.Author, entry.Size, entry.AddedAt, entry.Source == ContentSource.AxoClient, type == ContentType.Mod && modLock.IsLocked(entry),
                     entry.Previous != null ? entry.Previous.Version ?? entry.Previous.File : null))
-                .ToListAsync();
+                .ToList();
         }
 
         public async Task<ContentDocument> Sync(string instanceId, CancellationToken cancellationToken = default)
@@ -88,7 +88,7 @@ namespace AxoClient.Content
             await gate.WaitAsync(cancellationToken);
             try
             {
-                var store = await _instances.ContentOf(instanceId);
+                var store = _instances.ContentOf(instanceId);
                 var document = await store.Load(cancellationToken);
                 var changed = false;
                 foreach (var type in Enum.GetValues<ContentType>())
@@ -113,7 +113,7 @@ namespace AxoClient.Content
         {
             var directory = await Folder(instanceId, type);
             Directory.CreateDirectory(directory);
-            var list = await document.ListOf(type);
+            var list = document.ListOf(type);
             var changed = false;
 
             var onDisk = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
@@ -247,8 +247,8 @@ namespace AxoClient.Content
         public async Task IdentifyLocal(string instanceId, CancellationToken cancellationToken = default)
         {
             var document = await Sync(instanceId, cancellationToken);
-            var unknown = await Enum.GetValues<ContentType>().ToAsyncEnumerable().SelectMany<ContentType, ContentEntry>(async (ContentType item, CancellationToken _) => await document.ListOf(item))
-                .Where(entry => entry.Source == ContentSource.Local && entry.Hashes.Sha1 != null && entry.ProjectId == null).ToListAsync();
+            var unknown = Enum.GetValues<ContentType>().SelectMany(item => document.ListOf(item))
+                .Where(entry => entry.Source == ContentSource.Local && entry.Hashes.Sha1 != null && entry.ProjectId == null).ToList();
             if (unknown.Count == 0)
             {
                 return;
@@ -262,9 +262,9 @@ namespace AxoClient.Content
             }
 
             var projects = await modrinth.GetProjects(found.Values.Select(value => value.ProjectId), cancellationToken);
-            await Change(instanceId, async content =>
+            await Change(instanceId, content =>
             {
-                foreach (var entry in await Enum.GetValues<ContentType>().ToAsyncEnumerable().SelectMany<ContentType, ContentEntry>(async (ContentType item, CancellationToken _) => await content.ListOf(item)).ToListAsync())
+                foreach (var entry in Enum.GetValues<ContentType>().SelectMany(item => content.ListOf(item)).ToList())
                 {
                     if (entry.Source != ContentSource.Local || entry.Hashes.Sha1 is not { } sha1 || !found.TryGetValue(sha1, out var version))
                     {
@@ -283,6 +283,7 @@ namespace AxoClient.Content
                     entry.Dependencies = version.Dependencies.Where(dependency => dependency.Kind == DependencyKind.Required && dependency.ProjectId != null)
                         .Select(dependency => dependency.ProjectId!).ToList();
                 }
+                return Task.CompletedTask;
             }, cancellationToken);
         }
 
@@ -292,11 +293,11 @@ namespace AxoClient.Content
             var instance = await _instances.Get(instanceId, job.Token);
             if (type == ContentType.Mod && !ignoreModLock)
             {
-                await instance.ModLock.ThrowIfCannotAdd();
+                instance.ModLock.ThrowIfCannotAdd();
                 var existing = (await Sync(instanceId, job.Token)).Mods.FirstOrDefault(mod => mod.ProjectId == request.ProjectId);
                 if (existing != null)
                 {
-                    await instance.ModLock.ThrowIfLocked(existing);
+                    instance.ModLock.ThrowIfLocked(existing);
                 }
             }
             var provider = await _providers.Get(request.Source);
@@ -305,8 +306,8 @@ namespace AxoClient.Content
             var loader = instance.Loader.Type;
 
             var document = await Sync(instanceId, job.Token);
-            var installedProjects = await Enum.GetValues<ContentType>().ToAsyncEnumerable().SelectMany<ContentType, ContentEntry>(async (ContentType item, CancellationToken _) => await document.ListOf(item))
-                .Where(entry => entry.ProjectId != null).Select(entry => entry.ProjectId!).ToHashSetAsync();
+            var installedProjects = Enum.GetValues<ContentType>().SelectMany(item => document.ListOf(item))
+                .Where(entry => entry.ProjectId != null).Select(entry => entry.ProjectId!).ToHashSet();
 
             var plan = new List<(ContentVersion Version, ContentType Type, bool IsDependency)>();
             var queue = new Queue<(string ProjectId, string? VersionId, ContentType Type, bool Dep)>();
@@ -387,7 +388,7 @@ namespace AxoClient.Content
             {
                 foreach (var (entry, itemType) in entries)
                 {
-                    var list = await content.ListOf(itemType);
+                    var list = content.ListOf(itemType);
                     foreach (var old in list.Where(existing => existing.ProjectId == entry.ProjectId && existing.File != entry.File).ToList())
                     {
                         entry.Previous = await keepAsPrevious(instanceId, itemType, old) ? old : null;
@@ -425,10 +426,10 @@ namespace AxoClient.Content
             if (type == ContentType.Mod)
             {
                 var modLock = (await _instances.Get(instanceId, cancellationToken)).ModLock;
-                await modLock.ThrowIfCannotAdd();
+                modLock.ThrowIfCannotAdd();
                 if (await (await Sync(instanceId, cancellationToken)).Mods.ToAsyncEnumerable().FirstOrDefaultAsync(async (ContentEntry mod, CancellationToken _) => mod.File.Equals(await BaseName(name), StringComparison.OrdinalIgnoreCase)) is { } existing)
                 {
-                    await modLock.ThrowIfLocked(existing);
+                    modLock.ThrowIfLocked(existing);
                 }
             }
             var target = _pathGuard.Combine(await Folder(instanceId, type), name);
@@ -452,7 +453,7 @@ namespace AxoClient.Content
             var modLock = (await _instances.Get(instanceId, cancellationToken)).ModLock;
             await Change(instanceId, async document =>
             {
-                var entries = await files.Distinct(StringComparer.OrdinalIgnoreCase).ToAsyncEnumerable().Select(async (string file, CancellationToken _) => await find(document, type, file)).ToListAsync();
+                var entries = files.Distinct(StringComparer.OrdinalIgnoreCase).Select(file => find(document, type, file)).ToList();
                 foreach (var entry in entries)
                 {
                     if (entry.Source == ContentSource.AxoClient)
@@ -462,7 +463,7 @@ namespace AxoClient.Content
 
                     if (type == ContentType.Mod)
                     {
-                        await modLock.ThrowIfLocked(entry);
+                        modLock.ThrowIfLocked(entry);
                     }
                 }
 
@@ -495,10 +496,10 @@ namespace AxoClient.Content
             var modLock = (await _instances.Get(instanceId, cancellationToken)).ModLock;
             await Change(instanceId, async document =>
             {
-                var list = await document.ListOf(type);
+                var list = document.ListOf(type);
                 foreach (var file in files)
                 {
-                    var entry = await find(document, type, file);
+                    var entry = find(document, type, file);
                     if (entry.Source == ContentSource.AxoClient)
                     {
                         throw new AxoException("content.locked");
@@ -506,12 +507,12 @@ namespace AxoClient.Content
 
                     if (type == ContentType.Mod)
                     {
-                        await modLock.ThrowIfLocked(entry);
+                        modLock.ThrowIfLocked(entry);
                     }
                 }
                 foreach (var file in files)
                 {
-                    var entry = await find(document, type, file);
+                    var entry = find(document, type, file);
                     var path = Path.Combine(await Folder(instanceId, type), entry.DiskName);
                     if (File.Exists(path))
                     {
@@ -538,7 +539,7 @@ namespace AxoClient.Content
         {
             var document = await Sync(instanceId, cancellationToken);
             var instance = await _instances.Get(instanceId, cancellationToken);
-            await instance.ModLock.SetLevel(level, document.Mods, adoptCurrent);
+            instance.ModLock.SetLevel(level, document.Mods, adoptCurrent);
             await _instances.Save(instance, cancellationToken);
             _events.Publish("content.changed", new { instanceId });
             return instance.ModLock;
@@ -549,7 +550,7 @@ namespace AxoClient.Content
         {
             var instance = await _instances.Get(instanceId, cancellationToken);
             var document = await Sync(instanceId, cancellationToken);
-            var entry = await find(document, type, file);
+            var entry = find(document, type, file);
             if (entry.ProjectId == null || entry.Source is not (ContentSource.Modrinth or ContentSource.CurseForge))
             {
                 throw new AxoException("content.noSource");
@@ -570,8 +571,8 @@ namespace AxoClient.Content
                 return result;
             }
 
-            var mods = await (await Sync(instanceId, job.Token)).Mods.ToAsyncEnumerable()
-                .Where(async (ContentEntry mod, CancellationToken _) => mod.Enabled && mod.Source != ContentSource.AxoClient && !await instance.ModLock.IsLocked(mod)).ToListAsync();
+            var mods = (await Sync(instanceId, job.Token)).Mods
+                .Where(mod => mod.Enabled && mod.Source != ContentSource.AxoClient && !instance.ModLock.IsLocked(mod)).ToList();
             for (var index = 0; index < mods.Count; index++)
             {
                 job.Token.ThrowIfCancellationRequested();
@@ -600,7 +601,7 @@ namespace AxoClient.Content
                             job.Sub((double)index / mods.Count, (double)(index + 1) / mods.Count));
                         result.Updated++;
                     }
-                    else if (mod.Meta is { } meta && !await _modCompatibility.ModFits(meta, loader, minecraftVersion))
+                    else if (mod.Meta is { } meta && !_modCompatibility.ModFits(meta, loader, minecraftVersion))
                     {
                         await SetEnabled(instanceId, ContentType.Mod, mod.File, false, job.Token);
                         result.Disabled.Add(mod.Name);
@@ -622,7 +623,7 @@ namespace AxoClient.Content
             await gate.WaitAsync(cancellationToken);
             try
             {
-                await (await _instances.ContentOf(instanceId)).Update(async document =>
+                await _instances.ContentOf(instanceId).Update(async document =>
                 {
                     await change(document);
                     document.ChangedAt = DateTimeOffset.UtcNow;
@@ -635,8 +636,8 @@ namespace AxoClient.Content
             _events.Publish("content.changed", new { instanceId });
         }
 
-        private async Task<ContentEntry> find(ContentDocument document, ContentType type, string file) =>
-            (await document.ListOf(type)).FirstOrDefault(entry => entry.File.Equals(file, StringComparison.OrdinalIgnoreCase))
+        private ContentEntry find(ContentDocument document, ContentType type, string file) =>
+            document.ListOf(type).FirstOrDefault(entry => entry.File.Equals(file, StringComparison.OrdinalIgnoreCase))
             ?? throw new AxoException("errors.notFound");
 
         public Task<ProjectKind> ToKind(ContentType type) => Task.FromResult(type switch
@@ -663,10 +664,10 @@ namespace AxoClient.Content
             return Task.CompletedTask;
         }
 
-        public async Task<bool> SupportsMods(Instance instance) => await _loaderNames.SupportsMods(instance.Loader.Type);
+        public bool SupportsMods(Instance instance) => _loaderNames.SupportsMods(instance.Loader.Type);
 
         private async Task<string> previousDirectory(string instanceId, ContentType type) =>
-            Path.Combine(Path.GetDirectoryName(await _instances.GameDirectory(instanceId))!, "previous", await _contentFolders.Of(type));
+            Path.Combine(Path.GetDirectoryName(await _instances.GameDirectory(instanceId))!, "previous", _contentFolders.Of(type));
 
         private async Task<bool> keepAsPrevious(string instanceId, ContentType type, ContentEntry old)
         {
@@ -701,10 +702,10 @@ namespace AxoClient.Content
             var modLock = (await _instances.Get(instanceId, cancellationToken)).ModLock;
             await Change(instanceId, async document =>
             {
-                var entry = await find(document, type, file);
+                var entry = find(document, type, file);
                 if (type == ContentType.Mod)
                 {
-                    await modLock.ThrowIfLocked(entry);
+                    modLock.ThrowIfLocked(entry);
                 }
 
                 var previous = entry.Previous ?? throw new AxoException("content.noPrevious");
@@ -733,7 +734,7 @@ namespace AxoClient.Content
                 previous.Modified = fileInfo.LastWriteTimeUtc;
                 previous.Size = fileInfo.Length;
                 previous.Previous = null;
-                var list = await document.ListOf(type);
+                var list = document.ListOf(type);
                 list[list.IndexOf(entry)] = previous;
                 document.CheckedAt = null;
             }, cancellationToken);

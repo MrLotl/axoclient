@@ -68,7 +68,7 @@ namespace AxoClient.App.Bridge
             {
                 TextHelper.RequireId(request.Id);
                 var quickPlay = request.World != null || request.Server != null ? new QuickPlay(request.World, request.Server) : null;
-                if (request.Server != null && !await _serverPing.IsValidAddress(request.Server))
+                if (request.Server != null && !_serverPing.IsValidAddress(request.Server))
                 {
                     throw new AxoException("servers.addressInvalid");
                 }
@@ -116,8 +116,8 @@ namespace AxoClient.App.Bridge
                 if (text == null)
                 {
                     var process = await _processes.GetIncludingExited(request.Key);
-                    var lines = process == null ? [] : await process.Lines(Math.Clamp(request.Max, 1, 20_000));
-                    text = await _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
+                    var lines = process == null ? [] : process.Lines(Math.Clamp(request.Max, 1, 20_000));
+                    text = _logRedactor.RedactForSharing(string.Join('\n', lines.Select(logLine => logLine.Text)));
                 }
 
                 return text.Length > 0 ? await uploadLog(text) : throw new AxoException("console.shareEmpty");

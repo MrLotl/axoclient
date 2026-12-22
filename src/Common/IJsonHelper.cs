@@ -8,8 +8,8 @@ namespace AxoClient.Common
 
         JsonSerializerOptions Compact { get; }
 
-        Task<string> Serialize<T>(T value, bool indented = true);
+        string Serialize<T>(T value, bool indented = true);
 
-        Task<T?> Deserialize<T>(string json);
+        T? Deserialize<T>(string json);
     }
 }

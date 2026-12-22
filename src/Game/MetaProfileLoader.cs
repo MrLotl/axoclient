@@ -42,7 +42,7 @@ namespace AxoClient.Game
         public async Task<string> Install(LoaderInstallContext context)
         {
             var version = context.LoaderVersion;
-            if (!await _gameVersionHelper.IsSafeVersion(version))
+            if (!_gameVersionHelper.IsSafeVersion(version))
             {
                 version = (await ListVersions(context.MinecraftVersion, context.Token)).FirstOrDefault(loaderVersion => loaderVersion.Recommended)?.Version;
             }
@@ -50,7 +50,7 @@ namespace AxoClient.Game
             if (version == null)
             {
                 throw new AxoException("game.loaderUnsupported",
-                    new() { ["loader"] = await _loaderNames.Display(Type), ["version"] = context.MinecraftVersion });
+                    new() { ["loader"] = _loaderNames.Display(Type), ["version"] = context.MinecraftVersion });
             }
 
             var id = await profileId(context.MinecraftVersion, version);
@@ -60,13 +60,13 @@ namespace AxoClient.Game
                 return id;
             }
 
-            context.Status.Report($"loader.installing:{await _loaderNames.Display(Type)}");
+            context.Status.Report($"loader.installing:{_loaderNames.Display(Type)}");
             var profile = await _api.GetString(
                 $"{MetaUrl}/{Uri.EscapeDataString(context.MinecraftVersion)}/{Uri.EscapeDataString(version)}/profile/json",
                 cancellationToken: context.Token);
             using var profileJson = JsonDocument.Parse(profile);
             id = profileJson.RootElement.GetProperty("id").GetString()!;
-            if (!await _gameVersionHelper.IsSafeVersion(id))
+            if (!_gameVersionHelper.IsSafeVersion(id))
             {
                 throw new AxoException("errors.badResponse", new() { ["host"] = new Uri(MetaUrl).Host });
             }

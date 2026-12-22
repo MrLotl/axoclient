@@ -2,14 +2,14 @@ namespace AxoClient.Game.Contract
 {
     public interface IGameVersionHelper
     {
-        Task<bool> IsSafeVersion(string? version);
+        bool IsSafeVersion(string? version);
 
-        Task<(int Major, int Minor, int Patch)?> Parse(string version);
+        (int Major, int Minor, int Patch)? Parse(string version);
 
-        Task<int> Compare(string firstVersion, string secondVersion);
+        int Compare(string firstVersion, string secondVersion);
 
-        Task<int> RequiredJava(string mcVersion);
+        int RequiredJava(string mcVersion);
 
-        Task<string> NeoForgeVersionId(string minecraftVersion, string loaderVersion);
+        string NeoForgeVersionId(string minecraftVersion, string loaderVersion);
     }
 }

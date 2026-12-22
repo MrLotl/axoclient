@@ -62,11 +62,11 @@ namespace AxoClient.Common
         public string ReceivedScreenshots => combine("screenshots-received");
 
         public string Instance(string id) => combine("instances", id);
-        public Task<string> InstanceJson(string id) => Task.FromResult(combine("instances", id, "instance.json"));
-        public Task<string> ContentJson(string id) => Task.FromResult(combine("instances", id, "content.json"));
-        public Task<string> PlaytimeJson(string id) => Task.FromResult(combine("instances", id, "playtime.json"));
-        public Task<string> PlacesJson(string id) => Task.FromResult(combine("instances", id, "places.json"));
-        public Task<string> InstanceBackups(string id) => Task.FromResult(combine("instances", id, "backups"));
+        public string InstanceJson(string id) => combine("instances", id, "instance.json");
+        public string ContentJson(string id) => combine("instances", id, "content.json");
+        public string PlaytimeJson(string id) => combine("instances", id, "playtime.json");
+        public string PlacesJson(string id) => combine("instances", id, "places.json");
+        public string InstanceBackups(string id) => combine("instances", id, "backups");
         public string GameDirectory(string id) => combine("instances", id, "minecraft");
 
         public string Server(string id) => _serverPlaces.Value.GetValueOrDefault(id) ?? Fs.Path.Combine(Servers, id);
@@ -97,8 +97,8 @@ namespace AxoClient.Common
                 ? new(JsonSerializer.Deserialize<Dictionary<string, string>>(Fs.File.ReadAllText(serverPlacesJson)) ?? [])
                 : new();
 
-        public Task<string> ServerJson(string id) => Task.FromResult(Fs.Path.Combine(Server(id), "server.json"));
-        public Task<string> UptimeJson(string id) => Task.FromResult(Fs.Path.Combine(Server(id), "uptime.json"));
+        public string ServerJson(string id) => Fs.Path.Combine(Server(id), "server.json");
+        public string UptimeJson(string id) => Fs.Path.Combine(Server(id), "uptime.json");
         public string ServerData(string id) => Fs.Path.Combine(Server(id), "data");
 
         public void EnsureCreated()

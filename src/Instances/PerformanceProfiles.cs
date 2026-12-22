@@ -39,10 +39,10 @@ namespace AxoClient.Instances
             var modCount = await modCountOf(instanceId, cancellationToken);
             var (totalMb, _) = _systemInfo.Memory();
             var graphics = _systemInfo.GraphicsCards().Select(card => card.Name).ToList();
-            var dedicated = await graphics.ToAsyncEnumerable().FirstOrDefaultAsync(async (string item, CancellationToken _) => await IsDedicated(item));
+            var dedicated = graphics.FirstOrDefault(item => IsDedicated(item));
             var settings = _settings.Current;
             var sharedVideo = settings.Sync.Enabled && settings.Sync.Video && instance.SyncSettings;
-            return new PerformanceAdvice(await Recommend(totalMb, dedicated != null), instance.PerformanceProfile, totalMb, dedicated != null,
+            return new PerformanceAdvice(Recommend(totalMb, dedicated != null), instance.PerformanceProfile, totalMb, dedicated != null,
                 dedicated ?? graphics.FirstOrDefault(), sharedVideo,
                 [Build(Quiet, modCount, totalMb, dedicated != null), Build(Balanced, modCount, totalMb, dedicated != null), Build(Max, modCount, totalMb, dedicated != null)]);
         }
@@ -54,7 +54,7 @@ namespace AxoClient.Instances
                 throw new AxoException("errors.invalidInput");
             }
 
-            if (await _processes.Get(await _instances.ProcessKey(instanceId)) != null)
+            if (_processes.Get(await _instances.ProcessKey(instanceId)) != null)
             {
                 throw new AxoException("instances.running");
             }
@@ -82,11 +82,11 @@ namespace AxoClient.Instances
             return advice with { Current = profileId };
         }
 
-        internal Task<string> Recommend(long totalMb, bool dedicatedGraphics) =>
-            Task.FromResult(totalMb < 6144 ? Quiet
+        internal string Recommend(long totalMb, bool dedicatedGraphics) =>
+            totalMb < 6144 ? Quiet
             : !dedicatedGraphics ? totalMb < 12288 ? Quiet : Balanced
             : totalMb >= 15360 ? Max
-            : Balanced);
+            : Balanced;
 
         internal PerformanceProfile Build(string id, int modCount, long totalMb, bool dedicatedGraphics)
         {
@@ -109,7 +109,7 @@ namespace AxoClient.Instances
                 lines.RemoveAt(lines.Count - 1);
             }
 
-            var existing = (await _syncMerge.ParseOptions(text ?? "")).GroupBy(option => option.Key).ToDictionary(group => group.Key, group => group.First().Value);
+            var existing = _syncMerge.ParseOptions(text ?? "").GroupBy(option => option.Key).ToDictionary(group => group.Key, group => group.First().Value);
             var values = new List<(string Key, string Value, bool Always)>
             {
                 ("renderDistance", profile.RenderDistance.ToString(), true),
@@ -141,12 +141,12 @@ namespace AxoClient.Instances
             return string.Join('\n', lines) + "\n";
         }
 
-        internal Task<bool> IsDedicated(string name) =>
-            Task.FromResult(name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)
+        internal bool IsDedicated(string name) =>
+            name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Radeon RX", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Radeon Pro", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Intel(R) Arc", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Intel Arc", StringComparison.OrdinalIgnoreCase));
+            || name.Contains("Intel Arc", StringComparison.OrdinalIgnoreCase);
 
         private Task<bool> sameKind(string old, string value)
         {
@@ -157,7 +157,7 @@ namespace AxoClient.Instances
 
         private async Task<int> modCountOf(string instanceId, CancellationToken cancellationToken)
         {
-            var content = await (await _instances.ContentOf(instanceId)).Load(cancellationToken);
+            var content = await _instances.ContentOf(instanceId).Load(cancellationToken);
             return content.Mods.Count(mod => mod.Enabled && mod.Source != ContentSource.AxoClient);
         }
     }

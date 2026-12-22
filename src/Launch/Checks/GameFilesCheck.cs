@@ -37,7 +37,7 @@ namespace AxoClient.Launch.Checks
                 await _instances.Save(instance, cancellationToken);
             }
 
-            var installed = await _installer.InstalledVersionName(instance.Minecraft.Version, instance.Loader.Type, instance.Loader.Version);
+            var installed = _installer.InstalledVersionName(instance.Minecraft.Version, instance.Loader.Type, instance.Loader.Version);
             context.VersionName = installed;
             context.NeedsInstall = installed == null || !await _installer.IsVersionPresent(installed);
             return [new CheckResult(Id, Severity.AutoFix,

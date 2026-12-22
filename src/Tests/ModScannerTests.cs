@@ -98,7 +98,7 @@ namespace AxoClient.Tests
         public async Task KaputteModWarntNurWennSieNichtNeuGeladenWird(ContentSource source, long expectedSize, bool warns)
         {
             var folders = await new TestServices().Get<IContentFolders>();
-            var directory = Path.Combine(_directory, await folders.Of(ContentType.Mod));
+            var directory = Path.Combine(_directory, folders.Of(ContentType.Mod));
             Directory.CreateDirectory(directory);
             File.WriteAllText(Path.Combine(directory, "broken.jar"), "kein zip");
             var content = new ContentDocument();

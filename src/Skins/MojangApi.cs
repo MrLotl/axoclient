@@ -42,7 +42,7 @@ namespace AxoClient.Skins
 
         public async Task<MojangProfile> UploadSkin(byte[] png, SkinModel model, CancellationToken cancellationToken)
         {
-            if (!await _skinFiles.IsValidSkin(png))
+            if (!_skinFiles.IsValidSkin(png))
             {
                 throw new AxoException("skins.invalidImage");
             }
@@ -165,7 +165,11 @@ namespace AxoClient.Skins
             }
 
             using var response = await _api.Send(() => Task.FromResult(new HttpRequestMessage(method, ProfileApi + path) { Content = content }), cancellationToken,
-                async request => request.Headers.Authorization = await _api.Bearer(session.AccessToken));
+                request =>
+                {
+                    request.Headers.Authorization = _api.Bearer(session.AccessToken);
+                    return Task.CompletedTask;
+                });
             await _api.EnsureSuccess(response, cancellationToken);
             var text = await response.Content.ReadAsStringAsync(cancellationToken);
             return JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);

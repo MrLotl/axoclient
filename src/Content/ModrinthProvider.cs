@@ -50,7 +50,7 @@ namespace AxoClient.Content
 
             if (query.Loader is { } loader && loader != LoaderType.Vanilla && query.Kind is ProjectKind.Mod or ProjectKind.Modpack)
             {
-                facets.Add((await LoaderCategories(loader)).Select(category => $"categories:{category}").ToArray());
+                facets.Add(LoaderCategories(loader).Select(category => $"categories:{category}").ToArray());
             }
             else if (query.Kind == ProjectKind.Modpack)
             {
@@ -272,7 +272,7 @@ namespace AxoClient.Content
 
             if (loader is { } loaderType && loaderType != LoaderType.Vanilla && kind is ProjectKind.Mod or ProjectKind.Modpack)
             {
-                url += $"&loaders={Uri.EscapeDataString(JsonSerializer.Serialize(await LoaderCategories(loaderType)))}";
+                url += $"&loaders={Uri.EscapeDataString(JsonSerializer.Serialize(LoaderCategories(loaderType)))}";
             }
             else if (kind == ProjectKind.DataPack)
             {
@@ -347,7 +347,7 @@ namespace AxoClient.Content
             }
 
             var loaders = loader is { } loaderType && loaderType != LoaderType.Vanilla && kind == ProjectKind.Mod
-                ? await LoaderCategories(loaderType)
+                ? LoaderCategories(loaderType)
                 : kind == ProjectKind.ShaderPack ? ["iris", "optifine"] : kind == ProjectKind.ResourcePack ? ["minecraft"] : [];
             var result = new Dictionary<string, ContentVersion>();
             foreach (var chunk in sha1.Distinct().Chunk(500))
@@ -395,10 +395,10 @@ namespace AxoClient.Content
                 _textHelper.CleanMultiline(await readString(versionElement, "changelog"), 20_000) is { Length: > 0 } changelog ? changelog : null);
         }
 
-        public async Task<string[]> LoaderCategories(LoaderType loader) => loader switch
+        public string[] LoaderCategories(LoaderType loader) => loader switch
         {
             LoaderType.Quilt => ["quilt", "fabric"],
-            _ => [await _loaderNames.ModrinthId(loader)]
+            _ => [_loaderNames.ModrinthId(loader)]
         };
 
         private Task<bool> isLoaderCategory(string category) =>

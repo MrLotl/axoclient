@@ -320,9 +320,9 @@ namespace AxoClient.Tests
         [InlineData("1.21.1", "[1.20,1.20.6]", false)]
         [InlineData("1.21.1", ">=1.21.2", true)]
         [InlineData("1.21.1", "1.20.x", false)]
-        public async Task ToleratesSameLine(string version, string range, bool expected)
+        public void ToleratesSameLine(string version, string range, bool expected)
         {
-            Assert.Equal(expected, await _versionRange.SatisfiesLoosely(version, range));
+            Assert.Equal(expected, _versionRange.SatisfiesLoosely(version, range));
         }
     }
 

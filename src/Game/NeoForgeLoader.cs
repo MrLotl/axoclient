@@ -29,28 +29,28 @@ namespace AxoClient.Game
 
         public LoaderType Type => LoaderType.NeoForge;
 
-        internal async Task<List<string>> LegacyVersions(XDocument neoForge, XDocument forge)
+        internal List<string> LegacyVersions(XDocument neoForge, XDocument forge)
         {
             var prefix = LegacyMinecraft + "-";
             var taken = forge.Descendants("version").Select(element => element.Value).ToHashSet(StringComparer.Ordinal);
-            return await neoForge.Descendants("version").Select(element => element.Value)
+            return neoForge.Descendants("version").Select(element => element.Value)
                 .Where(version => version.StartsWith(prefix, StringComparison.Ordinal) && !taken.Contains(version))
-                .Select(version => version[prefix.Length..]).ToAsyncEnumerable()
-                .Where(async (string item, CancellationToken _) => await _gameVersionHelper.IsSafeVersion(item))
+                .Select(version => version[prefix.Length..])
+                .Where(item => _gameVersionHelper.IsSafeVersion(item))
                 .OrderByDescending(version => System.Version.TryParse(version, out var parsed) ? parsed : new System.Version())
-                .ToListAsync();
+                .ToList();
         }
 
         private async Task<List<string>> legacyVersions(CancellationToken cancellationToken)
         {
             var neoForge = XDocument.Parse(await _api.GetString($"{LegacyMaven}/maven-metadata.xml", TimeSpan.FromHours(6), cancellationToken));
             var forge = XDocument.Parse(await _api.GetString(ForgeMetadata, TimeSpan.FromHours(6), cancellationToken));
-            return await LegacyVersions(neoForge, forge);
+            return LegacyVersions(neoForge, forge);
         }
 
-        internal async Task<string?> Prefix(string minecraftVersion)
+        internal string? Prefix(string minecraftVersion)
         {
-            var parsed = await _gameVersionHelper.Parse(minecraftVersion);
+            var parsed = _gameVersionHelper.Parse(minecraftVersion);
             if (parsed == null)
             {
                 return null;
@@ -67,7 +67,7 @@ namespace AxoClient.Game
                 var legacy = await legacyVersions(cancellationToken);
                 return legacy.Select((version, index) => new LoaderVersionInfo(version, true, index == 0)).ToList();
             }
-            var prefix = await Prefix(minecraftVersion);
+            var prefix = Prefix(minecraftVersion);
             if (prefix == null)
             {
                 return [];
@@ -99,7 +99,7 @@ namespace AxoClient.Game
                 SkipIfAlreadyInstalled = true,
                 CancellationToken = context.Token
             };
-            return await _gameVersionHelper.IsSafeVersion(context.LoaderVersion)
+            return _gameVersionHelper.IsSafeVersion(context.LoaderVersion)
                 ? await neoForge.Install(context.MinecraftVersion, context.LoaderVersion!, options)
                 : await neoForge.Install(context.MinecraftVersion, options);
         }
@@ -107,10 +107,10 @@ namespace AxoClient.Game
         private async Task<string> installLegacy(LoaderInstallContext context)
         {
             var minecraftVersion = context.MinecraftVersion;
-            var version = await _gameVersionHelper.IsSafeVersion(context.LoaderVersion)
+            var version = _gameVersionHelper.IsSafeVersion(context.LoaderVersion)
                 ? context.LoaderVersion!
                 : (await legacyVersions(context.Token)).FirstOrDefault()
-                  ?? throw new AxoException("game.loaderUnsupported", new() { ["loader"] = await _loaderNames.Display(Type), ["version"] = minecraftVersion });
+                  ?? throw new AxoException("game.loaderUnsupported", new() { ["loader"] = _loaderNames.Display(Type), ["version"] = minecraftVersion });
             var forge = new ForgeInstaller(context.Launcher);
             var options = new ForgeInstallOptions
             {
@@ -132,7 +132,7 @@ namespace AxoClient.Game
             });
         }
 
-        public async Task<bool> IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
-            loaderVersion != null && File.Exists(path.GetVersionJsonPath(await _gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion)));
+        public Task<bool> IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
+            Task.FromResult(loaderVersion != null && File.Exists(path.GetVersionJsonPath(_gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion))));
     }
 }

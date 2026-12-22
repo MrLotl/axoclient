@@ -223,12 +223,12 @@ namespace AxoClient.Content
                 {
                     try
                     {
-                        var stored = File.Exists(cacheFile) ? await _jsonHelper.Deserialize<CacheDocument>(await File.ReadAllTextAsync(cacheFile, cancellationToken)) : null;
+                        var stored = File.Exists(cacheFile) ? _jsonHelper.Deserialize<CacheDocument>(await File.ReadAllTextAsync(cacheFile, cancellationToken)) : null;
                         _cache = stored?.Version == RulesVersion ? stored.Files : [];
                     }
                     catch (Exception exception) when (exception is JsonException or IOException)
                     {
-                        await _appLog.Info($"Prüfergebnisse nicht lesbar, es wird neu geprüft: {exception.Message}");
+                        _appLog.Info($"Prüfergebnisse nicht lesbar, es wird neu geprüft: {exception.Message}");
                         _cache = [];
                     }
                 }
@@ -251,13 +251,13 @@ namespace AxoClient.Content
                     snapshot = new(_cache);
                 }
 
-                var text = await _jsonHelper.Serialize(new CacheDocument { Version = RulesVersion, Files = snapshot }, false);
+                var text = _jsonHelper.Serialize(new CacheDocument { Version = RulesVersion, Files = snapshot }, false);
                 Directory.CreateDirectory(_paths.Cache);
                 await AtomicFile.WriteText(cacheFile, text, cancellationToken);
             }
             catch (IOException exception)
             {
-                await _appLog.Info($"Prüfergebnisse nicht gespeichert: {exception.Message}");
+                _appLog.Info($"Prüfergebnisse nicht gespeichert: {exception.Message}");
             }
             finally
             {

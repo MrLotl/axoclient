@@ -334,9 +334,10 @@ namespace AxoClient.Social
         private async Task heartbeat(CancellationToken cancellationToken) =>
             await _client.Send(HttpMethod.Put, "/status", await status(), cancellationToken);
 
+        // async ohne await ist Absicht: Der Auslöser wartet nicht, Fehler sollen ihn nicht treffen.
         public async Task SetJoinAddress(string? address)
         {
-            _join = address != null && await _serverPing.IsValidAddress(address) ? address : null;
+            _join = address != null && _serverPing.IsValidAddress(address) ? address : null;
             _ = heartbeatSafe();
         }
 
@@ -398,7 +399,7 @@ namespace AxoClient.Social
                 }
 
                 myServers ??= await collectServers(scope);
-                var normalized = await _serverPing.Normalize(friend.Join);
+                var normalized = _serverPing.Normalize(friend.Join);
                 if (myServers.Contains(normalized) && _onServerNotified.Add($"{friend.Uuid}|{normalized}"))
                 {
                     await _notifications.Add("friendOnServer", new TextRef("notifications.friendOnServer", ("name", friend.Name), ("server", friend.Join)),
@@ -419,7 +420,7 @@ namespace AxoClient.Social
             try
             {
                 IReadOnlyList<string> ids = scope == FriendOnServerScope.All
-                    ? await _instances.Ids()
+                    ? _instances.Ids()
                     : _activeInstance != null ? [_activeInstance] : _settings.State.LastInstance is { } last ? [last] : [];
                 foreach (var id in ids)
                 {
@@ -442,7 +443,7 @@ namespace AxoClient.Social
             }
             catch (Exception exception) when (exception is HttpRequestException or AxoException)
             {
-                await _appLog.Info($"Spielername nicht bei Mojang nachgeschlagen: {exception.Message}");
+                _appLog.Info($"Spielername nicht bei Mojang nachgeschlagen: {exception.Message}");
             }
 
             await _client.Send(HttpMethod.Post, "/friends/requests",
@@ -481,7 +482,7 @@ namespace AxoClient.Social
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException)
             {
-                await _appLog.Info($"Blockliste nicht geladen: {exception.Message}");
+                _appLog.Info($"Blockliste nicht geladen: {exception.Message}");
             }
             await SyncNow(cancellationToken);
         }

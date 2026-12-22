@@ -28,7 +28,7 @@ namespace AxoClient.Launch
             {
                 LaunchId = Guid.NewGuid().ToString("N")[..12],
                 Instance = instance,
-                Content = await (await _instances.ContentOf(instanceId)).Load(job.Token),
+                Content = await _instances.ContentOf(instanceId).Load(job.Token),
                 Settings = _settings.Current,
                 GamePath = await _installer.PathFor(gameDirectory),
                 GameDir = gameDirectory,
@@ -45,7 +45,7 @@ namespace AxoClient.Launch
                 }
             }
 
-            context.Content = await (await _instances.ContentOf(instanceId)).Update(document => { document.CheckedAt = DateTimeOffset.UtcNow; return Task.CompletedTask; }, job.Token);
+            context.Content = await _instances.ContentOf(instanceId).Update(document => { document.CheckedAt = DateTimeOffset.UtcNow; return Task.CompletedTask; }, job.Token);
             return context;
         }
 
@@ -84,8 +84,8 @@ namespace AxoClient.Launch
             }
 
             var key = issues[index].Key!;
-            await _appLog.Info($"Meldung ausgeblendet: {checkId} ({key})");
-            await (await _instances.ContentOf(instanceId)).Update(document =>
+            _appLog.Info($"Meldung ausgeblendet: {checkId} ({key})");
+            await _instances.ContentOf(instanceId).Update(document =>
             {
                 if (!document.IgnoredWarnings.Contains(key))
                 {
@@ -113,7 +113,7 @@ namespace AxoClient.Launch
             var action = issue.Actions.FirstOrDefault(candidateAction => candidateAction.Id == actionId)
                          ?? issue.Actions.FirstOrDefault(candidateAction => candidateAction.Primary) ?? issue.Actions.FirstOrDefault()
                          ?? throw new AxoException("content.issueGone");
-            await _appLog.Info($"Reparatur einzeln: {issue.CheckId}/{action.Id} ({issue.Message.Code})");
+            _appLog.Info($"Reparatur einzeln: {issue.CheckId}/{action.Id} ({issue.Message.Code})");
             await action.Run(context, job.Sub(0, 1));
         }
 
@@ -126,7 +126,7 @@ namespace AxoClient.Launch
             {
                 LaunchId = launchId,
                 Instance = instance,
-                Content = await (await _instances.ContentOf(instanceId)).Load(cancellationToken),
+                Content = await _instances.ContentOf(instanceId).Load(cancellationToken),
                 Settings = _settings.Current,
                 GamePath = await _installer.PathFor(gameDirectory),
                 GameDir = gameDirectory
@@ -154,7 +154,7 @@ namespace AxoClient.Launch
             {
                 LaunchId = "repair",
                 Instance = instance,
-                Content = await (await _instances.ContentOf(instanceId)).Load(job.Token),
+                Content = await _instances.ContentOf(instanceId).Load(job.Token),
                 Settings = _settings.Current,
                 GamePath = await _installer.PathFor(gameDirectory),
                 GameDir = gameDirectory
@@ -181,7 +181,7 @@ namespace AxoClient.Launch
                         _appLog.Warn($"Reparatur {result.CheckId}/{action.Id} fehlgeschlagen", exception);
                     }
                 }
-                context.Content = await (await _instances.ContentOf(instanceId)).Load(job.Token);
+                context.Content = await _instances.ContentOf(instanceId).Load(job.Token);
                 context.Instance = await _instances.Get(instanceId, job.Token);
             }
             return fixedCount;
@@ -208,7 +208,7 @@ namespace AxoClient.Launch
                         try
                         {
                             await job.Report(progressFrom, fix.Message);
-                            await _appLog.Info($"Start {context.LaunchId}: Auto-Fix {fix.CheckId} ({fix.Message.Code})");
+                            _appLog.Info($"Start {context.LaunchId}: Auto-Fix {fix.CheckId} ({fix.Message.Code})");
                             var sub = new JobContextScope(job, progressFrom, progressTo);
                             await fix.AutoFix!.Run(context, sub.Context);
                         }
@@ -221,14 +221,14 @@ namespace AxoClient.Launch
                             _appLog.Warn($"Auto-Fix {fix.CheckId} fehlgeschlagen", exception);
                             var severity = phase is LaunchPhase.Content or LaunchPhase.Compatibility ? Severity.Warning : Severity.Blocker;
                             failedFixes.Add(new CheckResult(fix.CheckId, severity,
-                                new TextRef("pipeline.autoFixFailed", ("what", fix.Message.Code), ("reason", (await _exceptionHelper.Describe(exception)).Code)),
+                                new TextRef("pipeline.autoFixFailed", ("what", fix.Message.Code), ("reason", _exceptionHelper.Describe(exception).Code)),
                                 [new CheckAction("retry", new TextRef("pipeline.action.retry"), (_, _) => Task.CompletedTask, true)],
-                                CanSilence: false, Detail: await _exceptionHelper.Describe(exception)));
+                                CanSilence: false, Detail: _exceptionHelper.Describe(exception)));
                         }
                     }
                     if (results.Any(result => result.Severity == Severity.AutoFix))
                     {
-                        context.Content = await (await _instances.ContentOf(context.Instance.Id)).Load(job.Token);
+                        context.Content = await _instances.ContentOf(context.Instance.Id).Load(job.Token);
                     }
 
                     var ignored = context.Content.IgnoredWarnings.ToHashSet();
@@ -286,7 +286,7 @@ namespace AxoClient.Launch
                         await action.Run(context, new JobContextScope(job, progressFrom, progressTo).Context);
                     }
                     await silence(context, issues, views, decision.Silence);
-                    context.Content = await (await _instances.ContentOf(context.Instance.Id)).Load(job.Token);
+                    context.Content = await _instances.ContentOf(context.Instance.Id).Load(job.Token);
                     context.Instance = await _instances.Get(context.Instance.Id, job.Token);
                 }
             }
@@ -334,7 +334,7 @@ namespace AxoClient.Launch
                     context.Hints.Add(new TextRef("pipeline.checkSkipped", ("check", check.Id)));
                     continue;
                 }
-                await _appLog.Info($"Start {context.LaunchId}: Prüfung {check.Id} fertig ({started.ElapsedMilliseconds} ms)");
+                _appLog.Info($"Start {context.LaunchId}: Prüfung {check.Id} fertig ({started.ElapsedMilliseconds} ms)");
             }
             return results;
         }
@@ -353,7 +353,7 @@ namespace AxoClient.Launch
                 return;
             }
 
-            await (await _instances.ContentOf(context.Instance.Id)).Update(document =>
+            await _instances.ContentOf(context.Instance.Id).Update(document =>
             {
                 foreach (var key in keys.Where(key => !document.IgnoredWarnings.Contains(key)))
                 {

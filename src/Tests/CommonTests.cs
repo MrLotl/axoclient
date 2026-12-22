@@ -95,10 +95,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task SharingHidesUuidIpAndName()
+        public void SharingHidesUuidIpAndName()
         {
-            await _logRedactor.RegisterPlayerName("Granulator444");
-            var text = await _logRedactor.RedactForSharing(
+            _logRedactor.RegisterPlayerName("Granulator444");
+            var text = _logRedactor.RedactForSharing(
                 "Granulator444 (069a79f4-44e9-4726-a5be-fca90e38aaf5) joined from 84.12.3.4, local 127.0.0.1");
             Assert.DoesNotContain("Granulator444", text);
             Assert.DoesNotContain("069a79f4", text);
@@ -107,10 +107,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task NameInsideLongerWordStays()
+        public void NameInsideLongerWordStays()
         {
-            await _logRedactor.RegisterPlayerName("Steve");
-            Assert.Contains("Steven", await _logRedactor.RedactForSharing("Steven"));
+            _logRedactor.RegisterPlayerName("Steve");
+            Assert.Contains("Steven", _logRedactor.RedactForSharing("Steven"));
         }
     }
 

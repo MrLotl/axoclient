@@ -28,7 +28,7 @@ namespace AxoClient.Launch.Checks
                 return [await Ok()];
             }
 
-            if (!await _javaArgumentsHelper.IsValid(arguments))
+            if (!_javaArgumentsHelper.IsValid(arguments))
             {
                 return [new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.javaArgs.invalid"),
                     [new CheckAction("reset", new TextRef("pipeline.action.resetArgs"), async (launchContext, job) =>
@@ -36,11 +36,11 @@ namespace AxoClient.Launch.Checks
                     CanSilence: false)];
             }
 
-            if (await _javaArgumentsHelper.HasMemoryArgument(arguments))
+            if (_javaArgumentsHelper.HasMemoryArgument(arguments))
             {
                 return [new CheckResult(Id, Severity.AutoFix, new TextRef("pipeline.javaArgs.memory"),
                     [new CheckAction("strip", new TextRef("pipeline.action.preferSlider"), async (launchContext, job) =>
-                        launchContext.Instance = await _instances.Update(launchContext.Instance.Id, new InstanceUpdate(JavaArgs: await _javaArgumentsHelper.StripMemory(launchContext.Instance.JavaArgs)),
+                        launchContext.Instance = await _instances.Update(launchContext.Instance.Id, new InstanceUpdate(JavaArgs: _javaArgumentsHelper.StripMemory(launchContext.Instance.JavaArgs)),
                             job.Token), true)])];
             }
 

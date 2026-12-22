@@ -40,7 +40,7 @@ namespace AxoClient.Game
         public Task<MinecraftLauncher> CreateLauncher(MinecraftPath path) =>
             Task.FromResult<MinecraftLauncher>(new(MinecraftLauncherParameters.CreateDefault(path, _http)));
 
-        public async Task<string?> InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion)
+        public string? InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion)
         {
             string? candidate = loader switch
             {
@@ -48,7 +48,7 @@ namespace AxoClient.Game
                 LoaderType.Fabric => loaderVersion != null ? $"fabric-loader-{loaderVersion}-{minecraftVersion}" : null,
                 LoaderType.Quilt => loaderVersion != null ? $"quilt-loader-{loaderVersion}-{minecraftVersion}" : null,
                 LoaderType.Forge => loaderVersion != null ? $"{minecraftVersion}-forge-{loaderVersion}" : null,
-                LoaderType.NeoForge => loaderVersion != null ? await _gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion) : null,
+                LoaderType.NeoForge => loaderVersion != null ? _gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion) : null,
                 _ => null
             };
             if (candidate != null && File.Exists(Path.Combine(_paths.Versions, candidate, candidate + ".json")))
@@ -125,8 +125,8 @@ namespace AxoClient.Game
             if (loader != LoaderType.Vanilla)
             {
                 var installer = await _loaders.For(loader) ?? throw new AxoException("game.loaderUnsupported",
-                    new() { ["loader"] = await _loaderNames.Display(loader), ["version"] = minecraftVersion });
-                versionName = await InstalledVersionName(minecraftVersion, loader, loaderVersion)
+                    new() { ["loader"] = _loaderNames.Display(loader), ["version"] = minecraftVersion });
+                versionName = InstalledVersionName(minecraftVersion, loader, loaderVersion)
                               ?? await installer.Install(new LoaderInstallContext(launcher, path, minecraftVersion, loaderVersion, status, files,
                                   bytes, job.Token));
             }

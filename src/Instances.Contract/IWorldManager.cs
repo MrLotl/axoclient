@@ -17,7 +17,7 @@ namespace AxoClient.Instances.Contract
 
         Task<int> BackupAll(string instanceId, JobContext job);
 
-        Task<IReadOnlyList<BackupInfo>> ListBackups(string instanceId);
+        IReadOnlyList<BackupInfo> ListBackups(string instanceId);
 
         Task<string> RestoreBackup(string instanceId, string backupFile, JobContext job);
 

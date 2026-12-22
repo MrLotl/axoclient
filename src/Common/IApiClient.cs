@@ -20,6 +20,6 @@ namespace AxoClient.Common
 
         Task EnsureSuccess(HttpResponseMessage response, CancellationToken cancellationToken);
 
-        Task<AuthenticationHeaderValue> Bearer(string token);
+        AuthenticationHeaderValue Bearer(string token);
     }
 }

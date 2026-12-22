@@ -176,10 +176,11 @@ namespace AxoClient.Integrations
         {
             _ = handle();
 
+            // async ohne await ist Absicht: Der Auslöser wartet nicht, Fehler sollen ihn nicht treffen.
             async Task handle()
             {
                 var parts = arguments.Secret.Split('\n', 2);
-                if (parts[0].Length > 0 && await _serverPing.IsValidAddress(parts[0]))
+                if (parts[0].Length > 0 && _serverPing.IsValidAddress(parts[0]))
                 {
                     JoinRequested?.Invoke(parts[0], parts.Length > 1 && parts[1].Length > 0 ? parts[1] : null);
                 }

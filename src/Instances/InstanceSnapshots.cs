@@ -208,7 +208,7 @@ namespace AxoClient.Instances
 
         public async Task Restore(string instanceId, string file, JobContext job)
         {
-            if (await _processes.Get(await _instances.ProcessKey(instanceId)) != null)
+            if (_processes.Get(await _instances.ProcessKey(instanceId)) != null)
             {
                 throw new AxoException("instances.running");
             }

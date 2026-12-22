@@ -55,12 +55,12 @@ namespace AxoClient.Skins
 
         public async Task<CapeView> Save(string? id, string name, byte[] png, CapeSource source, CapeEditState? edit, CancellationToken cancellationToken)
         {
-            if (!await _skinFiles.IsValidCape(png))
+            if (!_skinFiles.IsValidCape(png))
             {
                 throw new AxoException("capes.invalidImage");
             }
 
-            var size = (await _imageFormats.PngSize(png))!.Value;
+            var size = _imageFormats.PngSize(png)!.Value;
             var scale = size.Width / 64;
             var newId = id is { } existing && _textHelper.IsValidId(existing) ? existing : _textHelper.NewId(name);
             var old = await _library.Get(newId, cancellationToken);

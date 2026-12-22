@@ -28,16 +28,16 @@ namespace AxoClient.Instances
             "advancedItemTooltips", "heldItemTooltips", "showNowPlayingToast", "hideSplashTexts", "onlyShowSecureChat"
         ];
 
-        public Task<string?> CategoryOf(string key) =>
-            Task.FromResult(key.StartsWith("key_", StringComparison.Ordinal) ? "keybinds"
+        public string? CategoryOf(string key) =>
+            key.StartsWith("key_", StringComparison.Ordinal) ? "keybinds"
             : key.StartsWith("soundCategory_", StringComparison.Ordinal) || key is "soundDevice" or "directionalAudio" or "musicFrequency" ? "sound"
             : key is "resourcePacks" or "incompatibleResourcePacks" ? "resourcepacks"
             : _video.Contains(key) ? "video"
             : _controls.Contains(key) ? "controls"
             : _interface.Contains(key) ? "interface"
-            : null);
+            : null;
 
-        public async Task<bool> IsShared(string key, SyncSettings settings) => (await CategoryOf(key)) switch
+        public bool IsShared(string key, SyncSettings settings) => (CategoryOf(key)) switch
         {
             "keybinds" => settings.Keybinds,
             "sound" => settings.Sound,
@@ -48,16 +48,16 @@ namespace AxoClient.Instances
             _ => false
         };
 
-        public Task<List<KeyValuePair<string, string>>> ParseOptions(string text) =>
-            Task.FromResult(text.Split('\n')
+        public List<KeyValuePair<string, string>> ParseOptions(string text) =>
+            text.Split('\n')
                 .Select(line => line.TrimEnd('\r'))
                 .Where(line => line.IndexOf(':') > 0)
                 .Select(line => new KeyValuePair<string, string>(line[..line.IndexOf(':')], line[(line.IndexOf(':') + 1)..]))
-                .ToList());
+                .ToList();
 
-        public async Task<string> ApplyOptions(string? instanceText, IReadOnlyDictionary<string, string> profile, string? profileVersion, SyncSettings settings)
+        public string ApplyOptions(string? instanceText, IReadOnlyDictionary<string, string> profile, string? profileVersion, SyncSettings settings)
         {
-            var shared = await profile.ToAsyncEnumerable().Where(async (KeyValuePair<string, string> entry, CancellationToken _) => await IsShared(entry.Key, settings)).ToDictionaryAsync(entry => entry.Key, entry => entry.Value);
+            var shared = profile.Where(entry => IsShared(entry.Key, settings)).ToDictionary(entry => entry.Key, entry => entry.Value);
             if (instanceText == null)
             {
                 var fresh = new List<string>();
@@ -94,13 +94,13 @@ namespace AxoClient.Instances
             return string.Join('\n', lines) + "\n";
         }
 
-        public async Task<bool> CaptureOptions(IReadOnlyDictionary<string, string> instance, IReadOnlyDictionary<string, string>? atStart,
+        public bool CaptureOptions(IReadOnlyDictionary<string, string> instance, IReadOnlyDictionary<string, string>? atStart,
             Dictionary<string, string> profile, SyncSettings settings)
         {
             var changed = false;
             foreach (var (key, value) in instance)
             {
-                if (!await IsShared(key, settings))
+                if (!IsShared(key, settings))
                 {
                     continue;
                 }
@@ -115,38 +115,38 @@ namespace AxoClient.Instances
             return changed;
         }
 
-        public async Task<List<(string Name, string Address)>> ApplyServers(IReadOnlyList<(string Name, string Address)> profile,
+        public List<(string Name, string Address)> ApplyServers(IReadOnlyList<(string Name, string Address)> profile,
             IReadOnlyList<(string Name, string Address)> instance)
         {
             var result = profile.ToList();
-            var known = await profile.ToAsyncEnumerable().Select(async ((string Name, string Address) server, CancellationToken _) => await normalize(server.Address)).ToHashSetAsync();
-            result.AddRange(await instance.ToAsyncEnumerable().Where(async ((string Name, string Address) server, CancellationToken _) => known.Add(await normalize(server.Address))).ToListAsync());
+            var known = profile.Select(server => normalize(server.Address)).ToHashSet();
+            result.AddRange(instance.Where(server => known.Add(normalize(server.Address))).ToList());
             return result;
         }
 
-        public async Task<List<(string Name, string Address)>> CaptureServers(IReadOnlyList<(string Name, string Address)> profile,
+        public List<(string Name, string Address)> CaptureServers(IReadOnlyList<(string Name, string Address)> profile,
             IReadOnlyList<(string Name, string Address)>? atStart, IReadOnlyList<(string Name, string Address)> instance)
         {
             if (atStart == null)
             {
-                return await ApplyServers(instance, profile);
+                return ApplyServers(instance, profile);
             }
 
             var before = new Dictionary<string, string>();
             foreach (var server in atStart)
             {
-                before.Add(await normalize(server.Address), server.Name);
+                before.Add(normalize(server.Address), server.Name);
             }
 
             var now = new Dictionary<string, string>();
             foreach (var server in instance)
             {
-                now.Add(await normalize(server.Address), server.Name);
+                now.Add(normalize(server.Address), server.Name);
             }
             var result = new List<(string Name, string Address)>();
             foreach (var server in profile)
             {
-                var key = await normalize(server.Address);
+                var key = normalize(server.Address);
                 if (before.ContainsKey(key) && !now.ContainsKey(key))
                 {
                     continue;
@@ -154,11 +154,11 @@ namespace AxoClient.Instances
 
                 result.Add(now.TryGetValue(key, out var name) && before.TryGetValue(key, out var oldName) && name != oldName ? (name, server.Address) : server);
             }
-            var inResult = await result.ToAsyncEnumerable().Select(async ((string Name, string Address) server, CancellationToken _) => await normalize(server.Address)).ToHashSetAsync();
-            result.AddRange(await instance.ToAsyncEnumerable().Where(async ((string Name, string Address) server, CancellationToken _) => !before.ContainsKey(await normalize(server.Address)) && inResult.Add(await normalize(server.Address))).ToListAsync());
+            var inResult = result.Select(server => normalize(server.Address)).ToHashSet();
+            result.AddRange(instance.Where(server => !before.ContainsKey(normalize(server.Address)) && inResult.Add(normalize(server.Address))).ToList());
             return result;
         }
 
-        private Task<string> normalize(string address) => Task.FromResult(address.Trim().ToLowerInvariant());
+        private string normalize(string address) => address.Trim().ToLowerInvariant();
     }
 }

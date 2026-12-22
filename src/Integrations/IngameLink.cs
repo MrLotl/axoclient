@@ -187,7 +187,7 @@ namespace AxoClient.Integrations
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException or JsonException or InvalidOperationException
                                            or KeyNotFoundException or TaskCanceledException)
             {
-                await _appLog.Info($"Ingame-Menü: {type} fehlgeschlagen: {exception.Message}");
+                _appLog.Info($"Ingame-Menü: {type} fehlgeschlagen: {exception.Message}");
                 var code = exception is AxoException axoException ? axoException.Text.Code : "errors.unknown";
                 if (type == "join" || type == "joinCheck")
                 {
@@ -254,7 +254,7 @@ namespace AxoClient.Integrations
             }
             catch (Exception exception) when (exception is AxoException or HttpRequestException or IOException or JsonException or TaskCanceledException)
             {
-                await _appLog.Info($"Ingame-Menü: Blockliste nicht geladen: {exception.Message}");
+                _appLog.Info($"Ingame-Menü: Blockliste nicht geladen: {exception.Message}");
             }
         }
 
@@ -275,7 +275,7 @@ namespace AxoClient.Integrations
                     invited = _invited.Keys.ToList(),
                     invites,
                     blocked = blocked.Select(blockedPlayer => new { uuid = blockedPlayer.Uuid, name = blockedPlayer.Name }).ToList(),
-                    friends = await friends.ToAsyncEnumerable().Select(async (Friend friend, CancellationToken _) => new
+                    friends = friends.Select(friend => new
                     {
                         uuid = friend.Uuid,
                         name = friend.Name,
@@ -283,8 +283,8 @@ namespace AxoClient.Integrations
                         state = friend.State switch { PresenceState.Ingame => "ingame", PresenceState.Launcher => "launcher", _ => "offline" },
                         since = friend.Since,
                         join = friend.Join,
-                        joinKind = friend.Join == null ? null : await IsRelay(friend.Join) ? "world" : "server"
-                    }).ToListAsync()
+                        joinKind = friend.Join == null ? null : IsRelay(friend.Join) ? "world" : "server"
+                    }).ToList()
                 });
                 var own = _accounts.Active?.Uuid.Replace("-", "").ToLowerInvariant();
                 _ = sendSkins(instance, friends.Select(friend => friend.Uuid).Concat(invites.Select(pendingInvite => pendingInvite.uuid)).Concat(blocked.Select(blockedPlayer => blockedPlayer.Uuid))
@@ -300,13 +300,13 @@ namespace AxoClient.Integrations
                 return null;
             }
 
-            if (await IsRelay(address))
+            if (IsRelay(address))
             {
                 return new { address, kind = "world", name = (string?)null, icon = (string?)null };
             }
 
-            var normalized = await _serverPing.Normalize(address);
-            var entry = await (await _serverLists.List(instanceId)).ToAsyncEnumerable().FirstOrDefaultAsync(async (ServerEntry server, CancellationToken _) => await _serverPing.IsValidAddress(server.Address) && await _serverPing.Normalize(server.Address) == normalized);
+            var normalized = _serverPing.Normalize(address);
+            var entry = (await _serverLists.List(instanceId)).FirstOrDefault(server => _serverPing.IsValidAddress(server.Address) && _serverPing.Normalize(server.Address) == normalized);
             string? icon = null;
             if (entry != null && _serverLists.Icon(instanceId, entry.Index) is { Length: > 0 and < 64 * 1024 } bytes)
             {
@@ -476,14 +476,14 @@ namespace AxoClient.Integrations
                 name = friend.Name;
                 address = friend.Join;
             }
-            if (address == null || !await _serverPing.IsValidAddress(address))
+            if (address == null || !_serverPing.IsValidAddress(address))
             {
                 throw new AxoException("ingame.noJoin");
             }
 
             var current = await _instances.Get(instanceId);
             var now = await getInfo(current);
-            var world = await IsRelay(address);
+            var world = IsRelay(address);
             var key = inviteId ?? uuid ?? address;
 
             var pingTask = getPing(address);
@@ -520,8 +520,8 @@ namespace AxoClient.Integrations
             }
             else
             {
-                var normalized = await _serverPing.Normalize(address);
-                title = (await (await _serverLists.List(instanceId)).ToAsyncEnumerable().FirstOrDefaultAsync(async (ServerEntry server, CancellationToken _) => await _serverPing.IsValidAddress(server.Address) && await _serverPing.Normalize(server.Address) == normalized))?.Name
+                var normalized = _serverPing.Normalize(address);
+                title = (await _serverLists.List(instanceId)).FirstOrDefault(server => _serverPing.IsValidAddress(server.Address) && _serverPing.Normalize(server.Address) == normalized)?.Name
                         ?? firstLine(ping?.Motd) ?? InviteAddress.Label(address);
                 meta = players == null ? InviteAddress.Label(address) : $"{InviteAddress.Label(address)} · {players}";
                 right = ping?.LatencyMs is { } latency ? $"{latency} ms" : ping is { Online: false } ? "offline" : null;
@@ -534,7 +534,7 @@ namespace AxoClient.Integrations
                 var candidates = new List<(Instance Instance, bool KnowsServer, DateTimeOffset LastPlayed)>();
                 foreach (var inst in await all.ToAsyncEnumerable().Where(async (Instance instance, CancellationToken _) => instance.Id != instanceId && await Fits(instance)).ToListAsync())
                 {
-                    var knows = !world && (await _serverLists.NormalizedAddresses(inst.Id)).Contains(await _serverPing.Normalize(address));
+                    var knows = !world && (await _serverLists.NormalizedAddresses(inst.Id)).Contains(_serverPing.Normalize(address));
                     var summary = await _instances.Summary(inst);
                     candidates.Add((inst, knows, summary.LastPlayed ?? inst.CreatedAt));
                 }
@@ -663,7 +663,7 @@ namespace AxoClient.Integrations
             }
             catch (Exception exception) when (exception is AxoException or IOException or InvalidOperationException)
             {
-                await _appLog.Info($"Nachjoinen mit anderer Instanz fehlgeschlagen: {exception.Message}");
+                _appLog.Info($"Nachjoinen mit anderer Instanz fehlgeschlagen: {exception.Message}");
                 _events.Publish("app.focus");
             }
         }
@@ -671,7 +671,7 @@ namespace AxoClient.Integrations
         // Schickt ein laufendes Spiel auf den Server, statt es neu zu starten. Null, wenn keines (bzw. die gewünschte Instanz nicht) läuft.
         public async Task<RunningJoin?> JoinRunning(string address, string? name, string? instanceId)
         {
-            if (!await _serverPing.IsValidAddress(address))
+            if (!_serverPing.IsValidAddress(address))
             {
                 throw new AxoException("servers.addressInvalid");
             }
@@ -748,7 +748,7 @@ namespace AxoClient.Integrations
         {
             try
             {
-                if (address == null || !await IsRelay(address))
+                if (address == null || !IsRelay(address))
                 {
                     if (_hostedWorld != null)
                     {
@@ -773,7 +773,7 @@ namespace AxoClient.Integrations
             }
             catch (Exception exception) when (exception is AxoException or IOException or JsonException)
             {
-                await _appLog.Info($"Welt-Infos nicht gesendet: {exception.Message}");
+                _appLog.Info($"Welt-Infos nicht gesendet: {exception.Message}");
             }
         }
 
@@ -941,8 +941,8 @@ namespace AxoClient.Integrations
             }
         }
 
-        public async Task<bool> IsRelay(string address) =>
-            (await _serverPing.ParseAddress(address)).Host.EndsWith(".e4mc.link", StringComparison.OrdinalIgnoreCase);
+        public bool IsRelay(string address) =>
+            _serverPing.ParseAddress(address).Host.EndsWith(".e4mc.link", StringComparison.OrdinalIgnoreCase);
 
         private string? firstLine(string? text) =>
             text?.Split('\n').Select(textLine => textLine.Trim()).FirstOrDefault(textLine => textLine.Length > 0) is { } line ? _textHelper.Clean(line, 40) : null;
