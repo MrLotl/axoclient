@@ -46,11 +46,11 @@ namespace AxoClient.App.Bridge
             return Task.CompletedTask;
         }
 
-        protected async Task OpenUrl(string url)
+        protected void OpenUrl(string url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             {
-                throw new AxoException("errors.insecureUrl", new() { ["host"] = await TextHelper.Clean(url, 60) });
+                throw new AxoException("errors.insecureUrl", new() { ["host"] = TextHelper.Clean(url, 60) });
             }
             Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }

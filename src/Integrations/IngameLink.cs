@@ -522,7 +522,7 @@ namespace AxoClient.Integrations
             {
                 var normalized = await _serverPing.Normalize(address);
                 title = (await (await _serverLists.List(instanceId)).ToAsyncEnumerable().FirstOrDefaultAsync(async (ServerEntry server, CancellationToken _) => await _serverPing.IsValidAddress(server.Address) && await _serverPing.Normalize(server.Address) == normalized))?.Name
-                        ?? await firstLine(ping?.Motd) ?? InviteAddress.Label(address);
+                        ?? firstLine(ping?.Motd) ?? InviteAddress.Label(address);
                 meta = players == null ? InviteAddress.Label(address) : $"{InviteAddress.Label(address)} · {players}";
                 right = ping?.LatencyMs is { } latency ? $"{latency} ms" : ping is { Online: false } ? "offline" : null;
                 rightColor = ping?.LatencyMs is { } latencyForColor ? latencyForColor < 80 ? "#3fb950" : latencyForColor < 150 ? "#bdbdbd" : "#e3b341" : "#e3b341";
@@ -564,9 +564,9 @@ namespace AxoClient.Integrations
             var have = (await _content.Sync(instanceId)).Mods.Where(mod => mod.ProjectId != null).Select(mod => mod.ProjectId!).ToHashSet();
             var wanted = await mods.EnumerateArray().ToAsyncEnumerable()
                 .Where(async (JsonElement mod, CancellationToken _) => mod.ValueKind == JsonValueKind.Object && await readString(mod, "source") == "modrinth" && await readString(mod, "project") is { } project && projectIdPattern().IsMatch(project))
-                .Select(async (JsonElement mod, CancellationToken _) => new MissingMod(await _textHelper.Clean(await readString(mod, "name"), 60) is { Length: > 0 } modName ? modName : (await readString(mod, "project"))!, "modrinth", (await readString(mod, "project"))!,
+                .Select(async (JsonElement mod, CancellationToken _) => new MissingMod(_textHelper.Clean(await readString(mod, "name"), 60) is { Length: > 0 } modName ? modName : (await readString(mod, "project"))!, "modrinth", (await readString(mod, "project"))!,
                     await readString(mod, "version") is { } version && projectIdPattern().IsMatch(version) ? version : null,
-                    $"{await _textHelper.Clean(await readString(mod, "modVersion"), 24)} · {current.Loader.Type}".TrimStart(' ', '·')))
+                    $"{_textHelper.Clean(await readString(mod, "modVersion"), 24)} · {current.Loader.Type}".TrimStart(' ', '·')))
                 .Where(missingMod => !have.Contains(missingMod.ProjectId))
                 .DistinctBy(missingMod => missingMod.ProjectId)
                 .Take(60)
@@ -944,8 +944,8 @@ namespace AxoClient.Integrations
         public async Task<bool> IsRelay(string address) =>
             (await _serverPing.ParseAddress(address)).Host.EndsWith(".e4mc.link", StringComparison.OrdinalIgnoreCase);
 
-        private async Task<string?> firstLine(string? text) =>
-            text?.Split('\n').Select(textLine => textLine.Trim()).FirstOrDefault(textLine => textLine.Length > 0) is { } line ? await _textHelper.Clean(line, 40) : null;
+        private string? firstLine(string? text) =>
+            text?.Split('\n').Select(textLine => textLine.Trim()).FirstOrDefault(textLine => textLine.Length > 0) is { } line ? _textHelper.Clean(line, 40) : null;
 
         internal Task<bool?> VersionFits(string? serverVersion, string minecraft)
         {

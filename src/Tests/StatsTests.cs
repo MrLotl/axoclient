@@ -151,7 +151,7 @@ namespace AxoClient.Tests
         public async Task ApplyOptionsKeepsOtherLinesAndOnlyTouchesKnownFormats()
         {
             var text = "version:3955\nrenderDistance:32\ngraphicsMode:2\nparticles:\"all\"\nkey_key.jump:key.keyboard.space\n";
-            var profile = await _profiles.Build(PerformanceProfiles.Quiet, 10, 16384, true);
+            var profile = _profiles.Build(PerformanceProfiles.Quiet, 10, 16384, true);
 
             var result = await _profiles.ApplyOptions(text, profile);
 
@@ -180,9 +180,9 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task MaxProfileNeverTakesMoreThanHalfTheRam()
+        public void MaxProfileNeverTakesMoreThanHalfTheRam()
         {
-            var profile = await _profiles.Build(PerformanceProfiles.Max, 250, 8192, true);
+            var profile = _profiles.Build(PerformanceProfiles.Max, 250, 8192, true);
             Assert.True(profile.MemoryMb <= 4096);
             Assert.True(profile.TunedJava);
         }

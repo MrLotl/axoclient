@@ -72,7 +72,7 @@ namespace AxoClient.Content
             };
             var pageSize = Math.Clamp(query.PageSize, 1, 100);
             var url = $"{Api}/search?limit={pageSize}&offset={Math.Max(0, query.Page) * pageSize}&index={index}" +
-                      $"&query={Uri.EscapeDataString(await _textHelper.Clean(query.Text, 100))}" +
+                      $"&query={Uri.EscapeDataString(_textHelper.Clean(query.Text, 100))}" +
                       $"&facets={Uri.EscapeDataString(JsonSerializer.Serialize(facets))}";
 
             using var json = JsonDocument.Parse(await _api.GetString(url, _searchCache, cancellationToken));
@@ -88,11 +88,11 @@ namespace AxoClient.Content
                 return new ContentProject(Source,
                     hit.GetProperty("project_id").GetString()!,
                     slug,
-                    await _textHelper.Clean(hit.GetProperty("title").GetString(), 100),
-                    await _textHelper.Clean(await readString(hit, "author"), 60),
-                    await _textHelper.Clean(await readString(hit, "description"), 400),
-                    await _urlHelper.SafeUrl(await readString(hit, "icon_url")),
-                    await _urlHelper.SafeUrl(hit.TryGetProperty("featured_gallery", out var featuredGallery) && featuredGallery.ValueKind == JsonValueKind.String
+                    _textHelper.Clean(hit.GetProperty("title").GetString(), 100),
+                    _textHelper.Clean(await readString(hit, "author"), 60),
+                    _textHelper.Clean(await readString(hit, "description"), 400),
+                    _urlHelper.SafeUrl(await readString(hit, "icon_url")),
+                    _urlHelper.SafeUrl(hit.TryGetProperty("featured_gallery", out var featuredGallery) && featuredGallery.ValueKind == JsonValueKind.String
                         ? featuredGallery.GetString()
                         : (await strings(hit, "gallery")).FirstOrDefault()),
                     hit.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0,
@@ -125,10 +125,10 @@ namespace AxoClient.Content
                     .ThenBy(image => image.TryGetProperty("ordering", out var ordering) && ordering.ValueKind == JsonValueKind.Number ? ordering.GetInt64() : 0)
                     .Take(40))
                 {
-                    if (await _urlHelper.SafeUrl(await readString(image, "url")) is { } url)
+                    if (_urlHelper.SafeUrl(await readString(image, "url")) is { } url)
                     {
-                        gallery.Add(new ProjectImage(url, await nullIfEmpty(await _textHelper.Clean(await readString(image, "title"), 120)),
-                            await nullIfEmpty(await _textHelper.Clean(await readString(image, "description"), 400))));
+                        gallery.Add(new ProjectImage(url, await nullIfEmpty(_textHelper.Clean(await readString(image, "title"), 120)),
+                            await nullIfEmpty(_textHelper.Clean(await readString(image, "description"), 400))));
                     }
                 }
             }
@@ -136,7 +136,7 @@ namespace AxoClient.Content
             var links = new List<ProjectLink>();
             foreach (var (kind, property) in new[] { ("source", "source_url"), ("issues", "issues_url"), ("wiki", "wiki_url"), ("discord", "discord_url") })
             {
-                if (await _urlHelper.SafeUrl(await readString(root, property)) is { } url)
+                if (_urlHelper.SafeUrl(await readString(root, property)) is { } url)
                 {
                     links.Add(new ProjectLink(kind, url));
                 }
@@ -145,9 +145,9 @@ namespace AxoClient.Content
             {
                 foreach (var donation in donations.EnumerateArray().Take(5))
                 {
-                    if (await _urlHelper.SafeUrl(await readString(donation, "url")) is { } url)
+                    if (_urlHelper.SafeUrl(await readString(donation, "url")) is { } url)
                     {
-                        links.Add(new ProjectLink("donation", url, await nullIfEmpty(await _textHelper.Clean(await readString(donation, "platform"), 40))));
+                        links.Add(new ProjectLink("donation", url, await nullIfEmpty(_textHelper.Clean(await readString(donation, "platform"), 40))));
                     }
                 }
             }
@@ -160,7 +160,7 @@ namespace AxoClient.Content
                 {
                     licenseId = licenseId["LicenseRef-".Length..].Replace('-', ' ');
                 }
-                license = await nullIfEmpty(await _textHelper.Clean(await readString(licenseElement, "name"), 80)) ?? await nullIfEmpty(await _textHelper.Clean(licenseId, 80));
+                license = await nullIfEmpty(_textHelper.Clean(await readString(licenseElement, "name"), 80)) ?? await nullIfEmpty(_textHelper.Clean(licenseId, 80));
             }
 
             return new ProjectDetails(project, _textHelper.CleanMultiline(await readString(root, "body"), 300_000), false, gallery, links, license,
@@ -177,7 +177,7 @@ namespace AxoClient.Content
                 {
                     using var organization = JsonDocument.Parse(await _api.GetString(
                         $"https://api.modrinth.com/v3/organization/{Uri.EscapeDataString(organizationId)}", _versionCache, cancellationToken));
-                    var name = await _textHelper.Clean(await readString(organization.RootElement, "name"), 60);
+                    var name = _textHelper.Clean(await readString(organization.RootElement, "name"), 60);
                     if (name.Length > 0)
                     {
                         return name;
@@ -204,7 +204,7 @@ namespace AxoClient.Content
                 }
 
                 return chosen.ValueKind == JsonValueKind.Object && chosen.TryGetProperty("user", out var user)
-                    ? await _textHelper.Clean(await readString(user, "username"), 60)
+                    ? _textHelper.Clean(await readString(user, "username"), 60)
                     : "";
             }
             catch (Exception exception) when (exception is AxoException or JsonException)
@@ -253,7 +253,7 @@ namespace AxoClient.Content
             var type = await readString(projectElement, "project_type") ?? "mod";
             var slug = await readString(projectElement, "slug") ?? "";
             return new ContentProject(Source, projectElement.GetProperty("id").GetString()!, slug,
-                await _textHelper.Clean(await readString(projectElement, "title"), 100), "", await _textHelper.Clean(await readString(projectElement, "description"), 400), await _urlHelper.SafeUrl(await readString(projectElement, "icon_url")),
+                _textHelper.Clean(await readString(projectElement, "title"), 100), "", _textHelper.Clean(await readString(projectElement, "description"), 400), _urlHelper.SafeUrl(await readString(projectElement, "icon_url")),
                 null, projectElement.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0,
                 await (await strings(projectElement, "categories")).ToAsyncEnumerable().Where(async (string category, CancellationToken _) => !await isLoaderCategory(category)).ToListAsync(),
                 await strings(projectElement, "loaders"), await strings(projectElement, "game_versions"),
@@ -389,7 +389,7 @@ namespace AxoClient.Content
                 : [];
 
             return new ContentVersion(Source, versionElement.GetProperty("id").GetString()!, versionElement.GetProperty("project_id").GetString()!,
-                await _textHelper.Clean(await readString(versionElement, "name"), 120), await _textHelper.Clean(await readString(versionElement, "version_number"), 80), await readString(versionElement, "version_type") ?? "release",
+                _textHelper.Clean(await readString(versionElement, "name"), 120), _textHelper.Clean(await readString(versionElement, "version_number"), 80), await readString(versionElement, "version_type") ?? "release",
                 versionElement.GetProperty("date_published").GetDateTimeOffset(), await strings(versionElement, "game_versions"),
                 (await strings(versionElement, "loaders")).Select(loader => loader.ToLowerInvariant()).ToList(), files, otherDependencies,
                 _textHelper.CleanMultiline(await readString(versionElement, "changelog"), 20_000) is { Length: > 0 } changelog ? changelog : null);

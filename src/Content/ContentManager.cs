@@ -211,7 +211,7 @@ namespace AxoClient.Content
             entry.Modified = file.LastWriteTimeUtc;
             using (var stream = file.OpenRead())
             {
-                entry.Hashes = new ContentHashes(await _textHelper.Sha1Hex(stream), null);
+                entry.Hashes = new ContentHashes(_textHelper.Sha1Hex(stream), null);
             }
 
             if (type != ContentType.Mod)
@@ -226,11 +226,11 @@ namespace AxoClient.Content
             {
                 if (!string.IsNullOrWhiteSpace(meta.Name))
                 {
-                    entry.Name = await _textHelper.Clean(meta.Name, 100);
+                    entry.Name = _textHelper.Clean(meta.Name, 100);
                 }
 
-                entry.Version ??= await _textHelper.Clean(meta.Version, 60) is { Length: > 0 } cleanVersion ? cleanVersion : null;
-                entry.Author ??= await _textHelper.Clean(meta.Author, 60) is { Length: > 0 } cleanAuthor ? cleanAuthor : null;
+                entry.Version ??= _textHelper.Clean(meta.Version, 60) is { Length: > 0 } cleanVersion ? cleanVersion : null;
+                entry.Author ??= _textHelper.Clean(meta.Author, 60) is { Length: > 0 } cleanAuthor ? cleanAuthor : null;
             }
         }
 
@@ -360,7 +360,7 @@ namespace AxoClient.Content
                     throw new AxoException("errors.invalidFileName");
                 }
 
-                var target = await _pathGuard.Combine(await Folder(instanceId, itemType), file.FileName);
+                var target = _pathGuard.Combine(await Folder(instanceId, itemType), file.FileName);
                 requests.Add(new DownloadRequest(file.Url, target, file.Sha1, file.Sha512, file.Size > 0 ? file.Size : null));
                 var project = projects.GetValueOrDefault(version.ProjectId);
                 entries.Add((new ContentEntry
@@ -431,7 +431,7 @@ namespace AxoClient.Content
                     await modLock.ThrowIfLocked(existing);
                 }
             }
-            var target = await _pathGuard.Combine(await Folder(instanceId, type), name);
+            var target = _pathGuard.Combine(await Folder(instanceId, type), name);
             await using (var source = File.OpenRead(sourcePath))
             await using (var dest = File.Create(target))
             {

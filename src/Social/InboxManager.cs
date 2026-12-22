@@ -70,7 +70,7 @@ namespace AxoClient.Social
 
         public async Task SendServer(string name, string address, IReadOnlyCollection<string> recipients, CancellationToken cancellationToken) =>
             await (await _serverPing.IsValidAddress(address)
-                ? send("server", name, new RecipeServer(await _textHelper.Clean(name, 80), address.Trim()), recipients, cancellationToken)
+                ? send("server", name, new RecipeServer(_textHelper.Clean(name, 80), address.Trim()), recipients, cancellationToken)
                 : throw new AxoException("servers.addressInvalid"));
 
         public Task SendInvite(string address, string? instanceName, string? minecraft, IReadOnlyCollection<string> recipients,
@@ -81,8 +81,8 @@ namespace AxoClient.Social
             IReadOnlyCollection<string> recipients, CancellationToken cancellationToken)
         {
             await readImage(imageBase64);
-            var payload = new ScreenshotPayload(await _textHelper.Clean(fileName, 100), imageBase64, takenAt,
-                instanceName == null ? null : await _textHelper.Clean(instanceName, 60));
+            var payload = new ScreenshotPayload(_textHelper.Clean(fileName, 100), imageBase64, takenAt,
+                instanceName == null ? null : _textHelper.Clean(instanceName, 60));
             {
                 await send("screenshot", payload.File, payload, recipients, cancellationToken, MaxScreenshotChars);
                 return;
@@ -119,7 +119,7 @@ namespace AxoClient.Social
             }
 
             var uuids = recipients.Select(_uuidHelper.RequireUuid).ToArray();
-            var cleanTitle = await _textHelper.Clean(title, 80);
+            var cleanTitle = _textHelper.Clean(title, 80);
             if (kind == "invite")
             {
                 await _client.Send(HttpMethod.Post, "/inbox", new { recipients = uuids, kind, title = cleanTitle, payload = json }, cancellationToken);
@@ -189,7 +189,7 @@ namespace AxoClient.Social
                 case "instance":
                     {
                         var recipe = await _recipes.Parse(payloadText);
-                        result = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", await _textHelper.Clean(recipe.Name, 60))),
+                        result = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", _textHelper.Clean(recipe.Name, 60))),
                             job => _recipes.Create(recipe, job));
                         break;
                     }

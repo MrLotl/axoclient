@@ -34,7 +34,7 @@ namespace AxoClient.App
                 }
                 finally
                 {
-                    await startup.Complete();
+                    startup.Complete();
                     finished.Set();
                 }
             }
@@ -65,9 +65,9 @@ namespace AxoClient.App
             MainWindow window;
             try
             {
-                await paths.EnsureCreated();
-                await appLog.Initialize(paths.Logs);
-                await appLog.Prune();
+                paths.EnsureCreated();
+                appLog.Initialize(paths.Logs);
+                appLog.Prune();
                 host = provider.GetRequiredService<AppHost>();
                 window = provider.GetRequiredService<MainWindow>();
             }

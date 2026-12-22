@@ -98,7 +98,7 @@ namespace AxoClient.Instances
                 source = await JsonSerializer.DeserializeAsync<Instance>(stream, _jsonHelper.Options, job.Token) ?? throw new AxoException("import.unknownFormat");
             }
 
-            var instance = await _instances.Create(new CreateInstanceRequest(await _instanceRules.CleanName(source.Name), source.Minecraft.Version,
+            var instance = await _instances.Create(new CreateInstanceRequest(_instanceRules.CleanName(source.Name), source.Minecraft.Version,
                 source.Loader.Type, await _gameVersionHelper.IsSafeVersion(source.Loader.Version) ? source.Loader.Version : null,
                 source.MemoryMb), OriginType.Import, job.Token);
             var root = _paths.Instance(instance.Id);
@@ -108,7 +108,7 @@ namespace AxoClient.Instances
                 for (var index = 0; index < entries.Count; index++)
                 {
                     job.Token.ThrowIfCancellationRequested();
-                    var target = await _pathGuard.Combine(root, entries[index].FullName);
+                    var target = _pathGuard.Combine(root, entries[index].FullName);
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     await using var from = entries[index].Open();
                     await using var to = File.Create(target);

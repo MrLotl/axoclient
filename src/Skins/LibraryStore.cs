@@ -32,13 +32,13 @@ namespace AxoClient.Skins
         public async Task<IReadOnlyList<TItem>> List(CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
-            return await document.Items.ToAsyncEnumerable().Where(async (TItem item, CancellationToken _) => File.Exists(await FilePath(item))).ToListAsync();
+            return document.Items.Where(item => File.Exists(FilePath(item))).ToList();
         }
 
         public async Task<TItem?> Get(string id, CancellationToken cancellationToken = default) =>
             (await List(cancellationToken)).FirstOrDefault(libraryItem => libraryItem.Id == id);
 
-        public async Task<string> FilePath(TItem item) => await _pathGuard.Combine(Folder, item.File);
+        public string FilePath(TItem item) => _pathGuard.Combine(Folder, item.File);
 
         public string? FilePathById(string id)
         {
@@ -54,7 +54,7 @@ namespace AxoClient.Skins
         public async Task Add(TItem item, byte[] png, CancellationToken cancellationToken = default)
         {
             Directory.CreateDirectory(Folder);
-            await File.WriteAllBytesAsync(await _pathGuard.Combine(Folder, item.File), png, cancellationToken);
+            await File.WriteAllBytesAsync(_pathGuard.Combine(Folder, item.File), png, cancellationToken);
             await _store.Update(document =>
             {
                 document.Items.RemoveAll(libraryItem => libraryItem.Id == item.Id);
@@ -81,7 +81,7 @@ namespace AxoClient.Skins
             }, cancellationToken);
             if (removed != null)
             {
-                var path = await _pathGuard.Combine(Folder, removed.File);
+                var path = _pathGuard.Combine(Folder, removed.File);
                 if (File.Exists(path))
                 {
                     File.Delete(path);

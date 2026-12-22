@@ -125,7 +125,7 @@ namespace AxoClient.Game
             var bytes = await ReadJar(entry, cancellationToken);
             var target = Path.Combine(modsDirectory, entry.File);
             var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(bytes)).ToLowerInvariant();
-            if (!File.Exists(target) || !(await _textHelper.Sha1Hex(new MemoryStream(await File.ReadAllBytesAsync(target, cancellationToken)))).Equals(hash))
+            if (!File.Exists(target) || !_textHelper.Sha1Hex(new MemoryStream(await File.ReadAllBytesAsync(target, cancellationToken))).Equals(hash))
             {
                 await File.WriteAllBytesAsync(target, bytes, cancellationToken);
             }

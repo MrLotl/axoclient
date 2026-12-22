@@ -411,7 +411,7 @@ namespace AxoClient.App.Bridge
             router.On("screenshots.all", async cancellationToken => await _screenshots.All(cancellationToken));
             router.On<RenameData>("screenshots.rename", async (request, _) =>
             {
-                await _screenshots.Rename(request.Id, request.File, request.Name);
+                _screenshots.Rename(request.Id, request.File, request.Name);
                 return await _screenshots.List(request.Id);
             });
             router.On<BackupFileData>("screenshots.delete", async (request, _) =>

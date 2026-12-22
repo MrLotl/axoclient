@@ -142,7 +142,7 @@ namespace AxoClient.App.Bridge
             for (var index = 0; index < files.Count; index++)
             {
                 job.Token.ThrowIfCancellationRequested();
-                var destination = await _pathGuard.Combine(target, files[index].FullName);
+                var destination = _pathGuard.Combine(target, files[index].FullName);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 await using (var from = files[index].Open())
                 await using (var to = File.Create(destination))

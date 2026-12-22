@@ -66,7 +66,7 @@ namespace AxoClient.Remote.Hosts
             var entry = new RemoteHostEntry
             {
                 Id = _textHelper.RequireId(result.HostId),
-                Name = known?.Name ?? await _textHelper.Clean(result.Name, 40),
+                Name = known?.Name ?? _textHelper.Clean(result.Name, 40),
                 Address = known?.Address,
                 Room = result.Room,
                 ClientId = result.ClientId
@@ -84,8 +84,8 @@ namespace AxoClient.Remote.Hosts
         public async Task Update(string id, string name, string? address)
         {
             var entry = find(id).Entry;
-            entry.Name = await _textHelper.Clean(name, 40) is { Length: > 0 } clean ? clean : entry.Name;
-            entry.Address = await _textHelper.Clean(address, 253) is { Length: > 0 } custom ? custom : null;
+            entry.Name = _textHelper.Clean(name, 40) is { Length: > 0 } clean ? clean : entry.Name;
+            entry.Address = _textHelper.Clean(address, 253) is { Length: > 0 } custom ? custom : null;
             await remember(id, entry);
             changed();
         }

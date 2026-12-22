@@ -26,7 +26,7 @@ namespace AxoClient.Launch.Checks
         {
             var installed = await _installer.InstalledVersionName(context.Instance.Minecraft.Version, context.Instance.Loader.Type, context.Instance.Loader.Version);
             var needed = (installed == null ? NewVersionBytes : 0) + Reserve;
-            var free = await _systemInfo.FreeDiskBytes(_paths.Root);
+            var free = _systemInfo.FreeDiskBytes(_paths.Root);
             IReadOnlyList<CheckResult> result = free >= needed
                 ? [await Ok()]
                 : [new CheckResult(Id, Severity.Blocker, new TextRef("pipeline.disk.tooLow",

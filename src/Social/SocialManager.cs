@@ -434,7 +434,7 @@ namespace AxoClient.Social
 
         public async Task SendRequest(string name, CancellationToken cancellationToken)
         {
-            var cleanName = await _textHelper.Clean(name, 16);
+            var cleanName = _textHelper.Clean(name, 16);
             (string Uuid, string Name)? player = null;
             try
             {

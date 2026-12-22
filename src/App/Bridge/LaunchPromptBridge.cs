@@ -33,7 +33,7 @@ namespace AxoClient.App.Bridge
             await _appLog.Info($"Start {launchId}: Rückfrage ({phase}) mit {issues.Count} Punkt(en): {summary}");
             try
             {
-                if (!await _events.TryPublish("launch.prompt", new { promptId, instanceId, phase, issues }))
+                if (!_events.TryPublish("launch.prompt", new { promptId, instanceId, phase, issues }))
                 {
                     throw new AxoException("pipeline.promptFailed");
                 }

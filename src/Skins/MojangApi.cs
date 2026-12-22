@@ -95,7 +95,7 @@ namespace AxoClient.Skins
                     capeUrl = await httpsTexture(cape.GetProperty("url").GetString());
                 }
 
-                return new PlayerTextures(await _uuidHelper.FormatUuid(compact), name, skinUrl, model, capeUrl);
+                return new PlayerTextures(_uuidHelper.FormatUuid(compact), name, skinUrl, model, capeUrl);
             }
             catch (Exception exception) when (exception is JsonException or AxoException or HttpRequestException or InvalidOperationException or FormatException)
             {
@@ -114,7 +114,7 @@ namespace AxoClient.Skins
             try
             {
                 using var json = JsonDocument.Parse(await _api.GetString(LookupApi + Uri.EscapeDataString(clean), TimeSpan.FromHours(1), cancellationToken));
-                return (await _uuidHelper.FormatUuid(json.RootElement.GetProperty("id").GetString()!),
+                return (_uuidHelper.FormatUuid(json.RootElement.GetProperty("id").GetString()!),
                     json.RootElement.GetProperty("name").GetString()!);
             }
             catch (AxoException exception) when (exception.Code == "errors.notFound")
@@ -144,11 +144,11 @@ namespace AxoClient.Skins
             var active = skins.FirstOrDefault(skin => skin.GetProperty("state").GetString() == "ACTIVE");
             var capes = root.TryGetProperty("capes", out var capesElement)
                 ? await capesElement.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement capeElement, CancellationToken _) => new MojangCape(capeElement.GetProperty("id").GetString()!,
-                    await _textHelper.Clean(capeElement.TryGetProperty("alias", out var alias) ? alias.GetString() : "Cape", 60),
+                    _textHelper.Clean(capeElement.TryGetProperty("alias", out var alias) ? alias.GetString() : "Cape", 60),
                     capeElement.GetProperty("state").GetString() == "ACTIVE",
                     await httpsTexture(capeElement.TryGetProperty("url", out var url) ? url.GetString() : null))).ToListAsync()
                 : [];
-            return new MojangProfile(await _uuidHelper.FormatUuid(root.GetProperty("id").GetString()!), root.GetProperty("name").GetString()!,
+            return new MojangProfile(_uuidHelper.FormatUuid(root.GetProperty("id").GetString()!), root.GetProperty("name").GetString()!,
                 active.ValueKind == JsonValueKind.Object ? await httpsTexture(active.GetProperty("url").GetString()) : null,
                 active.ValueKind == JsonValueKind.Object && active.TryGetProperty("variant", out var variant) && variant.GetString() == "SLIM"
                     ? SkinModel.Slim

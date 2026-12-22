@@ -76,7 +76,7 @@ namespace AxoClient.Launch.Checks
                     string sha1;
                     using (var stream = file.OpenRead())
                     {
-                        sha1 = await _textHelper.Sha1Hex(stream);
+                        sha1 = _textHelper.Sha1Hex(stream);
                     }
 
                     if (entry.Hashes.Sha1 == null || sha1.Equals(entry.Hashes.Sha1, StringComparison.OrdinalIgnoreCase))
@@ -120,7 +120,7 @@ namespace AxoClient.Launch.Checks
                     throw new AxoException("pipeline.content.redownloadFailed", new() { ["name"] = entry.Name });
                 }
 
-                requests.Add(new DownloadRequest(file.Url, await _pathGuard.Combine(Path.Combine(context.GameDir, await _contentFolders.Of(type)), entry.DiskName),
+                requests.Add(new DownloadRequest(file.Url, _pathGuard.Combine(Path.Combine(context.GameDir, await _contentFolders.Of(type)), entry.DiskName),
                     file.Sha1, file.Sha512));
             }
             await job.Status("pipeline.content.downloading");

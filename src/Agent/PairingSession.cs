@@ -60,7 +60,7 @@ namespace AxoClient.Agent
                         return;
                     }
 
-                    var name = await _textHelper.Clean(request.Data.Deserialize<PairData>(_jsonHelper.Options)?.Name, 60);
+                    var name = _textHelper.Clean(request.Data.Deserialize<PairData>(_jsonHelper.Options)?.Name, 60);
                     var result = await _state.Pair(name);
                     await peer.Send(JsonSerializer.Serialize(new { kind = "reply", id = request.Id, ok = true, data = result }, _jsonHelper.Compact));
                     paired.TrySetResult(name);

@@ -153,7 +153,7 @@ namespace AxoClient.Instances
         public async Task<Instance> Create(CreateInstanceRequest request, OriginType origin = OriginType.Empty,
             CancellationToken cancellationToken = default)
         {
-            var name = await _instanceRules.CleanName(request.Name);
+            var name = _instanceRules.CleanName(request.Name);
             if (!await _gameVersionHelper.IsSafeVersion(request.MinecraftVersion))
             {
                 throw new AxoException("instances.create.versionMissing");
@@ -167,10 +167,10 @@ namespace AxoClient.Instances
             await _lock.WaitAsync(cancellationToken);
             try
             {
-                var id = await _textHelper.NewId(name);
+                var id = _textHelper.NewId(name);
                 while (Directory.Exists(_paths.Instance(id)))
                 {
-                    id = await _textHelper.NewId(name);
+                    id = _textHelper.NewId(name);
                 }
 
                 var instance = new Instance
@@ -271,7 +271,7 @@ namespace AxoClient.Instances
             var instance = await Get(id, cancellationToken);
             if (update.Name != null)
             {
-                instance.Name = await _instanceRules.CleanName(update.Name);
+                instance.Name = _instanceRules.CleanName(update.Name);
             }
 
             if (update.MinecraftVersion != null)
@@ -306,7 +306,7 @@ namespace AxoClient.Instances
 
             if (update.JavaArgs != null)
             {
-                instance.JavaArgs = await _textHelper.Clean(update.JavaArgs, 2000);
+                instance.JavaArgs = _textHelper.Clean(update.JavaArgs, 2000);
             }
 
             if (update.BannerAuto is { } auto)

@@ -240,10 +240,10 @@ namespace AxoClient.Servers
         public async Task<LocalServer> Create(ServerRequest request, CancellationToken cancellationToken = default)
         {
             var server = await validate(new LocalServer { CreatedAt = DateTimeOffset.UtcNow }, request);
-            var id = await _textHelper.NewId(server.Name);
+            var id = _textHelper.NewId(server.Name);
             while (Directory.Exists(_paths.Server(id)))
             {
-                id = await _textHelper.NewId(server.Name);
+                id = _textHelper.NewId(server.Name);
             }
 
             server.Id = id;
@@ -289,7 +289,7 @@ namespace AxoClient.Servers
 
         private async Task<LocalServer> validate(LocalServer server, ServerRequest serverRequest)
         {
-            server.Name = await _textHelper.Clean(serverRequest.Name, 60) is { Length: > 0 } cleanName ? cleanName : throw new AxoException("servers.nameMissing");
+            server.Name = _textHelper.Clean(serverRequest.Name, 60) is { Length: > 0 } cleanName ? cleanName : throw new AxoException("servers.nameMissing");
             if (!await _gameVersionHelper.IsSafeVersion(serverRequest.Version))
             {
                 throw new AxoException("servers.versionMissing");
@@ -466,7 +466,7 @@ namespace AxoClient.Servers
         {
             var running = await _processes.Get(await ProcessKey(id))
                 ?? throw new AxoException(await IsRunning(id) ? "servers.detached" : "servers.notRunning");
-            var clean = (await _textHelper.Clean(command, 500)).TrimStart('/');
+            var clean = _textHelper.Clean(command, 500).TrimStart('/');
             if (clean.Length > 0)
             {
                 await running.WriteLine(clean);

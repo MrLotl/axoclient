@@ -47,7 +47,7 @@ namespace AxoClient.App.Bridge
                     {
                         throw new AxoException("auth.failed");
                     }
-                    _devAuth.PendingName = await TextHelper.Clean(request.DevName, 16) is { Length: >= 3 } devName ? devName : "Entwickler";
+                    _devAuth.PendingName = TextHelper.Clean(request.DevName, 16) is { Length: >= 3 } devName ? devName : "Entwickler";
                 }
                 var account = await _accounts.Login(request.Type, cancellationToken);
                 _ = refreshOwnSkin();

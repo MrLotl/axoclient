@@ -129,7 +129,7 @@ namespace AxoClient.Content
             return hits;
         }
 
-        public async Task<ConfigFile> Resolve(ConfigFolder folder, string path)
+        public ConfigFile Resolve(ConfigFolder folder, string path)
         {
             var normalized = path.Replace('\\', '/');
             var parts = normalized.Split('/', 2);
@@ -137,7 +137,7 @@ namespace AxoClient.Content
             var parent = parts.Length == 2 ? Path.Combine(folder.Directory, parts[0]) : folder.Directory;
             if (!allowed || !_formats.TryGetValue(Path.GetExtension(normalized), out var format)
                 || _pathGuard.ResolveInside(parent, parts[^1]) is not { } fullPath
-                || !await _pathGuard.IsInside(folder.Directory, fullPath))
+                || !_pathGuard.IsInside(folder.Directory, fullPath))
             {
                 throw new AxoException("errors.invalidInput");
             }

@@ -129,7 +129,7 @@ namespace AxoClient.Content
 
             Directory.CreateDirectory(directory);
             await job.Status("content.downloading");
-            await _downloads.DownloadAll([new DownloadRequest(file.Url, await _pathGuard.Combine(directory, file.FileName), file.Sha1, file.Sha512,
+            await _downloads.DownloadAll([new DownloadRequest(file.Url, _pathGuard.Combine(directory, file.FileName), file.Sha1, file.Sha512,
                 file.Size > 0 ? file.Size : null)], await job.Range(0.05, 0.95), job.Token);
 
             var project = (await provider.GetProjects([version.ProjectId], job.Token)).GetValueOrDefault(version.ProjectId);

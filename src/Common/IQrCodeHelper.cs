@@ -2,8 +2,8 @@ namespace AxoClient.Common
 {
     public interface IQrCodeHelper
     {
-        Task<bool[,]> Encode(string text);
+        bool[,] Encode(string text);
 
-        Task<string> Svg(string text);
+        string Svg(string text);
     }
 }

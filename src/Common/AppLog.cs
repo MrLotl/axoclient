@@ -15,18 +15,17 @@ namespace AxoClient.Common
             _logRedactor = logRedactor;
         }
 
-        public Task Initialize(string logsDirectory)
+        public void Initialize(string logsDirectory)
         {
             if (_writer != null)
             {
-                return Task.CompletedTask;
+                return;
             }
 
             _dir = logsDirectory;
             Directory.CreateDirectory(logsDirectory);
             _writer = new Thread(writeLoop) { IsBackground = true, Name = "AppLog" };
             _writer.Start();
-            return Task.CompletedTask;
         }
 
         public Task Info(string message)
@@ -72,11 +71,11 @@ namespace AxoClient.Common
             }
         }
 
-        public Task Prune(int days = 14)
+        public void Prune(int days = 14)
         {
             if (_dir == null || !Directory.Exists(_dir))
             {
-                return Task.CompletedTask;
+                return;
             }
 
             foreach (var file in Directory.EnumerateFiles(_dir, "launcher-*.log"))
@@ -92,8 +91,6 @@ namespace AxoClient.Common
                 {
                 }
             }
-
-            return Task.CompletedTask;
         }
     }
 }

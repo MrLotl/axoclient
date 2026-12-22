@@ -54,20 +54,20 @@ namespace AxoClient.Common
             }
         }
 
-        public Task<long> FreeDiskBytes(string path)
+        public long FreeDiskBytes(string path)
         {
             try
             {
                 var root = Path.GetPathRoot(Path.GetFullPath(path));
-                return Task.FromResult(root == null ? long.MaxValue : new DriveInfo(root).AvailableFreeSpace);
+                return root == null ? long.MaxValue : new DriveInfo(root).AvailableFreeSpace;
             }
             catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException)
             {
-                return Task.FromResult(long.MaxValue);
+                return long.MaxValue;
             }
         }
 
-        public Task<int> RecommendedMemoryMb(int modCount, long totalMb)
+        public int RecommendedMemoryMb(int modCount, long totalMb)
         {
             var wanted = modCount switch
             {
@@ -78,25 +78,25 @@ namespace AxoClient.Common
                 _ => 10240
             };
             var cap = (int)Math.Max(2048, totalMb / 2);
-            return Task.FromResult(Math.Min(wanted, cap) / 512 * 512);
+            return Math.Min(wanted, cap) / 512 * 512;
         }
 
-        public Task<int> MinimumMemoryMb(int modCount) => Task.FromResult(modCount switch
+        public int MinimumMemoryMb(int modCount) => modCount switch
         {
             0 => 1024,
             < 30 => 2048,
             < 100 => 3072,
             _ => 4096
-        });
+        };
 
         public string WindowsVersion => Environment.OSVersion.VersionString;
 
-        public Task<IReadOnlyList<(string Name, string Driver)>> GraphicsCards()
+        public IReadOnlyList<(string Name, string Driver)> GraphicsCards()
         {
             var cards = new List<(string Name, string Driver)>();
             if (!OperatingSystem.IsWindows())
             {
-                return Task.FromResult<IReadOnlyList<(string Name, string Driver)>>(cards);
+                return cards;
             }
 
             try
@@ -104,7 +104,7 @@ namespace AxoClient.Common
                 using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEMCurrentControlSetControlClass{4d36e968-e325-11ce-bfc1-08002be10318}");
                 if (key == null)
                 {
-                    return Task.FromResult<IReadOnlyList<(string Name, string Driver)>>(cards);
+                    return cards;
                 }
 
                 foreach (var sub in key.GetSubKeyNames().Where(subKeyName => subKeyName.All(char.IsDigit)))
@@ -120,7 +120,7 @@ namespace AxoClient.Common
             {
             }
 
-            return Task.FromResult<IReadOnlyList<(string Name, string Driver)>>(cards);
+            return cards;
         }
     }
 }

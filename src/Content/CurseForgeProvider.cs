@@ -70,7 +70,7 @@ namespace AxoClient.Content
             };
             var url = $"{Base}/mods/search?gameId={GameId}&classId={await classId(query.Kind)}&pageSize={pageSize}" +
                       $"&index={Math.Max(0, query.Page) * pageSize}&sortField={sort}&sortOrder=desc" +
-                      $"&searchFilter={Uri.EscapeDataString(await _textHelper.Clean(query.Text, 100))}";
+                      $"&searchFilter={Uri.EscapeDataString(_textHelper.Clean(query.Text, 100))}";
             if (query.MinecraftVersion != null)
             {
                 url += $"&gameVersion={Uri.EscapeDataString(query.MinecraftVersion)}";
@@ -120,11 +120,11 @@ namespace AxoClient.Content
             {
                 foreach (var screenshot in screenshots.EnumerateArray().Take(40))
                 {
-                    var url = screenshot.TryGetProperty("url", out var urlElement) ? await _urlHelper.SafeUrl(urlElement.GetString()) : null;
+                    var url = screenshot.TryGetProperty("url", out var urlElement) ? _urlHelper.SafeUrl(urlElement.GetString()) : null;
                     if (url != null)
                     {
-                        gallery.Add(new ProjectImage(url, await nullIfEmpty(await _textHelper.Clean(await text(screenshot, "title"), 120)),
-                            await nullIfEmpty(await _textHelper.Clean(await text(screenshot, "description"), 400))));
+                        gallery.Add(new ProjectImage(url, await nullIfEmpty(_textHelper.Clean(await text(screenshot, "title"), 120)),
+                            await nullIfEmpty(_textHelper.Clean(await text(screenshot, "description"), 400))));
                     }
                 }
             }
@@ -134,7 +134,7 @@ namespace AxoClient.Content
             {
                 foreach (var (kind, property) in new[] { ("website", "websiteUrl"), ("source", "sourceUrl"), ("issues", "issuesUrl"), ("wiki", "wikiUrl") })
                 {
-                    if (await _urlHelper.SafeUrl(await text(linksElement, property)) is { } url)
+                    if (_urlHelper.SafeUrl(await text(linksElement, property)) is { } url)
                     {
                         links.Add(new ProjectLink(kind, url));
                     }
@@ -179,7 +179,7 @@ namespace AxoClient.Content
             }
 
             using var json = JsonDocument.Parse(await _api.GetString(url, _versionCache, cancellationToken));
-            return await json.RootElement.GetProperty("data").EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement item, CancellationToken _) => await parseFile(item)).OrderByDescending(version => version.Published).ToListAsync();
+            return json.RootElement.GetProperty("data").EnumerateArray().Select(parseFile).OrderByDescending(version => version.Published).ToList();
         }
 
         public async Task<ContentVersion?> GetVersion(string versionId, CancellationToken cancellationToken)
@@ -192,7 +192,7 @@ namespace AxoClient.Content
 
             using var json = JsonDocument.Parse(await _api.GetString(
                 $"{Base}/mods/{await requireNumeric(parts[0])}/files/{await requireNumeric(parts[1])}", _versionCache, cancellationToken));
-            return await parseFile(json.RootElement.GetProperty("data"));
+            return parseFile(json.RootElement.GetProperty("data"));
         }
 
         public async Task<IReadOnlyDictionary<string, ContentVersion>> Identify(IReadOnlyCollection<LocalFileHash> files,
@@ -214,7 +214,7 @@ namespace AxoClient.Content
                 var print = file.GetProperty("fileFingerprint").GetUInt32();
                 if (byPrint.TryGetValue(print, out var sha1))
                 {
-                    result[sha1] = await parseFile(file);
+                    result[sha1] = parseFile(file);
                 }
             }
             return result;
@@ -230,13 +230,13 @@ namespace AxoClient.Content
                 ? screenshotsElement[0].GetProperty("url").GetString()
                 : null;
             var latest = modElement.TryGetProperty("latestFilesIndexes", out var lfi) ? lfi.EnumerateArray().ToList() : [];
-            return new ContentProject(Source, id, slug, await _textHelper.Clean(modElement.GetProperty("name").GetString(), 100),
-                modElement.TryGetProperty("authors", out var authors) && authors.GetArrayLength() > 0 ? await _textHelper.Clean(authors[0].GetProperty("name").GetString(), 60) : "",
-                await _textHelper.Clean(modElement.TryGetProperty("summary", out var sum) ? sum.GetString() : "", 400),
-                await _urlHelper.SafeUrl(logo), await _urlHelper.SafeUrl(screenshots),
+            return new ContentProject(Source, id, slug, _textHelper.Clean(modElement.GetProperty("name").GetString(), 100),
+                modElement.TryGetProperty("authors", out var authors) && authors.GetArrayLength() > 0 ? _textHelper.Clean(authors[0].GetProperty("name").GetString(), 60) : "",
+                _textHelper.Clean(modElement.TryGetProperty("summary", out var sum) ? sum.GetString() : "", 400),
+                _urlHelper.SafeUrl(logo), _urlHelper.SafeUrl(screenshots),
                 modElement.TryGetProperty("downloadCount", out var downloadCount) ? (long)downloadCount.GetDouble() : 0,
                 modElement.TryGetProperty("categories", out var cats)
-                    ? await cats.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement category, CancellationToken _) => await _textHelper.Slug(category.GetProperty("name").GetString() ?? "")).Take(4).ToListAsync()
+                    ? cats.EnumerateArray().Select(category => _textHelper.Slug(category.GetProperty("name").GetString() ?? "")).Take(4).ToList()
                     : [],
                 await latest.Where(latestFile => latestFile.TryGetProperty("modLoader", out var modLoader) && modLoader.ValueKind == JsonValueKind.Number).ToAsyncEnumerable()
                     .Select(async (JsonElement latestFile, CancellationToken _) => await loaderName(latestFile.GetProperty("modLoader").GetInt32())).Where(modLoaderName => modLoaderName.Length > 0).Distinct().ToListAsync(),
@@ -247,7 +247,7 @@ namespace AxoClient.Content
                     : $"https://www.curseforge.com/minecraft/mc-mods/{Uri.EscapeDataString(slug)}");
         }
 
-        private async Task<ContentVersion> parseFile(JsonElement fileElement)
+        private ContentVersion parseFile(JsonElement fileElement)
         {
             var modId = fileElement.GetProperty("modId").GetInt32().ToString();
             var fileId = fileElement.GetProperty("id").GetInt32().ToString();
@@ -269,8 +269,8 @@ namespace AxoClient.Content
                         _ => DependencyKind.Optional
                     })).ToList()
                 : [];
-            return new ContentVersion(Source, $"{modId}:{fileId}", modId, await _textHelper.Clean(fileElement.GetProperty("displayName").GetString(), 120),
-                await _textHelper.Clean(fileElement.GetProperty("displayName").GetString(), 80),
+            return new ContentVersion(Source, $"{modId}:{fileId}", modId, _textHelper.Clean(fileElement.GetProperty("displayName").GetString(), 120),
+                _textHelper.Clean(fileElement.GetProperty("displayName").GetString(), 80),
                 fileElement.TryGetProperty("releaseType", out var releaseType) ? releaseType.GetInt32() switch { 2 => "beta", 3 => "alpha", _ => "release" } : "release",
                 fileElement.GetProperty("fileDate").GetDateTimeOffset(),
                 gameVersions.Where(gameVersion => char.IsDigit(gameVersion[0])).ToList(), loaders,

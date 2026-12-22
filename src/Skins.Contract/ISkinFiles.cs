@@ -6,6 +6,6 @@ namespace AxoClient.Skins.Contract
 
         Task<bool> IsValidCape(byte[] png);
 
-        Task<string> IdOf(byte[] png);
+        string IdOf(byte[] png);
     }
 }

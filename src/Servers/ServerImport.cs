@@ -49,7 +49,7 @@ namespace AxoClient.Servers
             var eula = File.Exists(Path.Combine(directory, "eula.txt"))
                        && File.ReadLines(Path.Combine(directory, "eula.txt")).Any(line => line.Trim().Equals("eula=true", StringComparison.OrdinalIgnoreCase));
             return new ServerImportInfo(
-                await _textHelper.Clean(Path.GetFileName(directory.TrimEnd('\\', '/')), 60) is { Length: > 0 } folderName ? folderName : "Server",
+                _textHelper.Clean(Path.GetFileName(directory.TrimEnd('\\', '/')), 60) is { Length: > 0 } folderName ? folderName : "Server",
                 software,
                 await detectVersion(directory, jars),
                 int.TryParse(properties.GetValueOrDefault("server-port"), out var port) && port is >= 1024 and <= 65535 ? port : 25565,

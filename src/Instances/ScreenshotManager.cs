@@ -93,10 +93,10 @@ namespace AxoClient.Instances
                 ? screenshotPath
                 : null;
 
-        public async Task Rename(string instanceId, string file, string newName)
+        public void Rename(string instanceId, string file, string newName)
         {
             var source = PathOf(instanceId, file) ?? throw new AxoException("errors.notFound");
-            var clean = await _textHelper.Clean(newName, 100);
+            var clean = _textHelper.Clean(newName, 100);
             var extension = Path.GetExtension(file);
             if (!clean.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
             {
@@ -108,7 +108,7 @@ namespace AxoClient.Instances
                 throw new AxoException("errors.invalidFileName");
             }
 
-            var target = await _pathGuard.Combine(getDirectory(instanceId), clean);
+            var target = _pathGuard.Combine(getDirectory(instanceId), clean);
             if (File.Exists(target))
             {
                 throw new AxoException("errors.fileExists");
@@ -138,7 +138,7 @@ namespace AxoClient.Instances
             }
 
             var extension = _imageFormats.IsPng(image) ? ".png" : ".jpg";
-            var stem = await _textHelper.Clean(Path.GetFileNameWithoutExtension(fileName), 80);
+            var stem = _textHelper.Clean(Path.GetFileNameWithoutExtension(fileName), 80);
             if (stem.Length == 0 || !_pathGuard.IsSafeFileName(stem + extension))
             {
                 stem = meta.TakenAt.ToLocalTime().ToString("yyyy-MM-dd_HH.mm.ss");
@@ -151,7 +151,7 @@ namespace AxoClient.Instances
                 name = $"{stem} ({attempt}){extension}";
             }
 
-            var path = await _pathGuard.Combine(directory, name);
+            var path = _pathGuard.Combine(directory, name);
             await File.WriteAllBytesAsync(path, image, cancellationToken);
             await File.WriteAllTextAsync(path + ".json", JsonSerializer.Serialize(meta, _jsonHelper.Options), cancellationToken);
             return (await List(FriendsId)).First(shot => shot.File == name);

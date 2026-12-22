@@ -203,7 +203,7 @@ namespace AxoClient.Social
                         expiresAt = certificate.ExpiresAt,
                         timestamp,
                         signature = Convert.ToBase64String(signature),
-                        device = await _textHelper.Clean(Environment.MachineName, 40)
+                        device = _textHelper.Clean(Environment.MachineName, 40)
                     })
                 }, cancellationToken);
                 if (!response.IsSuccessStatusCode)

@@ -38,7 +38,7 @@ namespace AxoClient.Accounts
             try
             {
                 var session = await runOnStaThread(() => _login.AuthenticateInteractively(account, cancellationToken));
-                return await toSession(session);
+                return toSession(session);
             }
             catch (Exception exception) when (exception is not AxoException)
             {
@@ -51,7 +51,7 @@ namespace AxoClient.Accounts
             var account = await find(uuid) ?? throw new AxoException("auth.expired");
             try
             {
-                return await toSession(await _login.AuthenticateSilently(account, cancellationToken));
+                return toSession(await _login.AuthenticateSilently(account, cancellationToken));
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not AxoException)
             {
@@ -77,14 +77,14 @@ namespace AxoClient.Accounts
                 .FirstOrDefault(account => account.Profile?.UUID?.Replace("-", "").Equals(compact, StringComparison.OrdinalIgnoreCase) == true));
         }
 
-        private async Task<GameSession> toSession(MSession session)
+        private GameSession toSession(MSession session)
         {
             if (string.IsNullOrEmpty(session.UUID) || string.IsNullOrEmpty(session.Username) || string.IsNullOrEmpty(session.AccessToken))
             {
                 throw new AxoException("auth.noMinecraft");
             }
 
-            return new GameSession(await _uuidHelper.FormatUuid(session.UUID), session.Username, session.AccessToken, session.Xuid, AccountType.Microsoft);
+            return new GameSession(_uuidHelper.FormatUuid(session.UUID), session.Username, session.AccessToken, session.Xuid, AccountType.Microsoft);
         }
 
         private Task<AxoException> translate(Exception exception)
@@ -134,7 +134,7 @@ namespace AxoClient.Accounts
                         var context = new StaSynchronizationContext();
                         SynchronizationContext.SetSynchronizationContext(context);
                         var task = work();
-                        _ = task.ContinueWith(value => _ = context.Complete(), TaskScheduler.Default);
+                        _ = task.ContinueWith(value => context.Complete(), TaskScheduler.Default);
                         context.RunUntilComplete();
                         completionSource.TrySetResult(await task);
                     }

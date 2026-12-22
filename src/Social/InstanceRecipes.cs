@@ -240,7 +240,7 @@ namespace AxoClient.Social
             var known = await _servers.NormalizedAddresses(instanceId);
             foreach (var server in await recipe.Servers.Take(MaxServers).ToAsyncEnumerable().Where(async (RecipeServer server, CancellationToken _) => await _serverPing.IsValidAddress(server.Address) && !known.Contains(await _serverPing.Normalize(server.Address))).ToListAsync())
             {
-                await _servers.Add(instanceId, await _textHelper.Clean(server.Name, 80) is { Length: > 0 } name ? name : "Server", server.Address);
+                await _servers.Add(instanceId, _textHelper.Clean(server.Name, 80) is { Length: > 0 } name ? name : "Server", server.Address);
             }
         }
 

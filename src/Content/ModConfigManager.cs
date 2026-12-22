@@ -39,25 +39,25 @@ namespace AxoClient.Content
                 .ThenBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        public async Task<ModConfigDocument> Read(string instanceId, string path) => await _files.Read(await resolve(instanceId, path));
+        public async Task<ModConfigDocument> Read(string instanceId, string path) => await _files.Read(resolve(instanceId, path));
 
         public async Task<ModConfigDocument> Save(string instanceId, string path, string text, string version) =>
-            await _files.Save(await resolve(instanceId, path), text, version);
+            await _files.Save(resolve(instanceId, path), text, version);
 
-        public async Task<IReadOnlyList<ModConfigBackup>> Backups(string instanceId, string path) => await _files.Backups(await resolve(instanceId, path));
+        public async Task<IReadOnlyList<ModConfigBackup>> Backups(string instanceId, string path) => await _files.Backups(resolve(instanceId, path));
 
         public async Task<ModConfigDocument> Restore(string instanceId, string path, string backupId) =>
-            await _files.Restore(await resolve(instanceId, path), backupId);
+            await _files.Restore(resolve(instanceId, path), backupId);
 
         public async Task<IReadOnlyList<ModConfigHit>> Search(string instanceId, string query, CancellationToken cancellationToken) =>
             await _folders.Search(folderOf(instanceId), query, cancellationToken);
 
-        public async Task<string> FullPath(string instanceId, string path) => (await resolve(instanceId, path)).FullPath;
+        public Task<string> FullPath(string instanceId, string path) => Task.FromResult(resolve(instanceId, path).FullPath);
 
         private ConfigFolder folderOf(string instanceId) => new(_paths.GameDirectory(_textHelper.RequireId(instanceId)),
             Path.Combine(_paths.Instance(instanceId), "config-backups"), ["config", "defaultconfigs"], []);
 
-        private async Task<ConfigFile> resolve(string instanceId, string path) => await _folders.Resolve(folderOf(instanceId), path);
+        private ConfigFile resolve(string instanceId, string path) => _folders.Resolve(folderOf(instanceId), path);
 
         private async Task<Dictionary<string, ContentEntry>> modsByKey(string instanceId, CancellationToken cancellationToken)
         {

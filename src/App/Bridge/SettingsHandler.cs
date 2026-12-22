@@ -109,17 +109,17 @@ namespace AxoClient.App.Bridge
             router.On<FoldersData>("folders.save", async (request, _) =>
             {
                 var seen = new HashSet<string>();
-                var folders = await request.Folders.Take(50).ToAsyncEnumerable()
-                    .Where(async (InstanceFolder folder, CancellationToken _) => folder.Id is { Length: > 0 and <= 64 } && (await TextHelper.Clean(folder.Name, 40)).Length > 0)
+                var folders = request.Folders.Take(50)
+                    .Where(folder => folder.Id is { Length: > 0 and <= 64 } && TextHelper.Clean(folder.Name, 40).Length > 0)
                     .DistinctBy(folder => folder.Id)
-                    .Select(async (InstanceFolder folder, CancellationToken _) => new InstanceFolder
+                    .Select(folder => new InstanceFolder
                     {
                         Id = folder.Id,
-                        Name = await TextHelper.Clean(folder.Name, 40),
+                        Name = TextHelper.Clean(folder.Name, 40),
                         Collapsed = folder.Collapsed,
                         Instances = folder.Instances.Where(id => id is { Length: > 0 and <= 64 } && seen.Add(id)).Take(500).ToList()
                     })
-                    .ToListAsync();
+                    .ToList();
                 await _settings.UpdateState(state => { state.Folders = folders; return Task.CompletedTask; });
                 return _settings.State;
             });

@@ -570,7 +570,7 @@ namespace AxoClient.Servers
                 facets.Add([$"categories:{category}"]);
             }
 
-            var query = await _textHelper.Clean(text, 100);
+            var query = _textHelper.Clean(text, 100);
             var index = sort switch
             {
                 SearchSort.Newest => "newest",
@@ -595,9 +595,9 @@ namespace AxoClient.Servers
                 items.Add(new ContentProject("modrinth",
                     readString(hit, "project_id") ?? "",
                     slug,
-                    await _textHelper.Clean(readString(hit, "title"), 100),
-                    await _textHelper.Clean(readString(hit, "author"), 60),
-                    await _textHelper.Clean(readString(hit, "description"), 400),
+                    _textHelper.Clean(readString(hit, "title"), 100),
+                    _textHelper.Clean(readString(hit, "author"), 60),
+                    _textHelper.Clean(readString(hit, "description"), 400),
                     safeUrl(readString(hit, "icon_url")),
                     safeUrl(gallery),
                     hit.TryGetProperty("downloads", out var downloads) ? downloads.GetInt64() : 0,
@@ -656,7 +656,7 @@ namespace AxoClient.Servers
                     try
                     {
                         await using var stream = new FileStream(jar.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        fileByHash[await _textHelper.Sha1Hex(stream)] = jar.Name;
+                        fileByHash[_textHelper.Sha1Hex(stream)] = jar.Name;
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                     {
@@ -735,7 +735,7 @@ namespace AxoClient.Servers
                 {
                     if (byId.TryGetValue(entry.ProjectId, out var project))
                     {
-                        meta[entry.File] = new AddonMeta(entry.ProjectId, await _textHelper.Clean(readString(project, "title"), 100),
+                        meta[entry.File] = new AddonMeta(entry.ProjectId, _textHelper.Clean(readString(project, "title"), 100),
                             readString(entry.Version, "version_number") ?? "", safeUrl(readString(project, "icon_url")));
                     }
                 }
@@ -785,7 +785,7 @@ namespace AxoClient.Servers
             }
 
             using var project = JsonDocument.Parse(await _api.GetString($"{Modrinth}/project/{Uri.EscapeDataString(projectId)}", TimeSpan.FromMinutes(10), job.Token));
-            var title = await _textHelper.Clean(project.RootElement.GetProperty("title").GetString(), 100);
+            var title = _textHelper.Clean(project.RootElement.GetProperty("title").GetString(), 100);
             var realId = project.RootElement.GetProperty("id").GetString() ?? projectId;
             var icon = project.RootElement.TryGetProperty("icon_url", out var iconElement) && iconElement.GetString() is { } iconUrl && iconUrl.StartsWith("https://") ? iconUrl : null;
             await job.Status("localServers.addons.installing", ("name", title));

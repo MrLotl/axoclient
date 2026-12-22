@@ -55,7 +55,7 @@ namespace AxoClient.Common
         public async Task<string> GetString(string url, TimeSpan? cacheFor = null, CancellationToken cancellationToken = default,
             Func<HttpRequestMessage, Task>? configure = null)
         {
-            var cacheFile = cacheFor.HasValue ? await getCacheFile(url) : null;
+            var cacheFile = cacheFor.HasValue ? getCacheFile(url) : null;
             if (cacheFile != null && _fs.File.Exists(cacheFile)
                                   && _time.GetUtcNow() - _fs.File.GetLastWriteTimeUtc(cacheFile) < cacheFor!.Value)
             {
@@ -104,7 +104,7 @@ namespace AxoClient.Common
             for (var attempt = 1; ; attempt++)
             {
                 var request = await createRequest();
-                await requireHttps(request.RequestUri!);
+                requireHttps(request.RequestUri!);
                 await (configure?.Invoke(request)??Task.CompletedTask);
 
                 HttpResponseMessage response;
@@ -144,7 +144,7 @@ namespace AxoClient.Common
                 }
 
                 var next = location.IsAbsoluteUri ? location : new Uri(request.RequestUri!, location);
-                await requireHttps(next);
+                requireHttps(next);
                 response.Dispose();
                 var follow = new HttpRequestMessage(request.Method == HttpMethod.Head ? HttpMethod.Head : HttpMethod.Get, next);
                 foreach (var header in request.Headers.Where(header => header.Key is not "Authorization" and not "x-api-key"))
@@ -158,14 +158,12 @@ namespace AxoClient.Common
             throw new AxoException("errors.tooManyRedirects");
         }
 
-        private Task requireHttps(Uri uri)
+        private void requireHttps(Uri uri)
         {
             if (uri.Scheme != Uri.UriSchemeHttps && !uri.IsLoopback)
             {
                 throw new AxoException("errors.insecureUrl", new() { ["host"] = uri.Host });
             }
-
-            return Task.CompletedTask;
         }
 
         public async Task EnsureSuccess(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -191,8 +189,8 @@ namespace AxoClient.Common
         private Task delay(TimeSpan wait, CancellationToken cancellationToken) =>
             NoRetryDelay ? Task.CompletedTask : Task.Delay(wait, cancellationToken);
 
-        private async Task<string> getCacheFile(string url) =>
-            _fs.Path.Combine(_cacheDir, (await _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(url)))[..32] + ".json");
+        private string getCacheFile(string url) =>
+            _fs.Path.Combine(_cacheDir, _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(url))[..32] + ".json");
 
         public Task<AuthenticationHeaderValue> Bearer(string token) => Task.FromResult<AuthenticationHeaderValue>(new("Bearer", token));
     }

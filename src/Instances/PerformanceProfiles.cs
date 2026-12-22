@@ -38,13 +38,13 @@ namespace AxoClient.Instances
             var instance = await _instances.Get(instanceId, cancellationToken);
             var modCount = await modCountOf(instanceId, cancellationToken);
             var (totalMb, _) = _systemInfo.Memory();
-            var graphics = (await _systemInfo.GraphicsCards()).Select(card => card.Name).ToList();
+            var graphics = _systemInfo.GraphicsCards().Select(card => card.Name).ToList();
             var dedicated = await graphics.ToAsyncEnumerable().FirstOrDefaultAsync(async (string item, CancellationToken _) => await IsDedicated(item));
             var settings = _settings.Current;
             var sharedVideo = settings.Sync.Enabled && settings.Sync.Video && instance.SyncSettings;
             return new PerformanceAdvice(await Recommend(totalMb, dedicated != null), instance.PerformanceProfile, totalMb, dedicated != null,
                 dedicated ?? graphics.FirstOrDefault(), sharedVideo,
-                [await Build(Quiet, modCount, totalMb, dedicated != null), await Build(Balanced, modCount, totalMb, dedicated != null), await Build(Max, modCount, totalMb, dedicated != null)]);
+                [Build(Quiet, modCount, totalMb, dedicated != null), Build(Balanced, modCount, totalMb, dedicated != null), Build(Max, modCount, totalMb, dedicated != null)]);
         }
 
         public async Task<PerformanceAdvice> Apply(string instanceId, string profileId, CancellationToken cancellationToken = default)
@@ -88,10 +88,10 @@ namespace AxoClient.Instances
             : totalMb >= 15360 ? Max
             : Balanced);
 
-        internal async Task<PerformanceProfile> Build(string id, int modCount, long totalMb, bool dedicatedGraphics)
+        internal PerformanceProfile Build(string id, int modCount, long totalMb, bool dedicatedGraphics)
         {
-            var recommended = await _systemInfo.RecommendedMemoryMb(modCount, totalMb);
-            var minimum = await _systemInfo.MinimumMemoryMb(modCount);
+            var recommended = _systemInfo.RecommendedMemoryMb(modCount, totalMb);
+            var minimum = _systemInfo.MinimumMemoryMb(modCount);
             var cap = (int)Math.Max(2048, totalMb / 2) / 512 * 512;
             return id switch
             {

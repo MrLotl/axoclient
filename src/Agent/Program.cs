@@ -61,8 +61,8 @@ namespace AxoClient.Agent
                 var relayUrl = RelaySocket.OverrideUrl ?? appInfo.ServiceUrl + "/v2";
                 await using var provider = AgentServices.Create(folders, relayUrl);
                 var appLog = provider.GetRequiredService<IAppLog>();
-                await appLog.Initialize(provider.GetRequiredService<AppPaths>().Logs);
-                await appLog.Prune();
+                appLog.Initialize(provider.GetRequiredService<AppPaths>().Logs);
+                appLog.Prune();
                 try
                 {
                     await provider.GetRequiredService<AgentState>().Load();

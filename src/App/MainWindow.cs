@@ -206,7 +206,7 @@ namespace AxoClient.App
             _window.Load(_server.BaseUri);
             if (SynchronizationContext.Current is StaSynchronizationContext startup)
             {
-                _ = startup.Detach();
+                startup.Detach();
             }
 
             _window.WaitForClose();

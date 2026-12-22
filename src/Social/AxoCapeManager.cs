@@ -161,7 +161,7 @@ namespace AxoClient.Social
 
         public async Task Review(string submissionId, bool approve, string? reason, CancellationToken cancellationToken) =>
             await _client.Send(HttpMethod.Post, $"/admin/submissions/{Uri.EscapeDataString(submissionId)}",
-                new { approve, reason = reason == null ? null : await _textHelper.Clean(reason, 200) }, cancellationToken);
+                new { approve, reason = reason == null ? null : _textHelper.Clean(reason, 200) }, cancellationToken);
 
         private async Task<MultipartFormDataContent> createCapeForm(string name, byte[] png)
         {

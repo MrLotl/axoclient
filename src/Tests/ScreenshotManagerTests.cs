@@ -58,7 +58,7 @@ namespace AxoClient.Tests
         public async Task RenameAndDeleteMoveTheSenderFile()
         {
             var saved = await _screenshots.SaveReceived(_jpeg, "a.jpg", _fromBen, CancellationToken.None);
-            await _screenshots.Rename(_screenshots.FriendsId, saved.File, "Burg");
+            _screenshots.Rename(_screenshots.FriendsId, saved.File, "Burg");
             var renamed = Assert.Single(await _screenshots.List(_screenshots.FriendsId));
             Assert.Equal("Burg.jpg", renamed.File);
             Assert.Equal("Ben", renamed.FromName);

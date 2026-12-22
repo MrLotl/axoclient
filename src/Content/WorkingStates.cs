@@ -166,7 +166,7 @@ namespace AxoClient.Content
                 if (sha1 == null)
                 {
                     await using var stream = File.OpenRead(path);
-                    sha1 = await _textHelper.Sha1Hex(stream);
+                    sha1 = _textHelper.Sha1Hex(stream);
                 }
 
                 var blob = Path.Combine(store, sha1 + ".jar");

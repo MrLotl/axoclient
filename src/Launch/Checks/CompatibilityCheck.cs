@@ -115,7 +115,7 @@ namespace AxoClient.Launch.Checks
 
                     actions.Add(await DisableAction(_content, ContentType.Mod, mod.File));
                     results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.compat.wrongVersion", ("name", mod.Name),
-                        ("range", await _textHelper.Clean(range, 40)), ("version", minecraftVersion)), actions, Key: $"version-mismatch:{key}"));
+                        ("range", _textHelper.Clean(range, 40)), ("version", minecraftVersion)), actions, Key: $"version-mismatch:{key}"));
                 }
 
                 if (meta?.LoaderRange is { } loaderRange && instance.Loader.Version is { } loaderVersion

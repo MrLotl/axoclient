@@ -62,7 +62,7 @@ namespace AxoClient.Launch
                         var document = await _content.Sync(instanceId, job.Token);
                         var (total, _) = _systemInfo.Memory();
                         await _instances.Update(instanceId,
-                            new InstanceUpdate(MemoryMb: await _systemInfo.RecommendedMemoryMb(document.Mods.Count(mod => mod.Enabled), total)), job.Token);
+                            new InstanceUpdate(MemoryMb: _systemInfo.RecommendedMemoryMb(document.Mods.Count(mod => mod.Enabled), total)), job.Token);
                         break;
                     }
                 case "javaAuto":
@@ -112,7 +112,7 @@ namespace AxoClient.Launch
                 case "resetConfig":
                     {
                         var configDirectory = Path.Combine(await _instances.GameDirectory(instanceId), "config");
-                        var path = await _pathGuard.Combine(configDirectory, await requireFile(file));
+                        var path = _pathGuard.Combine(configDirectory, await requireFile(file));
                         if (File.Exists(path))
                         {
                             File.Move(path, path + $".axoclient-backup-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true);

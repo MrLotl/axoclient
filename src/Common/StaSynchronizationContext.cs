@@ -26,13 +26,12 @@ namespace AxoClient.Common
 
         public override void Send(SendOrPostCallback d, object? state) => d(state);
 
-        public Task Complete()
+        public void Complete()
         {
             _queue.CompleteAdding();
-            return Task.CompletedTask;
         }
 
-        public Task Detach()
+        public void Detach()
         {
             _detached = true;
             _queue.CompleteAdding();
@@ -42,7 +41,6 @@ namespace AxoClient.Common
             }
 
             SetSynchronizationContext(null);
-            return Task.CompletedTask;
         }
 
         public void RunUntilComplete()

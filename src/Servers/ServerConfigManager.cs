@@ -36,7 +36,7 @@ namespace AxoClient.Servers
             return (new ConfigFolder(_paths.ServerData(id), Path.Combine(_paths.Server(id), "config-backups"), places.Roots, places.Files), server.Software);
         }
 
-        private async Task<ConfigFile> resolve(string id, string path) => await _folders.Resolve((await folderOf(id)).Folder, path);
+        private async Task<ConfigFile> resolve(string id, string path) => _folders.Resolve((await folderOf(id)).Folder, path);
 
         public async Task<IReadOnlyList<ModConfigFile>> List(string id, CancellationToken cancellationToken)
         {

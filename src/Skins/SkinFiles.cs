@@ -29,6 +29,6 @@ namespace AxoClient.Skins
             return width * 32 == height * 64 && width >= 64 && width <= 2048 && (width & (width - 1)) == 0;
         }
 
-        public async Task<string> IdOf(byte[] png) => (await _textHelper.Sha256Hex(png))[..12];
+        public string IdOf(byte[] png) => _textHelper.Sha256Hex(png)[..12];
     }
 }

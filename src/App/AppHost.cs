@@ -199,7 +199,7 @@ namespace AxoClient.App
             DateTimeOffset? lastWarning = null;
             while (true)
             {
-                var free = await _systemInfo.FreeDiskBytes(_paths.Root);
+                var free = _systemInfo.FreeDiskBytes(_paths.Root);
                 if (free >= 5L * 1024 * 1024 * 1024)
                 {
                     lastWarning = null;

@@ -238,13 +238,13 @@ namespace AxoClient.Import
             var added = 0;
             foreach (var entry in list.OfType<NbtCompound>())
             {
-                var address = await _textHelper.Clean(entry.Get<string>("ip"), 255);
+                var address = _textHelper.Clean(entry.Get<string>("ip"), 255);
                 if (address.Length == 0 || !await _serverPing.IsValidAddress(address) || !known.Add(await _serverPing.Normalize(address)))
                 {
                     continue;
                 }
 
-                var name = await _textHelper.Clean(entry.Get<string>("name"), 80);
+                var name = _textHelper.Clean(entry.Get<string>("name"), 80);
                 await _servers.Add(targetId, name.Length > 0 ? name : address, address);
                 added++;
             }

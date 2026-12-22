@@ -134,10 +134,10 @@ namespace AxoClient.App.Bridge
             });
             router.On("window.state", () => Task.FromResult<object?>(new { maximized = window.IsMaximized }));
 
-            router.On<UrlData>("shell.openUrl", async (request, _) =>
+            router.On<UrlData>("shell.openUrl", (request, _) =>
             {
-                await OpenUrl(request.Url);
-                return null;
+                OpenUrl(request.Url);
+                return Task.FromResult<object?>(null);
             });
 
             router.On("app.openInBrowser", async () =>
@@ -229,7 +229,7 @@ namespace AxoClient.App.Bridge
                     "log" => [("Textdatei (.txt)", ["*.txt"])],
                     _ => throw new AxoException("errors.invalidInput")
                 };
-                var name = await TextHelper.Clean(request.Name, 80);
+                var name = TextHelper.Clean(request.Name, 80);
                 var path = await window.SaveFile("Speichern unter", _pathGuard.IsSafeFileName(name) ? name : "AxoClient", filters);
                 return path == null ? null : new { id = await _files.Add(path), name = Path.GetFileName(path) };
             });

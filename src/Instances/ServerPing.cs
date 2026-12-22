@@ -74,10 +74,10 @@ namespace AxoClient.Instances
                 true,
                 players.ValueKind == JsonValueKind.Object && players.TryGetProperty("online", out var on) ? on.GetInt32() : 0,
                 players.ValueKind == JsonValueKind.Object && players.TryGetProperty("max", out var max) ? max.GetInt32() : 0,
-                root.TryGetProperty("description", out var description) ? await _textHelper.Clean(await cleanMotd(await chatToText(description, 0)), 200) : "",
+                root.TryGetProperty("description", out var description) ? _textHelper.Clean(await cleanMotd(await chatToText(description, 0)), 200) : "",
                 latency,
                 favicon is { Length: < 64 * 1024 } && favicon.StartsWith("data:image/png;base64,") ? favicon : null,
-                root.TryGetProperty("version", out var version) && version.TryGetProperty("name", out var name) ? await _textHelper.Clean(name.GetString(), 60) : null);
+                root.TryGetProperty("version", out var version) && version.TryGetProperty("name", out var name) ? _textHelper.Clean(name.GetString(), 60) : null);
         }
 
         public async Task<string> Normalize(string address)

@@ -115,7 +115,7 @@ namespace AxoClient.Content
             using var zip = ZipFile.OpenRead(packPath);
             var index = await ReadIndex(zip);
             var (minecraftVersion, loader, loaderVersion) = await ParseDependencies(index.Dependencies);
-            var instance = await _instances.Create(new CreateInstanceRequest(nameOverride ?? await _textHelper.Clean(index.Name, 60), minecraftVersion, loader,
+            var instance = await _instances.Create(new CreateInstanceRequest(nameOverride ?? _textHelper.Clean(index.Name, 60), minecraftVersion, loader,
                 loaderVersion), OriginType.Modpack, job.Token);
             try
             {
@@ -140,7 +140,7 @@ namespace AxoClient.Content
                     continue;
                 }
 
-                var target = await _pathGuard.Combine(gameDirectory, file.Path);
+                var target = _pathGuard.Combine(gameDirectory, file.Path);
                 var url = await file.Downloads.ToAsyncEnumerable().FirstOrDefaultAsync(async (string item, CancellationToken _) => await isAllowedDownload(item))
                           ?? throw new AxoException("modpacks.untrustedDownload", new() { ["file"] = Path.GetFileName(file.Path) });
                 if (!file.Hashes.TryGetValue("sha1", out var sha1) && !file.Hashes.ContainsKey("sha512"))
@@ -164,7 +164,7 @@ namespace AxoClient.Content
             {
                 job.Token.ThrowIfCancellationRequested();
                 var relative = entry.FullName[(entry.FullName.IndexOf('/') + 1)..];
-                var target = await _pathGuard.Combine(gameDirectory, relative);
+                var target = _pathGuard.Combine(gameDirectory, relative);
                 if (File.Exists(target) && await isUserData(relative))
                 {
                     continue;

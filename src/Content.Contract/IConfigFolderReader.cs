@@ -9,6 +9,6 @@ namespace AxoClient.Content.Contract
 
         Task<IReadOnlyList<ModConfigHit>> Search(ConfigFolder folder, string query, CancellationToken cancellationToken);
 
-        Task<ConfigFile> Resolve(ConfigFolder folder, string path);
+        ConfigFile Resolve(ConfigFolder folder, string path);
     }
 }

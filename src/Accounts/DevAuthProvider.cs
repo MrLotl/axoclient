@@ -18,15 +18,15 @@ namespace AxoClient.Accounts
 
         public string PendingName { get; set; } = "Entwickler";
 
-        public async Task<GameSession> Login(CancellationToken cancellationToken)
+        public Task<GameSession> Login(CancellationToken cancellationToken)
         {
             if (!Enabled)
             {
-                throw new AxoException("auth.failed");
+                return Task.FromException<GameSession>(new AxoException("auth.failed"));
             }
 
-            var name = await _textHelper.Clean(PendingName, 16);
-            return new GameSession(ProtocolHashes.OfflineUuid(name), name, "0", null, AccountType.Dev);
+            var name = _textHelper.Clean(PendingName, 16);
+            return Task.FromResult(new GameSession(ProtocolHashes.OfflineUuid(name), name, "0", null, AccountType.Dev));
         }
 
         public Task<GameSession> Refresh(string uuid, CancellationToken cancellationToken) =>

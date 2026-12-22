@@ -90,7 +90,7 @@ namespace AxoClient.Social
             var existing = instance.Shared is { } link && link.Account == account && _packs.Any(pack => pack.Id == link.PackId) ? link.PackId : null;
             var members = _packs.FirstOrDefault(pack => pack.Id == existing)?.Members.Select(member => member.Uuid).ToList() ?? [];
             var (envelope, _) = await _sealed.Seal(await channelOf(account), await _recipes.Serialize(recipe), members, cancellationToken);
-            var body = new { name = instance.Name, envelope, note = await _textHelper.Clean(note, 300) };
+            var body = new { name = instance.Name, envelope, note = _textHelper.Clean(note, 300) };
             var published = existing != null
                 ? await _client.Send<SharedPackRevision>(HttpMethod.Put, $"/packs/{existing}", body, cancellationToken)
                 : await _client.Send<SharedPackRevision>(HttpMethod.Post, "/packs", body, cancellationToken);
@@ -164,7 +164,7 @@ namespace AxoClient.Social
 
             var content = await fetch(packId, cancellationToken);
             var recipe = await _recipes.Parse(content.Payload!);
-            var instanceId = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", await _textHelper.Clean(content.Name, 60))),
+            var instanceId = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", _textHelper.Clean(content.Name, 60))),
                 async job =>
                 {
                     var id = await _recipes.Create(recipe, job);
@@ -386,6 +386,6 @@ namespace AxoClient.Social
         private Task<string> requireAccount() => Task.FromResult(_social.Me?.Uuid ?? throw new AxoException("service.notSignedIn"));
 
         private async Task<string> fingerprint(InstanceRecipe recipe) =>
-            await _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(await _recipes.Serialize(recipe)));
+            _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(await _recipes.Serialize(recipe)));
     }
 }

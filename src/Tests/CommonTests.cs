@@ -143,10 +143,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task PrefixIsNotInside()
+        public void PrefixIsNotInside()
         {
-            Assert.False(await _pathGuard.IsInside(@"C:\base", @"C:\base2\file"));
-            Assert.True(await _pathGuard.IsInside(@"C:\base", @"C:\base\file"));
+            Assert.False(_pathGuard.IsInside(@"C:\base", @"C:\base2\file"));
+            Assert.True(_pathGuard.IsInside(@"C:\base", @"C:\base\file"));
         }
 
         [Theory]
@@ -174,9 +174,9 @@ namespace AxoClient.Tests
         public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
-        public async Task NewIdIsValidSlug()
+        public void NewIdIsValidSlug()
         {
-            var id = await _textHelper.NewId("Mein Überleben!");
+            var id = _textHelper.NewId("Mein Überleben!");
             Assert.True(_textHelper.IsValidId(id));
             Assert.StartsWith("mein-", id);
         }
@@ -193,10 +193,10 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task CleanTrimsAndCuts()
+        public void CleanTrimsAndCuts()
         {
-            Assert.Equal("abc", await _textHelper.Clean("  abc\u0000 ", 10));
-            Assert.Equal(3, (await _textHelper.Clean("abcdef", 3)).Length);
+            Assert.Equal("abc", _textHelper.Clean("  abc\u0000 ", 10));
+            Assert.Equal(3, _textHelper.Clean("abcdef", 3).Length);
         }
     }
 

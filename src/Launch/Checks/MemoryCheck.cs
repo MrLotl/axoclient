@@ -26,7 +26,7 @@ namespace AxoClient.Launch.Checks
             var (total, free) = (_memory ?? _systemInfo.Memory)();
             var memoryMb = context.MemoryMb;
             var mods = context.Content.Mods.Count(mod => mod.Enabled);
-            var recommended = await _systemInfo.RecommendedMemoryMb(mods, total);
+            var recommended = _systemInfo.RecommendedMemoryMb(mods, total);
             var setRecommended = new CheckAction("setRecommended", new TextRef("pipeline.action.setRam", ("mb", recommended)),
                 async (launchContext, job) =>
                 {
@@ -51,7 +51,7 @@ namespace AxoClient.Launch.Checks
                         ], Key: "ram-not-free"));
                 }
 
-                if (memoryMb < await _systemInfo.MinimumMemoryMb(mods))
+                if (memoryMb < _systemInfo.MinimumMemoryMb(mods))
                 {
                     results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.ram.tooLow", ("mb", memoryMb), ("mods", mods)),
                         [setRecommended], Key: $"ram-low:{mods / 25}"));

@@ -134,8 +134,8 @@ namespace AxoClient.Instances
             var root = _paths.Instance(instanceId);
             var files = await Task.Run(() => includedFiles(instanceId), job.Token);
             var manifest = new Manifest(
-                await _textHelper.Clean(label, 60),
-                reason is null ? null : await _textHelper.Clean(reason, 20),
+                _textHelper.Clean(label, 60),
+                reason is null ? null : _textHelper.Clean(reason, 20),
                 DateTimeOffset.Now,
                 instance.Minecraft.Version,
                 instance.Loader.Type.ToString().ToLowerInvariant(),
@@ -245,7 +245,7 @@ namespace AxoClient.Instances
                 for (var index = 0; index < entries.Count; index++)
                 {
                     job.Token.ThrowIfCancellationRequested();
-                    var target = await _pathGuard.Combine(root, entries[index].FullName);
+                    var target = _pathGuard.Combine(root, entries[index].FullName);
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     await using var from = entries[index].Open();
                     await using var to = File.Create(target);

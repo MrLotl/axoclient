@@ -35,7 +35,7 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<EmoteView>> List(CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
-            return await document.Emotes.ToAsyncEnumerable().Where(async (EmoteItem emote, CancellationToken _) => System.IO.File.Exists(await filePath(emote)))
+            return await document.Emotes.ToAsyncEnumerable().Where(emote => System.IO.File.Exists(filePath(emote)))
                 .Select(async (EmoteItem item, CancellationToken _) => await view(item)).ToListAsync();
         }
 
@@ -70,7 +70,7 @@ namespace AxoClient.Social
                 throw new AxoException("emotes.invalidFile");
             }
 
-            var baseName = await _textHelper.Clean(Path.GetFileNameWithoutExtension(sourcePath), 24);
+            var baseName = _textHelper.Clean(Path.GetFileNameWithoutExtension(sourcePath), 24);
             var found = new List<(string Name, string? Key, JsonObject Animation)>();
             if (root["animations"] is JsonObject animations && animations.Count > 0)
             {
@@ -86,12 +86,12 @@ namespace AxoClient.Social
                         ["format_version"] = root["format_version"]?.DeepClone() ?? "1.8.0",
                         ["animations"] = new JsonObject { [key] = value.DeepClone() }
                     };
-                    found.Add((await niceName(key, animations.Count == 1 ? baseName : null), key, single));
+                    found.Add((niceName(key, animations.Count == 1 ? baseName : null), key, single));
                 }
             }
             else if (root["emote"] is JsonObject)
             {
-                var name = root["name"]?.GetValueKind() == JsonValueKind.String ? await _textHelper.Clean(root["name"]!.GetValue<string>(), 24) : baseName;
+                var name = root["name"]?.GetValueKind() == JsonValueKind.String ? _textHelper.Clean(root["name"]!.GetValue<string>(), 24) : baseName;
                 found.Add((name is { Length: > 0 } ? name : baseName, null, (JsonObject)root.DeepClone()));
             }
             if (found.Count == 0)
@@ -109,7 +109,7 @@ namespace AxoClient.Social
                     throw new AxoException("emotes.tooLarge");
                 }
 
-                var id = "c_" + (await _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(compact)))[..12];
+                var id = "c_" + _textHelper.Sha256Hex(Encoding.UTF8.GetBytes(compact))[..12];
                 await System.IO.File.WriteAllTextAsync(Path.Combine(_paths.Emotes, id + ".json"), compact, cancellationToken);
                 var (loop, moving) = await Detect(animation);
                 added.Add(new EmoteItem { Id = id, Name = name is { Length: > 0 } ? name : "Emote", File = id + ".json", Animation = key, Loop = loop, Moving = moving });
@@ -135,7 +135,7 @@ namespace AxoClient.Social
 
         public async Task Rename(string id, string name, CancellationToken cancellationToken = default)
         {
-            var clean = await _textHelper.Clean(name, 24);
+            var clean = _textHelper.Clean(name, 24);
             if (clean.Length == 0)
             {
                 throw new AxoException("emotes.nameRequired");
@@ -154,7 +154,7 @@ namespace AxoClient.Social
         {
             var document = await _store.Load(cancellationToken);
             var item = document.Emotes.FirstOrDefault(emote => emote.Id == id) ?? throw new AxoException("errors.notFound");
-            var path = await filePath(item);
+            var path = filePath(item);
             if (System.IO.File.Exists(path) && JsonNode.Parse(await System.IO.File.ReadAllTextAsync(path, cancellationToken)) is JsonObject root)
             {
                 await ApplyLoop(root, loop);
@@ -190,9 +190,9 @@ namespace AxoClient.Social
 
                 return Task.CompletedTask;
             }, cancellationToken);
-            if (removed != null && System.IO.File.Exists(await filePath(removed)))
+            if (removed != null && System.IO.File.Exists(filePath(removed)))
             {
-                System.IO.File.Delete(await filePath(removed));
+                System.IO.File.Delete(filePath(removed));
             }
 
             _events.Publish("emotes.changed");
@@ -238,21 +238,21 @@ namespace AxoClient.Social
         {
             var document = await _store.Load(cancellationToken);
             var item = document.Emotes.FirstOrDefault(emote => emote.Id == id);
-            if (item == null || !System.IO.File.Exists(await filePath(item)))
+            if (item == null || !System.IO.File.Exists(filePath(item)))
             {
                 return null;
             }
 
-            return (await System.IO.File.ReadAllTextAsync(await filePath(item), cancellationToken), item.Animation);
+            return (await System.IO.File.ReadAllTextAsync(filePath(item), cancellationToken), item.Animation);
         }
 
         public async Task<IReadOnlyList<(EmoteItem Item, string Json)>> AllWithAnimations(CancellationToken cancellationToken = default)
         {
             var document = await _store.Load(cancellationToken);
             var result = new List<(EmoteItem, string)>();
-            foreach (var item in await document.Emotes.ToAsyncEnumerable().Where(async (EmoteItem emote, CancellationToken _) => System.IO.File.Exists(await filePath(emote))).ToListAsync())
+            foreach (var item in document.Emotes.Where(emote => System.IO.File.Exists(filePath(emote))).ToList())
             {
-                result.Add((item, await System.IO.File.ReadAllTextAsync(await filePath(item), cancellationToken)));
+                result.Add((item, await System.IO.File.ReadAllTextAsync(filePath(item), cancellationToken)));
             }
 
             return result;
@@ -308,7 +308,7 @@ namespace AxoClient.Social
             return Task.CompletedTask;
         }
 
-        private async Task<string> filePath(EmoteItem item) => await _pathGuard.Combine(_paths.Emotes, item.File);
+        private string filePath(EmoteItem item) => _pathGuard.Combine(_paths.Emotes, item.File);
 
         private Task<IReadOnlyList<string?>> normalize(IReadOnlyList<string?>? slots, IEnumerable<EmoteItem> imported)
         {
@@ -331,7 +331,7 @@ namespace AxoClient.Social
             return Task.FromResult<IReadOnlyList<string?>>(result);
         }
 
-        private async Task<string> niceName(string key, string? fallback)
+        private string niceName(string key, string? fallback)
         {
             if (fallback is { Length: > 0 })
             {
@@ -344,7 +344,7 @@ namespace AxoClient.Social
                 return "Emote";
             }
 
-            return await _textHelper.Clean(char.ToUpperInvariant(last[0]) + last[1..], 24);
+            return _textHelper.Clean(char.ToUpperInvariant(last[0]) + last[1..], 24);
         }
     }
 }

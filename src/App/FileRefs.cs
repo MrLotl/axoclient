@@ -32,7 +32,7 @@ namespace AxoClient.App
 
         public async Task<string> Upload(string name, string base64, CancellationToken cancellationToken)
         {
-            var clean = await _textHelper.Clean(Path.GetFileName(name), 120);
+            var clean = _textHelper.Clean(Path.GetFileName(name), 120);
             if (!_pathGuard.IsSafeFileName(clean))
             {
                 throw new AxoException("errors.invalidFileName");

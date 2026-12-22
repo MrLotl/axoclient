@@ -62,12 +62,12 @@ namespace AxoClient.Skins
 
             var size = (await _imageFormats.PngSize(png))!.Value;
             var scale = size.Width / 64;
-            var newId = id is { } existing && _textHelper.IsValidId(existing) ? existing : await _textHelper.NewId(name);
+            var newId = id is { } existing && _textHelper.IsValidId(existing) ? existing : _textHelper.NewId(name);
             var old = await _library.Get(newId, cancellationToken);
             var item = new CapeItem
             {
                 Id = newId,
-                Name = await _textHelper.Clean(name, 40) is { Length: > 0 } cleanName ? cleanName : "Cape",
+                Name = _textHelper.Clean(name, 40) is { Length: > 0 } cleanName ? cleanName : "Cape",
                 File = newId + ".png",
                 Resolution = $"{10 * scale}x{16 * scale}",
                 Source = source,
@@ -100,10 +100,12 @@ namespace AxoClient.Skins
 
         public async Task SetStatus(string id, CapeStatus status, string? reason, CancellationToken cancellationToken = default)
         {
-            await _library.Update(id, async capeItem =>
+            await _library.Update(id, capeItem =>
             {
                 capeItem.Status = status;
-                capeItem.Reason = reason == null ? null : await _textHelper.Clean(reason, 200);
+                capeItem.Reason = reason == null ? null : _textHelper.Clean(reason, 200);
+
+                return Task.CompletedTask;
             }, cancellationToken);
             _events.Publish("capes.changed");
         }
@@ -111,7 +113,7 @@ namespace AxoClient.Skins
         public async Task<byte[]> Read(string id, CancellationToken cancellationToken)
         {
             var item = await _library.Get(id, cancellationToken) ?? throw new AxoException("errors.notFound");
-            return await File.ReadAllBytesAsync(await _library.FilePath(item), cancellationToken);
+            return await File.ReadAllBytesAsync(_library.FilePath(item), cancellationToken);
         }
     }
 }

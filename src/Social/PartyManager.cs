@@ -81,7 +81,7 @@ namespace AxoClient.Social
                 throw new AxoException("servers.addressInvalid");
             }
 
-            await _client.Send(HttpMethod.Post, "/party/move", new { address = address.Trim(), minecraft = await _textHelper.Clean(minecraft ?? "", 64) }, cancellationToken);
+            await _client.Send(HttpMethod.Post, "/party/move", new { address = address.Trim(), minecraft = _textHelper.Clean(minecraft ?? "", 64) }, cancellationToken);
             await _social.SyncNow(cancellationToken);
         }
 

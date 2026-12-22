@@ -62,7 +62,7 @@ namespace AxoClient.Instances
             {
                 if (_nbtReader.ReadFile(Path.Combine(directory, "level.dat")).Get<NbtCompound>("Data") is { } data)
                 {
-                    name = data.Get<string>("LevelName") is { Length: > 0 } levelName ? await _textHelper.Clean(levelName, 80) : folder;
+                    name = data.Get<string>("LevelName") is { Length: > 0 } levelName ? _textHelper.Clean(levelName, 80) : folder;
                     if (data.TryGetValue("LastPlayed", out var lastPlayedValue) && lastPlayedValue is long milliseconds and > 0)
                     {
                         lastPlayed = DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
@@ -188,7 +188,7 @@ namespace AxoClient.Instances
         public async Task<string> RestoreBackup(
 string instanceId, string backupFile, JobContext job)
         {
-            var zipPath = await _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
+            var zipPath = _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
             var saves = savesDirectory(instanceId);
             Directory.CreateDirectory(saves);
             using var zip = ZipFile.OpenRead(zipPath);
@@ -205,7 +205,7 @@ string instanceId, string backupFile, JobContext job)
             {
                 job.Token.ThrowIfCancellationRequested();
                 var relative = target + entry.FullName[root.Length..];
-                var path = await _pathGuard.Combine(saves, relative.TrimEnd('/'));
+                var path = _pathGuard.Combine(saves, relative.TrimEnd('/'));
                 if (entry.FullName.EndsWith('/'))
                 {
                     Directory.CreateDirectory(path);
@@ -251,7 +251,7 @@ string instanceId, string backupFile, JobContext job)
                         continue;
                     }
 
-                    var path = await _pathGuard.Combine(saves, target + "/" + relative.TrimEnd('/'));
+                    var path = _pathGuard.Combine(saves, target + "/" + relative.TrimEnd('/'));
                     if (relative.EndsWith('/'))
                     {
                         Directory.CreateDirectory(path);
@@ -282,7 +282,7 @@ string instanceId, string backupFile, JobContext job)
 
         public async Task DeleteBackup(string instanceId, string backupFile, CancellationToken cancellationToken = default)
         {
-            var zipPath = await _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
+            var zipPath = _pathGuard.Combine(await _paths.InstanceBackups(_textHelper.RequireId(instanceId)), backupFile);
             if (!File.Exists(zipPath))
             {
                 throw new AxoException("errors.notFound");

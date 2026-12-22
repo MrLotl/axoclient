@@ -10,7 +10,7 @@ namespace AxoClient.Instances.Contract
 
         string? PathOf(string instanceId, string file);
 
-        Task Rename(string instanceId, string file, string newName);
+        void Rename(string instanceId, string file, string newName);
 
         Task Delete(string instanceId, string file);
 
