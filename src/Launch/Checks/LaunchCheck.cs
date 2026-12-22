@@ -13,15 +13,15 @@ namespace AxoClient.Launch.Checks
 
         public abstract Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken);
 
-        protected Task<CheckResult> Ok()
+        protected CheckResult Ok()
         {
-            return Task.FromResult(new CheckResult(Id, Severity.Ok, new TextRef("pipeline.ok"), []));
+            return new CheckResult(Id, Severity.Ok, new TextRef("pipeline.ok"), []);
         }
 
-        protected Task<CheckAction> DisableAction(IContentManager content, ContentType type, string file)
+        protected CheckAction DisableAction(IContentManager content, ContentType type, string file)
         {
-            return Task.FromResult(new CheckAction("disable", new TextRef("pipeline.action.disableMod"),
-                (context, job) => content.SetEnabled(context.Instance.Id, type, file, false, job.Token)));
+            return new CheckAction("disable", new TextRef("pipeline.action.disableMod"),
+                (context, job) => content.SetEnabled(context.Instance.Id, type, file, false, job.Token));
         }
 
         protected CheckAction DisableNamedAction(IContentManager content, string id, ContentEntry mod, bool primary)

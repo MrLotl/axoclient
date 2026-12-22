@@ -118,8 +118,8 @@ namespace AxoClient.App.Bridge
                 {
                     instance,
                     summary,
-                    worlds = await _worlds.Count(Path.Combine(_paths.GameDirectory(request.Id), "saves")),
-                    axoModSupported = await _axoMod.IsSupported(instance.Minecraft.Version, instance.Loader.Type),
+                    worlds = _worlds.Count(Path.Combine(_paths.GameDirectory(request.Id), "saves")),
+                    axoModSupported = _axoMod.IsSupported(instance.Minecraft.Version, instance.Loader.Type),
                     effectiveMemoryMb = instance.MemoryMb ?? _settings.Current.Defaults.MemoryMb
                 };
             });
@@ -133,7 +133,7 @@ namespace AxoClient.App.Bridge
                 var worlds = (await _worlds.List(request.Id, cancellationToken)).ToDictionary(worldInfo => worldInfo.Folder, StringComparer.OrdinalIgnoreCase);
                 Task<string> Norm(string address) =>
                     Task.FromResult(address.Trim().ToLowerInvariant() is var normalized && normalized.EndsWith(":25565", StringComparison.Ordinal) ? normalized[..^6] : address.Trim().ToLowerInvariant());
-                var saved = await (await _serverLists.List(request.Id)).ToAsyncEnumerable().GroupBy(async (ServerEntry server, CancellationToken _) => await Norm(server.Address)).ToDictionaryAsync(group => group.Key, group => group.First());
+                var saved = await _serverLists.List(request.Id).ToAsyncEnumerable().GroupBy(async (ServerEntry server, CancellationToken _) => await Norm(server.Address)).ToDictionaryAsync(group => group.Key, group => group.First());
                 return await log.Places.ToAsyncEnumerable().Select(async (PlaceEntry place, CancellationToken _) =>
                 {
                     if (place.Kind == "world")
@@ -159,10 +159,10 @@ namespace AxoClient.App.Bridge
                 return (object)new { worlds, mods, rest = Math.Max(0, all - worlds - mods) };
             }, cancellationToken));
 
-            router.On<IdData>("instances.diagnose", async (request, cancellationToken) => await (await _pipeline.Diagnose(request.Id, cancellationToken)).ToAsyncEnumerable()
-                .Select(async (CheckResult result, int index, CancellationToken _) => new IssueView($"{result.CheckId}-{index}", result.Severity, result.Message, result.Detail,
-                    result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(), await _pipeline.CanIgnore(result)))
-                .ToListAsync());
+            router.On<IdData>("instances.diagnose", async (request, cancellationToken) => (await _pipeline.Diagnose(request.Id, cancellationToken))
+                .Select((result, index) => new IssueView($"{result.CheckId}-{index}", result.Severity, result.Message, result.Detail,
+                    result.Actions.Select(action => new ActionView(action.Id, action.Label, action.Primary)).ToList(), _pipeline.CanIgnore(result)))
+                .ToList());
             router.On<IgnoreIssueData>("instances.ignoreIssue", async (request, cancellationToken) =>
             {
                 var (checkId, index) = await splitIssueId(request.IssueId);
@@ -202,7 +202,7 @@ namespace AxoClient.App.Bridge
 
             router.On<UpdateData>("instances.update", async (request, cancellationToken) =>
             {
-                if (await _games.IsRunning(request.Id) && (request.Minecraft != null || request.Loader != null))
+                if (_games.IsRunning(request.Id) && (request.Minecraft != null || request.Loader != null))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -229,7 +229,7 @@ namespace AxoClient.App.Bridge
 
             router.On<IdData>("instances.adaptMods", async (request, _) =>
             {
-                if (await _games.IsRunning(request.Id))
+                if (_games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -240,7 +240,7 @@ namespace AxoClient.App.Bridge
 
             router.On<ModLockData>("instances.setModLock", async (request, cancellationToken) =>
             {
-                if (await _games.IsRunning(request.Id))
+                if (_games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -291,7 +291,7 @@ namespace AxoClient.App.Bridge
                 new TextRef("worlds.backingUp"), job => _worlds.Backup(request.Id, request.Folder, job), request.Id)));
             router.On<IdData>("worlds.backupAll", async (request, _) =>
             {
-                if (await _games.IsRunning(request.Id))
+                if (_games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -304,12 +304,12 @@ namespace AxoClient.App.Bridge
                 job => _datapacks.Install(request.InstanceId, request.World, new InstallRequest(request.Source, request.ProjectId, request.VersionId), job), request.InstanceId)));
             router.On<DatapackFileData>("datapacks.setEnabled", async (request, cancellationToken) =>
             {
-                await _datapacks.SetEnabled(request.Id, request.World, request.File, request.Enabled);
+                _datapacks.SetEnabled(request.Id, request.World, request.File, request.Enabled);
                 return await _datapacks.List(request.Id, request.World, cancellationToken);
             });
             router.On<DatapackFileData>("datapacks.remove", async (request, cancellationToken) =>
             {
-                if (await _games.IsRunning(request.Id))
+                if (_games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -363,7 +363,7 @@ namespace AxoClient.App.Bridge
             });
             router.On<WorldData>("worlds.delete", async (request, cancellationToken) =>
             {
-                if (await _games.IsRunning(request.Id))
+                if (_games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -372,52 +372,52 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On<IdData>("serverlist.list", async (request, _) => await _serverLists.List(request.Id));
+            router.On<IdData>("serverlist.list", (request, _) => Task.FromResult<object?>(_serverLists.List(request.Id)));
             router.On<ServerAddData>("serverlist.add", async (request, _) =>
             {
                 await _serverLists.Add(request.Id, request.Name, request.Address, request.Index);
-                return await _serverLists.List(request.Id);
+                return _serverLists.List(request.Id);
             });
             router.On<ServerEditData>("serverlist.edit", async (request, _) =>
             {
                 await _serverLists.Edit(request.Id, request.Index, request.Name, request.Address);
-                return await _serverLists.List(request.Id);
+                return _serverLists.List(request.Id);
             });
             router.On<ServerIndexData>("serverlist.remove", async (request, _) =>
             {
                 await _serverLists.Remove(request.Id, request.Index);
-                return await _serverLists.List(request.Id);
+                return _serverLists.List(request.Id);
             });
             router.On<ServerMoveData>("serverlist.move", async (request, _) =>
             {
                 await _serverLists.Move(request.Id, request.From, request.To);
-                return await _serverLists.List(request.Id);
+                return _serverLists.List(request.Id);
             });
             router.On<AddressData>("server.ping", async (request, cancellationToken) =>
                 _serverPing.IsValidAddress(request.Address) ? await _serverPing.Ping(request.Address, cancellationToken: cancellationToken) : throw new AxoException("servers.addressInvalid"));
 
-            router.On<IdData>("keys.conflicts", async (request, _) => await _keybinds.Find(request.Id));
+            router.On<IdData>("keys.conflicts", (request, _) => Task.FromResult<object?>(_keybinds.Find(request.Id)));
             router.On<KeyResolveData>("keys.resolve", async (request, cancellationToken) =>
             {
-                if (await _games.IsRunning(request.Id))
+                if (_games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }
 
                 await _keybinds.Resolve(request.Id, request.Changes, cancellationToken);
-                return await _keybinds.Find(request.Id);
+                return _keybinds.Find(request.Id);
             });
 
             router.On("screenshots.all", async cancellationToken => await _screenshots.All(cancellationToken));
-            router.On<RenameData>("screenshots.rename", async (request, _) =>
+            router.On<RenameData>("screenshots.rename", (request, _) =>
             {
                 _screenshots.Rename(request.Id, request.File, request.Name);
-                return await _screenshots.List(request.Id);
+                return Task.FromResult<object?>(_screenshots.List(request.Id));
             });
-            router.On<BackupFileData>("screenshots.delete", async (request, _) =>
+            router.On<BackupFileData>("screenshots.delete", (request, _) =>
             {
-                await _screenshots.Delete(request.Id, request.File);
-                return await _screenshots.List(request.Id);
+                _screenshots.Delete(request.Id, request.File);
+                return Task.FromResult<object?>(_screenshots.List(request.Id));
             });
             router.On<BackupFileData>("screenshots.reveal", async (request, _) =>
             {

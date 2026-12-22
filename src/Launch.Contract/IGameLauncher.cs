@@ -13,7 +13,7 @@ namespace AxoClient.Launch.Contract
 
         bool AnyRunning { get; }
 
-        Task<bool> IsRunning(string instanceId);
+        bool IsRunning(string instanceId);
 
         Task Launch(string instanceId, QuickPlay? quickPlay = null);
 

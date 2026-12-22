@@ -203,7 +203,7 @@ namespace AxoClient.Social
             {
                 await _updateLock.WaitAsync(cancellationToken);
                 _updateLock.Release();
-                if (_packs.FirstOrDefault(pack => pack.Id == link.PackId) is { } pack && await needsUpdate(pack, link) && !await _games.IsRunning(instanceId))
+                if (_packs.FirstOrDefault(pack => pack.Id == link.PackId) is { } pack && await needsUpdate(pack, link) && !_games.IsRunning(instanceId))
                 {
                     await apply(instanceId, pack.Id, cancellationToken);
                 }
@@ -250,7 +250,7 @@ namespace AxoClient.Social
                 var links = await linkedInstances(CancellationToken.None);
                 foreach (var pack in _packs)
                 {
-                    if (!links.TryGetValue(pack.Id, out var instance) || !await needsUpdate(pack, instance.Shared!) || await _games.IsRunning(instance.Id))
+                    if (!links.TryGetValue(pack.Id, out var instance) || !await needsUpdate(pack, instance.Shared!) || _games.IsRunning(instance.Id))
                     {
                         continue;
                     }
@@ -285,7 +285,7 @@ namespace AxoClient.Social
             await _updateLock.WaitAsync(cancellationToken);
             try
             {
-                if (await _games.IsRunning(instanceId))
+                if (_games.IsRunning(instanceId))
                 {
                     throw new AxoException("instances.running");
                 }

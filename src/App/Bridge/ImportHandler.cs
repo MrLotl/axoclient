@@ -73,7 +73,7 @@ namespace AxoClient.App.Bridge
             router.On<TransferData>("import.into", async (request, _) =>
             {
                 var target = TextHelper.RequireId(request.TargetId);
-                if (await _games.IsRunning(target))
+                if (_games.IsRunning(target))
                 {
                     throw new AxoException("instances.running");
                 }
@@ -92,7 +92,7 @@ namespace AxoClient.App.Bridge
                     return null;
                 }
 
-                return await (await _foreign.FromFolder(folder, Path.GetFileName(folder.TrimEnd('\\', '/')))).ToView();
+                return (await _foreign.FromFolder(folder, Path.GetFileName(folder.TrimEnd('\\', '/')))).ToView();
             });
 
             router.On<FileRefData>("import.file", async (request, _) =>
@@ -107,7 +107,7 @@ namespace AxoClient.App.Bridge
                 var folder = await _jobs.Run("import.extract", new TextRef("import.extracting", ("file", Path.GetFileName(path))),
                     job => extract(path, Path.Combine(_paths.Cache, "import", Guid.NewGuid().ToString("N")[..10]), job));
                 var foreign = await _foreign.FromFolder(folder, Path.GetFileNameWithoutExtension(path));
-                return new { kind = "foreign", foreign = await foreign.ToView() };
+                return new { kind = "foreign", foreign = foreign.ToView() };
             });
         }
 

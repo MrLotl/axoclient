@@ -38,17 +38,18 @@ namespace AxoClient.Instances
             _jsonStoreFactory = jsonStoreFactory;
         }
 
-        async Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
+        Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
         {
             var session = new Session { Context = context };
             if (context.QuickPlay?.Server is { Length: > 0 } server)
             {
-                await open(session, "server", server);
+                open(session, "server", server);
             }
 
             session.Handler = line => _ = onLine(session, line);
             process.LineReceived += session.Handler;
             _sessions[process] = session;
+            return Task.CompletedTask;
         }
 
         async Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
@@ -73,12 +74,12 @@ namespace AxoClient.Instances
             {
                 var port = int.TryParse(connect.Groups[2].Value, out var parsed) ? parsed : 25565;
                 await close(session);
-                await open(session, "server", _tunnels.Original(port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}"));
+                open(session, "server", _tunnels.Original(port == 25565 ? connect.Groups[1].Value : $"{connect.Groups[1].Value}:{port}"));
             }
             else if (text.Contains("Starting integrated minecraft server", StringComparison.Ordinal))
             {
                 await close(session);
-                await open(session, "world", null);
+                open(session, "world", null);
             }
             else if (text.Contains("Stopping singleplayer server", StringComparison.Ordinal)
                      || session.Kind == "server" && (text.Contains("Disconnecting from server", StringComparison.Ordinal)
@@ -88,12 +89,11 @@ namespace AxoClient.Instances
             }
         }
 
-        private Task open(Session session, string kind, string? id)
+        private void open(Session session, string kind, string? id)
         {
             session.Kind = kind;
             session.Id = id;
             session.Since = DateTimeOffset.Now;
-            return Task.CompletedTask;
         }
 
         private async Task close(Session session)

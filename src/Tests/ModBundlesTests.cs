@@ -21,7 +21,7 @@ namespace AxoClient.Tests
         private async Task<Dictionary<string, ContentVersion?>> versionsExcept(string bundle, params string[] missing)
         {
             var result = new Dictionary<string, ContentVersion?>();
-            foreach (var definition in await _bundles.Catalog(bundle))
+            foreach (var definition in _bundles.Catalog(bundle))
             {
                 result.Add(definition.Key, missing.Contains(definition.Key) ? null : await version(definition.ProjectIds[0]));
             }
@@ -29,7 +29,7 @@ namespace AxoClient.Tests
         }
 
         private async Task<IReadOnlyList<BundleModOption>> evaluate(string bundle, List<ContentEntry> mods, params string[] missing) =>
-            await _bundles.Evaluate(await _bundles.Catalog(bundle), mods, await versionsExcept(bundle, missing), new Dictionary<string, ContentProject>());
+            _bundles.Evaluate(_bundles.Catalog(bundle), mods, await versionsExcept(bundle, missing), new Dictionary<string, ContentProject>());
 
         private Task<BundleModOption> find(IReadOnlyList<BundleModOption> options, string key) =>
             Task.FromResult(options.Single(option => option.Key == key));
@@ -39,7 +39,7 @@ namespace AxoClient.Tests
         {
             var options = await evaluate(ModBundles.Performance, [], "krypton");
 
-            Assert.Equal((await _bundles.Catalog(ModBundles.Performance)).Count, options.Count);
+            Assert.Equal(_bundles.Catalog(ModBundles.Performance).Count, options.Count);
             Assert.Equal(ModBundles.Available, (await find(options, "sodium")).State);
             Assert.Equal("AANobbMI-v", (await find(options, "sodium")).VersionId);
             Assert.True((await find(options, "sodium")).Preselected);
@@ -114,12 +114,12 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task CatalogsAreConsistentAndServerModsStayOut()
+        public void CatalogsAreConsistentAndServerModsStayOut()
         {
             foreach (var bundle in new[] { ModBundles.Performance, ModBundles.Recommended })
             {
                 var seen = new HashSet<string>();
-                foreach (var definition in await _bundles.Catalog(bundle))
+                foreach (var definition in _bundles.Catalog(bundle))
                 {
                     Assert.All(definition.Requires, required => Assert.Contains(required, seen));
                     Assert.True(seen.Add(definition.Key));
@@ -127,10 +127,10 @@ namespace AxoClient.Tests
                 }
             }
 
-            var all = (await _bundles.Catalog(ModBundles.Performance)).Concat(await _bundles.Catalog(ModBundles.Recommended)).SelectMany(definition => definition.ProjectIds);
+            var all = _bundles.Catalog(ModBundles.Performance).Concat(_bundles.Catalog(ModBundles.Recommended)).SelectMany(definition => definition.ProjectIds);
             Assert.DoesNotContain("VSNURh3q", all);
             Assert.DoesNotContain("wnEe9KBa", all);
-            await Assert.ThrowsAsync<AxoException>(async () => await _bundles.Catalog("unknown"));
+            Assert.Throws<AxoException>(() => _bundles.Catalog("unknown"));
         }
     }
 }

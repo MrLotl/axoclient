@@ -33,7 +33,7 @@ namespace AxoClient.Launch.Checks
         public override string Id => "contentFiles";
         public override LaunchPhase Phase => LaunchPhase.Content;
 
-        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
             var results = new List<CheckResult>();
             var redownload = new List<(ContentType Type, ContentEntry Entry)>();
@@ -54,7 +54,7 @@ namespace AxoClient.Launch.Checks
                             continue;
                         }
 
-                        if (await hasSource(entry))
+                        if (hasSource(entry))
                         {
                             redownload.Add((type, entry));
                         }
@@ -84,14 +84,14 @@ namespace AxoClient.Launch.Checks
                         continue;
                     }
 
-                    if (await hasSource(entry))
+                    if (hasSource(entry))
                     {
                         redownload.Add((type, entry));
                     }
                     else if (type == ContentType.Mod && entry.Enabled)
                     {
                         results.Add(new CheckResult(Id, Severity.Warning, new TextRef("pipeline.content.localChanged", ("name", entry.Name)),
-                        [await DisableAction(_content, type, entry.File)], Key: $"hash:{entry.File}@{sha1[..8]}"));
+                        [DisableAction(_content, type, entry.File)], Key: $"hash:{entry.File}@{sha1[..8]}"));
                     }
                 }
             }
@@ -102,18 +102,18 @@ namespace AxoClient.Launch.Checks
                     [new CheckAction("redownload", new TextRef("pipeline.action.redownload"), (launchContext, job) => redownloadFiles(launchContext, redownload, job), true)]));
             }
 
-            return results.Count == 0 ? [await Ok()] : results;
+            return Task.FromResult<IReadOnlyList<CheckResult>>(results.Count == 0 ? [Ok()] : results);
         }
 
-        private Task<bool> hasSource(ContentEntry entry) =>
-            Task.FromResult(entry.Source is ContentSource.Modrinth or ContentSource.CurseForge && entry.VersionId != null);
+        private bool hasSource(ContentEntry entry) =>
+            entry.Source is ContentSource.Modrinth or ContentSource.CurseForge && entry.VersionId != null;
 
         private async Task redownloadFiles(LaunchContext context, List<(ContentType Type, ContentEntry Entry)> items, JobContext job)
         {
             var requests = new List<DownloadRequest>();
             foreach (var (type, entry) in items)
             {
-                var version = await (await _providers.Get(entry.Source)).GetVersion(entry.VersionId!, job.Token);
+                var version = await _providers.Get(entry.Source).GetVersion(entry.VersionId!, job.Token);
                 var file = version?.Files.FirstOrDefault(candidateFile => candidateFile.FileName == entry.File) ?? version?.PrimaryFile;
                 if (file == null || string.IsNullOrEmpty(file.Url))
                 {

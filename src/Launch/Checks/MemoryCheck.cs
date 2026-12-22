@@ -57,7 +57,7 @@ namespace AxoClient.Launch.Checks
                         [setRecommended], Key: $"ram-low:{mods / 25}"));
                 }
             }
-            return results.Count == 0 ? [await Ok()] : results;
+            return results.Count == 0 ? [Ok()] : results;
         }
     }
 }

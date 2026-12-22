@@ -398,7 +398,7 @@ namespace AxoClient.Social
                     continue;
                 }
 
-                myServers ??= await collectServers(scope);
+                myServers ??= collectServers(scope);
                 var normalized = _serverPing.Normalize(friend.Join);
                 if (myServers.Contains(normalized) && _onServerNotified.Add($"{friend.Uuid}|{normalized}"))
                 {
@@ -414,7 +414,7 @@ namespace AxoClient.Social
             }
         }
 
-        private async Task<HashSet<string>> collectServers(FriendOnServerScope scope)
+        private HashSet<string> collectServers(FriendOnServerScope scope)
         {
             var result = new HashSet<string>();
             try
@@ -424,7 +424,7 @@ namespace AxoClient.Social
                     : _activeInstance != null ? [_activeInstance] : _settings.State.LastInstance is { } last ? [last] : [];
                 foreach (var id in ids)
                 {
-                    result.UnionWith(await _serverLists.NormalizedAddresses(id));
+                    result.UnionWith(_serverLists.NormalizedAddresses(id));
                 }
             }
             catch (Exception exception) when (exception is IOException or AxoException)

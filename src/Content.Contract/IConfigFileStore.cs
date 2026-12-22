@@ -9,7 +9,7 @@ namespace AxoClient.Content.Contract
 
         Task<ModConfigDocument> Save(ConfigFile file, string text, string version);
 
-        Task<IReadOnlyList<ModConfigBackup>> Backups(ConfigFile file);
+        IReadOnlyList<ModConfigBackup> Backups(ConfigFile file);
 
         Task<ModConfigDocument> Restore(ConfigFile file, string backupId);
     }

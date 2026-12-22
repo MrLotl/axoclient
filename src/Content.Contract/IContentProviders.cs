@@ -6,10 +6,10 @@ namespace AxoClient.Content.Contract
     {
         IReadOnlyCollection<IContentProvider> All { get; }
 
-        Task<IContentProvider> Get(string source);
+        IContentProvider Get(string source);
 
-        Task<IContentProvider> Get(ContentSource source);
+        IContentProvider Get(ContentSource source);
 
-        Task<bool> IsAvailable(string source);
+        bool IsAvailable(string source);
     }
 }

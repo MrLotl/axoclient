@@ -7,6 +7,6 @@ namespace AxoClient.Servers
 
         Task Stop(IReadOnlyList<int> processIds, TimeSpan grace, CancellationToken cancellationToken = default);
 
-        Task<bool> IsWorldLocked(string dataDirectory);
+        bool IsWorldLocked(string dataDirectory);
     }
 }

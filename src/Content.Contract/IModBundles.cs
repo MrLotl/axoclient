@@ -5,7 +5,7 @@ namespace AxoClient.Content.Contract
 {
     public interface IModBundles
     {
-        Task<IReadOnlyList<BundleModDefinition>> Catalog(string bundle);
+        IReadOnlyList<BundleModDefinition> Catalog(string bundle);
 
         Task<ModBundlePreview> Preview(string instanceId, string bundle, CancellationToken cancellationToken = default);
 

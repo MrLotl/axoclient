@@ -81,7 +81,7 @@ namespace AxoClient.Servers
         public async Task<ModConfigDocument> Save(string id, string path, string text, string version) =>
             await _files.Save(await resolve(id, path), text, version);
 
-        public async Task<IReadOnlyList<ModConfigBackup>> Backups(string id, string path) => await _files.Backups(await resolve(id, path));
+        public async Task<IReadOnlyList<ModConfigBackup>> Backups(string id, string path) => _files.Backups(await resolve(id, path));
 
         public async Task<ModConfigDocument> Restore(string id, string path, string backupId) => await _files.Restore(await resolve(id, path), backupId);
 

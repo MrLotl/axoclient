@@ -25,7 +25,7 @@ namespace AxoClient.Servers
             _gameVersionHelper = gameVersionHelper;
         }
 
-        public async Task<ServerImportInfo> Inspect(string directory)
+        public ServerImportInfo Inspect(string directory)
         {
             if (!Directory.Exists(directory))
             {
@@ -45,7 +45,7 @@ namespace AxoClient.Servers
                 : names.Contains("fabric") || Directory.Exists(Path.Combine(directory, ".fabric")) ? ServerSoftware.Fabric
                 : ServerSoftware.Vanilla;
 
-            var properties = await readProperties(Path.Combine(directory, "server.properties"));
+            var properties = readProperties(Path.Combine(directory, "server.properties"));
             var eula = File.Exists(Path.Combine(directory, "eula.txt"))
                        && File.ReadLines(Path.Combine(directory, "eula.txt")).Any(line => line.Trim().Equals("eula=true", StringComparison.OrdinalIgnoreCase));
             return new ServerImportInfo(
@@ -56,8 +56,8 @@ namespace AxoClient.Servers
                 int.TryParse(properties.GetValueOrDefault("max-players"), out var max) && max is >= 1 and <= 500 ? max : 20,
                 eula,
                 Directory.EnumerateDirectories(directory).Count(subDirectory => File.Exists(Path.Combine(subDirectory, "level.dat"))),
-                await count(Path.Combine(directory, "plugins"), "*.jar"),
-                await count(Path.Combine(directory, "mods"), "*.jar"));
+                count(Path.Combine(directory, "plugins"), "*.jar"),
+                count(Path.Combine(directory, "mods"), "*.jar"));
         }
 
         private string? detectVersion(string directory, List<string> jars)
@@ -154,14 +154,14 @@ namespace AxoClient.Servers
             }
         }
 
-        private Task<int> count(string directory, string pattern) => Task.FromResult(Directory.Exists(directory) ? Directory.EnumerateFiles(directory, pattern).Count() : 0);
+        private int count(string directory, string pattern) => Directory.Exists(directory) ? Directory.EnumerateFiles(directory, pattern).Count() : 0;
 
-        private Task<Dictionary<string, string>> readProperties(string file)
+        private Dictionary<string, string> readProperties(string file)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (!File.Exists(file))
             {
-                return Task.FromResult(result);
+                return result;
             }
 
             foreach (var line in File.ReadLines(file))
@@ -172,7 +172,7 @@ namespace AxoClient.Servers
                     result[line[..equalsIndex].Trim()] = line[(equalsIndex + 1)..].Trim();
                 }
             }
-            return Task.FromResult(result);
+            return result;
         }
 
         [GeneratedRegex(@"(?:^|[-_.])(?:mc\.)?(\d+\.\d+(?:\.\d+)?)(?=[-_.])")]

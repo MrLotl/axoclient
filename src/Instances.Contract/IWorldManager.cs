@@ -7,11 +7,11 @@ namespace AxoClient.Instances.Contract
     {
         Task<IReadOnlyList<WorldInfo>> List(string instanceId, CancellationToken cancellationToken = default);
 
-        Task<int> Count(string savesDirectory);
+        int Count(string savesDirectory);
 
         string? IconPath(string instanceId, string folder);
 
-        Task<string> WorldDirectory(string instanceId, string folder);
+        string WorldDirectory(string instanceId, string folder);
 
         Task<BackupInfo> Backup(string instanceId, string folder, JobContext job);
 

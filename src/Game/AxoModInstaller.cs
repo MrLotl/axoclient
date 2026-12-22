@@ -47,14 +47,14 @@ namespace AxoClient.Game
             return JsonSerializer.Deserialize<AxoModManifest>(stream, _jsonHelper.Options) ?? new AxoModManifest();
         }
 
-        public Task<AxoModEntry?> Find(string minecraftVersion, LoaderType loader)
+        public AxoModEntry? Find(string minecraftVersion, LoaderType loader)
         {
             var effective = loader == LoaderType.Quilt ? LoaderType.Fabric : loader;
-            return Task.FromResult(_manifest.Entries.FirstOrDefault(zipEntry => zipEntry.Minecraft.Contains(minecraftVersion) && zipEntry.Loaders.Contains(effective)
-                                                         && _assembly.GetManifestResourceInfo(ResourcePrefix + zipEntry.File) != null));
+            return _manifest.Entries.FirstOrDefault(zipEntry => zipEntry.Minecraft.Contains(minecraftVersion) && zipEntry.Loaders.Contains(effective)
+                                                         && _assembly.GetManifestResourceInfo(ResourcePrefix + zipEntry.File) != null);
         }
 
-        public async Task<bool> IsSupported(string minecraftVersion, LoaderType loader) => await Find(minecraftVersion, loader) != null;
+        public bool IsSupported(string minecraftVersion, LoaderType loader) => Find(minecraftVersion, loader) != null;
 
         public IReadOnlyList<string> SupportedMinecraftVersions =>
             _manifest.Entries.Where(zipEntry => _assembly.GetManifestResourceInfo(ResourcePrefix + zipEntry.File) != null)
@@ -82,11 +82,11 @@ namespace AxoClient.Game
             return bytes;
         }
 
-        public Task<bool> IsCurrent(AxoModEntry entry, string path)
+        public bool IsCurrent(AxoModEntry entry, string path)
         {
             if (!File.Exists(path))
             {
-                return Task.FromResult(false);
+                return false;
             }
 
             var expected = entry.Sha256;
@@ -95,20 +95,20 @@ namespace AxoClient.Game
                 using var embedded = _assembly.GetManifestResourceStream(ResourcePrefix + entry.File);
                 if (embedded == null)
                 {
-                    return Task.FromResult(true);
+                    return true;
                 }
 
                 expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(embedded));
             }
             using var stream = File.OpenRead(path);
-            return Task.FromResult(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(expected, StringComparison.OrdinalIgnoreCase));
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(expected, StringComparison.OrdinalIgnoreCase);
         }
 
         public async Task<ContentEntry?> Sync(string modsDirectory, string minecraftVersion, LoaderType loader, bool enabled,
             CancellationToken cancellationToken)
         {
             Directory.CreateDirectory(modsDirectory);
-            var entry = enabled ? await Find(minecraftVersion, loader) : null;
+            var entry = enabled ? Find(minecraftVersion, loader) : null;
             foreach (var old in Directory.EnumerateFiles(modsDirectory, FilePrefix + "*"))
             {
                 if (entry == null || !Path.GetFileName(old).Equals(entry.File, StringComparison.OrdinalIgnoreCase))
@@ -143,6 +143,6 @@ namespace AxoClient.Game
             };
         }
 
-        public Task<bool> IsAxoModFile(string fileName) => Task.FromResult(fileName.StartsWith(FilePrefix, StringComparison.OrdinalIgnoreCase));
+        public bool IsAxoModFile(string fileName) => fileName.StartsWith(FilePrefix, StringComparison.OrdinalIgnoreCase);
     }
 }

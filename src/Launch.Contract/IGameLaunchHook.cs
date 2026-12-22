@@ -7,7 +7,7 @@ namespace AxoClient.Launch.Contract
     {
         Task BeforeStart(LaunchContext context, CancellationToken cancellationToken) => Task.CompletedTask;
 
-        Task<IEnumerable<string>> JvmArguments(LaunchContext context) => Task.FromResult<IEnumerable<string>>([]);
+        IEnumerable<string> JvmArguments(LaunchContext context) => [];
 
         Task OnStarted(LaunchContext context, RunningProcess process)
         {

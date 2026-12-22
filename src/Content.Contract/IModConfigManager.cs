@@ -10,12 +10,12 @@ namespace AxoClient.Content.Contract
 
         Task<ModConfigDocument> Save(string instanceId, string path, string text, string version);
 
-        Task<IReadOnlyList<ModConfigBackup>> Backups(string instanceId, string path);
+        IReadOnlyList<ModConfigBackup> Backups(string instanceId, string path);
 
         Task<ModConfigDocument> Restore(string instanceId, string path, string backupId);
 
         Task<IReadOnlyList<ModConfigHit>> Search(string instanceId, string query, CancellationToken cancellationToken);
 
-        Task<string> FullPath(string instanceId, string path);
+        string FullPath(string instanceId, string path);
     }
 }

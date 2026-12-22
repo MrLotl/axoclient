@@ -35,7 +35,7 @@ namespace AxoClient.Content
                 }
 
                 var latest = await _modrinth.LatestForHashes(entries.Select(entry => entry.Hashes.Sha1!).ToList(),
-                    instance.Minecraft.Version, instance.Loader.Type, await _content.ToKind(type), cancellationToken);
+                    instance.Minecraft.Version, instance.Loader.Type, _content.ToKind(type), cancellationToken);
                 foreach (var entry in entries)
                 {
                     if (!latest.TryGetValue(entry.Hashes.Sha1!, out var version) || version.Id == entry.VersionId)

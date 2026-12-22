@@ -35,7 +35,7 @@ namespace AxoClient.Tests
                 await instance("b", ("2026-12-02", 1200), ("2026-12-03", 30), ("2025-06-01", 999))
             };
 
-            var overview = await stats.Summarize(logs, [], new DateTime(2026, 12, 3));
+            var overview = stats.Summarize(logs, [], new DateTime(2026, 12, 3));
 
             Assert.Equal(3600 + 600 + 7200 + 1200 + 30 + 999, overview.TotalSeconds);
             Assert.Equal(1800, overview.Days["2026-12-02"]);
@@ -148,12 +148,12 @@ namespace AxoClient.Tests
         public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
-        public async Task ApplyOptionsKeepsOtherLinesAndOnlyTouchesKnownFormats()
+        public void ApplyOptionsKeepsOtherLinesAndOnlyTouchesKnownFormats()
         {
             var text = "version:3955\nrenderDistance:32\ngraphicsMode:2\nparticles:\"all\"\nkey_key.jump:key.keyboard.space\n";
             var profile = _profiles.Build(PerformanceProfiles.Quiet, 10, 16384, true);
 
-            var result = await _profiles.ApplyOptions(text, profile);
+            var result = _profiles.ApplyOptions(text, profile);
 
             Assert.Contains("version:3955\n", result);
             Assert.Contains("renderDistance:8\n", result);
@@ -195,8 +195,8 @@ namespace AxoClient.Tests
         {
             var states = await Services.Get<IWorkingStates>();
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            var mods = await Content.Folder(instance.Id, ContentType.Mod);
-            var config = Path.Combine(await Instances.GameDirectory(instance.Id), "config");
+            var mods = Content.Folder(instance.Id, ContentType.Mod);
+            var config = Path.Combine(Instances.GameDirectory(instance.Id), "config");
             await WriteZip(Path.Combine(mods, "sodium.jar"), "sodium");
             await WriteZip(Path.Combine(mods, "lithium.jar"), "lithium");
             Directory.CreateDirectory(config);
@@ -243,7 +243,7 @@ namespace AxoClient.Tests
         public async Task UpdatedModCountsAsChangedNotAddedAndRemoved()
         {
             var states = await Services.Create<WorkingStates>();
-            var (added, removed, changed) = await states.Compare(
+            var (added, removed, changed) = states.Compare(
                 [new ContentEntry { File = "sodium-2.jar", Name = "Sodium", ProjectId = "AANobbMI" }],
                 [new ContentEntry { File = "sodium-1.jar", Name = "Sodium", ProjectId = "AANobbMI" }]);
 

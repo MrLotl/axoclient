@@ -6,7 +6,7 @@ namespace AxoClient.Content.Contract
 {
     public interface IContentManager
     {
-        Task<string> Folder(string instanceId, ContentType type);
+        string Folder(string instanceId, ContentType type);
 
         Task<IReadOnlyList<ContentItem>> List(string instanceId, ContentType type, CancellationToken cancellationToken = default);
 
@@ -34,14 +34,14 @@ namespace AxoClient.Content.Contract
 
         Task Change(string instanceId, Func<ContentDocument, Task> change, CancellationToken cancellationToken = default);
 
-        Task<ProjectKind> ToKind(ContentType type);
+        ProjectKind ToKind(ContentType type);
 
         bool SupportsMods(Instance instance);
 
         Task Rollback(string instanceId, ContentType type, string file, CancellationToken cancellationToken = default);
 
-        Task<bool> IsContentFile(ContentType type, string name);
+        bool IsContentFile(ContentType type, string name);
 
-        Task<string> BaseName(string name);
+        string BaseName(string name);
     }
 }

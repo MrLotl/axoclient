@@ -42,10 +42,10 @@ namespace AxoClient.Instances
             }
 
             var topPlaces = places.OrderByDescending(place => place.Seconds).Take(MaxPlaces).ToList();
-            return await Summarize(logs, topPlaces, DateTime.Today);
+            return Summarize(logs, topPlaces, DateTime.Today);
         }
 
-        internal async Task<PlaytimeOverview> Summarize(IReadOnlyList<(Instance Instance, ActivityLog Log)> logs, IReadOnlyList<PlacePlaytime> places, DateTime today)
+        internal PlaytimeOverview Summarize(IReadOnlyList<(Instance Instance, ActivityLog Log)> logs, IReadOnlyList<PlacePlaytime> places, DateTime today)
         {
             var days = new SortedDictionary<string, long>(StringComparer.Ordinal);
             foreach (var (_, log) in logs)
@@ -59,24 +59,24 @@ namespace AxoClient.Instances
             var weekdays = new long[7];
             foreach (var (day, seconds) in days)
             {
-                if (await tryParseDay(day, out var date))
+                if (tryParseDay(day, out var date))
                 {
                     weekdays[((int)date.DayOfWeek + 6) % 7] += seconds;
                 }
             }
 
-            var (current, longest) = await streaks(days, today);
-            var instances = await logs.ToAsyncEnumerable()
-                .Select(async ((Instance Instance, ActivityLog Log) entry, CancellationToken _) => new InstancePlaytime(entry.Instance.Id, entry.Instance.Name, entry.Log.TotalSeconds,
-                    await sumSince(entry.Log.Days, today.AddDays(-29)), await sumYear(entry.Log.Days, today.Year), entry.Log.LastPlayed))
+            var (current, longest) = streaks(days, today);
+            var instances = logs
+                .Select(entry => new InstancePlaytime(entry.Instance.Id, entry.Instance.Name, entry.Log.TotalSeconds,
+                    sumSince(entry.Log.Days, today.AddDays(-29)), sumYear(entry.Log.Days, today.Year), entry.Log.LastPlayed))
                 .Where(instancePlaytime => instancePlaytime.TotalSeconds > 0)
                 .OrderByDescending(instancePlaytime => instancePlaytime.TotalSeconds)
-                .ToListAsync();
+                .ToList();
             var firstPlayed = logs.Select(entry => entry.Log.FirstPlayed).Where(day => day != null).Order(StringComparer.Ordinal).FirstOrDefault();
             return new PlaytimeOverview(
                 logs.Sum(entry => entry.Log.TotalSeconds),
-                await sumSince(days, today.AddDays(-6)),
-                await sumSince(days, today.AddDays(-29)),
+                sumSince(days, today.AddDays(-6)),
+                sumSince(days, today.AddDays(-29)),
                 days.Count(day => day.Value >= ActiveDaySeconds),
                 current,
                 longest,
@@ -85,17 +85,17 @@ namespace AxoClient.Instances
                 weekdays,
                 instances,
                 places,
-                await yearReview(days, instances, today.Year));
+                yearReview(days, instances, today.Year));
         }
 
-        private async Task<YearReview> yearReview(IReadOnlyDictionary<string, long> days, IReadOnlyList<InstancePlaytime> instances, int year)
+        private YearReview yearReview(IReadOnlyDictionary<string, long> days, IReadOnlyList<InstancePlaytime> instances, int year)
         {
             var prefix = year.ToString(CultureInfo.InvariantCulture) + "-";
             var inYear = days.Where(day => day.Key.StartsWith(prefix, StringComparison.Ordinal)).ToList();
             var months = new long[12];
             foreach (var (day, seconds) in inYear)
             {
-                if (await tryParseDay(day, out var date))
+                if (tryParseDay(day, out var date))
                 {
                     months[date.Month - 1] += seconds;
                 }
@@ -110,12 +110,12 @@ namespace AxoClient.Instances
                 bestDay.Value > 0 ? bestDay.Key : null, bestDay.Value);
         }
 
-        private async Task<(int Current, int Longest)> streaks(IReadOnlyDictionary<string, long> days, DateTime today)
+        private (int Current, int Longest) streaks(IReadOnlyDictionary<string, long> days, DateTime today)
         {
             var active = new HashSet<DateTime>();
             foreach (var day in days.Where(day => day.Value >= ActiveDaySeconds))
             {
-                if (await tryParseDay(day.Key, out var date))
+                if (tryParseDay(day.Key, out var date))
                 {
                     active.Add(date);
                 }
@@ -143,20 +143,20 @@ namespace AxoClient.Instances
             return (current, longest);
         }
 
-        private Task<long> sumSince(IReadOnlyDictionary<string, long> days, DateTime from)
+        private long sumSince(IReadOnlyDictionary<string, long> days, DateTime from)
         {
             var key = from.ToString(DayFormat, CultureInfo.InvariantCulture);
-            return Task.FromResult(days.Where(day => string.CompareOrdinal(day.Key, key) >= 0).Sum(day => day.Value));
+            return days.Where(day => string.CompareOrdinal(day.Key, key) >= 0).Sum(day => day.Value);
         }
 
-        private Task<long> sumYear(IReadOnlyDictionary<string, long> days, int year)
+        private long sumYear(IReadOnlyDictionary<string, long> days, int year)
         {
             var prefix = year.ToString(CultureInfo.InvariantCulture) + "-";
-            return Task.FromResult(days.Where(day => day.Key.StartsWith(prefix, StringComparison.Ordinal)).Sum(day => day.Value));
+            return days.Where(day => day.Key.StartsWith(prefix, StringComparison.Ordinal)).Sum(day => day.Value);
         }
 
-        private Task<bool> tryParseDay(string day, out DateTime date) =>
-            Task.FromResult(DateTime.TryParseExact(day, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date));
+        private bool tryParseDay(string day, out DateTime date) =>
+            DateTime.TryParseExact(day, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
 
         private async Task<IReadOnlyList<PlacePlaytime>> placesOf(Instance instance, CancellationToken cancellationToken)
         {
@@ -167,22 +167,22 @@ namespace AxoClient.Instances
             }
 
             var worlds = (await _worlds.List(instance.Id, cancellationToken)).ToDictionary(world => world.Folder, StringComparer.OrdinalIgnoreCase);
-            var servers = await (await _serverLists.List(instance.Id)).ToAsyncEnumerable()
-                .GroupBy(async (ServerEntry server, CancellationToken _) => await normalizeAddress(server.Address))
-                .ToDictionaryAsync(group => group.Key, group => group.First().Name);
-            return await log.Places.ToAsyncEnumerable().Select(async (PlaceEntry place, CancellationToken _) =>
+            var servers = _serverLists.List(instance.Id)
+                .GroupBy(server => normalizeAddress(server.Address))
+                .ToDictionary(group => group.Key, group => group.First().Name);
+            return log.Places.Select(place =>
             {
                 var name = place.Kind == "world"
                     ? worlds.TryGetValue(place.Id, out var world) ? world.Name : place.Id
-                    : servers.TryGetValue(await normalizeAddress(place.Id), out var serverName) ? serverName : place.Id;
+                    : servers.TryGetValue(normalizeAddress(place.Id), out var serverName) ? serverName : place.Id;
                 return new PlacePlaytime(place.Kind, place.Id, name, instance.Id, instance.Name, place.Seconds, place.LastPlayed);
-            }).ToListAsync();
+            }).ToList();
         }
 
-        private Task<string> normalizeAddress(string address)
+        private string normalizeAddress(string address)
         {
             var normalized = address.Trim().ToLowerInvariant();
-            return Task.FromResult(normalized.EndsWith(":25565", StringComparison.Ordinal) ? normalized[..^6] : normalized);
+            return normalized.EndsWith(":25565", StringComparison.Ordinal) ? normalized[..^6] : normalized;
         }
     }
 }

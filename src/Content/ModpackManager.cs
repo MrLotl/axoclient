@@ -113,7 +113,7 @@ namespace AxoClient.Content
         public async Task<Instance> ImportMrpack(string packPath, JobContext job, string? nameOverride = null)
         {
             using var zip = ZipFile.OpenRead(packPath);
-            var index = await ReadIndex(zip);
+            var index = ReadIndex(zip);
             var (minecraftVersion, loader, loaderVersion) = ParseDependencies(index.Dependencies);
             var instance = await _instances.Create(new CreateInstanceRequest(nameOverride ?? _textHelper.Clean(index.Name, 60), minecraftVersion, loader,
                 loaderVersion), OriginType.Modpack, job.Token);
@@ -131,7 +131,7 @@ namespace AxoClient.Content
 
         private async Task applyPack(string instanceId, ZipArchive zip, MrpackIndex index, JobContext job)
         {
-            var gameDirectory = await _instances.GameDirectory(instanceId);
+            var gameDirectory = _instances.GameDirectory(instanceId);
             var requests = new List<DownloadRequest>();
             foreach (var file in index.Files)
             {
@@ -141,7 +141,7 @@ namespace AxoClient.Content
                 }
 
                 var target = _pathGuard.Combine(gameDirectory, file.Path);
-                var url = await file.Downloads.ToAsyncEnumerable().FirstOrDefaultAsync(async (string item, CancellationToken _) => await isAllowedDownload(item))
+                var url = file.Downloads.FirstOrDefault(item => isAllowedDownload(item))
                           ?? throw new AxoException("modpacks.untrustedDownload", new() { ["file"] = Path.GetFileName(file.Path) });
                 if (!file.Hashes.TryGetValue("sha1", out var sha1) && !file.Hashes.ContainsKey("sha512"))
                 {
@@ -165,7 +165,7 @@ namespace AxoClient.Content
                 job.Token.ThrowIfCancellationRequested();
                 var relative = entry.FullName[(entry.FullName.IndexOf('/') + 1)..];
                 var target = _pathGuard.Combine(gameDirectory, relative);
-                if (File.Exists(target) && await isUserData(relative))
+                if (File.Exists(target) && isUserData(relative))
                 {
                     continue;
                 }
@@ -205,14 +205,14 @@ namespace AxoClient.Content
             await job.Report(1);
         }
 
-        private Task<bool> isUserData(string relative) =>
-            Task.FromResult(relative.StartsWith("saves/") || relative.StartsWith("screenshots/") || relative == "options.txt" || relative == "servers.dat");
+        private bool isUserData(string relative) =>
+            relative.StartsWith("saves/") || relative.StartsWith("screenshots/") || relative == "options.txt" || relative == "servers.dat";
 
         public async Task ExportMrpack(string instanceId, string targetPath, JobContext job)
         {
             var instance = await _instances.Get(instanceId, job.Token);
             var document = await _content.Sync(instanceId, job.Token);
-            var gameDirectory = await _instances.GameDirectory(instanceId);
+            var gameDirectory = _instances.GameDirectory(instanceId);
 
             var modrinthEntries = Enum.GetValues<ContentType>()
                 .SelectMany(value => document.ListOf(value).Select(entry => (Type: value, Entry: entry)))
@@ -225,7 +225,7 @@ namespace AxoClient.Content
                 Name = instance.Name,
                 VersionId = "1.0.0",
                 Summary = "Exportiert mit AxoClient",
-                Dependencies = await buildDependencies(instance)
+                Dependencies = buildDependencies(instance)
             };
             var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (type, entry) in modrinthEntries)
@@ -292,7 +292,7 @@ namespace AxoClient.Content
             File.Move(temporary, targetPath, overwrite: true);
         }
 
-        internal Task<MrpackIndex> ReadIndex(ZipArchive zip)
+        internal MrpackIndex ReadIndex(ZipArchive zip)
         {
             var entry = zip.GetEntry("modrinth.index.json") ?? throw new AxoException("modpacks.invalidPack");
             if (entry.Length > 8 * 1024 * 1024)
@@ -307,7 +307,7 @@ namespace AxoClient.Content
                 throw new AxoException("modpacks.invalidPack");
             }
 
-            return Task.FromResult(index);
+            return index;
         }
 
         internal (string Mc, LoaderType Loader, string? LoaderVersion) ParseDependencies(Dictionary<string, string> dependencies)
@@ -333,7 +333,7 @@ namespace AxoClient.Content
             return (minecraftVersion, LoaderType.Vanilla, null);
         }
 
-        private Task<Dictionary<string, string>> buildDependencies(Instance instance)
+        private Dictionary<string, string> buildDependencies(Instance instance)
         {
             var dependencies = new Dictionary<string, string> { ["minecraft"] = instance.Minecraft.Version };
             var key = instance.Loader.Type switch
@@ -349,11 +349,11 @@ namespace AxoClient.Content
                 dependencies[key] = instance.Loader.Version;
             }
 
-            return Task.FromResult(dependencies);
+            return dependencies;
         }
 
-        private Task<bool> isAllowedDownload(string url) =>
-            Task.FromResult(Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && _allowedHosts.Contains(uri.Host));
+        private bool isAllowedDownload(string url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && _allowedHosts.Contains(uri.Host);
 
         private async Task trySetIcon(string instanceId, string url, CancellationToken cancellationToken)
         {
@@ -378,6 +378,6 @@ namespace AxoClient.Content
         }
 
         public async Task<IReadOnlyList<ContentVersion>> Versions(string source, string projectId, CancellationToken cancellationToken) =>
-            await (await _providers.Get(source)).GetVersions(projectId, null, null, ProjectKind.Modpack, cancellationToken);
+            await _providers.Get(source).GetVersions(projectId, null, null, ProjectKind.Modpack, cancellationToken);
     }
 }

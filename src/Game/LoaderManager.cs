@@ -20,10 +20,10 @@ namespace AxoClient.Game
             _installers = installers.ToDictionary(installer => installer.Type);
         }
 
-        public Task<ILoaderInstaller?> For(LoaderType type) => Task.FromResult(_installers.GetValueOrDefault(type));
+        public ILoaderInstaller? For(LoaderType type) => _installers.GetValueOrDefault(type);
 
         public async Task<IReadOnlyList<LoaderVersionInfo>> ListVersions(LoaderType type, string minecraftVersion, CancellationToken cancellationToken) =>
-            await ((await For(type))?.ListVersions(minecraftVersion, cancellationToken) ?? Task.FromResult<IReadOnlyList<LoaderVersionInfo>>([]));
+            await (For(type)?.ListVersions(minecraftVersion, cancellationToken) ?? Task.FromResult<IReadOnlyList<LoaderVersionInfo>>([]));
 
         public async Task<string?> ResolveVersion(LoaderType type, string minecraftVersion, string? wanted, CancellationToken cancellationToken)
         {

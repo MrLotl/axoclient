@@ -7,7 +7,7 @@ namespace AxoClient.Servers.Contract
     {
         Task<string> ProcessKey(string id);
 
-        Task<IServerSoftware> Software(ServerSoftware type);
+        IServerSoftware Software(ServerSoftware type);
 
         Task<IReadOnlyList<ServerVersionInfo>> Versions(ServerSoftware type, CancellationToken cancellationToken);
 

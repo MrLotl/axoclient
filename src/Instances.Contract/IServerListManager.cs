@@ -4,9 +4,9 @@ namespace AxoClient.Instances.Contract
 {
     public interface IServerListManager
     {
-        Task<IReadOnlyList<ServerEntry>> List(string instanceId);
+        IReadOnlyList<ServerEntry> List(string instanceId);
 
-        Task<IReadOnlySet<string>> NormalizedAddresses(string instanceId);
+        IReadOnlySet<string> NormalizedAddresses(string instanceId);
 
         byte[]? Icon(string instanceId, int index);
 

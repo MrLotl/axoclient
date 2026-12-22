@@ -27,12 +27,12 @@ namespace AxoClient.Servers
             _pathGuard = pathGuard;
         }
 
-        private Task<string> folder(int major) => Task.FromResult(Path.Combine(_paths.Java, $"server-jre-{major}"));
+        private string folder(int major) => Path.Combine(_paths.Java, $"server-jre-{major}");
 
         public async Task<string> Ensure(int required, JobContext job)
         {
             var major = required == 16 ? 17 : required;
-            if (await findOwn(major) is { } own)
+            if (findOwn(major) is { } own)
             {
                 return own;
             }
@@ -68,7 +68,7 @@ namespace AxoClient.Servers
                 Sha256: package.GetProperty("checksum").GetString(), Size: package.GetProperty("size").GetInt64()), await job.Range(0, 0.9), job.Token);
             try
             {
-                var target = await folder(major);
+                var target = folder(major);
                 if (Directory.Exists(target))
                 {
                     Directory.Delete(target, recursive: true);
@@ -111,12 +111,12 @@ namespace AxoClient.Servers
             {
                 File.Delete(zip);
             }
-            return await findOwn(major) ?? throw new AxoException("servers.javaUnavailable", new() { ["major"] = major });
+            return findOwn(major) ?? throw new AxoException("servers.javaUnavailable", new() { ["major"] = major });
         }
 
-        private async Task<string?> findOwn(int major)
+        private string? findOwn(int major)
         {
-            var directory = await folder(major);
+            var directory = folder(major);
             return Directory.Exists(directory)
                 ? Directory.EnumerateFiles(directory, _executable, new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4 })
                     .FirstOrDefault()

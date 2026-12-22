@@ -19,9 +19,9 @@ namespace AxoClient.Game
             _gameVersionHelper = gameVersionHelper;
         }
 
-        public async Task<int> RequiredMajor(string versionId) => await readRequiredMajor(versionId, 0) ?? _gameVersionHelper.RequiredJava(versionId);
+        public int RequiredMajor(string versionId) => readRequiredMajor(versionId, 0) ?? _gameVersionHelper.RequiredJava(versionId);
 
-        private async Task<int?> readRequiredMajor(string versionId, int depth)
+        private int? readRequiredMajor(string versionId, int depth)
         {
             if (depth > 4 || !_gameVersionHelper.IsSafeVersion(versionId))
             {
@@ -45,7 +45,7 @@ namespace AxoClient.Game
 
                 if (document.RootElement.TryGetProperty("inheritsFrom", out var parent) && parent.GetString() is { } parentId)
                 {
-                    return await readRequiredMajor(parentId, depth + 1);
+                    return readRequiredMajor(parentId, depth + 1);
                 }
             }
             catch (Exception exception) when (exception is JsonException or IOException)
@@ -144,7 +144,7 @@ namespace AxoClient.Game
                 var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
                 var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
                 await process.WaitForExitAsync(timeout.Token);
-                return await ParseMajor(await stderr + await stdout);
+                return ParseMajor(await stderr + await stdout);
             }
             catch (Exception exception) when (exception is OperationCanceledException or System.ComponentModel.Win32Exception or IOException)
             {
@@ -152,20 +152,20 @@ namespace AxoClient.Game
             }
         }
 
-        internal Task<int?> ParseMajor(string versionOutput)
+        internal int? ParseMajor(string versionOutput)
         {
             var match = versionLine().Match(versionOutput);
             if (!match.Success)
             {
-                return Task.FromResult<int?>(null);
+                return null;
             }
 
             var first = int.Parse(match.Groups[1].Value);
-            return Task.FromResult<int?>(first == 1 && match.Groups[2].Success ? int.Parse(match.Groups[2].Value) : first);
+            return first == 1 && match.Groups[2].Success ? int.Parse(match.Groups[2].Value) : first;
         }
 
-        public Task<bool> IsCompatible(int javaMajor, int required) =>
-            Task.FromResult(required <= 8 ? javaMajor == 8 : javaMajor >= required);
+        public bool IsCompatible(int javaMajor, int required) =>
+            required <= 8 ? javaMajor == 8 : javaMajor >= required;
 
         [GeneratedRegex(@"version ""(\d+)(?:\.(\d+))?")]
         private partial Regex versionLine();

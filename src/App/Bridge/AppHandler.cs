@@ -85,13 +85,13 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            router.On("app.init", async () => new
+            router.On("app.init", () => Task.FromResult<object?>(new
             {
                 version = _appInfo.Version,
                 shortVersion = _appInfo.ShortVersion,
                 settings = _settings.Current,
                 state = _settings.State,
-                accounts = await _accounts.Views(),
+                accounts = _accounts.Views(),
                 needsLogin = _accounts.Active == null || _accounts.ActiveNeedsLogin,
                 setupDone = _settings.Current.SetupDone,
                 devAuth = _devAuth.Enabled,
@@ -105,7 +105,7 @@ namespace AxoClient.App.Bridge
                 axoModVersions = _axoMod.SupportedMinecraftVersions,
                 axoModByLoader = _axoMod.VersionsByLoader,
                 presets = _appearance.Presets
-            });
+            }));
 
             router.On("window.minimize", async () =>
             {
@@ -155,8 +155,8 @@ namespace AxoClient.App.Bridge
                     "instance" => paths.GameDirectory(TextHelper.RequireId(request.Id)),
                     "instanceSub" when request.Sub is "mods" or "resourcepacks" or "shaderpacks" or "saves" or "screenshots" or "config" or "logs"
                         or "crash-reports" => Path.Combine(paths.GameDirectory(TextHelper.RequireId(request.Id)), request.Sub),
-                    "world" => await _worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""),
-                    "worldDatapacks" => Directory.CreateDirectory(Path.Combine(await _worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""), "datapacks")).FullName,
+                    "world" => _worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""),
+                    "worldDatapacks" => Directory.CreateDirectory(Path.Combine(_worlds.WorldDirectory(TextHelper.RequireId(request.Id), request.Sub ?? ""), "datapacks")).FullName,
                     "server" => paths.ServerData(TextHelper.RequireId(request.Id)),
                     "serverSub" when request.Sub is "plugins" or "mods" or "logs" or "world" => Path.Combine(paths.ServerData(TextHelper.RequireId(request.Id)), request.Sub),
                     "servers" => paths.Servers,

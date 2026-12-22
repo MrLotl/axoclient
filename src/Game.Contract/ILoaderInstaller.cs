@@ -11,6 +11,6 @@ namespace AxoClient.Game.Contract
 
         Task<string> Install(LoaderInstallContext context);
 
-        Task<bool> IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion);
+        bool IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion);
     }
 }

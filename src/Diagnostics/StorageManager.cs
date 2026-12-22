@@ -43,7 +43,7 @@ namespace AxoClient.Diagnostics
                 var instanceBackups = _directoryHelper.Size(_paths.InstanceBackups(instance.Id));
                 backups += instanceBackups;
                 list.Add(new InstanceStorage(instance.Id, instance.Name, worlds, mods, Math.Max(0, all - worlds - mods - instanceBackups)));
-                gameLogs += (await oldGameLogs(instance.Id)).Sum(file => file.Length);
+                gameLogs += oldGameLogs(instance.Id).Sum(file => file.Length);
                 if (!instance.Running && (instance.LastPlayed ?? instance.CreatedAt) < cutoff)
                 {
                     inactive.Add(new InactiveInstance(instance.Id, instance.Name, all, instance.LastPlayed, instance.CreatedAt));
@@ -59,12 +59,12 @@ namespace AxoClient.Diagnostics
                 servers, total, gameLogs, inactive.OrderByDescending(inactiveInstance => inactiveInstance.Size).ToList());
         }
 
-        public async Task<long> CleanGameLogs()
+        public long CleanGameLogs()
         {
             long freed = 0;
             foreach (var id in _instances.Ids())
             {
-                foreach (var file in await oldGameLogs(id))
+                foreach (var file in oldGameLogs(id))
                 {
                     try
                     {
@@ -80,9 +80,9 @@ namespace AxoClient.Diagnostics
             return freed;
         }
 
-        private async Task<IReadOnlyList<FileInfo>> oldGameLogs(string instanceId)
+        private IReadOnlyList<FileInfo> oldGameLogs(string instanceId)
         {
-            if (_processes.Get(await _instances.ProcessKey(instanceId)) != null)
+            if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
             {
                 return [];
             }
@@ -183,7 +183,7 @@ namespace AxoClient.Diagnostics
             return freed;
         }
 
-        public Task<long> CleanCache()
+        public long CleanCache()
         {
             long freed = 0;
             foreach (var directory in new[] { _paths.ApiCache, _paths.DownloadCache, _paths.ServerIcons, _paths.Tmp })
@@ -205,10 +205,10 @@ namespace AxoClient.Diagnostics
                     }
                 }
             }
-            return Task.FromResult(freed);
+            return freed;
         }
 
-        public Task<long> CleanLogs()
+        public long CleanLogs()
         {
             long freed = 0;
             foreach (var file in Directory.Exists(_paths.Logs) ? new DirectoryInfo(_paths.Logs).EnumerateFiles().ToList() : [])
@@ -221,7 +221,7 @@ namespace AxoClient.Diagnostics
                 freed += file.Length;
                 file.Delete();
             }
-            return Task.FromResult(freed);
+            return freed;
         }
     }
 }

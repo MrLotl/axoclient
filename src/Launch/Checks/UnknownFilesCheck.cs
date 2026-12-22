@@ -34,12 +34,12 @@ namespace AxoClient.Launch.Checks
                 }
 
                 var known = context.Content.ListOf(type).Select(entry => entry.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                unknown += await Directory.EnumerateFiles(directory).Select(Path.GetFileName).ToAsyncEnumerable()
-                    .CountAsync(async (string? fileName, CancellationToken _) => await _content.IsContentFile(type, fileName!) && !known.Contains(await _content.BaseName(fileName!))
-                                                                       && !await _axoMod.IsAxoModFile(fileName!));
+                unknown += Directory.EnumerateFiles(directory).Select(Path.GetFileName)
+                    .Count(fileName => _content.IsContentFile(type, fileName!) && !known.Contains(_content.BaseName(fileName!))
+                                                                       && !_axoMod.IsAxoModFile(fileName!));
             }
             IReadOnlyList<CheckResult> results = unknown == 0
-                ? [await Ok()]
+                ? [Ok()]
                 : [new CheckResult(Id, Severity.AutoFix, new TextRef("pipeline.content.unknown", ("count", unknown)),
                     [new CheckAction("register", new TextRef("pipeline.action.register"), async (launchContext, job) =>
                         launchContext.Content = await _content.Sync(launchContext.Instance.Id, job.Token), true)])];

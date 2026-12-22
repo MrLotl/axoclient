@@ -75,12 +75,12 @@ namespace AxoClient.Tests
         public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
-        public async Task IgnoresWhitespace()
+        public void IgnoresWhitespace()
         {
-            var withWhitespace = await _curseForge.Fingerprint(Encoding.ASCII.GetBytes("abc def\r\n"));
-            var withoutWhitespace = await _curseForge.Fingerprint(Encoding.ASCII.GetBytes("abcdef"));
+            var withWhitespace = _curseForge.Fingerprint(Encoding.ASCII.GetBytes("abc def\r\n"));
+            var withoutWhitespace = _curseForge.Fingerprint(Encoding.ASCII.GetBytes("abcdef"));
             Assert.Equal(withWhitespace, withoutWhitespace);
-            Assert.NotEqual(withWhitespace, await _curseForge.Fingerprint(Encoding.ASCII.GetBytes("abcdeg")));
+            Assert.NotEqual(withWhitespace, _curseForge.Fingerprint(Encoding.ASCII.GetBytes("abcdeg")));
         }
     }
 

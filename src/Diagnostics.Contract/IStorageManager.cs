@@ -12,10 +12,10 @@ namespace AxoClient.Diagnostics.Contract
 
         long CleanJava();
 
-        Task<long> CleanCache();
+        long CleanCache();
 
-        Task<long> CleanLogs();
+        long CleanLogs();
 
-        Task<long> CleanGameLogs();
+        long CleanGameLogs();
     }
 }

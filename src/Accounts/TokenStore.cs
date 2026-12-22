@@ -38,7 +38,7 @@ namespace AxoClient.Accounts
             }
         }
 
-        public Task<string?> GetString(string key) => Task.FromResult(Get(key)?.GetValue<string>());
+        public string? GetString(string key) => Get(key)?.GetValue<string>();
 
         public void Set(string key, JsonNode? value)
         {
@@ -50,7 +50,7 @@ namespace AxoClient.Accounts
             }
         }
 
-        public Task Remove(string key)
+        public void Remove(string key)
         {
             lock (_lock)
             {
@@ -60,11 +60,9 @@ namespace AxoClient.Accounts
                     save(data);
                 }
             }
-
-            return Task.CompletedTask;
         }
 
-        public Task RemoveWhere(Func<string, bool> predicate)
+        public void RemoveWhere(Func<string, bool> predicate)
         {
             lock (_lock)
             {
@@ -76,8 +74,6 @@ namespace AxoClient.Accounts
 
                 save(data);
             }
-
-            return Task.CompletedTask;
         }
 
         private JsonObject load()

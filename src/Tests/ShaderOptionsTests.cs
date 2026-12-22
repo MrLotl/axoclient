@@ -20,7 +20,7 @@ namespace AxoClient.Tests
         private async Task<(string Id, string Folder)> instance()
         {
             var created = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            var folder = await Content.Folder(created.Id, ContentType.ShaderPack);
+            var folder = Content.Folder(created.Id, ContentType.ShaderPack);
             Directory.CreateDirectory(folder);
             var settings = """
                 /*

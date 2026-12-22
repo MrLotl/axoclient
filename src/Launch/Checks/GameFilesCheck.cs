@@ -26,7 +26,7 @@ namespace AxoClient.Launch.Checks
         {
             if (context.Offline)
             {
-                return context.VersionName != null ? [await Ok()] : [await blocker()];
+                return context.VersionName != null ? [Ok()] : [blocker()];
             }
 
             var instance = context.Instance;
@@ -39,7 +39,7 @@ namespace AxoClient.Launch.Checks
 
             var installed = _installer.InstalledVersionName(instance.Minecraft.Version, instance.Loader.Type, instance.Loader.Version);
             context.VersionName = installed;
-            context.NeedsInstall = installed == null || !await _installer.IsVersionPresent(installed);
+            context.NeedsInstall = installed == null || !_installer.IsVersionPresent(installed);
             return [new CheckResult(Id, Severity.AutoFix,
                 new TextRef(context.NeedsInstall ? "pipeline.gameFiles.install" : "pipeline.gameFiles.verify"),
                 [new CheckAction("install", new TextRef("pipeline.action.install"), install, true)])];
@@ -49,11 +49,11 @@ namespace AxoClient.Launch.Checks
             context.VersionName = await _installer.Install(context.GamePath, context.Instance.Minecraft.Version, context.Instance.Loader.Type,
                 context.Instance.Loader.Version, job);
 
-        private Task<CheckResult> blocker() => Task.FromResult<CheckResult>(new(Id, Severity.Blocker, new TextRef("pipeline.internet.missingFiles"),
+        private CheckResult blocker() => new(Id, Severity.Blocker, new TextRef("pipeline.internet.missingFiles"),
             [new CheckAction("retry", new TextRef("pipeline.action.retry"), (context, _) =>
             {
                 context.Offline = false;
                 return Task.CompletedTask;
-            }, true)], CanSilence: false));
+            }, true)], CanSilence: false);
     }
 }

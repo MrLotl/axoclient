@@ -79,7 +79,7 @@ namespace AxoClient.Servers
 
         private JsonStore<LocalServer> store(string id) => _jsonStoreFactory.Create<LocalServer>(_paths.Fs, _paths.ServerJson(_textHelper.RequireId(id)));
 
-        public Task<IServerSoftware> Software(ServerSoftware type) => Task.FromResult(_softwares[type]);
+        public IServerSoftware Software(ServerSoftware type) => _softwares[type];
 
         public Task<IReadOnlyList<ServerVersionInfo>> Versions(ServerSoftware type, CancellationToken cancellationToken) =>
             _softwares[type].ListVersions(cancellationToken);
@@ -160,14 +160,14 @@ namespace AxoClient.Servers
                 server.MemoryMb, server.EulaAccepted, processId != null,
                 running?.StopRequested == true || (detached && _stoppingLeftovers.ContainsKey(server.Id)), detached, players.Count, players, memory,
                 startedAt,
-                $"/axo/server-icon-local/{server.Id}?v={await iconVersion(server.Id)}", await bannerUrl(server.Id),
+                $"/axo/server-icon-local/{server.Id}?v={iconVersion(server.Id)}", bannerUrl(server.Id),
                 server.GradientOnly, server.PanoramaView, mods, uptime.TotalSeconds);
         }
 
-        private Task<long> iconVersion(string id)
+        private long iconVersion(string id)
         {
             var icon = Path.Combine(_paths.ServerData(id), "server-icon.png");
-            return Task.FromResult(File.Exists(icon) ? File.GetLastWriteTimeUtc(icon).Ticks % 1_000_000_007 : 0);
+            return File.Exists(icon) ? File.GetLastWriteTimeUtc(icon).Ticks % 1_000_000_007 : 0;
         }
 
         public string? IconPath(string id)
@@ -192,10 +192,10 @@ namespace AxoClient.Servers
             return File.Exists(banner) ? banner : null;
         }
 
-        private Task<string?> bannerUrl(string id)
+        private string? bannerUrl(string id)
         {
             var banner = BannerPath(id);
-            return Task.FromResult(banner == null ? null : $"/axo/server-banner-local/{id}?v={File.GetLastWriteTimeUtc(banner).Ticks % 1_000_000_007}");
+            return banner == null ? null : $"/axo/server-banner-local/{id}?v={File.GetLastWriteTimeUtc(banner).Ticks % 1_000_000_007}";
         }
 
         public async Task SetImage(string id, bool banner, byte[]? data, CancellationToken cancellationToken = default)
@@ -370,7 +370,7 @@ namespace AxoClient.Servers
                     await _leftovers.Stop(leftovers, TimeSpan.FromSeconds(40), job.Token);
                 }
 
-                if (await _leftovers.IsWorldLocked(data))
+                if (_leftovers.IsWorldLocked(data))
                 {
                     throw new AxoException("servers.worldInUse");
                 }
@@ -494,17 +494,17 @@ namespace AxoClient.Servers
                 "# Akzeptiert im AxoClient (https://aka.ms/MinecraftEULA)\neula=true\n", cancellationToken);
             var propertiesFile = Path.Combine(data, "server.properties");
             var properties = File.Exists(propertiesFile) ? (await File.ReadAllLinesAsync(propertiesFile, cancellationToken)).ToList() : [];
-            await setProperty(properties, "server-port", server.Port.ToString());
-            await setProperty(properties, "max-players", server.MaxPlayers.ToString());
+            setProperty(properties, "server-port", server.Port.ToString());
+            setProperty(properties, "max-players", server.MaxPlayers.ToString());
             if (!properties.Any(line => line.StartsWith("motd=")))
             {
-                await setProperty(properties, "motd", server.Name.Replace("\\", ""));
+                setProperty(properties, "motd", server.Name.Replace("\\", ""));
             }
 
             await File.WriteAllLinesAsync(propertiesFile, properties, cancellationToken);
         }
 
-        private Task setProperty(List<string> lines, string key, string value)
+        private void setProperty(List<string> lines, string key, string value)
         {
             var index = lines.FindIndex(line => line.StartsWith(key + "="));
             if (index >= 0)
@@ -515,8 +515,6 @@ namespace AxoClient.Servers
             {
                 lines.Add($"{key}={value}");
             }
-
-            return Task.CompletedTask;
         }
 
         private async Task onLine(LocalServer server, LogLine line)
@@ -557,7 +555,7 @@ namespace AxoClient.Servers
                 return;
             }
 
-            var analysis = await _crashAnalyzer.Analyze(new CrashInput(exit, null, null, running.Tail(), null), null, server: true);
+            var analysis = _crashAnalyzer.Analyze(new CrashInput(exit, null, null, running.Tail(), null), null, server: true);
             _events.Publish("notify", new
             {
                 type = "serverCrashed",

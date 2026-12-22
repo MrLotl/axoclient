@@ -32,7 +32,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task LegacyForgeVersion_PointsToNeoForgeMaven()
         {
-            var version = await (await new TestServices().Get<IEnumerable<ILoaderInstaller>>()).OfType<NeoForgeLoader>().Single().LegacyForgeVersion("1.20.1", "47.1.106");
+            var version = (await new TestServices().Get<IEnumerable<ILoaderInstaller>>()).OfType<NeoForgeLoader>().Single().LegacyForgeVersion("1.20.1", "47.1.106");
 
             Assert.Equal("https://maven.neoforged.net/releases/net/neoforged/forge/1.20.1-47.1.106/forge-1.20.1-47.1.106-installer.jar",
                 version.GetInstallerFile()?.DirectUrl);

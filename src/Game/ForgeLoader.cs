@@ -64,8 +64,8 @@ namespace AxoClient.Game
                 : await forge.Install(context.MinecraftVersion, options);
         }
 
-        public Task<bool> IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
-            Task.FromResult(loaderVersion != null && (File.Exists(path.GetVersionJsonPath($"{minecraftVersion}-forge-{loaderVersion}"))
-                                      || File.Exists(path.GetVersionJsonPath($"{minecraftVersion}-forge{minecraftVersion}-{loaderVersion}"))));
+        public bool IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
+            loaderVersion != null && (File.Exists(path.GetVersionJsonPath($"{minecraftVersion}-forge-{loaderVersion}"))
+                                      || File.Exists(path.GetVersionJsonPath($"{minecraftVersion}-forge{minecraftVersion}-{loaderVersion}")));
     }
 }

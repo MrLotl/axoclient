@@ -29,14 +29,14 @@ namespace AxoClient.Instances
 
         private string getFile(string id) => Path.Combine(_paths.GameDirectory(_textHelper.RequireId(id)), "servers.dat");
 
-        public Task<IReadOnlyList<ServerEntry>> List(string instanceId)
+        public IReadOnlyList<ServerEntry> List(string instanceId)
         {
             var list = readList(instanceId);
-            return Task.FromResult<IReadOnlyList<ServerEntry>>(list.Select((tag, index) => toEntry(instanceId, index, (NbtCompound)tag)).ToList());
+            return list.Select((tag, index) => toEntry(instanceId, index, (NbtCompound)tag)).ToList();
         }
 
-        public async Task<IReadOnlySet<string>> NormalizedAddresses(string instanceId) =>
-            (await List(instanceId)).Select(server => _serverPing.Normalize(server.Address)).ToHashSet();
+        public IReadOnlySet<string> NormalizedAddresses(string instanceId) =>
+            List(instanceId).Select(server => _serverPing.Normalize(server.Address)).ToHashSet();
 
         private ServerEntry toEntry(string instanceId, int index, NbtCompound nbtCompound)
         {
@@ -86,9 +86,9 @@ namespace AxoClient.Instances
         public async Task Edit(string instanceId, int index, string name, string address)
         {
             validate(name, address);
-            await change(instanceId, async list =>
+            await change(instanceId, list =>
             {
-                var entry = await get(list, index);
+                var entry = get(list, index);
                 if (entry.Get<string>("ip") != address.Trim())
                 {
                     entry.Remove("icon");
@@ -96,20 +96,23 @@ namespace AxoClient.Instances
 
                 entry["name"] = _textHelper.Clean(name, 80);
                 entry["ip"] = address.Trim();
+                return Task.CompletedTask;
             });
         }
 
-        public Task Remove(string instanceId, int index) => change(instanceId, async list =>
+        public Task Remove(string instanceId, int index) => change(instanceId, list =>
         {
-            await get(list, index);
+            get(list, index);
             list.RemoveAt(index);
+            return Task.CompletedTask;
         });
 
-        public Task Move(string instanceId, int from, int to) => change(instanceId, async list =>
+        public Task Move(string instanceId, int from, int to) => change(instanceId, list =>
         {
-            var entry = await get(list, from);
+            var entry = get(list, from);
             list.RemoveAt(from);
             list.Insert(Math.Clamp(to, 0, list.Count), entry);
+            return Task.CompletedTask;
         });
 
         public Task Replace(string instanceId, IReadOnlyList<(string Name, string Address)> servers) => change(instanceId, list =>
@@ -139,8 +142,8 @@ namespace AxoClient.Instances
             return Task.CompletedTask;
         });
 
-        private Task<NbtCompound> get(NbtList list, int index) =>
-            Task.FromResult(index >= 0 && index < list.Count ? (NbtCompound)list[index] : throw new AxoException("errors.notFound"));
+        private NbtCompound get(NbtList list, int index) =>
+            index >= 0 && index < list.Count ? (NbtCompound)list[index] : throw new AxoException("errors.notFound");
 
         private void validate(string name, string address)
         {
@@ -193,7 +196,7 @@ namespace AxoClient.Instances
                 await change(list);
                 root["servers"] = list;
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                await _nbtReader.WriteFile(file, root);
+                _nbtReader.WriteFile(file, root);
             }
             finally
             {

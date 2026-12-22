@@ -56,22 +56,22 @@ namespace AxoClient.Integrations
             return Task.CompletedTask;
         }
 
-        Task<IEnumerable<string>> IGameLaunchHook.JvmArguments(LaunchContext context)
+        IEnumerable<string> IGameLaunchHook.JvmArguments(LaunchContext context)
         {
             if (!context.Instance.AxoMod || _listener == null)
             {
-                return Task.FromResult<IEnumerable<string>>([]);
+                return [];
             }
 
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
             _tokens[context.Instance.Id] = token;
             return
-            Task.FromResult<IEnumerable<string>>([
+            [
                 $"-Daxoclient.ipc=127.0.0.1:{Port}",
                 $"-Daxoclient.token={token}",
                 $"-Daxoclient.instance={context.Instance.Id}",
                 $"-Daxoclient.api={_appInfo.ServiceUrl}/v2"
-            ]);
+            ];
         }
 
         Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)

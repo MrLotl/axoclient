@@ -74,11 +74,11 @@ namespace AxoClient.App.Bridge
 
                     return Task.CompletedTask;
                 });
-                return await (await _providers.Get(request.Source)).Search(new SearchQuery(request.Kind, request.Text, request.Minecraft, request.Loader, request.Categories ?? [], request.Sort,
+                return await _providers.Get(request.Source).Search(new SearchQuery(request.Kind, request.Text, request.Minecraft, request.Loader, request.Categories ?? [], request.Sort,
                     request.Page, request.PageSize), cancellationToken);
             });
 
-            router.On<ProjectData>("content.details", async (request, cancellationToken) => await (await _providers.Get(request.Source)).GetDetails(request.Id, cancellationToken));
+            router.On<ProjectData>("content.details", async (request, cancellationToken) => await _providers.Get(request.Source).GetDetails(request.Id, cancellationToken));
 
             router.On<ProjectVersionsData>("content.projectVersions", async (request, cancellationToken) =>
             {
@@ -90,7 +90,7 @@ namespace AxoClient.App.Bridge
                     minecraftVersion = instance.Minecraft.Version;
                     loader = instance.Loader.Type;
                 }
-                return await (await _providers.Get(request.Source)).GetVersions(request.ProjectId, minecraftVersion, loader, request.Kind, cancellationToken);
+                return await _providers.Get(request.Source).GetVersions(request.ProjectId, minecraftVersion, loader, request.Kind, cancellationToken);
             });
 
             router.On<InstallData>("content.install", async (request, _) => await StartJob(_jobs.Run("content.install",
@@ -102,7 +102,7 @@ namespace AxoClient.App.Bridge
 
             router.On<ModBundleInstallData>("modBundles.install", async (request, _) =>
             {
-                await _modBundles.Catalog(request.Bundle);
+                _modBundles.Catalog(request.Bundle);
                 return await StartJob(_jobs.Run("modBundles.install", new TextRef($"modBundles.{request.Bundle}.job"),
                     job => _modBundles.Install(request.Id, request.Bundle, request.Keys, job), request.Id));
             });
@@ -121,7 +121,7 @@ namespace AxoClient.App.Bridge
 
             router.On<RollbackData>("content.rollback", async (request, cancellationToken) =>
             {
-                if (await _games.IsRunning(request.Id))
+                if (_games.IsRunning(request.Id))
                 {
                     throw new AxoException("instances.running");
                 }

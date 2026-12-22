@@ -35,14 +35,14 @@ namespace AxoClient.Instances
         public async Task<IReadOnlyList<ScreenshotInfo>> All(CancellationToken cancellationToken)
         {
             var instances = await _instances.List(cancellationToken);
-            return await Task.Run(async () => (await instances.ToAsyncEnumerable()
-                .SelectMany<InstanceSummary, ScreenshotInfo>(async (InstanceSummary instance, CancellationToken _) => (await List(instance.Id)).Select(shot => shot with { InstanceId = instance.Id, InstanceName = instance.Name })).ToListAsync())
-                .Concat(await List(FriendsId))
+            return await Task.Run(() => instances
+                .SelectMany<InstanceSummary, ScreenshotInfo>(instance => List(instance.Id).Select(shot => shot with { InstanceId = instance.Id, InstanceName = instance.Name })).ToList()
+                .Concat(List(FriendsId))
                 .OrderByDescending(shot => shot.TakenAt)
                 .ToList(), cancellationToken);
         }
 
-        public async Task<IReadOnlyList<ScreenshotInfo>> List(string instanceId)
+        public IReadOnlyList<ScreenshotInfo> List(string instanceId)
         {
             var directory = getDirectory(instanceId);
             if (!Directory.Exists(directory))
@@ -50,11 +50,11 @@ namespace AxoClient.Instances
                 return [];
             }
 
-            return await new DirectoryInfo(directory).EnumerateFiles()
+            return new DirectoryInfo(directory).EnumerateFiles()
                 .Where(file => file.Extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
                             || file.Extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(file => file.LastWriteTimeUtc).ToAsyncEnumerable()
-                .Select(async (FileInfo file, CancellationToken _) =>
+                .OrderByDescending(file => file.LastWriteTimeUtc)
+                .Select(file =>
                 {
                     (int, int)? size = null;
                     try
@@ -73,7 +73,7 @@ namespace AxoClient.Instances
                     var info = new ScreenshotInfo(file.Name, file.LastWriteTime, file.Length,
                         $"/axo/screenshot/{instanceId}/{Uri.EscapeDataString(file.Name)}?v={file.LastWriteTimeUtc.Ticks % 1_000_000_007}",
                         size?.Item1, size?.Item2);
-                    return instanceId == FriendsId && await readMeta(file.FullName) is { } meta
+                    return instanceId == FriendsId && readMeta(file.FullName) is { } meta
                         ? info with
                         {
                             InstanceId = FriendsId,
@@ -84,7 +84,7 @@ namespace AxoClient.Instances
                         }
                         : info with { InstanceId = instanceId };
                 })
-                .ToListAsync();
+                .ToList();
         }
 
         public string? PathOf(string instanceId, string file) =>
@@ -121,13 +121,12 @@ namespace AxoClient.Instances
             }
         }
 
-        public Task Delete(string instanceId, string file)
+        public void Delete(string instanceId, string file)
         {
             var path = PathOf(instanceId, file) ?? throw new AxoException("errors.notFound");
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                 Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
             File.Delete(path + ".json");
-            return Task.CompletedTask;
         }
 
         public async Task<ScreenshotInfo> SaveReceived(byte[] image, string fileName, ReceivedScreenshot meta, CancellationToken cancellationToken)
@@ -154,20 +153,20 @@ namespace AxoClient.Instances
             var path = _pathGuard.Combine(directory, name);
             await File.WriteAllBytesAsync(path, image, cancellationToken);
             await File.WriteAllTextAsync(path + ".json", JsonSerializer.Serialize(meta, _jsonHelper.Options), cancellationToken);
-            return (await List(FriendsId)).First(shot => shot.File == name);
+            return List(FriendsId).First(shot => shot.File == name);
         }
 
-        private Task<ReceivedScreenshot?> readMeta(string imagePath)
+        private ReceivedScreenshot? readMeta(string imagePath)
         {
             try
             {
-                return Task.FromResult(File.Exists(imagePath + ".json")
+                return File.Exists(imagePath + ".json")
                     ? JsonSerializer.Deserialize<ReceivedScreenshot>(File.ReadAllText(imagePath + ".json"), _jsonHelper.Options)
-                    : null);
+                    : null;
             }
             catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
             {
-                return Task.FromResult<ReceivedScreenshot?>(null);
+                return null;
             }
         }
     }

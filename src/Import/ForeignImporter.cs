@@ -73,7 +73,7 @@ namespace AxoClient.Import
 
         private async Task<ForeignImportResult> importOne(ForeignImportChoice choice, JobContext job)
         {
-            var source = await _scanner.Get(choice.Id) ?? throw new AxoException("import.problem.gone");
+            var source = _scanner.Get(choice.Id) ?? throw new AxoException("import.problem.gone");
             if (source.Problem != null)
             {
                 throw new AxoException(source.Problem.Code);
@@ -93,7 +93,7 @@ namespace AxoClient.Import
             var notes = new List<TextRef>();
             try
             {
-                var target = await _instances.GameDirectory(instance.Id);
+                var target = _instances.GameDirectory(instance.Id);
                 var parts = choice.Parts with { Mods = modsFit };
                 await job.Status("import.copying", ("name", instance.Name));
                 var failed = await Task.Run(async () => await copy(source, target, parts, job.Sub(0, 0.7)), job.Token);
@@ -165,10 +165,10 @@ namespace AxoClient.Import
             }
         }
 
-        private Task<string?> category(string name)
+        private string? category(string name)
         {
             var lower = name.ToLowerInvariant();
-            return Task.FromResult<string?>(lower switch
+            return lower switch
             {
                 "saves" => "worlds",
                 "resourcepacks" or "shaderpacks" or "texturepacks" => "packs",
@@ -176,10 +176,10 @@ namespace AxoClient.Import
                 "servers.dat" or "servers.dat_old" => "settings",
                 _ when lower.StartsWith("options", StringComparison.Ordinal) && lower.EndsWith(".txt", StringComparison.Ordinal) => "settings",
                 _ => "mods"
-            });
+            };
         }
 
-        private async Task<bool> wanted(string name, ForeignImportParts parts) => (await category(name)) switch
+        private bool wanted(string name, ForeignImportParts parts) => (category(name)) switch
         {
             "worlds" => parts.Worlds,
             "packs" => parts.Packs,
@@ -194,7 +194,7 @@ namespace AxoClient.Import
             var modsDirectory = source.ModsDir;
             if (source.Shared)
             {
-                var items = await _sharedItems.ToAsyncEnumerable().Where(async (string item, CancellationToken _) => await wanted(item, parts)).ToListAsync();
+                var items = _sharedItems.Where(item => wanted(item, parts)).ToList();
                 foreach (var directory in new[] { source.ExtraDataDir, source.GameDir }.OfType<string>())
                 {
                     foreach (var item in items)
@@ -218,7 +218,7 @@ namespace AxoClient.Import
             {
                 var name = Path.GetFileName(entries[index]);
                 await job.Report((double)index / Math.Max(1, entries.Count));
-                if (_skipped.Contains(name) || name.EndsWith(".log", StringComparison.OrdinalIgnoreCase) || !await wanted(name, parts)
+                if (_skipped.Contains(name) || name.EndsWith(".log", StringComparison.OrdinalIgnoreCase) || !wanted(name, parts)
                     || (name.Equals("mods", StringComparison.OrdinalIgnoreCase) && !source.GameDirMods))
                 {
                     continue;

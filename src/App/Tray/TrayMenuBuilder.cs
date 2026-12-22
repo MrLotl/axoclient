@@ -124,7 +124,7 @@ namespace AxoClient.App.Tray
 
             var instances = (await _instances.List(cancellationToken)).OrderByDescending(instance => instance.LastPlayed ?? instance.CreatedAt).ToList();
             var last = instances.FirstOrDefault(instance => instance.Id == _settings.State.LastInstance) ?? instances.FirstOrDefault();
-            if (last != null && !await _games.IsRunning(last.Id))
+            if (last != null && !_games.IsRunning(last.Id))
             {
                 items.Add(new TrayMenuItem
                 {
@@ -132,8 +132,8 @@ namespace AxoClient.App.Tray
                 });
             }
 
-            var others = await instances.ToAsyncEnumerable().Where(async (DataModel.Instances.InstanceSummary instance, CancellationToken _) => instance.Id != last?.Id && !await _games.IsRunning(instance.Id)).Take(MaxInstances)
-                .Select(instance => new TrayMenuItem { Text = instance.Name, Detail = instance.MinecraftVersion, Icon = TrayIconKind.Play, Run = () => _ = Launch(instance.Id) }).ToListAsync();
+            var others = instances.Where(instance => instance.Id != last?.Id && !_games.IsRunning(instance.Id)).Take(MaxInstances)
+                .Select(instance => new TrayMenuItem { Text = instance.Name, Detail = instance.MinecraftVersion, Icon = TrayIconKind.Play, Run = () => _ = Launch(instance.Id) }).ToList();
             if (others.Count > 0)
             {
                 items.Add(new TrayMenuItem { Text = "Weitere Instanzen", Icon = TrayIconKind.Grid, Children = others });

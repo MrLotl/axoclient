@@ -37,7 +37,7 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            router.On("accounts.list", async () => await _accounts.Views());
+            router.On("accounts.list", () => Task.FromResult<object?>(_accounts.Views()));
 
             router.On<LoginData>("accounts.login", async (request, cancellationToken) =>
             {
@@ -52,7 +52,7 @@ namespace AxoClient.App.Bridge
                 var account = await _accounts.Login(request.Type, cancellationToken);
                 _ = refreshOwnSkin();
                 await _social.Start();
-                return new { uuid = account.Uuid, name = account.Name, accounts = await _accounts.Views() };
+                return new { uuid = account.Uuid, name = account.Name, accounts = _accounts.Views() };
             });
 
             router.On<UuidData>("accounts.switch", async (request, cancellationToken) =>
@@ -60,7 +60,7 @@ namespace AxoClient.App.Bridge
                 await _accounts.Switch(request.Uuid, cancellationToken);
                 _ = refreshOwnSkin();
                 await _social.Start();
-                return await _accounts.Views();
+                return _accounts.Views();
             });
 
             router.On<UuidData>("accounts.remove", async (request, cancellationToken) =>
@@ -68,7 +68,7 @@ namespace AxoClient.App.Bridge
                 await _online.SignOutDevice(request.Uuid, cancellationToken);
                 await _accounts.Remove(request.Uuid, cancellationToken);
                 await _social.Start();
-                return await _accounts.Views();
+                return _accounts.Views();
             });
         }
 

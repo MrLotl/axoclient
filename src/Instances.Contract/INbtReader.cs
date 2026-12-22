@@ -8,6 +8,6 @@ namespace AxoClient.Instances.Contract
 
         NbtCompound ReadFile(string path);
 
-        Task WriteFile(string path, NbtCompound root, bool gzip = false);
+        void WriteFile(string path, NbtCompound root, bool gzip = false);
     }
 }

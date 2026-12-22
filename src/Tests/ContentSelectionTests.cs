@@ -10,7 +10,7 @@ namespace AxoClient.Tests
         public async Task SetEnabledManySwitchesOnlyTheChosenFiles()
         {
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            var mods = await Content.Folder(instance.Id, ContentType.Mod);
+            var mods = Content.Folder(instance.Id, ContentType.Mod);
             await WriteZip(Path.Combine(mods, "sodium.jar"), "sodium");
             await WriteZip(Path.Combine(mods, "lithium.jar"), "lithium");
             await WriteZip(Path.Combine(mods, "iris.jar"), "iris");

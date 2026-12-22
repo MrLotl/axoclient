@@ -47,10 +47,10 @@ namespace AxoClient.Instances
         {
             var instance = await _instances.Get(instanceId, job.Token);
             var root = _paths.Instance(instanceId);
-            var files = await Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-                .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/')).ToAsyncEnumerable()
-                .Where(async (string relativePath, CancellationToken _) => !relativePath.StartsWith("backups/") && !relativePath.StartsWith("working/") && !relativePath.StartsWith("snapshots/") && !await _instances.IsTransient(relativePath.StartsWith("minecraft/") ? relativePath["minecraft/".Length..] : relativePath))
-                .ToListAsync();
+            var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
+                .Where(relativePath => !relativePath.StartsWith("backups/") && !relativePath.StartsWith("working/") && !relativePath.StartsWith("snapshots/") && !_instances.IsTransient(relativePath.StartsWith("minecraft/") ? relativePath["minecraft/".Length..] : relativePath))
+                .ToList();
             var temporary = targetPath + ".tmp";
             await using (var stream = File.Create(temporary))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))

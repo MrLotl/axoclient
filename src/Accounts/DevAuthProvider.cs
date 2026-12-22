@@ -34,6 +34,6 @@ namespace AxoClient.Accounts
 
         public Task SignOut(string uuid, CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public Task<bool> HasStoredLogin(string uuid) => Task.FromResult(Enabled);
+        public bool HasStoredLogin(string uuid) => Enabled;
     }
 }

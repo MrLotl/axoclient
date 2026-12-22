@@ -32,12 +32,12 @@ namespace AxoClient.Game
                 .Select(loaderElement => (Version: loaderElement.GetProperty("version").GetString()!,
                     Stable: !loaderElement.TryGetProperty("stable", out var stable) || stable.GetBoolean()))
                 .ToList();
-            var recommended = await PickRecommended(minecraftVersion, list.Select(loader => (loader.Version, loader.Stable)).ToList());
+            var recommended = PickRecommended(minecraftVersion, list.Select(loader => (loader.Version, loader.Stable)).ToList());
             return list.Select(loader => new LoaderVersionInfo(loader.Version, loader.Stable && !loader.Version.Contains('-'), loader.Version == recommended)).ToList();
         }
 
-        protected virtual Task<string?> PickRecommended(string minecraftVersion, List<(string Version, bool Stable)> versions) =>
-            Task.FromResult<string?>(versions.FirstOrDefault(version => version.Stable).Version ?? versions.FirstOrDefault().Version);
+        protected virtual string? PickRecommended(string minecraftVersion, List<(string Version, bool Stable)> versions) =>
+            versions.FirstOrDefault(version => version.Stable).Version ?? versions.FirstOrDefault().Version;
 
         public async Task<string> Install(LoaderInstallContext context)
         {
@@ -53,7 +53,7 @@ namespace AxoClient.Game
                     new() { ["loader"] = _loaderNames.Display(Type), ["version"] = context.MinecraftVersion });
             }
 
-            var id = await profileId(context.MinecraftVersion, version);
+            var id = profileId(context.MinecraftVersion, version);
             var jsonPath = context.Path.GetVersionJsonPath(id);
             if (File.Exists(jsonPath))
             {
@@ -77,9 +77,9 @@ namespace AxoClient.Game
             return id;
         }
 
-        public async Task<bool> IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
-            loaderVersion != null && File.Exists(path.GetVersionJsonPath(await profileId(minecraftVersion, loaderVersion)));
+        public bool IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
+            loaderVersion != null && File.Exists(path.GetVersionJsonPath(profileId(minecraftVersion, loaderVersion)));
 
-        private Task<string> profileId(string minecraftVersion, string loader) => Task.FromResult($"{ProfilePrefix}-{loader}-{minecraftVersion}");
+        private string profileId(string minecraftVersion, string loader) => $"{ProfilePrefix}-{loader}-{minecraftVersion}";
     }
 }

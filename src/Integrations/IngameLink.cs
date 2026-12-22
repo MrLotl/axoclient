@@ -271,7 +271,7 @@ namespace AxoClient.Integrations
                 {
                     available = _social.Available,
                     me = _social.Me == null ? null : new { uuid = _social.Me.Uuid, name = _social.Me.Name },
-                    here = await here(instance),
+                    here = here(instance),
                     invited = _invited.Keys.ToList(),
                     invites,
                     blocked = blocked.Select(blockedPlayer => new { uuid = blockedPlayer.Uuid, name = blockedPlayer.Name }).ToList(),
@@ -292,7 +292,7 @@ namespace AxoClient.Integrations
             }
         }
 
-        private async Task<object?> here(string instanceId)
+        private object? here(string instanceId)
         {
             var address = _activity.JoinAddress;
             if (address == null)
@@ -306,14 +306,13 @@ namespace AxoClient.Integrations
             }
 
             var normalized = _serverPing.Normalize(address);
-            var entry = (await _serverLists.List(instanceId)).FirstOrDefault(server => _serverPing.IsValidAddress(server.Address) && _serverPing.Normalize(server.Address) == normalized);
+            var entry = _serverLists.List(instanceId).FirstOrDefault(server => _serverPing.IsValidAddress(server.Address) && _serverPing.Normalize(server.Address) == normalized);
             string? icon = null;
             if (entry != null && _serverLists.Icon(instanceId, entry.Index) is { Length: > 0 and < 64 * 1024 } bytes)
             {
                 icon = Convert.ToBase64String(bytes);
             }
 
-            await Task.CompletedTask;
             return new { address, kind = "server", name = entry?.Name ?? (InviteAddress.Is(address) ? InviteAddress.Label(address) : null), icon };
         }
 
@@ -521,7 +520,7 @@ namespace AxoClient.Integrations
             else
             {
                 var normalized = _serverPing.Normalize(address);
-                title = (await _serverLists.List(instanceId)).FirstOrDefault(server => _serverPing.IsValidAddress(server.Address) && _serverPing.Normalize(server.Address) == normalized)?.Name
+                title = _serverLists.List(instanceId).FirstOrDefault(server => _serverPing.IsValidAddress(server.Address) && _serverPing.Normalize(server.Address) == normalized)?.Name
                         ?? firstLine(ping?.Motd) ?? InviteAddress.Label(address);
                 meta = players == null ? InviteAddress.Label(address) : $"{InviteAddress.Label(address)} · {players}";
                 right = ping?.LatencyMs is { } latency ? $"{latency} ms" : ping is { Online: false } ? "offline" : null;
@@ -534,7 +533,7 @@ namespace AxoClient.Integrations
                 var candidates = new List<(Instance Instance, bool KnowsServer, DateTimeOffset LastPlayed)>();
                 foreach (var inst in await all.ToAsyncEnumerable().Where(async (Instance instance, CancellationToken _) => instance.Id != instanceId && await Fits(instance)).ToListAsync())
                 {
-                    var knows = !world && (await _serverLists.NormalizedAddresses(inst.Id)).Contains(_serverPing.Normalize(address));
+                    var knows = !world && _serverLists.NormalizedAddresses(inst.Id).Contains(_serverPing.Normalize(address));
                     var summary = await _instances.Summary(inst);
                     candidates.Add((inst, knows, summary.LastPlayed ?? inst.CreatedAt));
                 }
@@ -648,12 +647,12 @@ namespace AxoClient.Integrations
             {
                 await _bridge.Send(runningId, "quit", new { });
                 var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(25);
-                while (await _games.IsRunning(runningId) && DateTimeOffset.UtcNow < deadline)
+                while (_games.IsRunning(runningId) && DateTimeOffset.UtcNow < deadline)
                 {
                     await Task.Delay(500);
                 }
 
-                if (await _games.IsRunning(runningId))
+                if (_games.IsRunning(runningId))
                 {
                     await _games.Stop(runningId);
                 }
@@ -734,7 +733,7 @@ namespace AxoClient.Integrations
                         await _content.Install(instanceId, ContentType.Mod, new InstallRequest(source, projectId), job);
                     }
                 }
-                if (await _games.IsRunning(instanceId))
+                if (_games.IsRunning(instanceId))
                 {
                     _ = restartInto(instanceId, instanceId, address);
                 }

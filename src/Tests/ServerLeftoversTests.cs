@@ -86,11 +86,11 @@ namespace AxoClient.Tests
             var world = Directory.CreateDirectory(Path.Combine(_directory, "world")).FullName;
             var file = Path.Combine(world, "session.lock");
             await File.WriteAllTextAsync(file, "\u2603");
-            Assert.False(await _leftovers.IsWorldLocked(_directory));
+            Assert.False(_leftovers.IsWorldLocked(_directory));
 
             await using var stream = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
             stream.Lock(0, long.MaxValue);
-            Assert.True(await _leftovers.IsWorldLocked(_directory));
+            Assert.True(_leftovers.IsWorldLocked(_directory));
         }
 
         public void Dispose()

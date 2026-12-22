@@ -96,7 +96,7 @@ namespace AxoClient.Social
                 string? token = null;
                 if (!allowAnonymous)
                 {
-                    token = await _tokens.GetString(await tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
+                    token = _tokens.GetString(await tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
                 }
 
                 HttpResponseMessage response;
@@ -133,7 +133,7 @@ namespace AxoClient.Social
                 if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 && !allowAnonymous)
                 {
                     response.Dispose();
-                    await _tokens.Remove(await tokenKey(_accounts.Active!.Uuid));
+                    _tokens.Remove(await tokenKey(_accounts.Active!.Uuid));
                     continue;
                 }
                 if (response.IsSuccessStatusCode)
@@ -179,7 +179,7 @@ namespace AxoClient.Social
             try
             {
                 var account = _accounts.Active ?? throw new AxoException("service.notSignedIn");
-                if (await _tokens.GetString(await tokenKey(account.Uuid)) is { } existing)
+                if (_tokens.GetString(await tokenKey(account.Uuid)) is { } existing)
                 {
                     return existing;
                 }
@@ -256,7 +256,7 @@ namespace AxoClient.Social
         public async Task<string> Token(CancellationToken cancellationToken)
         {
             await requireUsable();
-            return await _tokens.GetString(await tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
+            return _tokens.GetString(await tokenKey(_accounts.Active!.Uuid)) ?? await Register(cancellationToken);
         }
 
         private Task requireUsable()
@@ -278,13 +278,13 @@ namespace AxoClient.Social
         {
             if (_accounts.Active is { } account)
             {
-                await _tokens.Remove(await tokenKey(account.Uuid));
+                _tokens.Remove(await tokenKey(account.Uuid));
             }
         }
 
         public async Task SignOutDevice(string uuid, CancellationToken cancellationToken)
         {
-            if (await _tokens.GetString(await tokenKey(uuid)) is not { } token)
+            if (_tokens.GetString(await tokenKey(uuid)) is not { } token)
             {
                 return;
             }
@@ -301,7 +301,7 @@ namespace AxoClient.Social
             catch (Exception exception) when (exception is HttpRequestException or AxoException)
             {
             }
-            await _tokens.Remove(await tokenKey(uuid));
+            _tokens.Remove(await tokenKey(uuid));
         }
 
         private async Task importPrivateKey(RSA rsa, string pem)

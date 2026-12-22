@@ -70,7 +70,7 @@ namespace AxoClient.Servers
         private async Task<LocalServer> requireGame(string id, CancellationToken cancellationToken)
         {
             var server = await _servers.Get(id, cancellationToken);
-            if ((await _servers.Software(server.Software)).IsProxy)
+            if (_servers.Software(server.Software).IsProxy)
             {
                 throw new AxoException("localServers.admin.proxy");
             }
@@ -356,7 +356,7 @@ namespace AxoClient.Servers
         public async Task<IReadOnlyList<ModConfigBackup>> PropertiesBackups(string id, CancellationToken cancellationToken = default)
         {
             await requireGame(id, cancellationToken);
-            return await _configFiles.Backups(propertiesFile(id));
+            return _configFiles.Backups(propertiesFile(id));
         }
 
         public async Task<ModConfigDocument> RestorePropertiesFile(string id, string backupId, CancellationToken cancellationToken = default)

@@ -17,29 +17,29 @@ namespace AxoClient.Instances
             _textHelper = textHelper;
         }
 
-        private Task<string> optionsFile(string instanceId) => Task.FromResult(Path.Combine(_paths.GameDirectory(_textHelper.RequireId(instanceId)), "options.txt"));
+        private string optionsFile(string instanceId) => Path.Combine(_paths.GameDirectory(_textHelper.RequireId(instanceId)), "options.txt");
 
-        public async Task<IReadOnlyList<KeyConflict>> FindIn(string optionsText) =>
-            await optionsText.Split('\n')
+        public IReadOnlyList<KeyConflict> FindIn(string optionsText) =>
+            optionsText.Split('\n')
                 .Select(line => line.TrimEnd('\r'))
                 .Where(line => line.StartsWith("key_", StringComparison.Ordinal) && line.IndexOf(':') > 4)
                 .Select(line => (Option: line[..line.IndexOf(':')], Key: line[(line.IndexOf(':') + 1)..]))
                 .Where(binding => binding.Key.Length > 0 && binding.Key != Unbound)
                 .GroupBy(binding => binding.Key)
-                .Where(group => group.Count() > 1).ToAsyncEnumerable()
-                .Select(async (IGrouping<string, (string Option, string Key)> group, CancellationToken _) => new KeyConflict(group.Key, await group.ToAsyncEnumerable().Select(async ((string Option, string Key) binding, CancellationToken _) => await entryOf(binding.Option)).ToListAsync()))
+                .Where(group => group.Count() > 1)
+                .Select(group => new KeyConflict(group.Key, group.Select(binding => entryOf(binding.Option)).ToList()))
                 .OrderBy(conflict => conflict.Key, StringComparer.Ordinal)
-                .ToListAsync();
+                .ToList();
 
-        public async Task<IReadOnlyList<KeyConflict>> Find(string instanceId)
+        public IReadOnlyList<KeyConflict> Find(string instanceId)
         {
-            var file = await optionsFile(instanceId);
-            return File.Exists(file) ? await FindIn(File.ReadAllText(file)) : [];
+            var file = optionsFile(instanceId);
+            return File.Exists(file) ? FindIn(File.ReadAllText(file)) : [];
         }
 
         public async Task Resolve(string instanceId, IReadOnlyList<KeyChange> changes, CancellationToken cancellationToken)
         {
-            var file = await optionsFile(instanceId);
+            var file = optionsFile(instanceId);
             if (!File.Exists(file))
             {
                 throw new AxoException("errors.notFound");
@@ -67,12 +67,12 @@ namespace AxoClient.Instances
             await AtomicFile.WriteText(file, string.Join('\n', lines), cancellationToken);
         }
 
-        private Task<KeyBindingEntry> entryOf(string option)
+        private KeyBindingEntry entryOf(string option)
         {
             var action = option[4..];
             var parts = action.Split('.');
             var owner = parts.Length >= 3 && parts[0] == "key" && parts[1] != "hotbar" ? parts[1] : "minecraft";
-            return Task.FromResult(new KeyBindingEntry(option, action, owner));
+            return new KeyBindingEntry(option, action, owner);
         }
 
         [GeneratedRegex(@"^key\.(keyboard|mouse)\.[a-z0-9.]{1,40}(:[A-Z]{1,10})?$")]

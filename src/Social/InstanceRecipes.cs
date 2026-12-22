@@ -73,7 +73,7 @@ namespace AxoClient.Social
                         contentItem.Entry.Source == ContentSource.CurseForge ? "curseforge" : "modrinth", contentItem.Entry.ProjectId!, contentItem.Entry.VersionId!,
                         includeModLock && contentItem.Type == ContentType.Mod && instance.ModLock.IsLocked(contentItem.Entry)))
                     .ToList(),
-                Servers = includeServers ? (await _servers.List(instanceId)).Select(server => new RecipeServer(server.Name, server.Address)).ToList() : [],
+                Servers = includeServers ? _servers.List(instanceId).Select(server => new RecipeServer(server.Name, server.Address)).ToList() : [],
                 Options = includeOptions ? await readOptions(instanceId, cancellationToken) : null,
                 ModLock = includeModLock && instance.ModLock.Active ? instance.ModLock.Level.ToString().ToLowerInvariant() : null
             };
@@ -237,7 +237,7 @@ namespace AxoClient.Social
 
         private async Task addServers(string instanceId, InstanceRecipe recipe)
         {
-            var known = await _servers.NormalizedAddresses(instanceId);
+            var known = _servers.NormalizedAddresses(instanceId);
             foreach (var server in recipe.Servers.Take(MaxServers).Where(server => _serverPing.IsValidAddress(server.Address) && !known.Contains(_serverPing.Normalize(server.Address))).ToList())
             {
                 await _servers.Add(instanceId, _textHelper.Clean(server.Name, 80) is { Length: > 0 } name ? name : "Server", server.Address);
@@ -262,11 +262,11 @@ namespace AxoClient.Social
 
         private async Task<string?> readOptions(string instanceId, CancellationToken cancellationToken)
         {
-            var path = Path.Combine(await _instances.GameDirectory(instanceId), "options.txt");
+            var path = Path.Combine(_instances.GameDirectory(instanceId), "options.txt");
             return File.Exists(path) ? await _optionsFile.Filter(await File.ReadAllTextAsync(path, cancellationToken)) : null;
         }
 
         private async Task writeOptions(string instanceId, string options, CancellationToken cancellationToken) =>
-            await File.WriteAllTextAsync(Path.Combine(await _instances.GameDirectory(instanceId), "options.txt"), await _optionsFile.Filter(options), cancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(_instances.GameDirectory(instanceId), "options.txt"), await _optionsFile.Filter(options), cancellationToken);
     }
 }

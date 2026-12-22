@@ -78,17 +78,17 @@ namespace AxoClient.Content
             return await Read(file);
         }
 
-        public Task<IReadOnlyList<ModConfigBackup>> Backups(ConfigFile file)
+        public IReadOnlyList<ModConfigBackup> Backups(ConfigFile file)
         {
             if (!Directory.Exists(file.BackupDirectory))
             {
-                return Task.FromResult<IReadOnlyList<ModConfigBackup>>([]);
+                return [];
             }
 
-            return Task.FromResult<IReadOnlyList<ModConfigBackup>>(new DirectoryInfo(file.BackupDirectory).EnumerateFiles("*.bak")
+            return new DirectoryInfo(file.BackupDirectory).EnumerateFiles("*.bak")
                 .OrderByDescending(entry => entry.Name, StringComparer.Ordinal)
                 .Select(entry => new ModConfigBackup(Path.GetFileNameWithoutExtension(entry.Name), entry.CreationTimeUtc, entry.Length))
-                .ToList());
+                .ToList();
         }
 
         public async Task<ModConfigDocument> Restore(ConfigFile file, string backupId)

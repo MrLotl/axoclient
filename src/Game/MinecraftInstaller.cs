@@ -28,17 +28,17 @@ namespace AxoClient.Game
             _gameVersionHelper = gameVersionHelper;
         }
 
-        public Task<MinecraftPath> PathFor(string gameDirectory) => Task.FromResult<MinecraftPath>(new(gameDirectory)
+        public MinecraftPath PathFor(string gameDirectory) => new(gameDirectory)
         {
             Library = _paths.Libraries,
             Versions = _paths.Versions,
             Resource = Path.Combine(gameDirectory, "resources"),
             Assets = _paths.Assets,
             Runtime = _paths.Java
-        });
+        };
 
-        public Task<MinecraftLauncher> CreateLauncher(MinecraftPath path) =>
-            Task.FromResult<MinecraftLauncher>(new(MinecraftLauncherParameters.CreateDefault(path, _http)));
+        public MinecraftLauncher CreateLauncher(MinecraftPath path) =>
+            new(MinecraftLauncherParameters.CreateDefault(path, _http));
 
         public string? InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion)
         {
@@ -67,12 +67,12 @@ namespace AxoClient.Game
             return null;
         }
 
-        public Task<bool> IsVersionPresent(string versionName)
+        public bool IsVersionPresent(string versionName)
         {
             var json = Path.Combine(_paths.Versions, versionName, versionName + ".json");
             if (!File.Exists(json))
             {
-                return Task.FromResult(false);
+                return false;
             }
 
             try
@@ -85,17 +85,17 @@ namespace AxoClient.Game
                     jarId = jarName;
                 }
 
-                return Task.FromResult(File.Exists(Path.Combine(_paths.Versions, jarId, jarId + ".jar")));
+                return File.Exists(Path.Combine(_paths.Versions, jarId, jarId + ".jar"));
             }
             catch (Exception exception) when (exception is System.Text.Json.JsonException or IOException)
             {
-                return Task.FromResult(false);
+                return false;
             }
         }
 
         public async Task<string> Install(MinecraftPath path, string minecraftVersion, LoaderType loader, string? loaderVersion, JobContext job)
         {
-            var launcher = await CreateLauncher(path);
+            var launcher = CreateLauncher(path);
             var status = new Progress<string>(statusText => {
                 _ = handle();
 
@@ -124,7 +124,7 @@ namespace AxoClient.Game
             var versionName = minecraftVersion;
             if (loader != LoaderType.Vanilla)
             {
-                var installer = await _loaders.For(loader) ?? throw new AxoException("game.loaderUnsupported",
+                var installer = _loaders.For(loader) ?? throw new AxoException("game.loaderUnsupported",
                     new() { ["loader"] = _loaderNames.Display(loader), ["version"] = minecraftVersion });
                 versionName = InstalledVersionName(minecraftVersion, loader, loaderVersion)
                               ?? await installer.Install(new LoaderInstallContext(launcher, path, minecraftVersion, loaderVersion, status, files,

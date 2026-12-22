@@ -76,7 +76,7 @@ namespace AxoClient.Tests
             var instance = await instances.Create(new CreateInstanceRequest("Test", "1.21.4", LoaderType.Vanilla, null));
             foreach (var project in new[] { "vomHost", "bleibt", "eigenes" })
             {
-                await File.WriteAllBytesAsync(Path.Combine(await content.Folder(instance.Id, ContentType.ResourcePack), project + ".zip"), [1, 2, 3]);
+                await File.WriteAllBytesAsync(Path.Combine(content.Folder(instance.Id, ContentType.ResourcePack), project + ".zip"), [1, 2, 3]);
             }
 
             await content.Change(instance.Id, document =>

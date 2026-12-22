@@ -25,7 +25,7 @@ namespace AxoClient.Launch.Checks
             var arguments = context.Instance.JavaArgs;
             if (string.IsNullOrWhiteSpace(arguments))
             {
-                return [await Ok()];
+                return [Ok()];
             }
 
             if (!_javaArgumentsHelper.IsValid(arguments))
@@ -44,7 +44,7 @@ namespace AxoClient.Launch.Checks
                             job.Token), true)])];
             }
 
-            return [await Ok()];
+            return [Ok()];
         }
     }
 }

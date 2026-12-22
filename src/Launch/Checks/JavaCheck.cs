@@ -25,14 +25,14 @@ namespace AxoClient.Launch.Checks
             if (custom == "auto")
             {
                 context.JavaOverride = null;
-                return [await Ok()];
+                return [Ok()];
             }
             context.JavaOverride = custom;
-            var required = await _java.RequiredMajor(context.VersionName ?? context.Instance.Minecraft.Version);
+            var required = _java.RequiredMajor(context.VersionName ?? context.Instance.Minecraft.Version);
             var major = File.Exists(custom) ? await _java.ReadMajor(custom, cancellationToken) : null;
-            if (major is { } majorVersion && await _java.IsCompatible(majorVersion, required))
+            if (major is { } majorVersion && _java.IsCompatible(majorVersion, required))
             {
-                return [await Ok()];
+                return [Ok()];
             }
 
             return [new CheckResult(Id, Severity.Warning,

@@ -38,7 +38,7 @@ namespace AxoClient.Launch.Checks
                         {
                             foreach (var file in older) { await _content.SetEnabled(launchContext.Instance.Id, ContentType.Mod, file, false, job.Token); } }, true)], CanSilence: false);
                 }).ToList();
-            return results.Count == 0 ? [await Ok()] : results;
+            return results.Count == 0 ? [Ok()] : results;
         }
     }
 }

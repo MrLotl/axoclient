@@ -52,9 +52,9 @@ namespace AxoClient.Import
 
         public async Task<ForeignLauncherView> OwnSources(string exceptId, CancellationToken cancellationToken)
         {
-            var list = await (await _instances.List(cancellationToken)).Where(instanceSummary => instanceSummary.Id != exceptId).ToAsyncEnumerable().Select(async (InstanceSummary instanceSummary, CancellationToken _) => new ForeignInstanceView(
+            var list = (await _instances.List(cancellationToken)).Where(instanceSummary => instanceSummary.Id != exceptId).Select(instanceSummary => new ForeignInstanceView(
                 OwnPrefix + instanceSummary.Id, instanceSummary.Name, instanceSummary.Loader, instanceSummary.MinecraftVersion, instanceSummary.LoaderVersion,
-                await _worlds.Count(Path.Combine(await _instances.GameDirectory(instanceSummary.Id), "saves")), instanceSummary.ModCount, false, 0, null, null)).ToListAsync();
+                _worlds.Count(Path.Combine(_instances.GameDirectory(instanceSummary.Id), "saves")), instanceSummary.ModCount, false, 0, null, null)).ToList();
             return new ForeignLauncherView("axoclient", "AxoClient", true, list, null);
         }
 
@@ -62,7 +62,7 @@ namespace AxoClient.Import
         {
             var target = await _instances.Get(targetId, job.Token);
             var source = await resolve(sourceId, job.Token);
-            var to = await _instances.GameDirectory(target.Id);
+            var to = _instances.GameDirectory(target.Id);
             var notes = new List<TextRef>();
 
             if (parts.Worlds)
@@ -118,10 +118,10 @@ namespace AxoClient.Import
             if (id.StartsWith(OwnPrefix, StringComparison.Ordinal))
             {
                 var own = await _instances.Get(_textHelper.RequireId(id[OwnPrefix.Length..]), cancellationToken);
-                var directory = await _instances.GameDirectory(own.Id);
+                var directory = _instances.GameDirectory(own.Id);
                 return new Source(own.Name, directory, Path.Combine(directory, "mods"), Path.Combine(directory, "config"), own.Loader.Type, own.Minecraft.Version, own.Id, null);
             }
-            var foreign = await _scanner.Get(id) ?? throw new AxoException("import.problem.gone");
+            var foreign = _scanner.Get(id) ?? throw new AxoException("import.problem.gone");
             if (foreign.Problem != null)
             {
                 throw new AxoException(foreign.Problem.Code);
@@ -148,7 +148,7 @@ namespace AxoClient.Import
                 notes.Add(new TextRef("transfer.result.noMods"));
                 return;
             }
-            var to = await _instances.GameDirectory(target.Id);
+            var to = _instances.GameDirectory(target.Id);
             var sameSetup = (source.Loader == null || source.Loader == target.Loader.Type)
                             && (source.Version == null || source.Version == target.Minecraft.Version);
             if (sameSetup)
@@ -234,7 +234,7 @@ namespace AxoClient.Import
                 return 0;
             }
 
-            var known = (await _servers.NormalizedAddresses(targetId)).ToHashSet();
+            var known = _servers.NormalizedAddresses(targetId).ToHashSet();
             var added = 0;
             foreach (var entry in list.OfType<NbtCompound>())
             {

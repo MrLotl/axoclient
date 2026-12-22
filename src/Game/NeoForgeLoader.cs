@@ -120,19 +120,19 @@ namespace AxoClient.Game
                 SkipIfAlreadyInstalled = true,
                 CancellationToken = context.Token
             };
-            return await forge.Install(await LegacyForgeVersion(minecraftVersion, version), options);
+            return await forge.Install(LegacyForgeVersion(minecraftVersion, version), options);
         }
 
-        internal Task<CmlLib.Core.Installer.Forge.Versions.ForgeVersion> LegacyForgeVersion(string minecraftVersion, string version)
+        internal CmlLib.Core.Installer.Forge.Versions.ForgeVersion LegacyForgeVersion(string minecraftVersion, string version)
         {
             var full = $"{minecraftVersion}-{version}";
-            return Task.FromResult(new CmlLib.Core.Installer.Forge.Versions.ForgeVersion(minecraftVersion, version)
+            return new CmlLib.Core.Installer.Forge.Versions.ForgeVersion(minecraftVersion, version)
             {
                 Files = [new ForgeVersionFile { Type = "installer", DirectUrl = $"{LegacyMaven}/{full}/forge-{full}-installer.jar" }]
-            });
+            };
         }
 
-        public Task<bool> IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
-            Task.FromResult(loaderVersion != null && File.Exists(path.GetVersionJsonPath(_gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion))));
+        public bool IsInstalled(MinecraftPath path, string minecraftVersion, string? loaderVersion) =>
+            loaderVersion != null && File.Exists(path.GetVersionJsonPath(_gameVersionHelper.NeoForgeVersionId(minecraftVersion, loaderVersion)));
     }
 }

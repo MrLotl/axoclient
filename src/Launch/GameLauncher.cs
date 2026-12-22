@@ -87,7 +87,7 @@ namespace AxoClient.Launch
 
         public bool AnyRunning => _processes.AnyRunning(processKey => processKey.StartsWith("instance:"));
 
-        public async Task<bool> IsRunning(string instanceId) => _processes.Get(await _instances.ProcessKey(instanceId)) != null;
+        public bool IsRunning(string instanceId) => _processes.Get(_instances.ProcessKey(instanceId)) != null;
 
         public async Task Launch(string instanceId, QuickPlay? quickPlay = null)
         {
@@ -119,7 +119,7 @@ namespace AxoClient.Launch
                     _contexts[instanceId] = context;
                 }
 
-                var running = _processes.Start(await _instances.ProcessKey(instanceId), process.StartInfo);
+                var running = _processes.Start(_instances.ProcessKey(instanceId), process.StartInfo);
                 var key = running.Key;
                 running.LineReceived += line => _events.Publish("console.line", new { key, line });
                 foreach (var hint in context.Hints)
@@ -142,7 +142,7 @@ namespace AxoClient.Launch
 
         public async Task Stop(string instanceId)
         {
-            if (_processes.Get(await _instances.ProcessKey(instanceId)) is { } running)
+            if (_processes.Get(_instances.ProcessKey(instanceId)) is { } running)
             {
                 await running.Stop();
             }
@@ -151,7 +151,7 @@ namespace AxoClient.Launch
         private async Task<System.Diagnostics.Process> buildProcess(LaunchContext context, CancellationToken cancellationToken)
         {
             var session = context.Session ?? throw new AxoException("auth.noAccount");
-            var launcher = await _installer.CreateLauncher(context.GamePath);
+            var launcher = _installer.CreateLauncher(context.GamePath);
             var option = new MLaunchOption
             {
                 Session = new MSession(session.Name, session.AccessToken, session.Uuid.Replace("-", ""))
@@ -194,7 +194,7 @@ namespace AxoClient.Launch
 
             foreach (var hook in _hooks)
             {
-                jvmArguments.AddRange((await hook.JvmArguments(context)).Select(jvmArgument => new MArgument(jvmArgument)));
+                jvmArguments.AddRange(hook.JvmArguments(context).Select(jvmArgument => new MArgument(jvmArgument)));
             }
 
             if (jvmArguments.Count > 0)
@@ -241,7 +241,7 @@ namespace AxoClient.Launch
             }
 
             var content = await _instances.ContentOf(context.Instance.Id).Load();
-            var analysis = await _crashAnalyzer.Analyze(new CrashInput(exitCode, crashText, hsErr, running.Tail(), crashFile), content);
+            var analysis = _crashAnalyzer.Analyze(new CrashInput(exitCode, crashText, hsErr, running.Tail(), crashFile), content);
             analysis = await withWorkingState(context.Instance.Id, analysis);
             _appLog.Info($"Absturz erkannt ({context.Instance.Id}, Exit {exitCode}): {analysis.RuleId ?? "unbekannt"}");
             _events.Publish("game.crashed", new CrashEvent(context.Instance.Id, context.Instance.Name, analysis));
@@ -277,7 +277,7 @@ namespace AxoClient.Launch
         }
 
         public async Task<IReadOnlyList<LogLine>> LogOf(string instanceId, int max = 5000) =>
-            await _processes.GetIncludingExited(await _instances.ProcessKey(instanceId)) is { } process ? process.Lines(max) : [];
+            await _processes.GetIncludingExited(_instances.ProcessKey(instanceId)) is { } process ? process.Lines(max) : [];
 
         private async Task safeHook(Func<Task> action)
         {

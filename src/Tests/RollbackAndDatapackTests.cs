@@ -57,7 +57,7 @@ namespace AxoClient.Tests
         public async Task RollbackRestoresPreviousFileAndEntry()
         {
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            var mods = await Content.Folder(instance.Id, ContentType.Mod);
+            var mods = Content.Folder(instance.Id, ContentType.Mod);
             await WriteZip(Path.Combine(mods, "sodium-2.0.jar"));
             var previousDirectory = Path.Combine(Paths.Instance(instance.Id), "previous", "mods");
             await WriteZip(Path.Combine(previousDirectory, "sodium-1.0.jar"));
@@ -101,7 +101,7 @@ namespace AxoClient.Tests
         public async Task RollbackWithoutPreviousFails()
         {
             var instance = await Instances.Create(new CreateInstanceRequest("Test", "1.21.1", LoaderType.Fabric, "0.16.0"));
-            await WriteZip(Path.Combine(await Content.Folder(instance.Id, ContentType.Mod), "lithium.jar"));
+            await WriteZip(Path.Combine(Content.Folder(instance.Id, ContentType.Mod), "lithium.jar"));
             await Content.Sync(instance.Id);
             var exception = await Assert.ThrowsAsync<AxoException>(() => Content.Rollback(instance.Id, ContentType.Mod, "lithium.jar"));
             Assert.Equal("content.noPrevious", exception.Message);
@@ -128,7 +128,7 @@ namespace AxoClient.Tests
                 ]
             };
             var log = "java.lang.NullPointerException\n\tat net.caffeinemc.sodium.render.Foo.bar(Foo.java:1)\n\tat net.caffeinemc.lithium.Baz.q(Baz.java:2)";
-            var result = await (await Services.Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
+            var result = (await Services.Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
             Assert.Equal("rollbackMod", result.Actions[0]);
             Assert.True(result.Suspects.Single(suspect => suspect.Name == "Sodium").CanRollback);
             Assert.False(result.Suspects.Single(suspect => suspect.Name == "Lithium").CanRollback);
@@ -178,11 +178,11 @@ namespace AxoClient.Tests
             var (id, directory) = await world();
             await WriteZip(Path.Combine(directory, "terralith.zip"));
 
-            await _manager.SetEnabled(id, "Welt", "terralith.zip", false);
+            _manager.SetEnabled(id, "Welt", "terralith.zip", false);
             Assert.True(File.Exists(Path.Combine(directory, "terralith.zip.disabled")));
             Assert.False((await _manager.List(id, "Welt")).Single().Enabled);
 
-            await _manager.SetEnabled(id, "Welt", "terralith.zip", true);
+            _manager.SetEnabled(id, "Welt", "terralith.zip", true);
             Assert.True(File.Exists(Path.Combine(directory, "terralith.zip")));
         }
 
@@ -191,9 +191,9 @@ namespace AxoClient.Tests
         {
             var (id, directory) = await world();
             Directory.CreateDirectory(Path.Combine(directory, "eigenes"));
-            var exception = await Assert.ThrowsAsync<AxoException>(() => _manager.SetEnabled(id, "Welt", "eigenes", false));
+            var exception = Assert.Throws<AxoException>(() => _manager.SetEnabled(id, "Welt", "eigenes", false));
             Assert.Equal("datapacks.folderToggle", exception.Message);
-            await Assert.ThrowsAsync<AxoException>(() => _manager.SetEnabled(id, "Welt", "..\\level.dat", false));
+            Assert.Throws<AxoException>(() => _manager.SetEnabled(id, "Welt", "..\\level.dat", false));
             await Assert.ThrowsAsync<AxoException>(() => _manager.List(id, "..\\..\\.."));
         }
     }

@@ -23,24 +23,24 @@ namespace AxoClient.Launch.Checks
         public override string Id => "joinRelay";
         public override LaunchPhase Phase => LaunchPhase.Content;
 
-        public override async Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
+        public override Task<IReadOnlyList<CheckResult>> Run(LaunchContext context, CancellationToken cancellationToken)
         {
             var wanted = context.Settings.Integrations.FriendJoinRelay
                          && context.Instance.Loader.Type is LoaderType.Fabric or LoaderType.Quilt or LoaderType.NeoForge or LoaderType.Forge
                          && !context.Content.Mods.Any(mod => mod.ProjectId == E4mcProject)
-                         && !await isUnavailable(context);
+                         && !isUnavailable(context);
             IReadOnlyList<CheckResult> results = wanted
                 ? [new CheckResult(Id, Severity.AutoFix, new TextRef("pipeline.relay.install"),
                     [new CheckAction("install", new TextRef("pipeline.action.install"), install, true)])]
-                : [await Ok()];
-            return results;
+                : [Ok()];
+            return Task.FromResult(results);
         }
 
-        private Task<string> keyOf(LaunchContext context) => Task.FromResult(context.Instance.Minecraft.Version + "/" + context.Instance.Loader.Type);
+        private string keyOf(LaunchContext context) => context.Instance.Minecraft.Version + "/" + context.Instance.Loader.Type;
 
-        private async Task<bool> isUnavailable(LaunchContext context)
+        private bool isUnavailable(LaunchContext context)
         {
-            var key = await keyOf(context);
+            var key = keyOf(context);
             lock (_unavailable)
             {
                 return _unavailable.Contains(key);
@@ -58,7 +58,7 @@ namespace AxoClient.Launch.Checks
             {
                 _appLog.Warn($"e4mc konnte nicht installiert werden: {exception.Message}");
                 context.Hints.Add(new TextRef("pipeline.relay.unavailable"));
-                var key = await keyOf(context);
+                var key = keyOf(context);
                 lock (_unavailable)
                 {
                     _unavailable.Add(key);

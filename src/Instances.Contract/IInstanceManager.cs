@@ -10,9 +10,9 @@ namespace AxoClient.Instances.Contract
 
         JsonStore<ContentDocument> ContentOf(string id);
 
-        Task<string> GameDirectory(string id);
+        string GameDirectory(string id);
 
-        Task<string> ProcessKey(string id);
+        string ProcessKey(string id);
 
         IReadOnlyList<string> Ids();
 
@@ -41,6 +41,6 @@ namespace AxoClient.Instances.Contract
 
         string? ImagePath(string id, bool banner);
 
-        Task<bool> IsTransient(string relative);
+        bool IsTransient(string relative);
     }
 }

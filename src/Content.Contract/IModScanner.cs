@@ -6,6 +6,6 @@ namespace AxoClient.Content.Contract
     {
         Task<IReadOnlyList<ModScanFinding>> Scan(string path, string? sha1, CancellationToken cancellationToken);
 
-        Task<IReadOnlyList<string>> SystemIndicators();
+        IReadOnlyList<string> SystemIndicators();
     }
 }

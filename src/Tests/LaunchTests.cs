@@ -84,7 +84,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task DetectsOutOfMemory()
         {
-            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(await log("Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space"), null);
+            var result = (await new TestServices().Get<ICrashAnalyzer>()).Analyze(await log("Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space"), null);
             Assert.True(result.KnownCause);
             Assert.Equal("outOfMemory", result.RuleId);
             Assert.Contains("increaseRam", result.Actions);
@@ -93,7 +93,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task UnknownCauseStaysUnknown()
         {
-            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(await log("Etwas völlig Unbekanntes ist passiert"), null);
+            var result = (await new TestServices().Get<ICrashAnalyzer>()).Analyze(await log("Etwas völlig Unbekanntes ist passiert"), null);
             Assert.False(result.KnownCause);
             Assert.Null(result.RuleId);
         }
@@ -117,20 +117,20 @@ namespace AxoClient.Tests
         public async Task SetupStepsAreNoRepair()
         {
             var document = new ContentDocument();
-            Assert.False(await _pipeline.IsRepairIssue(await result("joinRelay", Severity.AutoFix), document));
-            Assert.False(await _pipeline.IsRepairIssue(await result("unknownFiles", Severity.AutoFix), document));
-            Assert.False(await _pipeline.IsRepairIssue(await result("compat", Severity.AutoFix), document));
-            Assert.False(await _pipeline.IsRepairIssue(await result("memory", Severity.Warning, "ram-not-free"), document));
-            Assert.False(await _pipeline.IsRepairIssue(await result("compat", Severity.Ok), document));
+            Assert.False(_pipeline.IsRepairIssue(await result("joinRelay", Severity.AutoFix), document));
+            Assert.False(_pipeline.IsRepairIssue(await result("unknownFiles", Severity.AutoFix), document));
+            Assert.False(_pipeline.IsRepairIssue(await result("compat", Severity.AutoFix), document));
+            Assert.False(_pipeline.IsRepairIssue(await result("memory", Severity.Warning, "ram-not-free"), document));
+            Assert.False(_pipeline.IsRepairIssue(await result("compat", Severity.Ok), document));
         }
 
         [Fact]
         public async Task RealProblemsCount()
         {
             var document = new ContentDocument();
-            Assert.True(await _pipeline.IsRepairIssue(await result("contentFiles", Severity.AutoFix), document));
-            Assert.True(await _pipeline.IsRepairIssue(await result("duplicate", Severity.Blocker), document));
-            Assert.True(await _pipeline.IsRepairIssue(await result("compat", Severity.Warning, "version-mismatch:x@1"), document));
+            Assert.True(_pipeline.IsRepairIssue(await result("contentFiles", Severity.AutoFix), document));
+            Assert.True(_pipeline.IsRepairIssue(await result("duplicate", Severity.Blocker), document));
+            Assert.True(_pipeline.IsRepairIssue(await result("compat", Severity.Warning, "version-mismatch:x@1"), document));
         }
 
         [Fact]
@@ -138,7 +138,7 @@ namespace AxoClient.Tests
         {
             var document = new ContentDocument();
             document.IgnoredWarnings.Add("version-mismatch:x@1");
-            Assert.False(await _pipeline.IsRepairIssue(await result("compat", Severity.Warning, "version-mismatch:x@1"), document));
+            Assert.False(_pipeline.IsRepairIssue(await result("compat", Severity.Warning, "version-mismatch:x@1"), document));
         }
 
         [Fact]
@@ -148,11 +148,11 @@ namespace AxoClient.Tests
             document.IgnoredWarnings.Add("breaks:sable@1:scalablelux");
             document.IgnoredWarnings.Add("java-missing");
 
-            Assert.True(await _pipeline.CanIgnore(await result("compat", Severity.Blocker, "breaks:sable@1:scalablelux")));
-            Assert.False(await _pipeline.IsRepairIssue(await result("compat", Severity.Blocker, "breaks:sable@1:scalablelux"), document));
-            Assert.False(await _pipeline.CanIgnore(await result("compat", Severity.Blocker)));
-            Assert.False(await _pipeline.CanIgnore(await result("java", Severity.Blocker, "java-missing")));
-            Assert.True(await _pipeline.IsRepairIssue(await result("java", Severity.Blocker, "java-missing"), document));
+            Assert.True(_pipeline.CanIgnore(await result("compat", Severity.Blocker, "breaks:sable@1:scalablelux")));
+            Assert.False(_pipeline.IsRepairIssue(await result("compat", Severity.Blocker, "breaks:sable@1:scalablelux"), document));
+            Assert.False(_pipeline.CanIgnore(await result("compat", Severity.Blocker)));
+            Assert.False(_pipeline.CanIgnore(await result("java", Severity.Blocker, "java-missing")));
+            Assert.True(_pipeline.IsRepairIssue(await result("java", Severity.Blocker, "java-missing"), document));
         }
     }
 
@@ -166,7 +166,7 @@ namespace AxoClient.Tests
             {
                 foreach (var version in versions)
                 {
-                    var entry = await installer.Find(version, Enum.Parse<LoaderType>(loader, true));
+                    var entry = installer.Find(version, Enum.Parse<LoaderType>(loader, true));
                     Assert.NotNull(entry);
                     var bytes = await installer.ReadJar(entry, CancellationToken.None);
                     using var jar = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
@@ -176,14 +176,14 @@ namespace AxoClient.Tests
 
             Assert.Contains("1.20.1", installer.VersionsByLoader["forge"]);
             Assert.Contains("1.20.1", installer.VersionsByLoader["fabric"]);
-            Assert.Null(await installer.Find("1.20.1", LoaderType.NeoForge));
-            Assert.Null(await installer.Find("1.20.1", LoaderType.Vanilla));
-            Assert.Equal((await installer.Find("1.20.1", LoaderType.Fabric))?.File,
-                (await installer.Find("1.20.1", LoaderType.Quilt))?.File);
+            Assert.Null(installer.Find("1.20.1", LoaderType.NeoForge));
+            Assert.Null(installer.Find("1.20.1", LoaderType.Vanilla));
+            Assert.Equal(installer.Find("1.20.1", LoaderType.Fabric)?.File,
+                installer.Find("1.20.1", LoaderType.Quilt)?.File);
         }
 
         [Fact]
-        public async Task ReplacesJarWhenContentDiffers()
+        public void ReplacesJarWhenContentDiffers()
         {
             var path = Path.Combine(Path.GetTempPath(), $"axomod-{Guid.NewGuid():N}.jar");
             File.WriteAllBytes(path, [1, 2, 3]);
@@ -191,9 +191,9 @@ namespace AxoClient.Tests
             {
                 var sameHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(new byte[] { 1, 2, 3 })).ToLowerInvariant();
                 IAxoModInstaller installer = new AxoModInstaller(typeof(AxoModInstallerTests).Assembly, new TextHelper(), new AppInfo(), new JsonHelper());
-                Assert.True(await installer.IsCurrent(new AxoModEntry { File = "x.jar", Sha256 = sameHash }, path));
-                Assert.False(await installer.IsCurrent(new AxoModEntry { File = "x.jar", Sha256 = new string('0', 64) }, path));
-                Assert.False(await installer.IsCurrent(new AxoModEntry { File = "x.jar", Sha256 = sameHash }, path + ".missing"));
+                Assert.True(installer.IsCurrent(new AxoModEntry { File = "x.jar", Sha256 = sameHash }, path));
+                Assert.False(installer.IsCurrent(new AxoModEntry { File = "x.jar", Sha256 = new string('0', 64) }, path));
+                Assert.False(installer.IsCurrent(new AxoModEntry { File = "x.jar", Sha256 = sameHash }, path + ".missing"));
             }
             finally
             {
@@ -356,7 +356,7 @@ namespace AxoClient.Tests
                     await mod("sable.jar", "Sable", "sable", "sable.mixins.json")
                 ]
             };
-            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
+            var result = (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
             Assert.Equal("mixin", result.RuleId);
             Assert.Equal(["Sable", "Immersive Portals"], result.Suspects.Select(suspect => suspect.Name).ToArray());
             Assert.Equal("crash.cause.mixinConflict", result.Cause.Code);

@@ -64,11 +64,11 @@ namespace AxoClient.Servers
             }
         }
 
-        public Task<bool> IsWorldLocked(string dataDirectory)
+        public bool IsWorldLocked(string dataDirectory)
         {
             if (OperatingSystem.IsMacOS() || !Directory.Exists(dataDirectory))
             {
-                return Task.FromResult(false);
+                return false;
             }
 
             foreach (var file in Directory.EnumerateDirectories(dataDirectory).Select(world => Path.Combine(world, "session.lock")).Where(File.Exists))
@@ -81,10 +81,10 @@ namespace AxoClient.Servers
                 }
                 catch (IOException)
                 {
-                    return Task.FromResult(true);
+                    return true;
                 }
             }
-            return Task.FromResult(false);
+            return false;
         }
 
         private static Process? open(int processId)

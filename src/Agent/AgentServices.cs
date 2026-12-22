@@ -78,13 +78,13 @@ namespace AxoClient.Agent
         // Hier ist kein Minecraft installiert, dessen Java man mitbenutzen könnte. Das Programm lädt immer sein eigenes.
         private sealed class NoGameJava : IJavaManager
         {
-            public Task<int> RequiredMajor(string versionId) => throw new NotSupportedException();
+            public int RequiredMajor(string versionId) => throw new NotSupportedException();
 
             public Task<IReadOnlyList<JavaRuntime>> FindAll(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<JavaRuntime>>([]);
 
             public Task<int?> ReadMajor(string javawPath, CancellationToken cancellationToken = default) => Task.FromResult<int?>(null);
 
-            public Task<bool> IsCompatible(int javaMajor, int required) => Task.FromResult(javaMajor >= required);
+            public bool IsCompatible(int javaMajor, int required) => javaMajor >= required;
         }
     }
 }

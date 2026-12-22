@@ -23,7 +23,7 @@ namespace AxoClient.App.Bridge
             router.On<ModConfigSaveData>("modConfig.save", async (request, _) =>
                 await _configs.Save(request.Id, request.Path, request.Text, request.Version));
 
-            router.On<ModConfigFileData>("modConfig.backups", async (request, _) => await _configs.Backups(request.Id, request.Path));
+            router.On<ModConfigFileData>("modConfig.backups", (request, _) => Task.FromResult<object?>(_configs.Backups(request.Id, request.Path)));
 
             router.On<ModConfigRestoreData>("modConfig.restore", async (request, _) =>
                 await _configs.Restore(request.Id, request.Path, request.Backup));
@@ -33,7 +33,7 @@ namespace AxoClient.App.Bridge
 
             router.On<ModConfigFileData>("modConfig.reveal", async (request, _) =>
             {
-                await OpenInExplorer(await _configs.FullPath(request.Id, request.Path));
+                await OpenInExplorer(_configs.FullPath(request.Id, request.Path));
                 return null;
             });
         }

@@ -49,7 +49,7 @@ namespace AxoClient.Instances
         private string folder(string instanceId) => Path.Combine(_paths.Instance(_textHelper.RequireId(instanceId)), "snapshots");
 
         // Was zu einem Stand gehört: instance.json, content.json und der Spielordner ohne Welten, Screenshots und Logs.
-        private async Task<List<string>> includedFiles(string instanceId)
+        private List<string> includedFiles(string instanceId)
         {
             var root = _paths.Instance(instanceId);
             var result = new List<string>();
@@ -71,7 +71,7 @@ namespace AxoClient.Instances
             {
                 var relative = Path.GetRelativePath(game, file).Replace('\\', '/');
                 var first = relative.Split('/')[0];
-                if (first is "saves" or "screenshots" or "backups" || await _instances.IsTransient(relative))
+                if (first is "saves" or "screenshots" or "backups" || _instances.IsTransient(relative))
                 {
                     continue;
                 }
@@ -208,7 +208,7 @@ namespace AxoClient.Instances
 
         public async Task Restore(string instanceId, string file, JobContext job)
         {
-            if (_processes.Get(await _instances.ProcessKey(instanceId)) != null)
+            if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
             {
                 throw new AxoException("instances.running");
             }
@@ -233,7 +233,7 @@ namespace AxoClient.Instances
                     saved = await JsonSerializer.DeserializeAsync<Instance>(stream, _jsonHelper.Options, job.Token);
                 }
 
-                foreach (var existing in await includedFiles(instanceId))
+                foreach (var existing in includedFiles(instanceId))
                 {
                     if (existing != "instance.json")
                     {

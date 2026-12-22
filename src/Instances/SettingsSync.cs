@@ -33,7 +33,7 @@ namespace AxoClient.Instances
         private string profileOptions => Path.Combine(_paths.Sync, "options.txt");
         private string profileServers => Path.Combine(_paths.Sync, "servers.json");
         private string profilePacks => Path.Combine(_paths.Sync, "resourcepacks");
-        private Task<string> snapshotFile(string instanceId) => Task.FromResult(Path.Combine(_paths.Sync, "snapshots", _textHelper.RequireId(instanceId) + ".json"));
+        private string snapshotFile(string instanceId) => Path.Combine(_paths.Sync, "snapshots", _textHelper.RequireId(instanceId) + ".json");
 
         public bool HasProfile => File.Exists(profileOptions) || File.Exists(profileServers);
 
@@ -63,23 +63,23 @@ namespace AxoClient.Instances
 
                 if (settings.Servers)
                 {
-                    var instanceServers = await serversOf(context.Instance.Id);
+                    var instanceServers = serversOf(context.Instance.Id);
                     if (File.Exists(profileServers))
                     {
                         await _servers.Replace(context.Instance.Id, _merge.ApplyServers(readProfileServers(), instanceServers));
                     }
-                    snapshot.Servers = (await serversOf(context.Instance.Id)).Select(server => new SyncedServer(server.Name, server.Address)).ToList();
+                    snapshot.Servers = serversOf(context.Instance.Id).Select(server => new SyncedServer(server.Name, server.Address)).ToList();
                 }
 
                 if (settings.ResourcePacks)
                 {
                     var target = Path.Combine(context.GameDir, "resourcepacks");
-                    await copyMissing(profilePacks, target);
-                    snapshot.Packs = await filesIn(target);
+                    copyMissing(profilePacks, target);
+                    snapshot.Packs = filesIn(target);
                 }
 
-                Directory.CreateDirectory(Path.GetDirectoryName(await snapshotFile(context.Instance.Id))!);
-                await writeAtomic(await snapshotFile(context.Instance.Id), _jsonHelper.Serialize(snapshot), cancellationToken);
+                Directory.CreateDirectory(Path.GetDirectoryName(snapshotFile(context.Instance.Id))!);
+                await writeAtomic(snapshotFile(context.Instance.Id), _jsonHelper.Serialize(snapshot), cancellationToken);
             }
             finally
             {
@@ -116,7 +116,7 @@ namespace AxoClient.Instances
             await _lock.WaitAsync(cancellationToken);
             try
             {
-                var snapshot = seed ? new Snapshot { Options = [], Servers = [], Packs = [] } : await readSnapshot(instanceId);
+                var snapshot = seed ? new Snapshot { Options = [], Servers = [], Packs = [] } : readSnapshot(instanceId);
                 Directory.CreateDirectory(_paths.Sync);
 
                 var optionsFile = Path.Combine(gameDir, "options.txt");
@@ -138,8 +138,8 @@ namespace AxoClient.Instances
                 {
                     var atStart = seed ? null : snapshot?.Servers?.Select(server => (server.Name, server.Address)).ToList();
                     var merged = seed
-                        ? await serversOf(instanceId)
-                        : _merge.CaptureServers(File.Exists(profileServers) ? readProfileServers() : [], atStart, await serversOf(instanceId));
+                        ? serversOf(instanceId)
+                        : _merge.CaptureServers(File.Exists(profileServers) ? readProfileServers() : [], atStart, serversOf(instanceId));
                     await writeAtomic(profileServers, _jsonHelper.Serialize(merged.Select(server => new SyncedServer(server.Name, server.Address)).ToList()),
                         cancellationToken);
                 }
@@ -148,10 +148,10 @@ namespace AxoClient.Instances
                 {
                     var source = Path.Combine(gameDir, "resourcepacks");
                     var before = snapshot?.Packs?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-                    await copyMissing(source, profilePacks, name => seed || !before.Contains(name));
+                    copyMissing(source, profilePacks, name => seed || !before.Contains(name));
                 }
 
-                var file = await snapshotFile(instanceId);
+                var file = snapshotFile(instanceId);
                 if (File.Exists(file))
                 {
                     File.Delete(file);
@@ -194,12 +194,12 @@ namespace AxoClient.Instances
             }
         }
 
-        private async Task<List<(string Name, string Address)>> serversOf(string instanceId) =>
-            (await _servers.List(instanceId)).Select(server => (server.Name, server.Address)).ToList();
+        private List<(string Name, string Address)> serversOf(string instanceId) =>
+            _servers.List(instanceId).Select(server => (server.Name, server.Address)).ToList();
 
-        private async Task<Snapshot?> readSnapshot(string instanceId)
+        private Snapshot? readSnapshot(string instanceId)
         {
-            var file = await snapshotFile(instanceId);
+            var file = snapshotFile(instanceId);
             try
             {
                 return File.Exists(file) ? _jsonHelper.Deserialize<Snapshot>(File.ReadAllText(file)) : null;
@@ -210,14 +210,14 @@ namespace AxoClient.Instances
             }
         }
 
-        private Task<List<string>> filesIn(string directory) =>
-            Task.FromResult(Directory.Exists(directory) ? Directory.EnumerateFiles(directory).Select(Path.GetFileName).OfType<string>().ToList() : []);
+        private List<string> filesIn(string directory) =>
+            Directory.Exists(directory) ? Directory.EnumerateFiles(directory).Select(Path.GetFileName).OfType<string>().ToList() : [];
 
-        private Task copyMissing(string from, string to, Func<string, bool>? include = null)
+        private void copyMissing(string from, string to, Func<string, bool>? include = null)
         {
             if (!Directory.Exists(from))
             {
-                return Task.CompletedTask;
+                return;
             }
 
             Directory.CreateDirectory(to);
@@ -231,8 +231,6 @@ namespace AxoClient.Instances
 
                 File.Copy(file, Path.Combine(to, name));
             }
-
-            return Task.CompletedTask;
         }
 
         private async Task writeAtomic(string file, string text, CancellationToken cancellationToken)

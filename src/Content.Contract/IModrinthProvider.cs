@@ -5,7 +5,7 @@ namespace AxoClient.Content.Contract
 {
     public interface IModrinthProvider : IContentProvider
     {
-        Task<string> ProjectType(ProjectKind kind);
+        string ProjectType(ProjectKind kind);
 
         Task<IReadOnlyDictionary<string, string>> ServerSides(IEnumerable<string> ids, CancellationToken cancellationToken);
 

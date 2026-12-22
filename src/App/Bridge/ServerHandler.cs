@@ -83,7 +83,7 @@ namespace AxoClient.App.Bridge
                     return null;
                 }
 
-                var serverImportInfo = await _serverImport.Inspect(folder);
+                var serverImportInfo = _serverImport.Inspect(folder);
                 return new { folderRef = await _files.Add(folder), info = serverImportInfo };
             });
 

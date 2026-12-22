@@ -6,13 +6,13 @@ namespace AxoClient.Game.Contract
 {
     public interface IMinecraftInstaller
     {
-        Task<MinecraftPath> PathFor(string gameDirectory);
+        MinecraftPath PathFor(string gameDirectory);
 
-        Task<MinecraftLauncher> CreateLauncher(MinecraftPath path);
+        MinecraftLauncher CreateLauncher(MinecraftPath path);
 
         string? InstalledVersionName(string minecraftVersion, LoaderType loader, string? loaderVersion);
 
-        Task<bool> IsVersionPresent(string versionName);
+        bool IsVersionPresent(string versionName);
 
         Task<string> Install(MinecraftPath path, string minecraftVersion, LoaderType loader, string? loaderVersion, JobContext job);
     }

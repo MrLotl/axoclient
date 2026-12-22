@@ -34,7 +34,7 @@ namespace AxoClient.Content
 
         public async Task<IReadOnlyList<ShaderPackInfo>> List(string instanceId)
         {
-            var folder = await _content.Folder(_textHelper.RequireId(instanceId), ContentType.ShaderPack);
+            var folder = _content.Folder(_textHelper.RequireId(instanceId), ContentType.ShaderPack);
             var active = await activePack(instanceId);
             if (!Directory.Exists(folder))
             {
@@ -58,14 +58,14 @@ namespace AxoClient.Content
 
         public async Task<ShaderOptionsDocument> Read(string instanceId, string file)
         {
-            var path = await packPath(instanceId, file);
+            var path = packPath(instanceId, file);
             var sources = await readPack(path);
             return await build(file, sources, path + ".txt");
         }
 
         public async Task<ShaderOptionsDocument> Save(string instanceId, string file, IReadOnlyDictionary<string, string> values, string version)
         {
-            var path = await packPath(instanceId, file);
+            var path = packPath(instanceId, file);
             var settingsPath = path + ".txt";
             if (await versionOf(settingsPath) != version)
             {
@@ -111,9 +111,9 @@ namespace AxoClient.Content
             return await build(file, await readPack(path), settingsPath);
         }
 
-        private async Task<string> packPath(string instanceId, string file)
+        private string packPath(string instanceId, string file)
         {
-            var folder = await _content.Folder(_textHelper.RequireId(instanceId), ContentType.ShaderPack);
+            var folder = _content.Folder(_textHelper.RequireId(instanceId), ContentType.ShaderPack);
             if (!_pathGuard.IsSafeFileName(file))
             {
                 throw new AxoException("errors.invalidInput");
@@ -139,7 +139,7 @@ namespace AxoClient.Content
                     continue;
                 }
 
-                var properties = await parseProperties(await File.ReadAllTextAsync(path));
+                var properties = parseProperties(await File.ReadAllTextAsync(path));
                 if (properties.TryGetValue("enableShaders", out var enabled) && enabled == "false")
                 {
                     return null;
@@ -161,7 +161,7 @@ namespace AxoClient.Content
                     var root = Path.Combine(path, "shaders");
                     foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
                     {
-                        if (await isRelevant(file))
+                        if (isRelevant(file))
                         {
                             files["shaders/" + Path.GetRelativePath(root, file).Replace('\\', '/')] = await File.ReadAllTextAsync(file);
                         }
@@ -171,7 +171,7 @@ namespace AxoClient.Content
                 }
 
                 using var zip = ZipFile.OpenRead(path);
-                var prefix = await shaderRoot(zip);
+                var prefix = shaderRoot(zip);
                 if (prefix == null)
                 {
                     throw new AxoException("shaderOptions.errors.noShaders");
@@ -179,7 +179,7 @@ namespace AxoClient.Content
 
                 foreach (var entry in zip.Entries)
                 {
-                    if (!entry.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || entry.Length > 4 * 1024 * 1024 || !await isRelevant(entry.FullName))
+                    if (!entry.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || entry.Length > 4 * 1024 * 1024 || !isRelevant(entry.FullName))
                     {
                         continue;
                     }
@@ -196,7 +196,7 @@ namespace AxoClient.Content
             return files;
         }
 
-        private Task<string?> shaderRoot(ZipArchive zip)
+        private string? shaderRoot(ZipArchive zip)
         {
             string? best = null;
             foreach (var entry in zip.Entries)
@@ -221,26 +221,26 @@ namespace AxoClient.Content
                 }
             }
 
-            return Task.FromResult(best);
+            return best;
         }
 
-        private Task<bool> isRelevant(string name)
+        private bool isRelevant(string name)
         {
             var normalized = name.Replace('\\', '/');
             var extension = Path.GetExtension(normalized);
-            return Task.FromResult(
+            return 
                 _sourceExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase)
                 || normalized.EndsWith("shaders.properties", StringComparison.OrdinalIgnoreCase)
-                || (extension.Equals(".lang", StringComparison.OrdinalIgnoreCase) && normalized.Contains("/lang/", StringComparison.OrdinalIgnoreCase)));
+                || (extension.Equals(".lang", StringComparison.OrdinalIgnoreCase) && normalized.Contains("/lang/", StringComparison.OrdinalIgnoreCase));
         }
 
         private async Task<ShaderOptionsDocument> build(string file, Dictionary<string, string> files, string settingsPath)
         {
             var properties = files.FirstOrDefault(pair => pair.Key.Equals("shaders/shaders.properties", StringComparison.OrdinalIgnoreCase)).Value is { } text
-                ? await parseProperties(text)
+                ? parseProperties(text)
                 : new Dictionary<string, string>();
-            var lang = await language(files);
-            var found = await findOptions(files);
+            var lang = language(files);
+            var found = findOptions(files);
             var sliders = (properties.GetValueOrDefault("sliders") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
 
             var options = new List<ShaderOption>();
@@ -269,16 +269,16 @@ namespace AxoClient.Content
             }
 
             var known = options.Select(option => option.Name).ToHashSet();
-            var screens = await buildScreens(properties, lang, known);
-            var profiles = await buildProfiles(properties, lang, options);
-            var saved = File.Exists(settingsPath) ? await parseProperties(await File.ReadAllTextAsync(settingsPath)) : new Dictionary<string, string>();
+            var screens = buildScreens(properties, lang, known);
+            var profiles = buildProfiles(properties, lang, options);
+            var saved = File.Exists(settingsPath) ? parseProperties(await File.ReadAllTextAsync(settingsPath)) : new Dictionary<string, string>();
             var values = saved.Where(pair => known.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
             return new ShaderOptionsDocument(file, options, screens, profiles, lang.GetValueOrDefault("profile.comment"), values, await versionOf(settingsPath));
         }
 
         private record RawOption(string Name, bool Toggle, string Default, IReadOnlyList<string> Values, string? Comment);
 
-        private async Task<List<RawOption>> findOptions(Dictionary<string, string> files)
+        private List<RawOption> findOptions(Dictionary<string, string> files)
         {
             var references = new HashSet<string>();
             var toggles = new List<RawOption>();
@@ -291,7 +291,7 @@ namespace AxoClient.Content
                     continue;
                 }
 
-                foreach (var line in await withoutBlockComments(content))
+                foreach (var line in withoutBlockComments(content))
                 {
                     foreach (Match reference in _reference.Matches(line))
                     {
@@ -316,7 +316,7 @@ namespace AxoClient.Content
                                 allowed.Insert(0, current);
                             }
 
-                            result.Add(new RawOption(optionName, false, current, allowed, await cleanComment(value.Groups[4].Value)));
+                            result.Add(new RawOption(optionName, false, current, allowed, cleanComment(value.Groups[4].Value)));
                         }
 
                         continue;
@@ -325,7 +325,7 @@ namespace AxoClient.Content
                     if (_toggle.Match(line) is { Success: true } toggle && !seen.Contains(toggle.Groups[2].Value))
                     {
                         seen.Add(toggle.Groups[2].Value);
-                        toggles.Add(new RawOption(toggle.Groups[2].Value, true, toggle.Groups[1].Success ? "false" : "true", ["true", "false"], await cleanComment(toggle.Groups[3].Value)));
+                        toggles.Add(new RawOption(toggle.Groups[2].Value, true, toggle.Groups[1].Success ? "false" : "true", ["true", "false"], cleanComment(toggle.Groups[3].Value)));
                     }
                 }
             }
@@ -334,13 +334,13 @@ namespace AxoClient.Content
             return result;
         }
 
-        private Task<string?> cleanComment(string text)
+        private string? cleanComment(string text)
         {
             var trimmed = text.Trim().TrimStart('/').Trim();
-            return Task.FromResult(trimmed.Length == 0 ? null : trimmed);
+            return trimmed.Length == 0 ? null : trimmed;
         }
 
-        private Task<List<string>> withoutBlockComments(string content)
+        private List<string> withoutBlockComments(string content)
         {
             var lines = new List<string>();
             var inBlock = false;
@@ -381,10 +381,10 @@ namespace AxoClient.Content
                 lines.Add(builder.ToString());
             }
 
-            return Task.FromResult(lines);
+            return lines;
         }
 
-        private async Task<Dictionary<string, string>> language(Dictionary<string, string> files)
+        private Dictionary<string, string> language(Dictionary<string, string> files)
         {
             var result = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var wanted in new[] { "en_us", "de_de" })
@@ -395,7 +395,7 @@ namespace AxoClient.Content
                     continue;
                 }
 
-                foreach (var (key, value) in await parseProperties(match.Value))
+                foreach (var (key, value) in parseProperties(match.Value))
                 {
                     result[key] = _formatting.Replace(value, "").Trim();
                 }
@@ -404,7 +404,7 @@ namespace AxoClient.Content
             return result;
         }
 
-        private async Task<List<ShaderScreen>> buildScreens(Dictionary<string, string> properties, Dictionary<string, string> lang, HashSet<string> known)
+        private List<ShaderScreen> buildScreens(Dictionary<string, string> properties, Dictionary<string, string> lang, HashSet<string> known)
         {
             var definitions = new List<(string Id, List<string> Items)>();
             if (properties.TryGetValue("screen", out var main))
@@ -449,11 +449,10 @@ namespace AxoClient.Content
                 screens.Add(new ShaderScreen(id, label, id.Length == 0 ? null : lang.GetValueOrDefault($"screen.{id}.comment"), resolved));
             }
 
-            await Task.CompletedTask;
             return screens;
         }
 
-        private async Task<List<ShaderProfile>> buildProfiles(Dictionary<string, string> properties, Dictionary<string, string> lang, List<ShaderOption> options)
+        private List<ShaderProfile> buildProfiles(Dictionary<string, string> properties, Dictionary<string, string> lang, List<ShaderOption> options)
         {
             var definitions = properties.Where(pair => pair.Key.StartsWith("profile.", StringComparison.Ordinal))
                 .ToDictionary(pair => pair.Key["profile.".Length..], pair => pair.Value);
@@ -462,14 +461,14 @@ namespace AxoClient.Content
             foreach (var id in definitions.Keys)
             {
                 var values = new Dictionary<string, string>();
-                await resolveProfile(id, definitions, byName, values, []);
+                resolveProfile(id, definitions, byName, values, []);
                 profiles.Add(new ShaderProfile(id, lang.GetValueOrDefault($"profile.{id}") ?? id, values));
             }
 
             return profiles;
         }
 
-        private async Task resolveProfile(string id, Dictionary<string, string> definitions, Dictionary<string, ShaderOption> options, Dictionary<string, string> values, HashSet<string> visiting)
+        private void resolveProfile(string id, Dictionary<string, string> definitions, Dictionary<string, ShaderOption> options, Dictionary<string, string> values, HashSet<string> visiting)
         {
             if (!definitions.TryGetValue(id, out var definition) || !visiting.Add(id))
             {
@@ -480,7 +479,7 @@ namespace AxoClient.Content
             {
                 if (token.StartsWith("profile.", StringComparison.Ordinal))
                 {
-                    await resolveProfile(token["profile.".Length..], definitions, options, values, visiting);
+                    resolveProfile(token["profile.".Length..], definitions, options, values, visiting);
                 }
                 else if (token.Contains('=') || token.Contains(':'))
                 {
@@ -501,7 +500,7 @@ namespace AxoClient.Content
             }
         }
 
-        private Task<Dictionary<string, string>> parseProperties(string text)
+        private Dictionary<string, string> parseProperties(string text)
         {
             var result = new Dictionary<string, string>(StringComparer.Ordinal);
             var lines = text.Replace("\r\n", "\n").Split('\n');
@@ -527,7 +526,7 @@ namespace AxoClient.Content
                 result[line[..separator].Trim()] = line[(separator + 1)..].Trim();
             }
 
-            return Task.FromResult(result);
+            return result;
         }
 
         private async Task<string> versionOf(string path)

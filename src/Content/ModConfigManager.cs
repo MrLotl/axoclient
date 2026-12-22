@@ -31,7 +31,7 @@ namespace AxoClient.Content
             var result = new List<ModConfigFile>();
             foreach (var file in await _folders.List(folderOf(instanceId), cancellationToken))
             {
-                var mod = await modFor(file.Path, mods);
+                var mod = modFor(file.Path, mods);
                 result.Add(new ModConfigFile(file.Path, file.Format, file.Size, file.Modified, mod?.Name, mod?.IconUrl));
             }
 
@@ -44,7 +44,7 @@ namespace AxoClient.Content
         public async Task<ModConfigDocument> Save(string instanceId, string path, string text, string version) =>
             await _files.Save(resolve(instanceId, path), text, version);
 
-        public async Task<IReadOnlyList<ModConfigBackup>> Backups(string instanceId, string path) => await _files.Backups(resolve(instanceId, path));
+        public IReadOnlyList<ModConfigBackup> Backups(string instanceId, string path) => _files.Backups(resolve(instanceId, path));
 
         public async Task<ModConfigDocument> Restore(string instanceId, string path, string backupId) =>
             await _files.Restore(resolve(instanceId, path), backupId);
@@ -52,7 +52,7 @@ namespace AxoClient.Content
         public async Task<IReadOnlyList<ModConfigHit>> Search(string instanceId, string query, CancellationToken cancellationToken) =>
             await _folders.Search(folderOf(instanceId), query, cancellationToken);
 
-        public Task<string> FullPath(string instanceId, string path) => Task.FromResult(resolve(instanceId, path).FullPath);
+        public string FullPath(string instanceId, string path) => resolve(instanceId, path).FullPath;
 
         private ConfigFolder folderOf(string instanceId) => new(_paths.GameDirectory(_textHelper.RequireId(instanceId)),
             Path.Combine(_paths.Instance(instanceId), "config-backups"), ["config", "defaultconfigs"], []);
@@ -69,7 +69,7 @@ namespace AxoClient.Content
                 {
                     foreach (var key in new[] { mod.Meta?.ModId, mod.Name })
                     {
-                        if (key != null && await normalize(key) is { Length: >= 3 } normalized)
+                        if (key != null && normalize(key) is { Length: >= 3 } normalized)
                         {
                             result.TryAdd(normalized, mod);
                         }
@@ -84,7 +84,7 @@ namespace AxoClient.Content
             return result;
         }
 
-        private async Task<ContentEntry?> modFor(string relative, Dictionary<string, ContentEntry> mods)
+        private ContentEntry? modFor(string relative, Dictionary<string, ContentEntry> mods)
         {
             var parts = relative.Split('/');
             var candidates = parts.Length > 2 ? new[] { parts[1], Path.GetFileNameWithoutExtension(parts[^1]) } : [Path.GetFileNameWithoutExtension(parts[^1])];
@@ -100,7 +100,7 @@ namespace AxoClient.Content
                     }
                 }
 
-                if (mods.TryGetValue(await normalize(name), out var mod))
+                if (mods.TryGetValue(normalize(name), out var mod))
                 {
                     return mod;
                 }
@@ -109,7 +109,7 @@ namespace AxoClient.Content
             return null;
         }
 
-        private Task<string> normalize(string value) =>
-            Task.FromResult(new string(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray()));
+        private string normalize(string value) =>
+            new string(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
     }
 }

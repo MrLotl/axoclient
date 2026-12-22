@@ -76,7 +76,7 @@ namespace AxoClient.Social
             {
                 try
                 {
-                    var found = await (await _providers.Get(group.Key)).GetProjects(group.Select(item => item.ProjectId).Distinct(), cancellationToken);
+                    var found = await _providers.Get(group.Key).GetProjects(group.Select(item => item.ProjectId).Distinct(), cancellationToken);
                     foreach (var (id, project) in found)
                     {
                         projects[group.Key + ":" + id] = project;

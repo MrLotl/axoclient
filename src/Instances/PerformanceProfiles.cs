@@ -54,7 +54,7 @@ namespace AxoClient.Instances
                 throw new AxoException("errors.invalidInput");
             }
 
-            if (_processes.Get(await _instances.ProcessKey(instanceId)) != null)
+            if (_processes.Get(_instances.ProcessKey(instanceId)) != null)
             {
                 throw new AxoException("instances.running");
             }
@@ -71,10 +71,10 @@ namespace AxoClient.Instances
 
             if (!advice.SharedVideo)
             {
-                var optionsFile = Path.Combine(await _instances.GameDirectory(instanceId), "options.txt");
+                var optionsFile = Path.Combine(_instances.GameDirectory(instanceId), "options.txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(optionsFile)!);
                 var current = File.Exists(optionsFile) ? await File.ReadAllTextAsync(optionsFile, cancellationToken) : null;
-                await File.WriteAllTextAsync(optionsFile, await ApplyOptions(current, profile), cancellationToken);
+                await File.WriteAllTextAsync(optionsFile, ApplyOptions(current, profile), cancellationToken);
             }
 
             await _instances.Update(instanceId, new InstanceUpdate(MemoryMb: profile.MemoryMb, JavaArgs: javaArgs, PerformanceProfile: profileId),
@@ -101,7 +101,7 @@ namespace AxoClient.Instances
             };
         }
 
-        internal async Task<string> ApplyOptions(string? text, PerformanceProfile profile)
+        internal string ApplyOptions(string? text, PerformanceProfile profile)
         {
             var lines = (text ?? "").Replace("\r\n", "\n").Split('\n').ToList();
             if (lines.Count > 0 && lines[^1].Length == 0)
@@ -124,7 +124,7 @@ namespace AxoClient.Instances
             {
                 if (existing.TryGetValue(key, out var old))
                 {
-                    if (!await sameKind(old, value))
+                    if (!sameKind(old, value))
                     {
                         continue;
                     }
@@ -148,11 +148,11 @@ namespace AxoClient.Instances
             || name.Contains("Intel(R) Arc", StringComparison.OrdinalIgnoreCase)
             || name.Contains("Intel Arc", StringComparison.OrdinalIgnoreCase);
 
-        private Task<bool> sameKind(string old, string value)
+        private bool sameKind(string old, string value)
         {
             var oldIsBool = old is "true" or "false";
             var newIsBool = value is "true" or "false";
-            return Task.FromResult(oldIsBool == newIsBool && (newIsBool || int.TryParse(old, out _)));
+            return oldIsBool == newIsBool && (newIsBool || int.TryParse(old, out _));
         }
 
         private async Task<int> modCountOf(string instanceId, CancellationToken cancellationToken)

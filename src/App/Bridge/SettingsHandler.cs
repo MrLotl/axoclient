@@ -166,9 +166,9 @@ namespace AxoClient.App.Bridge
                     "backups" => _storage.CleanBackups(),
                     "game" => await _storage.CleanVersions(cancellationToken),
                     "java" => _processes.AnyRunning() ? throw new AxoException("storage.busy") : _storage.CleanJava(),
-                    "cache" => await _storage.CleanCache(),
-                    "logs" => await _storage.CleanLogs(),
-                    "gameLogs" => await _storage.CleanGameLogs(),
+                    "cache" => _storage.CleanCache(),
+                    "logs" => _storage.CleanLogs(),
+                    "gameLogs" => _storage.CleanGameLogs(),
                     _ => throw new AxoException("errors.invalidInput")
                 };
                 return new { freed, overview = await _storage.Scan(cancellationToken) };

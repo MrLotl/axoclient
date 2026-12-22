@@ -10,7 +10,7 @@ namespace AxoClient.Tests
     public class CrashRuleTests
     {
         private async Task<CrashAnalysis> analyze(string log, ContentDocument? content = null) =>
-            await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
+            (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), content);
 
         private Task<ContentEntry> mod(string file, string name, string id) => Task.FromResult<ContentEntry>(new()
         {

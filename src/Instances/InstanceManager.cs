@@ -47,9 +47,9 @@ namespace AxoClient.Instances
         public JsonStore<Instance> StoreOf(string id) => _jsonStoreFactory.Create<Instance>(_paths.Fs, _paths.InstanceJson(_textHelper.RequireId(id)));
         public JsonStore<ContentDocument> ContentOf(string id) => _jsonStoreFactory.Create<ContentDocument>(_paths.Fs, _paths.ContentJson(_textHelper.RequireId(id)));
 
-        public Task<string> GameDirectory(string id) => Task.FromResult(_paths.GameDirectory(_textHelper.RequireId(id)));
+        public string GameDirectory(string id) => _paths.GameDirectory(_textHelper.RequireId(id));
 
-        public Task<string> ProcessKey(string id) => Task.FromResult("instance:" + id);
+        public string ProcessKey(string id) => "instance:" + id;
 
         public IReadOnlyList<string> Ids() =>
             Directory.Exists(_paths.Instances)
@@ -130,24 +130,24 @@ namespace AxoClient.Instances
 
             var hasIcon = instance.Images.Icon != null && File.Exists(Path.Combine(_paths.Instance(instance.Id), instance.Images.Icon));
             var hasBanner = instance.Images.Banner != null && File.Exists(Path.Combine(_paths.Instance(instance.Id), instance.Images.Banner));
-            var version = await imageVersion(instance.Id);
+            var version = imageVersion(instance.Id);
             return new InstanceSummary(instance.Id, instance.Name, instance.Minecraft.Version, instance.Loader.Type,
                 instance.Loader.Version, $"/axo/instance-icon/{instance.Id}?v={version}",
                 hasBanner && !instance.Images.BannerAuto ? $"/axo/instance-banner/{instance.Id}?v={version}" : null,
-                hasIcon, playtime.LastPlayed, playtime.TotalSeconds, _processes.Get(await ProcessKey(instance.Id)) != null, modCount,
+                hasIcon, playtime.LastPlayed, playtime.TotalSeconds, _processes.Get(ProcessKey(instance.Id)) != null, modCount,
                 instance.CreatedAt, instance.ModLock.Level, instance.Images.ArtSeed ?? instance.Id,
                 instance.Images.GradientOnly, Math.Clamp(instance.Images.PanoramaView, 0, 3));
         }
 
-        private Task<bool> isSafeSeed(string? seed) =>
-            Task.FromResult(seed is { Length: > 0 and <= 64 } && seed.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_'));
+        private bool isSafeSeed(string? seed) =>
+            seed is { Length: > 0 and <= 64 } && seed.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
 
-        private Task<long> imageVersion(string id)
+        private long imageVersion(string id)
         {
             var icon = Path.Combine(_paths.Instance(id), "icon.png");
             var banner = Path.Combine(_paths.Instance(id), "banner.png");
-            return Task.FromResult(Math.Max(File.Exists(icon) ? File.GetLastWriteTimeUtc(icon).Ticks : 0,
-                File.Exists(banner) ? File.GetLastWriteTimeUtc(banner).Ticks : 0) % 1_000_000_007);
+            return Math.Max(File.Exists(icon) ? File.GetLastWriteTimeUtc(icon).Ticks : 0,
+                File.Exists(banner) ? File.GetLastWriteTimeUtc(banner).Ticks : 0) % 1_000_000_007;
         }
 
         public async Task<Instance> Create(CreateInstanceRequest request, OriginType origin = OriginType.Empty,
@@ -182,7 +182,7 @@ namespace AxoClient.Instances
                     MemoryMb = request.MemoryMb is { } memoryMb ? Math.Clamp(memoryMb, 512, 65536) : null,
                     Origin = new InstanceOrigin { Type = origin },
                     CreatedAt = DateTimeOffset.UtcNow,
-                    Images = new InstanceImages { ArtSeed = await isSafeSeed(request.ArtSeed) ? request.ArtSeed : null }
+                    Images = new InstanceImages { ArtSeed = isSafeSeed(request.ArtSeed) ? request.ArtSeed : null }
                 };
 
                 var directory = _paths.Instance(id);
@@ -198,7 +198,7 @@ namespace AxoClient.Instances
                 await StoreOf(id).Save(instance, cancellationToken);
                 await ContentOf(id).Save(new ContentDocument(), cancellationToken);
                 _cache[id] = instance;
-                await publish();
+                publish();
                 return instance;
             }
             finally
@@ -222,8 +222,8 @@ namespace AxoClient.Instances
             var from = _paths.GameDirectory(sourceId);
             var to = _paths.GameDirectory(copy.Id);
             var files = Directory.Exists(from)
-                ? await Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).ToAsyncEnumerable()
-                    .Where(async (string file, CancellationToken _) => !await IsTransient(Path.GetRelativePath(from, file))).ToListAsync()
+                ? Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories)
+                    .Where(file => !IsTransient(Path.GetRelativePath(from, file))).ToList()
                 : [];
             for (var index = 0; index < files.Count; index++)
             {
@@ -259,11 +259,11 @@ namespace AxoClient.Instances
             return copy;
         }
 
-        public Task<bool> IsTransient(string relative)
+        public bool IsTransient(string relative)
         {
             var first = relative.Replace('\\', '/').Split('/')[0];
-            return Task.FromResult(first is "logs" or "crash-reports" or ".fabric" or "debug" || relative.EndsWith(".log", StringComparison.OrdinalIgnoreCase)
-                   || Path.GetFileName(relative).StartsWith("hs_err_pid"));
+            return first is "logs" or "crash-reports" or ".fabric" or "debug" || relative.EndsWith(".log", StringComparison.OrdinalIgnoreCase)
+                   || Path.GetFileName(relative).StartsWith("hs_err_pid");
         }
 
         public async Task<Instance> Update(string id, InstanceUpdate update, CancellationToken cancellationToken = default)
@@ -341,13 +341,13 @@ namespace AxoClient.Instances
         {
             await StoreOf(instance.Id).Save(instance, cancellationToken);
             _cache[instance.Id] = instance;
-            await publish();
+            publish();
         }
 
         public async Task Delete(string id, CancellationToken cancellationToken = default)
         {
             _textHelper.RequireId(id);
-            if (_processes.Get(await ProcessKey(id)) != null)
+            if (_processes.Get(ProcessKey(id)) != null)
             {
                 throw new AxoException("instances.running");
             }
@@ -362,7 +362,7 @@ namespace AxoClient.Instances
                 Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                 Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin), cancellationToken);
             _cache.TryRemove(id, out _);
-            await publish();
+            publish();
         }
 
         public async Task SetBackdrop(string id, bool gradientOnly, int panoramaView, CancellationToken cancellationToken = default)
@@ -435,10 +435,9 @@ namespace AxoClient.Instances
             return File.Exists(path) ? path : null;
         }
 
-        private Task publish()
+        private void publish()
         {
             _events.Publish("instances.changed");
-            return Task.CompletedTask;
         }
     }
 }

@@ -136,7 +136,7 @@ namespace AxoClient.Content
                     continue;
                 }
 
-                if (!await isScanned(name))
+                if (!isScanned(name))
                 {
                     continue;
                 }
@@ -148,29 +148,29 @@ namespace AxoClient.Content
                     await stream.CopyToAsync(buffer);
                     bytes = buffer.ToArray();
                 }
-                findings.AddRange(await ScanBytes(bytes, prefix + name));
+                findings.AddRange(ScanBytes(bytes, prefix + name));
             }
         }
 
-        private Task<bool> isScanned(string name)
+        private bool isScanned(string name)
         {
             var extension = Path.GetExtension(name).ToLowerInvariant();
-            return Task.FromResult(extension is ".class" or "" or ".txt" or ".json" or ".properties" or ".cfg" or ".bin" or ".dat" or ".js" or ".kts");
+            return extension is ".class" or "" or ".txt" or ".json" or ".properties" or ".cfg" or ".bin" or ".dat" or ".js" or ".kts";
         }
 
-        internal async Task<List<ModScanFinding>> ScanBytes(byte[] bytes, string where)
+        internal List<ModScanFinding> ScanBytes(byte[] bytes, string where)
         {
             var findings = new List<ModScanFinding>();
             foreach (var (needle, code) in _severe)
             {
-                if (await contains(bytes, needle))
+                if (contains(bytes, needle))
                 {
                     findings.Add(new ModScanFinding(code, true, where));
                 }
             }
             foreach (var (code, needles) in _combined)
             {
-                if (await needles.ToAsyncEnumerable().AllAsync(async (string needle, CancellationToken _) => await contains(bytes, needle)))
+                if (needles.All(needle => contains(bytes, needle)))
                 {
                     findings.Add(new ModScanFinding(code, true, where));
                 }
@@ -178,25 +178,25 @@ namespace AxoClient.Content
             return findings;
         }
 
-        private Task<bool> contains(ReadOnlySpan<byte> haystack, string needle)
+        private bool contains(ReadOnlySpan<byte> haystack, string needle)
         {
             Span<byte> buffer = stackalloc byte[Encoding.UTF8.GetMaxByteCount(needle.Length)];
             var length = Encoding.UTF8.GetBytes(needle, buffer);
             if (haystack.IndexOf(buffer[..length]) >= 0)
             {
-                return Task.FromResult(true);
+                return true;
             }
 
             if (!needle.Contains('\\'))
             {
-                return Task.FromResult(false);
+                return false;
             }
 
             length = Encoding.UTF8.GetBytes(needle.Replace('\\', '/'), buffer);
-            return Task.FromResult(haystack.IndexOf(buffer[..length]) >= 0);
+            return haystack.IndexOf(buffer[..length]) >= 0;
         }
 
-        public Task<IReadOnlyList<string>> SystemIndicators()
+        public IReadOnlyList<string> SystemIndicators()
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -206,7 +206,7 @@ namespace AxoClient.Content
                 Path.Combine(home, ".config", ".data", "lib.jar"),
                 Path.Combine(home, ".config", "systemd", "user", "systemd-utility.service")
             ];
-            return Task.FromResult<IReadOnlyList<string>>(candidates.Where(File.Exists).ToList());
+            return candidates.Where(File.Exists).ToList();
         }
 
         private async Task<Dictionary<string, List<ModScanFinding>>> loadCache(CancellationToken cancellationToken)

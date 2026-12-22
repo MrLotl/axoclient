@@ -75,7 +75,7 @@ namespace AxoClient.Content
             var result = chosen.Parse?.Invoke();
             if (result != null)
             {
-                result.Meta.Loaders = result.Meta.Loaders.Concat(variants.Select(variant => variant.Loader)).Concat(await serviceLoaders(zip)).Distinct().ToList();
+                result.Meta.Loaders = result.Meta.Loaders.Concat(variants.Select(variant => variant.Loader)).Concat(serviceLoaders(zip)).Distinct().ToList();
             }
 
             var (nestedIds, libraries) = await readNested(zip, 0);
@@ -88,12 +88,12 @@ namespace AxoClient.Content
                 }
 
                 var container = new ModMetadata { Format = ModMetadata.CurrentFormat, Provides = nestedOnly, Libraries = libraries };
-                container.Packages = await packages(zip);
+                container.Packages = packages(zip);
                 return new ModMetadataResult(container, null, null, null);
             }
             result.Meta.Format = ModMetadata.CurrentFormat;
             result.Meta.ModVersion = result.Version;
-            result.Meta.Packages = await packages(zip);
+            result.Meta.Packages = packages(zip);
             result.Meta.Provides.AddRange(nestedIds);
             result.Meta.Libraries = libraries;
             if (result.Meta.Mixins.Count == 0)
@@ -105,27 +105,19 @@ namespace AxoClient.Content
             return result;
         }
 
-        private async Task<IEnumerable<string>> serviceLoaders(ZipArchive zip)
+        private IEnumerable<string> serviceLoaders(ZipArchive zip)
         {
-            return await iterate();
-            Task<IEnumerable<string>> iterate()
+            const string services = "META-INF/services/";
+            foreach (var entry in zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith(services, StringComparison.Ordinal)))
             {
-                return Task.FromResult(iterate1());
-                IEnumerable<string> iterate1()
+                var name = entry.FullName[services.Length..];
+                if (name.StartsWith("net.minecraftforge.", StringComparison.Ordinal))
                 {
-                    const string services = "META-INF/services/";
-                    foreach (var entry in zip.Entries.Where(zipEntry => zipEntry.FullName.StartsWith(services, StringComparison.Ordinal)))
-                    {
-                        var name = entry.FullName[services.Length..];
-                        if (name.StartsWith("net.minecraftforge.", StringComparison.Ordinal))
-                        {
-                            yield return "forge";
-                        }
-                        else if (name.StartsWith("net.neoforged.", StringComparison.Ordinal))
-                        {
-                            yield return "neoforge";
-                        }
-                    }
+                    yield return "forge";
+                }
+                else if (name.StartsWith("net.neoforged.", StringComparison.Ordinal))
+                {
+                    yield return "neoforge";
                 }
             }
         }
@@ -305,10 +297,10 @@ namespace AxoClient.Content
                     buffer.Position = 0;
                     using var nested = new ZipArchive(buffer, ZipArchiveMode.Read);
                     var loadedByForge = moduleJars.Contains(entry.FullName);
-                    var ownPackages = loadedByForge ? await fullPackages(nested) : [];
+                    var ownPackages = loadedByForge ? fullPackages(nested) : [];
                     if (ownPackages.Count > 0)
                     {
-                        libraries.TryAdd(await libraryName(entry.Name), ownPackages);
+                        libraries.TryAdd(libraryName(entry.Name), ownPackages);
                     }
 
                     var inner = await Read(nested);
@@ -361,29 +353,29 @@ namespace AxoClient.Content
             return paths;
         }
 
-        private Task<string> libraryName(string fileName)
+        private string libraryName(string fileName)
         {
             var name = Path.GetFileNameWithoutExtension(fileName);
             var versionStart = Regex.Match(name, @"-\d");
-            return Task.FromResult((versionStart.Success ? name[..versionStart.Index] : name).ToLowerInvariant());
+            return (versionStart.Success ? name[..versionStart.Index] : name).ToLowerInvariant();
         }
 
-        private Task<List<string>> fullPackages(ZipArchive zip) =>
-            Task.FromResult(zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/")
+        private List<string> fullPackages(ZipArchive zip) =>
+            zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/")
                                           && zipEntry.FullName.Contains('/'))
                 .Select(zipEntry => zipEntry.FullName[..zipEntry.FullName.LastIndexOf('/')].Replace('/', '.'))
                 .Distinct()
                 .Take(80)
-                .ToList());
+                .ToList();
 
-        private Task<List<string>> packages(ZipArchive zip) =>
-            Task.FromResult(zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/"))
+        private List<string> packages(ZipArchive zip) =>
+            zip.Entries.Where(zipEntry => zipEntry.FullName.EndsWith(".class", StringComparison.Ordinal) && !zipEntry.FullName.StartsWith("META-INF/"))
                 .Select(zipEntry => zipEntry.FullName.Split('/'))
                 .Where(parts => parts.Length > 2)
                 .Select(parts => string.Join('.', parts.Take(Math.Min(3, parts.Length - 1))))
                 .Distinct()
                 .Take(30)
-                .ToList());
+                .ToList();
 
         private string? readString(JsonElement element, string name) =>
             element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null;

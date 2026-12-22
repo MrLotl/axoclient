@@ -48,8 +48,8 @@ namespace AxoClient.Instances
                 .ToList();
         }, cancellationToken);
 
-        public Task<int> Count(string savesDirectory) =>
-            Task.FromResult(Directory.Exists(savesDirectory) ? Directory.EnumerateDirectories(savesDirectory).Count(directory => File.Exists(Path.Combine(directory, "level.dat"))) : 0);
+        public int Count(string savesDirectory) =>
+            Directory.Exists(savesDirectory) ? Directory.EnumerateDirectories(savesDirectory).Count(directory => File.Exists(Path.Combine(directory, "level.dat"))) : 0;
 
         private WorldInfo read(string instanceId, string directory)
         {
@@ -97,14 +97,14 @@ namespace AxoClient.Instances
             return icon != null && File.Exists(icon) ? icon : null;
         }
 
-        public Task<string> WorldDirectory(string instanceId, string folder) =>
-            Task.FromResult(_pathGuard.SafeCombine(savesDirectory(instanceId), folder) is { } directory && Directory.Exists(directory)
+        public string WorldDirectory(string instanceId, string folder) =>
+            _pathGuard.SafeCombine(savesDirectory(instanceId), folder) is { } directory && Directory.Exists(directory)
                 ? directory
-                : throw new AxoException("worlds.notFound"));
+                : throw new AxoException("worlds.notFound");
 
         public async Task<BackupInfo> Backup(string instanceId, string folder, JobContext job)
         {
-            var directory = await WorldDirectory(instanceId, folder);
+            var directory = WorldDirectory(instanceId, folder);
             var backups = _paths.InstanceBackups(instanceId);
             Directory.CreateDirectory(backups);
             var file = $"{folder}-{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.zip";
@@ -295,7 +295,7 @@ string instanceId, string backupFile, JobContext job)
 
         public async Task Delete(string instanceId, string folder, CancellationToken cancellationToken = default)
         {
-            var directory = await WorldDirectory(instanceId, folder);
+            var directory = WorldDirectory(instanceId, folder);
             await Task.Run(() => Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(directory,
                 Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                 Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin), cancellationToken);

@@ -39,7 +39,7 @@ namespace AxoClient.Remote.Hosts
         {
             foreach (var entry in (await _store.Load()).Hosts)
             {
-                if (await _tokens.GetString(secretKey(entry.Id)) is { } secret)
+                if (_tokens.GetString(secretKey(entry.Id)) is { } secret)
                 {
                     connect(entry, Convert.FromBase64String(secret));
                 }
@@ -104,7 +104,7 @@ namespace AxoClient.Remote.Hosts
 
             _hosts.TryRemove(id, out _);
             host.Dispose();
-            await _tokens.Remove(secretKey(id));
+            _tokens.Remove(secretKey(id));
             await remember(id, null);
             changed();
         }

@@ -9,7 +9,7 @@ namespace AxoClient.Content.Contract
 
         Task<string> Install(string instanceId, string world, InstallRequest request, JobContext job);
 
-        Task SetEnabled(string instanceId, string world, string file, bool enabled);
+        void SetEnabled(string instanceId, string world, string file, bool enabled);
 
         Task Remove(string instanceId, string world, string file, CancellationToken cancellationToken = default);
     }

@@ -7,7 +7,7 @@ namespace AxoClient.Import.Contract
     {
         bool IsModFile(string file);
 
-        Task<ForeignInstance?> Get(string id);
+        ForeignInstance? Get(string id);
 
         Task<IReadOnlyList<ForeignLauncherView>> Scan(JobContext job);
 

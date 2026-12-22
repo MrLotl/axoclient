@@ -48,13 +48,13 @@ namespace AxoClient.Tests
 
             Assert.Contains("tooltips = false", await File.ReadAllTextAsync(Path.Combine(game, "config", "create", "create-client.toml")));
             Assert.NotEqual(original.Version, saved.Version);
-            var backups = await _configs.Backups(id, original.Path);
+            var backups = _configs.Backups(id, original.Path);
             Assert.Single(backups);
 
             var restored = await _configs.Restore(id, original.Path, backups[0].Id);
 
             Assert.Equal(original.Text, restored.Text);
-            Assert.Equal(2, (await _configs.Backups(id, original.Path)).Count);
+            Assert.Equal(2, _configs.Backups(id, original.Path).Count);
         }
 
         [Fact]

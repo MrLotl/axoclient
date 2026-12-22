@@ -76,7 +76,7 @@ namespace AxoClient.Tests
         public async Task CrashNamesBothModsNewestFirst()
         {
             var log = $"java.lang.module.ResolutionException: Modules MixinSquared and mixinsquared.fabric export package {SharedPackage} to module molang.compiler";
-            var result = await (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), await content(DateTimeOffset.UtcNow));
+            var result = (await new TestServices().Get<ICrashAnalyzer>()).Analyze(new CrashInput(1, null, null, log, null), await content(DateTimeOffset.UtcNow));
 
             Assert.Equal("libraryClash", result.RuleId);
             Assert.Equal("crash.cause.libraryClash", result.Cause.Code);
