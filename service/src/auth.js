@@ -49,14 +49,6 @@ export async function roleOf({ env, db }, uuid) {
   return await db.prepare("SELECT 1 FROM admins WHERE uuid = ?1").bind(uuid).first() ? "admin" : null;
 }
 
-export async function requireRole(ctx, needed) {
-  const role = await roleOf(ctx, ctx.me);
-  if (needed === "owner")
-    expect(role === "owner", "Das darf nur der Besitzer des Dienstes.", 403);
-  else
-    expect(role !== null, "Das dürfen nur Admins.", 403);
-}
-
 /** prefix: "mclauncher-badge" (alter Launcher) oder "axoclient" (v2) – steht in der signierten Nachricht. */
 export async function verifyCertificate(b, prefix = "mclauncher-badge", keySignature = b.keySignature) {
   try {

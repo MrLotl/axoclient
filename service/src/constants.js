@@ -27,7 +27,6 @@ export const MAX_INBOX = 40;
 export const MAX_PENDING_PER_PAIR = 8;
 export const MAX_SENDS_PER_HOUR = 30;
 
-export const MAX_CAPE_BYTES = 1_500_000;     // D1 speichert höchstens 2 MB pro Zeile
 export const MAX_CAPE_WIDTH = 2048;
 export const MAX_PERSONAL_CAPES = 5;
 
@@ -52,7 +51,6 @@ export const V2_MAX_RECIPIENTS = 20;
 export const V2_MAX_SENDS_PER_HOUR = 60;      // Pakete je Stunde (jeder Empfänger zählt einzeln)
 export const V2_PRESENCE = ["offline", "launcher", "ingame"];
 export const LOCAL_ID = /^[a-z0-9_-]{1,64}$/;
-export const HEX_ID = /^[0-9a-f]{32}$/;
 export const MAX_CAPE_BYTES_V2 = 1_572_864;   // wie im Launcher (1,5 MiB)
 
 export const DEFAULT_TTL = ONLINE_MILLIS;     // so lange gilt ein Status ohne eigene Angabe
@@ -75,7 +73,6 @@ export const PARTY_IDLE_MILLIS = 24 * HOUR;
 
 export const MAX_PACKS_PER_OWNER = 10;
 export const MAX_PACK_MEMBERS = 50;
-export const MAX_PACK_CHARS = 250_000;           // Klartext; prüft der Launcher, der Dienst sieht nur den Umschlag
 
 export const MAX_REPORTS_PER_DAY = 10;
 export const ADMIN_LOG_DAYS = 365;

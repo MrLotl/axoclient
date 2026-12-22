@@ -284,7 +284,6 @@ export async function capeList({ db }) {
   return json(await allCapes(db), 200, { "Cache-Control": "public, max-age=60" });
 }
 
-/** Nur noch offizielle Umhänge (Admins). Eigene entstehen über eine Einreichung, die ein Admin prüft (v2). */
 /** Hochladen für alle geht nur noch im neuen AxoClient (Admins mit Zwei-Faktor-Bestätigung). */
 export async function uploadCape({ body }) {
   expect(body.global !== false, "Eigene Umhänge reichst du im neuen AxoClient ein.", 410);
