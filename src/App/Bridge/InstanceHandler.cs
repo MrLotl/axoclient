@@ -286,14 +286,6 @@ namespace AxoClient.App.Bridge
                 return await StartJob(task);
             });
 
-            router.On<ImportData>("instances.import", async (request, _) =>
-            {
-                var path = await _files.Resolve(request.FileRef);
-                var instance = await _jobs.Run("instance.import", new TextRef("instances.importing", ("file", Path.GetFileName(path))),
-                    job => _backups.Import(path, job));
-                return instance;
-            });
-
             router.On<IdData>("worlds.list", async (request, cancellationToken) => await _worlds.List(request.Id, cancellationToken));
             router.On<WorldData>("worlds.backup", async (request, _) => await StartJob(_jobs.Run("world.backup",
                 new TextRef("worlds.backingUp"), job => _worlds.Backup(request.Id, request.Folder, job), request.Id)));
@@ -416,7 +408,6 @@ namespace AxoClient.App.Bridge
                 return await _keybinds.Find(request.Id);
             });
 
-            router.On<IdData>("screenshots.list", async (request, _) => await _screenshots.List(request.Id));
             router.On("screenshots.all", async cancellationToken => await _screenshots.All(cancellationToken));
             router.On<RenameData>("screenshots.rename", async (request, _) =>
             {

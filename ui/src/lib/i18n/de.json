@@ -428,6 +428,7 @@
       "systemDetail": "Gefunden:\n{files}",
       "severe": "„{name}“ enthält Merkmale von Schadsoftware. Starte nur, wenn du sicher bist, dass die Mod echt ist.",
       "unusual": "„{name}“ enthält etwas Ungewöhnliches für eine Mod.",
+      "damaged": "„{name}“ konnte nicht geprüft werden, weil die Datei beschädigt ist.",
       "codes": {
         "webhook": "Schickt Daten an einen Discord-Webhook, so verschicken Token-Diebe ihre Beute (in {where}).",
         "telegram": "Schickt Daten an einen Telegram-Bot, so verschicken Token-Diebe ihre Beute (in {where}).",
@@ -718,10 +719,8 @@
     "downloadingFiles": "Lade {count} Dateien …",
     "extracting": "Entpacke Dateien …",
     "installing": "Installiere Modpack …",
-    "updating": "Aktualisiere Modpack …",
     "invalidPack": "Das ist kein gültiges Modpack.",
     "missingHash": "„{file}“ hat keine Prüfsumme und wird nicht geladen.",
-    "notModpack": "Diese Instanz ist kein Modpack.",
     "untrustedDownload": "„{file}“ kommt von einer nicht erlaubten Quelle.",
     "title": "Modpacks",
     "allVersions": "Alle Versionen",

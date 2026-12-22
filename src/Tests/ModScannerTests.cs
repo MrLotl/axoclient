@@ -2,6 +2,10 @@ using System.IO.Compression;
 using System.Text;
 using AxoClient.Common;
 using AxoClient.Content;
+using AxoClient.Content.Contract;
+using AxoClient.DataModel.Content;
+using AxoClient.DataModel.Launch;
+using AxoClient.Launch.Checks;
 
 namespace AxoClient.Tests
 {
@@ -79,11 +83,37 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task KaputteDateiIstKeinFund()
+        public async Task KaputteDateiGiltNichtAlsGeprueft()
         {
             var path = Path.Combine(_directory, "broken.jar");
             File.WriteAllText(path, "kein zip");
-            Assert.Empty(await _scanner.ScanFile(path));
+            await Assert.ThrowsAsync<InvalidDataException>(() => _scanner.Scan(path, "kaputt", CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidDataException>(() => _scanner.Scan(path, "kaputt", CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(ContentSource.Local, 8, true)]
+        [InlineData(ContentSource.Modrinth, 8, true)]
+        [InlineData(ContentSource.Modrinth, 500, false)]
+        public async Task KaputteModWarntNurWennSieNichtNeuGeladenWird(ContentSource source, long expectedSize, bool warns)
+        {
+            var folders = await new TestServices().Get<IContentFolders>();
+            var directory = Path.Combine(_directory, await folders.Of(ContentType.Mod));
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "broken.jar"), "kein zip");
+            var content = new ContentDocument();
+            content.Mods.Add(new ContentEntry
+            {
+                File = "broken.jar", Name = "Kaputt", Source = source, VersionId = "v1", Size = expectedSize, Hashes = new("abc", null)
+            });
+            var context = new LaunchContext
+            {
+                LaunchId = "test", Instance = null!, Content = content, Settings = null!, GamePath = null!, GameDir = _directory
+            };
+
+            var results = await new MalwareCheck(_scanner, null!, folders, new AppLog(new LogRedactor())).Run(context, CancellationToken.None);
+
+            Assert.Equal(warns, results.Any(result => result.Severity == Severity.Warning && result.Message.Code == "pipeline.malware.damaged"));
         }
     }
 }

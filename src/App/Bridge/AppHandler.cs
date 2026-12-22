@@ -171,7 +171,6 @@ namespace AxoClient.App.Bridge
                 return null;
             });
 
-            router.On("jobs.list", () => Task.FromResult<object?>(_jobs.Active));
             router.On<JobData>("jobs.cancel", async (request, _) => await _jobs.Cancel(request.Id));
 
             router.On<OpenFileData>("dialog.openFile", async (request, _) =>

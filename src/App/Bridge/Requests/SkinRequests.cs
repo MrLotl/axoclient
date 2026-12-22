@@ -17,7 +17,5 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record ReviewData(string Id, bool Approve, string? Reason);
 
-    public sealed record OfficialCapeData(string Name, string Base64);
-
     public sealed record AdminData(string Uuid, bool Admin);
 }

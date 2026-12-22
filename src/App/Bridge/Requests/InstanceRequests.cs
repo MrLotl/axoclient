@@ -22,8 +22,6 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record ExportData(string Id, string Format, string FileRef);
 
-    public sealed record ImportData(string FileRef);
-
     public sealed record WorldData(string Id, string Folder);
 
     public sealed record WorldImportData(string Id, List<string> FileRefs);

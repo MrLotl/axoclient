@@ -99,8 +99,6 @@ namespace AxoClient.App.Bridge
                 return join;
             });
 
-            router.On("games.running", () => Task.FromResult<object?>(_games.Running));
-
             router.On<PromptIdData>("launch.promptShown", async (request, _) => await _prompt.Shown(request.PromptId));
             router.On<ResolveData>("launch.resolve", async (request, _) => await _prompt.Resolve(request.PromptId,
                 new PromptDecision(request.Choice, request.Actions, request.Silence)));

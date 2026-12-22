@@ -52,8 +52,6 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            router.On("settings.get", () => Task.FromResult<object?>(_settings.Current));
-
             router.On("settings.completeSetup", async _ =>
             {
                 if (!_settings.Current.SetupDone)
@@ -147,8 +145,6 @@ namespace AxoClient.App.Bridge
                 var major = await _java.ReadMajor(path, cancellationToken);
                 return new { path, major };
             });
-
-            router.On("java.list", async cancellationToken => await _java.FindAll(cancellationToken));
 
             router.On("update.state", () => Task.FromResult<object?>(new { available = _launcherUpdates.Available, installed = _launcherUpdates.IsInstalled, previous = _launcherUpdates.PreviousVersion }));
             router.On("update.rollBack", async _ =>

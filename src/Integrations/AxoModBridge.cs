@@ -157,7 +157,7 @@ namespace AxoClient.Integrations
                     return;
                 }
 
-                var accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+                var accept = ProtocolHashes.WebSocketAccept(key);
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(
                     "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
                     $"Sec-WebSocket-Accept: {accept}\r\n\r\n"), cancellationToken);

@@ -32,11 +32,6 @@ namespace AxoClient.App.Bridge
             ISocialManager social = _social;
 
             router.On("social.state", () => Task.FromResult<object?>(new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available, hidden = social.Hidden }));
-            router.On("social.sync", async cancellationToken =>
-            {
-                await social.SyncNow(cancellationToken);
-                return new { friends = social.Friends, inbox = social.Inbox, me = social.Me, available = social.Available, hidden = social.Hidden };
-            });
             router.On<NameData>("social.request", async (request, cancellationToken) =>
             {
                 await social.SendRequest(request.Name, cancellationToken);

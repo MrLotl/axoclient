@@ -115,16 +115,6 @@ namespace AxoClient.App.Bridge
                 await _axoCapes.Review(request.Id, request.Approve, request.Reason, cancellationToken);
                 return await _axoCapes.Submissions(cancellationToken);
             });
-            router.On<OfficialCapeData>("admin.uploadCape", async (request, cancellationToken) =>
-            {
-                await _axoCapes.UploadOfficial(request.Name, Convert.FromBase64String(request.Base64), cancellationToken);
-                return null;
-            });
-            router.On<IdData>("admin.deleteCape", async (request, cancellationToken) =>
-            {
-                await _axoCapes.DeleteOfficial(request.Id, cancellationToken);
-                return null;
-            });
             router.On("admin.admins", async cancellationToken => await _axoCapes.Admins(cancellationToken));
             router.On<AdminData>("admin.setAdmin", async (request, cancellationToken) =>
             {

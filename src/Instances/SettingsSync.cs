@@ -238,9 +238,7 @@ namespace AxoClient.Instances
         private async Task writeAtomic(string file, string text, CancellationToken cancellationToken)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            var temp = file + ".tmp";
-            await File.WriteAllTextAsync(temp, text, cancellationToken);
-            File.Move(temp, file, overwrite: true);
+            await AtomicFile.WriteText(file, text, cancellationToken);
         }
 
         private sealed class Snapshot

@@ -1,7 +1,5 @@
 namespace AxoClient.App.Bridge.Requests
 {
-    public sealed record HiddenData(bool Hidden);
-
     public sealed record ChatLoadData(string? Friend, long? Before = null);
 
     public sealed record ChatSendData(string? Friend, string Text);

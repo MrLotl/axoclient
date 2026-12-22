@@ -16,8 +16,6 @@ namespace AxoClient.Common
 
         Task<string> Sha1Hex(Stream stream);
 
-        Task<string> Sha512Hex(Stream stream);
-
         Task<string> Sha256Hex(byte[] data);
     }
 }

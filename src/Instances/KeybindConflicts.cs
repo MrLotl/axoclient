@@ -64,9 +64,7 @@ namespace AxoClient.Instances
                     lines[i] = lines[i][..colon] + ":" + key;
                 }
             }
-            var temp = file + ".tmp";
-            await File.WriteAllTextAsync(temp, string.Join('\n', lines), cancellationToken);
-            File.Move(temp, file, overwrite: true);
+            await AtomicFile.WriteText(file, string.Join('\n', lines), cancellationToken);
         }
 
         private Task<KeyBindingEntry> entryOf(string option)

@@ -38,12 +38,6 @@ namespace AxoClient.App.Bridge
         public override void Register(MessageRouter router, MainWindow window)
         {
             router.On<UuidData>("social.profile", async (request, cancellationToken) => await _social.Profile(request.Uuid, cancellationToken));
-            router.On<HiddenData>("social.hidden", async (request, _) =>
-            {
-                await _social.SetHidden(request.Hidden);
-                return null;
-            });
-
             router.On("chat.unread", () => Task.FromResult<object?>(_chat.Unread));
             router.On<ChatLoadData>("chat.load", async (request, cancellationToken) => await _chat.Load(request.Friend, request.Before, cancellationToken));
             router.On<ChatSendData>("chat.send", async (request, cancellationToken) => await _chat.Send(request.Friend, request.Text, cancellationToken));

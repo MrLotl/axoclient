@@ -98,7 +98,6 @@ namespace AxoClient.Common
             IsValidId(id) ? id! : throw new AxoException("errors.invalidId");
 
         public Task<string> Sha1Hex(Stream stream) => Task.FromResult(Convert.ToHexString(SHA1.HashData(stream)).ToLowerInvariant());
-        public Task<string> Sha512Hex(Stream stream) => Task.FromResult(Convert.ToHexString(SHA512.HashData(stream)).ToLowerInvariant());
         public Task<string> Sha256Hex(byte[] data) => Task.FromResult(Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant());
     }
 }

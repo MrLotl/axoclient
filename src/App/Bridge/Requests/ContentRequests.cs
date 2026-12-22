@@ -34,5 +34,4 @@ namespace AxoClient.App.Bridge.Requests
 
     public sealed record ModpackInstallData(string Source, string ProjectId, string? VersionId);
 
-    public sealed record ModpackUpdateData(string Id, string VersionId);
 }

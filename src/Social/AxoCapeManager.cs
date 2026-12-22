@@ -163,17 +163,6 @@ namespace AxoClient.Social
             await _client.Send(HttpMethod.Post, $"/admin/submissions/{Uri.EscapeDataString(submissionId)}",
                 new { approve, reason = reason == null ? null : await _textHelper.Clean(reason, 200) }, cancellationToken);
 
-        public async Task UploadOfficial(string name, byte[] png, CancellationToken cancellationToken)
-        {
-            if (!await _skinFiles.IsValidCape(png))
-            {
-                throw new AxoException("capes.invalidImage");
-            }
-
-            using var form = await createCapeForm(await _textHelper.Clean(name, 40), png);
-            using var _ = await _client.SendRaw(HttpMethod.Post, "/admin/capes", form, cancellationToken);
-        }
-
         private async Task<MultipartFormDataContent> createCapeForm(string name, byte[] png)
         {
             var form = new MultipartFormDataContent();
@@ -194,9 +183,6 @@ namespace AxoClient.Social
             form.Add(content);
             return Task.CompletedTask;
         }
-
-        public Task DeleteOfficial(string id, CancellationToken cancellationToken) =>
-            _client.Send(HttpMethod.Delete, $"/admin/capes/{Uri.EscapeDataString(id)}", cancellationToken: cancellationToken);
 
         public async Task<IReadOnlyList<AdminEntry>> Admins(CancellationToken cancellationToken) =>
             await _client.Send<List<AdminEntry>>(HttpMethod.Get, "/admin/admins", cancellationToken: cancellationToken) ?? [];

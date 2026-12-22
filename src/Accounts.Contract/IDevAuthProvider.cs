@@ -5,7 +5,5 @@ namespace AxoClient.Accounts.Contract
         bool Enabled { get; }
 
         string PendingName { get; set; }
-
-        Task<string> OfflineUuid(string name);
     }
 }

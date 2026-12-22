@@ -27,10 +27,6 @@ namespace AxoClient.Social.Contract
 
         Task Review(string submissionId, bool approve, string? reason, CancellationToken cancellationToken);
 
-        Task UploadOfficial(string name, byte[] png, CancellationToken cancellationToken);
-
-        Task DeleteOfficial(string id, CancellationToken cancellationToken);
-
         Task<IReadOnlyList<AdminEntry>> Admins(CancellationToken cancellationToken);
 
         Task SetAdmin(string uuid, bool admin, CancellationToken cancellationToken);

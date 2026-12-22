@@ -78,8 +78,6 @@ namespace AxoClient.App.Bridge
                     request.Page, request.PageSize), cancellationToken);
             });
 
-            router.On<ProjectData>("content.project", async (request, cancellationToken) => await (await _providers.Get(request.Source)).GetProject(request.Id, cancellationToken));
-
             router.On<ProjectData>("content.details", async (request, cancellationToken) => await (await _providers.Get(request.Source)).GetDetails(request.Id, cancellationToken));
 
             router.On<ProjectVersionsData>("content.projectVersions", async (request, cancellationToken) =>
@@ -149,12 +147,6 @@ namespace AxoClient.App.Bridge
                 return await _content.List(request.Id, request.Type, cancellationToken);
             });
 
-            router.On<IdData>("content.identify", async (request, cancellationToken) =>
-            {
-                await _content.IdentifyLocal(request.Id, cancellationToken);
-                return null;
-            });
-
             router.On<VersionsForData>("content.versionsFor", async (request, cancellationToken) => await _content.VersionsFor(request.Id, request.Type, request.File, request.All, cancellationToken));
 
             router.On<IdData>("content.updates", async (request, cancellationToken) => await _updates.Scan(request.Id, cancellationToken));
@@ -173,13 +165,6 @@ namespace AxoClient.App.Bridge
 
             router.On<ModpackInstallData>("modpacks.install", async (request, _) => await StartJob(_jobs.Run("modpack.install",
                 new TextRef("modpacks.installing"), job => _modpacks.InstallFromSource(request.Source, request.ProjectId, request.VersionId, job))));
-
-            router.On<ModpackUpdateData>("modpacks.update", async (request, _) => await StartJob(_jobs.Run("modpack.update",
-                new TextRef("modpacks.updating"), async job =>
-                {
-                    await _snapshots.Create(request.Id, null, "modpack", job.Sub(0, 0.3));
-                    await _modpacks.Update(request.Id, request.VersionId, job.Sub(0.3, 1));
-                }, request.Id)));
         }
     }
 }

@@ -47,7 +47,8 @@ namespace AxoClient.Servers
                     return Math.Max(major, fallback);
                 }
             }
-            catch (Exception)
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or AxoException
+                                           or IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
                 // API nicht erreichbar: geschätzte Version verwenden
             }

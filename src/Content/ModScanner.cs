@@ -10,7 +10,7 @@ namespace AxoClient.Content
 {
     public sealed class ModScanner : IModScanner
     {
-        private const int RulesVersion = 1;
+        private const int RulesVersion = 2;
         private const long MaxEntryBytes = 8 * 1024 * 1024;
         private const int MaxDepth = 2;
 
@@ -91,7 +91,8 @@ namespace AxoClient.Content
                 using var archive = ZipFile.OpenRead(path);
                 await scanArchive(archive, "", 0, findings);
             }
-            catch (InvalidDataException)
+            // Unlesbar ohne Fund: durchlassen, sonst gälte die Datei als sauber und landete so im Cache.
+            catch (InvalidDataException) when (findings.Count > 0)
             {
             }
             return findings.DistinctBy(finding => finding.Code).ToList();
@@ -252,8 +253,7 @@ namespace AxoClient.Content
 
                 var text = await _jsonHelper.Serialize(new CacheDocument { Version = RulesVersion, Files = snapshot }, false);
                 Directory.CreateDirectory(_paths.Cache);
-                await File.WriteAllTextAsync(cacheFile + ".tmp", text, cancellationToken);
-                File.Move(cacheFile + ".tmp", cacheFile, overwrite: true);
+                await AtomicFile.WriteText(cacheFile, text, cancellationToken);
             }
             catch (IOException exception)
             {

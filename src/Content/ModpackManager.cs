@@ -119,7 +119,7 @@ namespace AxoClient.Content
                 loaderVersion), OriginType.Modpack, job.Token);
             try
             {
-                await applyPack(instance.Id, zip, index, job, replaceExisting: false);
+                await applyPack(instance.Id, zip, index, job);
             }
             catch
             {
@@ -129,7 +129,7 @@ namespace AxoClient.Content
             return instance;
         }
 
-        private async Task applyPack(string instanceId, ZipArchive zip, MrpackIndex index, JobContext job, bool replaceExisting)
+        private async Task applyPack(string instanceId, ZipArchive zip, MrpackIndex index, JobContext job)
         {
             var gameDirectory = await _instances.GameDirectory(instanceId);
             var requests = new List<DownloadRequest>();
@@ -165,7 +165,7 @@ namespace AxoClient.Content
                 job.Token.ThrowIfCancellationRequested();
                 var relative = entry.FullName[(entry.FullName.IndexOf('/') + 1)..];
                 var target = await _pathGuard.Combine(gameDirectory, relative);
-                if (!replaceExisting && File.Exists(target) && await isUserData(relative))
+                if (File.Exists(target) && await isUserData(relative))
                 {
                     continue;
                 }
@@ -206,67 +206,6 @@ namespace AxoClient.Content
 
         private Task<bool> isUserData(string relative) =>
             Task.FromResult(relative.StartsWith("saves/") || relative.StartsWith("screenshots/") || relative == "options.txt" || relative == "servers.dat");
-
-        public async Task Update(string instanceId, string versionId, JobContext job)
-        {
-            var instance = await _instances.Get(instanceId, job.Token);
-            if (instance.Origin is not { Type: OriginType.Modpack, Source: "modrinth", ProjectId: { } projectId })
-            {
-                throw new AxoException("modpacks.notModpack");
-            }
-
-            var version = await _modrinth.GetVersion(versionId, job.Token) ?? throw new AxoException("errors.notFound");
-            if (version.ProjectId != projectId)
-            {
-                throw new AxoException("errors.invalidInput");
-            }
-
-            var file = version.Files.FirstOrDefault(candidateFile => candidateFile.FileName.EndsWith(".mrpack")) ?? throw new AxoException("content.noFile");
-            var packPath = Path.Combine(_paths.Tmp, $"{Guid.NewGuid():N}.mrpack");
-            await _downloads.Download(new DownloadRequest(file.Url, packPath, file.Sha1, file.Sha512), await job.Range(0, 0.1), job.Token);
-            var lockLevel = instance.ModLock.Level;
-            var ownMods = await (await _content.Sync(instanceId, job.Token)).Mods.ToAsyncEnumerable().Where(async (ContentEntry mod, CancellationToken _) => !await instance.ModLock.IsLocked(mod)).Select(async (ContentEntry item, CancellationToken _) => await instance.ModLock.KeyOf(item)).ToHashSetAsync();
-            if (lockLevel != ModLockLevel.Off)
-            {
-                instance.ModLock = new ModLock();
-                await _instances.Save(instance, job.Token);
-            }
-            try
-            {
-                using var zip = ZipFile.OpenRead(packPath);
-                var index = await ReadIndex(zip);
-                var (minecraftVersion, loader, loaderVersion) = await ParseDependencies(index.Dependencies);
-
-                var document = await _content.Sync(instanceId, job.Token);
-                var oldPackFiles = document.Mods.Where(mod => mod.Source == ContentSource.Modrinth).Select(mod => mod.File).ToList();
-                if (oldPackFiles.Count > 0)
-                {
-                    await _content.Remove(instanceId, ContentType.Mod, oldPackFiles, job.Token);
-                }
-
-                await _instances.Update(instanceId, new InstanceUpdate(MinecraftVersion: minecraftVersion, Loader: loader, LoaderVersion: loaderVersion),
-                    job.Token);
-                await applyPack(instanceId, zip, index, job, replaceExisting: true);
-                instance = await _instances.Get(instanceId, job.Token);
-                instance.Origin.VersionId = version.Id;
-                instance.Origin.VersionName = version.VersionNumber;
-                await _instances.Save(instance, job.Token);
-            }
-            finally
-            {
-                File.Delete(packPath);
-                if (lockLevel != ModLockLevel.Off)
-                {
-                    var locked = await _content.SetModLock(instanceId, lockLevel, adoptCurrent: true, CancellationToken.None);
-                    if (lockLevel == ModLockLevel.Pack)
-                    {
-                        var current = await _instances.Get(instanceId, CancellationToken.None);
-                        current.ModLock.PackMods = locked.PackMods.Where(packMod => !ownMods.Contains(packMod)).ToList();
-                        await _instances.Save(current, CancellationToken.None);
-                    }
-                }
-            }
-        }
 
         public async Task ExportMrpack(string instanceId, string targetPath, JobContext job)
         {

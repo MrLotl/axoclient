@@ -10,8 +10,6 @@ namespace AxoClient.Content.Contract
 
         Task<Instance> ImportMrpack(string packPath, JobContext job, string? nameOverride = null);
 
-        Task Update(string instanceId, string versionId, JobContext job);
-
         Task ExportMrpack(string instanceId, string targetPath, JobContext job);
 
         Task<IReadOnlyList<ContentVersion>> Versions(string source, string projectId, CancellationToken cancellationToken);

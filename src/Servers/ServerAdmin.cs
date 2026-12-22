@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -235,7 +234,7 @@ namespace AxoClient.Servers
             }
 
             var online = (await readProperties(id, cancellationToken)).GetValueOrDefault("online-mode") != "false";
-            var (uuid, exactName) = online ? await lookUp(name, cancellationToken) : (offlineUuid(name), name);
+            var (uuid, exactName) = online ? await lookUp(name, cancellationToken) : (ProtocolHashes.OfflineUuid(name), name);
             var entry = new JsonObject { ["uuid"] = uuid, ["name"] = exactName };
             fill(entry);
             array.Add(entry);
@@ -284,16 +283,6 @@ namespace AxoClient.Servers
             {
             }
             throw new AxoException(new TextRef("localServers.players.unknown", ("name", name)));
-        }
-
-        // Gleiche UUID, die ein Server im Offline-Modus für einen Namen bildet (Version 3 aus "OfflinePlayer:<Name>").
-        private static string offlineUuid(string name)
-        {
-            var hash = MD5.HashData(Encoding.UTF8.GetBytes("OfflinePlayer:" + name));
-            hash[6] = (byte)((hash[6] & 0x0f) | 0x30);
-            hash[8] = (byte)((hash[8] & 0x3f) | 0x80);
-            var hex = Convert.ToHexStringLower(hash);
-            return $"{hex[..8]}-{hex[8..12]}-{hex[12..16]}-{hex[16..20]}-{hex[20..]}";
         }
 
         // ---------- server.properties ----------
