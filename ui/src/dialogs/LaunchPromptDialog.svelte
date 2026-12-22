@@ -80,11 +80,11 @@
     {/each}
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={() => resolve('cancel')}>{t('common.cancel')}</button>
+    <button class="btn btn-secondary" onclick={() => resolve('cancel')}>{t('common.cancel')}</button>
     {#if canStartAnyway}
-      <button class="btn btn-second" onclick={() => resolve('startAnyway')}>{t('pipeline.dialog.startAnyway')}</button>
+      <button class="btn btn-secondary" onclick={() => resolve('startAnyway')}>{t('pipeline.dialog.startAnyway')}</button>
     {/if}
-    <button class="btn btn-grad" onclick={() => resolve('fix')}>
+    <button class="btn btn-primary" onclick={() => resolve('fix')}>
       <Icon name="wrench" size={14} stroke={1.6} />{hasBlocker ? t('pipeline.dialog.fix') : t('pipeline.dialog.fixAndStart')}
     </button>
   {/snippet}

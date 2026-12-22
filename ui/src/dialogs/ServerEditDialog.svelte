@@ -58,7 +58,7 @@
     </span>
   </label>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={!valid || busy} onclick={save}>{server ? t('common.save') : t('common.add')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={!valid || busy} onclick={save}>{server ? t('common.save') : t('common.add')}</button>
   {/snippet}
 </Dialog>

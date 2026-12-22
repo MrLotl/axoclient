@@ -181,8 +181,8 @@
     <span class="hint" style="text-align: center">{selected ? t('capes.previewOf', { name: selected.name }) : t('capes.howOthersSee')}</span>
     {#if selected}
       <div class="row" in:fadeSlide={{ y: 6 }}>
-        <button class="btn btn-ghost sm" onclick={() => (selected = null)}>{t('skins.backToCurrent')}</button>
-        <button class="btn btn-grad sm" disabled={applying || selectedIsCurrent} onclick={applySelected}>
+        <button class="btn btn-secondary sm" onclick={() => (selected = null)}>{t('skins.backToCurrent')}</button>
+        <button class="btn btn-primary sm" disabled={applying || selectedIsCurrent} onclick={applySelected}>
           {#if applying}<span class="spinner"></span>{/if}{selectedIsCurrent ? t('skins.active') : t('skins.use')}
         </button>
       </div>
@@ -248,8 +248,8 @@
           <h2>{t('capes.ownTitle')}</h2>
           <span class="hint">{t('capes.ownHint')}</span>
         </div>
-        <button class="btn btn-second sm" onclick={() => (editor = { cape: null })}><Icon name="pencil" size={13} />{t('capes.paint')}</button>
-        <button class="btn btn-second sm" onclick={() => (editor = 'upload')}><Icon name="upload" size={13} />{t('capes.uploadFile')}</button>
+        <button class="btn btn-secondary sm" onclick={() => (editor = { cape: null })}><Icon name="pencil" size={13} />{t('capes.paint')}</button>
+        <button class="btn btn-secondary sm" onclick={() => (editor = 'upload')}><Icon name="upload" size={13} />{t('capes.uploadFile')}</button>
       </div>
       <div class="own">
         {#each own as c, i (c.id)}
@@ -265,11 +265,11 @@
             <span class="cape-name truncate">{c.name}</span>
             <span class="st {c.status}" title={c.reason ?? ''}>{c.active ? t('skins.active') : status(c)}</span>
             {#if c.status === 'approved'}
-              <button class="btn {c.active ? 'btn-ghost' : 'btn-second'} sm full" disabled={c.active} onclick={() => setAxo('custom', c.id)}>{c.active ? t('skins.active') : t('skins.use')}</button>
+              <button class="btn btn-secondary sm full" disabled={c.active} onclick={() => setAxo('custom', c.id)}>{c.active ? t('skins.active') : t('skins.use')}</button>
             {:else if c.status === 'pending'}
-              <button class="btn btn-ghost sm full" onclick={() => withdraw(c)}>{t('capes.withdraw')}</button>
+              <button class="btn btn-secondary sm full" onclick={() => withdraw(c)}>{t('capes.withdraw')}</button>
             {:else}
-              <button class="btn btn-second sm full" disabled={!serviceOk} title={serviceOk ? t('capes.submitHint') : t('service.unavailable')} onclick={() => submit(c)}>
+              <button class="btn btn-secondary sm full" disabled={!serviceOk} title={serviceOk ? t('capes.submitHint') : t('service.unavailable')} onclick={() => submit(c)}>
                 <Icon name="send" size={12} />{t('capes.submitShort')}
               </button>
             {/if}

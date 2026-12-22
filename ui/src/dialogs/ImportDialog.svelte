@@ -217,7 +217,7 @@
             {#if r.error}<span class="r-note err">{tr(r.error)}</span>{/if}
             {#each r.notes as n, i (i)}<span class="r-note">{tr(n)}</span>{/each}
           </div>
-          {#if r.instanceId}<button class="btn btn-second sm" disabled={running} onclick={() => open(r.instanceId!)}>{t('import.open')}</button>{/if}
+          {#if r.instanceId}<button class="btn btn-secondary sm" disabled={running} onclick={() => open(r.instanceId!)}>{t('import.open')}</button>{/if}
         </div>
       {/each}
     </div>
@@ -260,8 +260,8 @@
             <strong class="drop-title">{t('import.fileTitle')}</strong>
             <span class="hint">{t('import.fileText')}</span>
             <div class="row" style="gap: 8px">
-              <button class="btn btn-second sm" disabled={fileBusy} onclick={chooseFile}><Icon name="upload" size={13} />{t('import.chooseFile')}</button>
-              <button class="btn btn-second sm" disabled={fileBusy} onclick={chooseFolder}><Icon name="folder" size={13} />{t('import.chooseFolder')}</button>
+              <button class="btn btn-secondary sm" disabled={fileBusy} onclick={chooseFile}><Icon name="upload" size={13} />{t('import.chooseFile')}</button>
+              <button class="btn btn-secondary sm" disabled={fileBusy} onclick={chooseFolder}><Icon name="folder" size={13} />{t('import.chooseFolder')}</button>
             </div>
           </DropZone>
         {:else if current}
@@ -269,7 +269,7 @@
             <h3>{current.name}</h3>
             <div class="grow"></div>
             {#if !into && current.instances.some((i) => !i.problem)}
-              <button class="btn btn-flat sm" onclick={toggleAll}>
+              <button class="btn btn-quiet sm" onclick={toggleAll}>
                 {current.instances.filter((i) => !i.problem).every((i) => selected[i.id]) ? t('import.selectNone') : t('import.selectAll')}
               </button>
             {/if}
@@ -339,11 +339,11 @@
 
   {#snippet footer()}
     {#if results}
-      <button class="btn btn-grad" disabled={running} onclick={onclose}>{t('import.done')}</button>
+      <button class="btn btn-primary" disabled={running} onclick={onclose}>{t('import.done')}</button>
     {:else}
       <span class="hint grow">{into ? t('transfer.note') : count ? t('import.selected', { count }) : t('import.note')}</span>
-      <button class="btn btn-ghost" disabled={running || fileBusy} onclick={onclose}>{t('common.cancel')}</button>
-      <button class="btn btn-grad" disabled={!count || invalid || noParts || running || fileBusy} onclick={run}>
+      <button class="btn btn-secondary" disabled={running || fileBusy} onclick={onclose}>{t('common.cancel')}</button>
+      <button class="btn btn-primary" disabled={!count || invalid || noParts || running || fileBusy} onclick={run}>
         {#if running}<span class="spinner"></span>{/if}{into ? t('transfer.run') : t('import.run', { count })}
       </button>
     {/if}

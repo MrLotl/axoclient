@@ -154,13 +154,13 @@
         <span class="dim">{bytes(totalSize)}</span>
       </span>
     {/if}
-    <button class="btn btn-tool square" aria-label={t('worlds.openFolder')} title={t('worlds.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'saves' })}><Icon name="folder" /></button>
+    <button class="btn btn-secondary square" aria-label={t('worlds.openFolder')} title={t('worlds.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'saves' })}><Icon name="folder" /></button>
     {#if orphanBackups.length}
-      <button class="btn btn-tool" onclick={() => (showBackups = true)} aria-haspopup="dialog" title={t('worlds.orphanBackupsHint')}>
+      <button class="btn btn-secondary" onclick={() => (showBackups = true)} aria-haspopup="dialog" title={t('worlds.orphanBackupsHint')}>
         <Icon name="history" />{t('worlds.orphanBackups')}<span class="count">{orphanBackups.length}</span>
       </button>
     {/if}
-    <button class="btn btn-tool" onclick={pickImport}><Icon name="import" stroke={1.8} />{t('worlds.import')}</button>
+    <button class="btn btn-secondary" onclick={pickImport}><Icon name="import" stroke={1.8} />{t('worlds.import')}</button>
     <Segmented bind:value={view} label={t('common.view')} options={[{ value: 'grid', icon: 'grid', aria: t('common.gridView') }, { value: 'list', icon: 'list', aria: t('common.listView') }]} />
   </div>
 
@@ -211,7 +211,7 @@
             <button class="icon-btn small" aria-label={t('worlds.backupNamed', { name: w.name })} title={t('worlds.backup')} onclick={() => backup(w)}><Icon name="archive" size={14} /></button>
             <button class="icon-btn small" aria-label={t('worlds.openFolder')} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'world', id: instanceId, sub: w.folder })}><Icon name="folder" size={14} /></button>
             <div class="grow"></div>
-            <button class="btn btn-second sm play" aria-label={t('worlds.playNamed', { name: w.name })} title={t('common.play')} onclick={() => app.launch(instanceId, { world: w.folder })}><Icon name="play" size={12} /><span class="play-label">{t('common.play')}</span></button>
+            <button class="btn btn-secondary sm play" aria-label={t('worlds.playNamed', { name: w.name })} title={t('common.play')} onclick={() => app.launch(instanceId, { world: w.folder })}><Icon name="play" size={12} /><span class="play-label">{t('common.play')}</span></button>
           </div>
         </article>
       {/each}
@@ -243,7 +243,7 @@
     min-width: 160px;
     height: 36px;
   }
-  .btn-tool .count {
+  .btn-secondary .count {
 
     min-width: 18px;
     height: 18px;

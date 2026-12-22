@@ -9,6 +9,7 @@
   import { t } from '../lib/i18n';
   import { statusText, presenceColors, ago } from '../lib/util/social';
   import type { FriendProfile } from '../lib/types';
+  import { dateOnly } from '../lib/util/format';
 
   let { uuid, onclose }: { uuid: string; onclose: () => void } = $props();
   const friend = $derived(app.social.friends.find((f) => f.uuid === uuid));
@@ -86,7 +87,7 @@
 
         {#if profile}
           <div class="facts">
-            <div class="fact"><span class="label">{t('friends.since')}</span><span class="value">{new Date(profile.since).toLocaleDateString('de-DE')}</span></div>
+            <div class="fact"><span class="label">{t('friends.since')}</span><span class="value">{dateOnly(profile.since)}</span></div>
             <div class="fact"><span class="label">{t('friends.together')}</span><span class="value">{profile.together >= 60 ? playtime(profile.together) : t('friends.notYet')}</span></div>
             {#if profile.last}<div class="fact"><span class="label">{t('friends.lastTogether')}</span><span class="value">{ago(profile.last)}</span></div>{/if}
           </div>
@@ -108,16 +109,16 @@
         {#if confirmRemove}
           <div class="confirm">
             <span>{t('friends.removeConfirm', { name: friend.name })}</span>
-            <button class="btn btn-ghost sm" onclick={() => (confirmRemove = false)}>{t('common.cancel')}</button>
+            <button class="btn btn-secondary sm" onclick={() => (confirmRemove = false)}>{t('common.cancel')}</button>
             <button class="btn btn-danger sm" style="background: var(--red-soft)" onclick={remove}>{t('friends.remove')}</button>
           </div>
         {:else}
           <div class="row">
             {#if friend.join}
-              <button class="btn btn-second compact" onclick={() => { onclose(); app.joinAddress(friend.join!); }}><Icon name="play" size={13} />{t('friends.joinShort')}</button>
+              <button class="btn btn-secondary compact" onclick={() => { onclose(); app.joinAddress(friend.join!); }}><Icon name="play" size={13} />{t('friends.joinShort')}</button>
             {/if}
-            <button class="btn btn-second compact" onclick={openChat}><Icon name="chat" size={14} />{t('chat.write')}</button>
-            <button class="btn btn-second compact" onclick={invite}><Icon name="send" size={14} stroke={1.6} />{t('friends.invite')}</button>
+            <button class="btn btn-secondary compact" onclick={openChat}><Icon name="chat" size={14} />{t('chat.write')}</button>
+            <button class="btn btn-secondary compact" onclick={invite}><Icon name="send" size={14} stroke={1.6} />{t('friends.invite')}</button>
             <div class="grow"></div>
             <button class="icon-btn" aria-label={t('report.title', { name: friend.name })} title={t('report.short')} onclick={() => (app.dialog = { kind: 'report', data: { uuid, name: friend.name } })}><Icon name="flag" size={14} /></button>
             <button class="icon-btn trash" aria-label={t('friends.block')} title={t('friends.block')} onclick={block}><Icon name="lock" size={14} /></button>

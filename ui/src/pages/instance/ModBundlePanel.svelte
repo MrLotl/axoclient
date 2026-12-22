@@ -146,7 +146,7 @@
               </span>
               {#if open.length > 1 && open.every((m) => m.excludes.length === 0)}
                 {@const all = open.every((m) => selected.includes(m.key))}
-                <button class="btn btn-flat sm" disabled={blocked} onclick={() => setGroup(group, !all)}>{all ? t('modBundles.none') : t('modBundles.all')}</button>
+                <button class="btn btn-quiet sm" disabled={blocked} onclick={() => setGroup(group, !all)}>{all ? t('modBundles.none') : t('modBundles.all')}</button>
               {/if}
             </div>
             <div class="list">
@@ -183,7 +183,7 @@
         <span class="hint status truncate"><span class="spinner dark"></span>{tr(job.status)}</span>
       {/if}
       <div class="grow"></div>
-      <button class="btn btn-grad" disabled={blocked || selected.length === 0} onclick={install}>
+      <button class="btn btn-primary" disabled={blocked || selected.length === 0} onclick={install}>
         {#if running}<span class="spinner"></span>{:else}<Icon name={bundle === 'performance' ? 'bolt' : 'download'} size={14} />{/if}
         {selected.length === 0 ? t('modBundles.nothingSelected') : selected.length === 1 ? t('modBundles.installOne') : t('modBundles.install', { count: selected.length })}
       </button>

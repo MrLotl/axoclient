@@ -12,11 +12,11 @@ export function bytes(value: number): string {
     v /= 1024;
     i++;
   }
-  return `${v.toLocaleString('de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
+  return `${num(v, v < 10 ? 1 : 0)} ${units[i]}`;
 }
 
 export function megabytes(mb: number): string {
-  return mb >= 1024 ? t('common.gb', { value: (mb / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 }) }) : t('common.mb', { value: mb });
+  return mb >= 1024 ? t('common.gb', { value: num(mb / 1024, 1) }) : t('common.mb', { value: mb });
 }
 
 export function ago(iso: string | number | null | undefined): string {
@@ -45,7 +45,7 @@ export function ago(iso: string | number | null | undefined): string {
   if (days < 30) {
     return t('common.daysAgo', { count: days });
   }
-  return new Date(time).toLocaleDateString('de-DE');
+  return dateOnly(time);
 }
 
 export function duration(seconds: number): string {
@@ -68,14 +68,30 @@ export function versionLabel(mc: string, loader: LoaderType | string): string {
 
 export function compactNumber(n: number): string {
   if (n >= 1_000_000) {
-    return `${(n / 1_000_000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Mio.`;
+    return `${num(n / 1_000_000, 1)} Mio.`;
   }
   if (n >= 1_000) {
-    return `${(n / 1_000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tsd.`;
+    return `${num(n / 1_000, 1)} Tsd.`;
   }
-  return n.toLocaleString('de-DE');
+  return num(n);
 }
 
 export function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+export function num(value: number, digits?: number): string {
+  return value.toLocaleString('de-DE', { maximumFractionDigits: digits });
+}
+
+export function dateOnly(value: string | number): string {
+  return new Date(value).toLocaleDateString('de-DE');
+}
+
+export function dateTime(value: string | number): string {
+  return new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+export function hourMinute(value: string | number | Date): string {
+  return new Date(value).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }

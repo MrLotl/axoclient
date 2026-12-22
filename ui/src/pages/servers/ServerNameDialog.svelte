@@ -100,9 +100,9 @@
   {/if}
   {#snippet footer()}
     {#if current}<button class="btn btn-quiet release" disabled={busy} onclick={() => release(server.id)}>{t('serverNames.release')}</button>{/if}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
     {#if !full}
-      <button class="btn btn-grad" disabled={busy || !name || !!problem || (name === current?.name && inviteOnly === wasOnly)} onclick={save}>
+      <button class="btn btn-primary" disabled={busy || !name || !!problem || (name === current?.name && inviteOnly === wasOnly)} onclick={save}>
         {#if busy}<span class="spinner"></span>{t('serverNames.checking')}{:else}{t('common.save')}{/if}
       </button>
     {/if}

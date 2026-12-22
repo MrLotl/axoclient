@@ -6,7 +6,7 @@
   import Icon from '../../lib/components/Icon.svelte';
   import { shownAddress } from '../../lib/util/inviteAddress';
   import Segmented from '../../lib/components/Segmented.svelte';
-  import { ago, bytes, duration } from '../../lib/util/format';
+  import { ago, bytes, duration, hourMinute } from '../../lib/util/format';
   import { keyLabel } from '../../lib/util/keys';
   import { app } from '../../lib/stores/app.svelte';
   import { flip } from 'svelte/animate';
@@ -169,7 +169,7 @@
     const d = new Date(activity.lastPlayed);
     const isToday = key(d) === key(today);
     return isToday
-      ? t('instance.overview.today', { time: d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })
+      ? t('instance.overview.today', { time: hourMinute(d) })
       : d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
   });
 
@@ -197,7 +197,7 @@
         {t('keys.banner', { count: keyConflicts.length })}
         <span class="examples">{keyConflicts.slice(0, 3).map((c) => keyLabel(c.key)).join(' · ')}</span>
       </span>
-      <button class="btn btn-second sm" onclick={() => (app.dialog = { kind: 'keyConflicts', data: { instanceId: details.instance.id, name: details.instance.name, onresolved: loadKeyConflicts } })}>{t('keys.resolve')}</button>
+      <button class="btn btn-secondary sm" onclick={() => (app.dialog = { kind: 'keyConflicts', data: { instanceId: details.instance.id, name: details.instance.name, onresolved: loadKeyConflicts } })}>{t('keys.resolve')}</button>
     </div>
   {/if}
   <div class="stats">

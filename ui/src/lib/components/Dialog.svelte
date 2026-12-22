@@ -42,7 +42,7 @@
   $effect(() => {
     const previous = document.activeElement as HTMLElement | null;
     queueMicrotask(() => {
-      const target = box?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select, button.btn-grad') ?? box;
+      const target = box?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select, button.btn-primary') ?? box;
       target?.focus();
     });
     return () => previous?.focus?.();

@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string">
   import Icon from './Icon.svelte';
+  import { num } from '../util/format';
   let {
     value = $bindable(),
     options,
@@ -54,7 +55,7 @@
         onchange?.(opt.value);
       }}>
       {#if opt.icon}<Icon name={opt.icon} />{/if}{opt.label ?? ''}
-      {#if opt.count != null}<span class="seg-count">{opt.count.toLocaleString('de-DE')}</span>{/if}
+      {#if opt.count != null}<span class="seg-count">{num(opt.count)}</span>{/if}
     </button>
   {/each}
 </div>

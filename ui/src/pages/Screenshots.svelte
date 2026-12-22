@@ -9,7 +9,7 @@
   import EmptyState from '../lib/components/EmptyState.svelte';
   import Select from '../lib/components/Select.svelte';
   import Head from '../lib/components/Head.svelte';
-  import { bytes } from '../lib/util/format';
+  import { bytes, hourMinute } from '../lib/util/format';
   import type { ScreenshotInfo } from '../lib/types';
   import { fade } from 'svelte/transition';
   import { fadeOut, fadeLoad, pop, reducedMotion, DUR, fadeOnly } from '../lib/util/motion';
@@ -168,7 +168,7 @@
           {#each group.items as s, i (s.instanceId + '/' + s.file)}
             <button class="shot" onclick={() => (preview = s)} aria-label={t('screenshots.open', { name: s.file })} in:fadeOnly|global={{ duration: DUR.med }}>
               <img src={s.url} alt="" loading="lazy" use:fadeLoad={s.url} />
-              <span class="date">{s.fromUuid ? s.fromName : s.instanceName} · {new Date(s.takenAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
+              <span class="date">{s.fromUuid ? s.fromName : s.instanceName} · {hourMinute(s.takenAt)}</span>
               {#if s.fromUuid}
                 <span class="from" title={t('screenshots.from', { name: s.fromName ?? '' })}><Head uuid={s.fromUuid} size={30} radius={6} /></span>
               {/if}
@@ -192,14 +192,14 @@
     <div class="bar">
       {#if renaming}
         <span class="field" style="height: 34px; flex-grow: 1"><input bind:value={newName} aria-label={t('screenshots.newName')} onkeydown={(e) => e.key === 'Enter' && rename()} /></span>
-        <button class="btn btn-grad sm" onclick={rename}>{t('common.save')}</button>
-        <button class="btn btn-ghost sm" onclick={() => (renaming = false)}>{t('common.cancel')}</button>
+        <button class="btn btn-primary sm" onclick={rename}>{t('common.save')}</button>
+        <button class="btn btn-secondary sm" onclick={() => (renaming = false)}>{t('common.cancel')}</button>
       {:else}
         <span class="grow truncate name">{preview.file}</span>
         {#if preview.fromUuid}
           <span class="from-chip"><Head uuid={preview.fromUuid} size={20} radius={4} />{t('screenshots.from', { name: preview.fromName ?? '' })}</span>
         {:else}
-          <button class="btn btn-flat sm" onclick={() => { const id = preview!.instanceId; preview = null; app.navigate({ page: 'instance', id }); }}>{preview.instanceName}</button>
+          <button class="btn btn-quiet sm" onclick={() => { const id = preview!.instanceId; preview = null; app.navigate({ page: 'instance', id }); }}>{preview.instanceName}</button>
         {/if}
         <span class="hint">{preview.width && preview.height ? `${preview.width}×${preview.height} · ` : ''}{bytes(preview.sizeBytes)}</span>
         {#if app.social.available}

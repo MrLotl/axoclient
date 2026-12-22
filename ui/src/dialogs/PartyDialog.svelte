@@ -111,7 +111,7 @@
                 options={servers.map((s) => ({ value: s.address, label: s.name, hint: s.address }))}
                 onchange={(v) => (address = v)} />
             </span>
-            <button class="btn btn-second" disabled={busy || !address} onclick={move}><Icon name="play" size={13} />{t('party.move')}</button>
+            <button class="btn btn-secondary" disabled={busy || !address} onclick={move}><Icon name="play" size={13} />{t('party.move')}</button>
           </span>
         {/if}
       </div>
@@ -127,14 +127,14 @@
     {#if party}
       <button class="btn btn-danger" disabled={busy} onclick={leave}>{t('party.leave')}</button>
       <div class="grow"></div>
-      <button class="btn btn-second" onclick={() => { onclose(); app.chat = 'party'; }}><Icon name="chat" size={14} />{t('chat.open')}</button>
+      <button class="btn btn-secondary" onclick={() => { onclose(); app.chat = 'party'; }}><Icon name="chat" size={14} />{t('chat.open')}</button>
     {:else}
-      <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
+      <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
     {/if}
     {#if inviting}
-      <button class="btn btn-grad" disabled={busy || selected.length === 0} onclick={invite}>{#if busy}<span class="spinner"></span>{/if}{t('party.invite')}</button>
+      <button class="btn btn-primary" disabled={busy || selected.length === 0} onclick={invite}>{#if busy}<span class="spinner"></span>{/if}{t('party.invite')}</button>
     {:else}
-      <button class="btn btn-grad" onclick={() => (inviting = true)}><Icon name="addUser" size={14} />{t('party.inviteMore')}</button>
+      <button class="btn btn-primary" onclick={() => (inviting = true)}><Icon name="addUser" size={14} />{t('party.inviteMore')}</button>
     {/if}
   {/snippet}
 </Dialog>

@@ -58,11 +58,11 @@
         {/each}
       </div>
     {/if}
-    <button class="btn btn-grad lg" disabled={busy} onclick={login}>
+    <button class="btn btn-primary lg" disabled={busy} onclick={login}>
       {#if busy}<span class="spinner"></span>{:else}<Icon name="microsoft" size={15} />{/if}{t('welcome.login')}
     </button>
     <p class="fine">{t('welcomeBack.windowNote')}</p>
-    <button class="btn btn-flat sm" onclick={() => (app.route = { page: 'home' })}>{t('welcomeBack.skip')}</button>
+    <button class="btn btn-quiet sm" onclick={() => (app.route = { page: 'home' })}>{t('welcomeBack.skip')}</button>
   </div>
 </div>
 

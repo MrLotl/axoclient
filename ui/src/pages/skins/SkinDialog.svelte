@@ -99,8 +99,8 @@
     </div>
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy || !name.trim() || (!skin && !file)} onclick={save}>{skin ? t('common.save') : t('skins.uploadButton')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy || !name.trim() || (!skin && !file)} onclick={save}>{skin ? t('common.save') : t('skins.uploadButton')}</button>
   {/snippet}
 </Dialog>
 

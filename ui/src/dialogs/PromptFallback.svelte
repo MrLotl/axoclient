@@ -30,11 +30,11 @@
     <strong>{hasBlocker ? t('pipeline.dialog.blockerTitle') : t('pipeline.dialog.warningTitle')}</strong>
     <p>{t('pipeline.dialog.fallback', { count: prompt.issues.length })}</p>
     <div class="buttons">
-      <button class="btn btn-ghost" onclick={() => resolve('cancel')}>{t('common.cancel')}</button>
+      <button class="btn btn-secondary" onclick={() => resolve('cancel')}>{t('common.cancel')}</button>
       {#if canStartAnyway}
-        <button class="btn btn-second" onclick={() => resolve('startAnyway')}>{t('pipeline.dialog.startAnyway')}</button>
+        <button class="btn btn-secondary" onclick={() => resolve('startAnyway')}>{t('pipeline.dialog.startAnyway')}</button>
       {/if}
-      <button class="btn btn-grad" onclick={() => resolve('fix')}>{t('pipeline.dialog.fix')}</button>
+      <button class="btn btn-primary" onclick={() => resolve('fix')}>{t('pipeline.dialog.fix')}</button>
     </div>
   </div>
 </div>

@@ -74,8 +74,8 @@
     {/each}
   </ul>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={!current?.path} onclick={() => onpick(current!.path)}>{t('remote.folder.pick')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={!current?.path} onclick={() => onpick(current!.path)}>{t('remote.folder.pick')}</button>
   {/snippet}
 </Dialog>
 

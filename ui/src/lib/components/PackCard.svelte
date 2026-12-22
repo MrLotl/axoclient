@@ -77,7 +77,7 @@
     {:else if current}
       <span class="ok"><Icon name="check" size={12} />{t('packs.current')}</span>
     {:else if view.instanceId}
-      <button class="btn btn-second sm" disabled={busy} onclick={() => run(() => call('packs.update', { id: pack.id }))}>
+      <button class="btn btn-secondary sm" disabled={busy} onclick={() => run(() => call('packs.update', { id: pack.id }))}>
         {#if busy}<span class="spinner"></span>{:else}<Icon name="refresh" size={13} />{/if}{t('packs.update')}
       </button>
     {/if}
@@ -109,16 +109,16 @@
   {/if}
   <div class="actions">
     {#if owner}
-      <button class="btn btn-flat sm" onclick={() => (app.dialog = { kind: 'share', data: { mode: 'instance', instanceId: view.instanceId, permanent: true } })} disabled={!view.instanceId}>
+      <button class="btn btn-quiet sm" onclick={() => (app.dialog = { kind: 'share', data: { mode: 'instance', instanceId: view.instanceId, permanent: true } })} disabled={!view.instanceId}>
         <Icon name="addUser" size={13} />{t('packs.invite')}
       </button>
       <button class="btn btn-danger sm" disabled={busy} onclick={end}>{t('packs.unshare')}</button>
       <div class="grow"></div>
       {#if publishing}
-        <button class="btn btn-flat sm" onclick={() => (publishing = false)}>{t('common.cancel')}</button>
-        <button class="btn btn-grad sm" disabled={busy} onclick={publish}>{#if busy}<span class="spinner"></span>{/if}{t('packs.publish')}</button>
+        <button class="btn btn-quiet sm" onclick={() => (publishing = false)}>{t('common.cancel')}</button>
+        <button class="btn btn-primary sm" disabled={busy} onclick={publish}>{#if busy}<span class="spinner"></span>{/if}{t('packs.publish')}</button>
       {:else}
-        <button class="btn btn-second sm" disabled={!view.instanceId} onclick={() => (publishing = true)}><Icon name="upload" size={13} />{t('packs.publishNew')}</button>
+        <button class="btn btn-secondary sm" disabled={!view.instanceId} onclick={() => (publishing = true)}><Icon name="upload" size={13} />{t('packs.publishNew')}</button>
       {/if}
     {:else}
       <button class="btn btn-danger sm" disabled={busy} onclick={end}>{t('packs.leave')}</button>

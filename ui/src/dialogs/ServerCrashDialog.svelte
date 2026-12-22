@@ -24,11 +24,11 @@
 <Dialog title={t('localServers.crashed', { name: crash.serverName })} subtitle={tr(crash.analysis.cause)} icon="warning" tone="danger" role="alertdialog" width={520} {onclose}>
   <div class="row" style="flex-wrap: wrap">
     {#each crash.analysis.actions as action (action)}
-      <button class="btn btn-second sm" disabled={busy} onclick={() => run(action)}>{t(`crash.actions.${action}`)}</button>
+      <button class="btn btn-secondary sm" disabled={busy} onclick={() => run(action)}>{t(`crash.actions.${action}`)}</button>
     {/each}
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={() => { onclose(); app.navigate({ page: 'console', id: `server:${crash.serverId}` }); }}>{t('localServers.openLogs')}</button>
-    <button class="btn btn-second" onclick={onclose}>{t('common.close')}</button>
+    <button class="btn btn-secondary" onclick={() => { onclose(); app.navigate({ page: 'console', id: `server:${crash.serverId}` }); }}>{t('localServers.openLogs')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
   {/snippet}
 </Dialog>

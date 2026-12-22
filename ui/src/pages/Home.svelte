@@ -182,7 +182,7 @@
           {/if}
           <div class="actions">
             <div class="play"><PlayButton instanceId={current.id} height={54} /></div>
-            <button class="btn btn-ghost lg" onclick={() => app.navigate({ page: 'instance', id: current!.id })}>{t('home.details')}</button>
+            <button class="btn btn-secondary lg" onclick={() => app.navigate({ page: 'instance', id: current!.id })}>{t('home.details')}</button>
           </div>
         </div>
       {/key}
@@ -192,8 +192,8 @@
         <h1 class="display title">{t('home.emptyTitle')}</h1>
         <p class="meta">{t('instances.emptyText')}</p>
         <div class="actions">
-          <button class="btn btn-grad lg" onclick={() => app.navigate({ page: 'instanceCreate' })}><Icon name="plus" />{t('instances.new')}</button>
-          <button class="btn btn-ghost lg" onclick={() => app.navigate({ page: 'modpacks' })}>{t('instances.browseModpacks')}</button>
+          <button class="btn btn-primary lg" onclick={() => app.navigate({ page: 'instanceCreate' })}><Icon name="plus" />{t('instances.new')}</button>
+          <button class="btn btn-secondary lg" onclick={() => app.navigate({ page: 'modpacks' })}>{t('instances.browseModpacks')}</button>
         </div>
       </div>
     {/if}

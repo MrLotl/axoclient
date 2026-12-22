@@ -250,7 +250,7 @@
       {/if}
       <Select bind:value={sort} label={t('content.sort')} size="sm" width="200px" options={SORTS.map((s) => ({ value: s, label: t(`content.installedSorts.${s}`) }))} />
       {#if !server.host}
-        <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'serverSub', id: server.id, sub: folder })}>
+        <button class="btn btn-secondary square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'serverSub', id: server.id, sub: folder })}>
           <Icon name="folder" />
         </button>
       {/if}
@@ -259,7 +259,7 @@
           {#if updating}<span class="spinner"></span>{:else}<Icon name="download" size={14} />{/if}{t('content.updateAll')}<span class="count-pill">{updates.length}</span>
         </button>
       {:else if installed.length}
-        <button class="btn btn-tool square" disabled={checking} aria-label={t('content.checkUpdates')} title={t('content.checkUpdates')} onclick={() => check(false)}>
+        <button class="btn btn-secondary square" disabled={checking} aria-label={t('content.checkUpdates')} title={t('content.checkUpdates')} onclick={() => check(false)}>
           {#if checking}<span class="spinner"></span>{:else}<Icon name="refresh" />{/if}
         </button>
       {/if}
@@ -295,7 +295,7 @@
         <span class="empty-icon"><Icon name="puzzle" size={22} /></span>
         <h2>{t(`localServers.addons.empty.${kind}`)}</h2>
         <p>{t(`localServers.addons.emptyText.${kind}`)}</p>
-        <button class="btn btn-second" onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`localServers.addons.add.${kind}`)}</button>
+        <button class="btn btn-secondary" onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`localServers.addons.add.${kind}`)}</button>
       </div>
     {:else}
       <ContentItems
@@ -388,7 +388,7 @@
     min-width: 160px;
     height: 36px;
   }
-  .btn-tool.square {
+  .btn-secondary.square {
     width: 36px;
     padding: 0;
     justify-content: center;

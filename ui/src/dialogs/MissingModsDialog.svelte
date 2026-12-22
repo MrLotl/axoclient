@@ -55,8 +55,8 @@
     {/each}
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy || count === 0} onclick={install}>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy || count === 0} onclick={install}>
       {#if busy}<span class="spinner"></span>{/if}{t('ingame.missingInstall', { count })}
     </button>
   {/snippet}

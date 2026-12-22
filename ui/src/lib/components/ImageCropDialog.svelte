@@ -144,8 +144,8 @@
     </div>
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={oncancel}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={!natural || busy} onclick={confirm}>{t('crop.apply')}</button>
+    <button class="btn btn-secondary" onclick={oncancel}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={!natural || busy} onclick={confirm}>{t('crop.apply')}</button>
   {/snippet}
 </Dialog>
 

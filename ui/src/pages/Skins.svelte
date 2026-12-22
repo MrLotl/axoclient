@@ -106,8 +106,8 @@
         <span class="stage-label">{preview ? t('skins.previewOf', { name: preview.name }) : t('skins.current')}</span>
         {#if preview}
           <div class="row" in:fadeSlide={{ y: 6 }}>
-            <button class="btn btn-ghost sm" onclick={() => (preview = null)}>{t('skins.backToCurrent')}</button>
-            <button class="btn btn-grad sm" disabled={applying !== null} onclick={() => apply(preview!)}>{t('skins.use')}</button>
+            <button class="btn btn-secondary sm" onclick={() => (preview = null)}>{t('skins.backToCurrent')}</button>
+            <button class="btn btn-primary sm" disabled={applying !== null} onclick={() => apply(preview!)}>{t('skins.use')}</button>
           </div>
         {/if}
       </div>
@@ -126,7 +126,7 @@
                 <span class="sub">{s.model === 'slim' ? 'Slim' : 'Classic'}{s.player ? ` · ${t('skins.fromPlayer')}` : ''}</span>
               </div>
               <div class="actions">
-                <button class="btn {s.active ? 'btn-ghost' : 'btn-second'} sm grow" disabled={s.active || applying !== null} onclick={() => apply(s)}>
+                <button class="btn btn-secondary sm grow" disabled={s.active || applying !== null} onclick={() => apply(s)}>
                   {#if applying === s.id}<span class="spinner"></span>{/if}{s.active ? t('skins.active') : t('skins.use')}
                 </button>
                 <button class="icon-btn small" aria-label={t('skins.editNamed', { name: s.name })} title={t('common.edit')} onclick={() => (dialog = { edit: s })}><Icon name="edit" size={14} /></button>

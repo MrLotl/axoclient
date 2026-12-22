@@ -125,7 +125,7 @@
               <span class="name truncate">{u.name}</span>
               <span class="vers"><span class="old">{u.currentVersion ?? '?'}</span><Icon name="arrowRight" size={12} /><span class="new">{u.newVersion}</span></span>
             </span>
-            <button class="btn btn-second sm" disabled={!!job} onclick={() => updateAll([u])}>{t('content.update')}</button>
+            <button class="btn btn-secondary sm" disabled={!!job} onclick={() => updateAll([u])}>{t('content.update')}</button>
           </div>
         {/each}
       </div>
@@ -147,12 +147,12 @@
               {#if issue.actions.length > 0 || issue.canSilence}
                 <span class="fixes">
                   {#each ordered(issue) as action, ai (ai)}
-                    <button class="btn sm {ai === 0 ? 'btn-second' : 'btn-flat'}" disabled={busy || fixing !== null} onclick={() => fixOne(issue, action.id)}>
+                    <button class="btn sm {ai === 0 ? 'btn-secondary' : 'btn-quiet'}" disabled={busy || fixing !== null} onclick={() => fixOne(issue, action.id)}>
                       {#if fixing === `${issue.id}:${action.id}`}<span class="spinner"></span>{/if}{tr(action.label)}
                     </button>
                   {/each}
                   {#if issue.canSilence}
-                    <button class="btn sm btn-flat" disabled={busy || fixing !== null} title={t('content.ignoreHint')} onclick={() => ignore(issue)}>
+                    <button class="btn sm btn-quiet" disabled={busy || fixing !== null} title={t('content.ignoreHint')} onclick={() => ignore(issue)}>
                       {#if fixing === `${issue.id}:ignore`}<span class="spinner dark"></span>{/if}{t('content.ignore')}
                     </button>
                   {/if}
@@ -167,14 +167,14 @@
 
   {#snippet footer()}
     {#if area === 'repair'}
-      <button class="btn btn-flat" onclick={redownloadAll}>{t('content.verifyAll')}</button>
+      <button class="btn btn-quiet" onclick={redownloadAll}>{t('content.verifyAll')}</button>
       <div class="grow"></div>
     {/if}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.close')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
     {#if area === 'updates' && updates.length > 0}
-      <button class="btn btn-grad" disabled={!!job} onclick={() => updateAll(updates)}><Icon name="download" size={14} stroke={1.8} />{t('content.updateAll')}</button>
+      <button class="btn btn-primary" disabled={!!job} onclick={() => updateAll(updates)}><Icon name="download" size={14} stroke={1.8} />{t('content.updateAll')}</button>
     {:else if area === 'repair' && issueList.length > 0}
-      <button class="btn btn-grad" disabled={busy} onclick={repairAll}>
+      <button class="btn btn-primary" disabled={busy} onclick={repairAll}>
         {#if busy}<span class="spinner"></span>{:else}<Icon name="wrench" size={14} />{/if}{t('content.repairAll')}
       </button>
     {/if}

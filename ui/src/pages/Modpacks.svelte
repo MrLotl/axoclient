@@ -13,7 +13,7 @@
   import { pageSize } from '../lib/stores/pageSize.svelte';
   import Select from '../lib/components/Select.svelte';
   import Dialog from '../lib/components/Dialog.svelte';
-  import { ago, compactNumber } from '../lib/util/format';
+  import { ago, compactNumber, dateOnly } from '../lib/util/format';
   import type { ContentProject, ContentVersion, LoaderType, SearchPage, SearchSort } from '../lib/types';
 
   let source = $state(app.ui?.contentSource.modpacks ?? 'modrinth');
@@ -188,7 +188,7 @@
               </div>
             </div>
             <div class="actions">
-              <button class="btn btn-second sm" disabled={!!installingJob} onclick={() => install(p, null)}><Icon name="download" size={13} stroke={1.8} />{t('modpacks.install')}</button>
+              <button class="btn btn-secondary sm" disabled={!!installingJob} onclick={() => install(p, null)}><Icon name="download" size={13} stroke={1.8} />{t('modpacks.install')}</button>
               <button class="icon-btn" aria-label={t('modpacks.chooseVersion')} title={t('modpacks.chooseVersion')} onclick={() => openVersions(p)}><Icon name="list" size={14} /></button>
               <button class="icon-btn" aria-label={t('modpacks.onSource')} title={t('modpacks.onSource')} onclick={() => call('shell.openUrl', { url: p.webUrl })}><Icon name="external" size={14} /></button>
             </div>
@@ -232,7 +232,7 @@
           <input class="sr" type="radio" name="mpv" value={v.id} bind:group={chosen} />
           <span class="col grow" style="gap: 2px; min-width: 0">
             <span class="v-name truncate">{v.versionNumber}</span>
-            <span class="hint">{v.gameVersions.join(', ')} · {v.loaders.map((l) => t(`loader.${l}`)).join(', ')} · {new Date(v.published).toLocaleDateString('de-DE')}</span>
+            <span class="hint">{v.gameVersions.join(', ')} · {v.loaders.map((l) => t(`loader.${l}`)).join(', ')} · {dateOnly(v.published)}</span>
           </span>
           {#if i === 0}<span class="chip accent">{t('content.newest')}</span>{/if}
           {#if v.channel !== 'release'}<span class="chip">{v.channel}</span>{/if}
@@ -242,8 +242,8 @@
       {/each}
     </div>
     {#snippet footer()}
-      <button class="btn btn-ghost" onclick={() => (picking = null)}>{t('common.cancel')}</button>
-      <button class="btn btn-grad" disabled={!chosen} onclick={() => install(picking!, chosen)}>{t('modpacks.install')}</button>
+      <button class="btn btn-secondary" onclick={() => (picking = null)}>{t('common.cancel')}</button>
+      <button class="btn btn-primary" disabled={!chosen} onclick={() => install(picking!, chosen)}>{t('modpacks.install')}</button>
     {/snippet}
   </Dialog>
 {/if}

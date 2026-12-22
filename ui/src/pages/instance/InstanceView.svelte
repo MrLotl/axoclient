@@ -214,8 +214,8 @@
       <div class="loading">
         <p class="slow">{t('instance.loadingSlow')}</p>
         <div class="row" style="gap: 8px">
-          <button class="btn btn-ghost" onclick={() => app.back()}>{t('common.back')}</button>
-          <button class="btn btn-second" onclick={() => { slow = false; load(); }}>{t('pipeline.action.retry')}</button>
+          <button class="btn btn-secondary" onclick={() => app.back()}>{t('common.back')}</button>
+          <button class="btn btn-secondary" onclick={() => { slow = false; load(); }}>{t('pipeline.action.retry')}</button>
         </div>
       </div>
     {/if}
@@ -223,8 +223,8 @@
     <div class="loading">
       <p class="slow">{t('instance.loadingSlow')}</p>
       <div class="row" style="gap: 8px">
-        <button class="btn btn-ghost" onclick={() => app.back()}>{t('common.back')}</button>
-        <button class="btn btn-second" onclick={() => { slow = false; load(); }}>{t('pipeline.action.retry')}</button>
+        <button class="btn btn-secondary" onclick={() => app.back()}>{t('common.back')}</button>
+        <button class="btn btn-secondary" onclick={() => { slow = false; load(); }}>{t('pipeline.action.retry')}</button>
       </div>
     </div>
   {:else}

@@ -330,9 +330,9 @@
     <button class="icon-btn" title={t('modConfig.reveal')} aria-label={t('modConfig.reveal')} onclick={revealFile}><Icon name="folder" size={16} /></button>
   {/if}
   {#if dirty}
-    <button class="btn btn-flat sm" onclick={discard}>{t('modConfig.discard')}</button>
+    <button class="btn btn-quiet sm" onclick={discard}>{t('modConfig.discard')}</button>
   {/if}
-  <button class="btn btn-accent sm" disabled={!dirty || invalid || saving} onclick={save}><Icon name="check" size={14} />{t('common.save')}</button>
+  <button class="btn btn-primary sm" disabled={!dirty || invalid || saving} onclick={save}><Icon name="check" size={14} />{t('common.save')}</button>
 </header>
 
 {#if notice}
@@ -343,7 +343,7 @@
   {#if model && query && shownEntries.length < model.entries.length}
     <div class="filter-note">
       {t('modConfig.filtered', { shown: shownEntries.length, total: model.entries.length })}
-      <button class="btn btn-flat sm" onclick={onclearquery}>{t('modConfig.showAll')}</button>
+      <button class="btn btn-quiet sm" onclick={onclearquery}>{t('modConfig.showAll')}</button>
     </div>
   {/if}
 {/snippet}

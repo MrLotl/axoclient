@@ -94,8 +94,8 @@
     {#if whitelistOn === false}<p class="hint">{t('localServers.invite.whitelistOff')}</p>{/if}
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={selected.length === 0 || busy || (way === 'address' && !address.trim())} onclick={send}>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={selected.length === 0 || busy || (way === 'address' && !address.trim())} onclick={send}>
       {#if busy}<span class="spinner"></span>{/if}{t('localServers.invite.send')}
     </button>
   {/snippet}

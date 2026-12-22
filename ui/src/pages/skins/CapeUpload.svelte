@@ -82,8 +82,8 @@
     </div>
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy || !file || !name.trim()} onclick={save}>{t('capes.save')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy || !file || !name.trim()} onclick={save}>{t('capes.save')}</button>
   {/snippet}
 </Dialog>
 

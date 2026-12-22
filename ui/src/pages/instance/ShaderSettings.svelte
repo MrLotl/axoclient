@@ -338,9 +338,9 @@
         <button class="icon-btn" title={t('modConfig.reload')} aria-label={t('modConfig.reload')} onclick={reload}><Icon name="refresh" size={16} /></button>
         <button class="icon-btn" title={t('content.openFolder')} aria-label={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instanceId, sub: 'shaderpacks' })}><Icon name="folder" size={16} /></button>
         {#if dirty}
-          <button class="btn btn-flat sm" onclick={discard}>{t('modConfig.discard')}</button>
+          <button class="btn btn-quiet sm" onclick={discard}>{t('modConfig.discard')}</button>
         {/if}
-        <button class="btn btn-accent sm" disabled={!dirty || saving} onclick={save}><Icon name="check" size={14} />{t('common.save')}</button>
+        <button class="btn btn-primary sm" disabled={!dirty || saving} onclick={save}><Icon name="check" size={14} />{t('common.save')}</button>
       </header>
 
       {#if running}

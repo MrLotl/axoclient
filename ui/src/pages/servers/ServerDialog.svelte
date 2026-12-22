@@ -221,8 +221,8 @@
   {/if}
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    {#if !pairing}<button class="btn btn-grad" disabled={!valid || busy} onclick={save}>{t('localServers.create')}</button>{/if}
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    {#if !pairing}<button class="btn btn-primary" disabled={!valid || busy} onclick={save}>{t('localServers.create')}</button>{/if}
   {/snippet}
 </Dialog>
 

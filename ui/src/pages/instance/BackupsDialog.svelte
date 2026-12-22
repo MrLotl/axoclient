@@ -5,7 +5,7 @@
   import { app } from '../../lib/stores/app.svelte';
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
-  import { ago, bytes } from '../../lib/util/format';
+  import { ago, bytes, dateTime } from '../../lib/util/format';
   import { fadeOut, reducedMotion, DUR } from '../../lib/util/motion';
   import type { BackupInfo, WorldInfo } from '../../lib/types';
 
@@ -36,7 +36,7 @@
   const totalSize = $derived(orphans.reduce((sum, b) => sum + b.sizeBytes, 0));
 
   function date(iso: string) {
-    return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+    return dateTime(iso);
   }
 
   async function restore(backup: BackupInfo) {
@@ -102,12 +102,12 @@
                 </span>
                 {#if confirming === backup.file}
                   <span class="hint ask">{t('worlds.deleteBackupAsk')}</span>
-                  <button class="btn btn-ghost sm" disabled={busy !== null} onclick={() => (confirming = null)}>{t('common.cancel')}</button>
+                  <button class="btn btn-secondary sm" disabled={busy !== null} onclick={() => (confirming = null)}>{t('common.cancel')}</button>
                   <button class="btn btn-danger sm" disabled={busy !== null} onclick={() => remove(backup)}>
                     {#if busy === backup.file}<span class="spinner"></span>{/if}{t('common.delete')}
                   </button>
                 {:else}
-                  <button class="btn btn-second sm" disabled={busy !== null} onclick={() => restore(backup)}>
+                  <button class="btn btn-secondary sm" disabled={busy !== null} onclick={() => restore(backup)}>
                     {#if busy === backup.file}<span class="spinner dark"></span>{:else}<Icon name="refresh" size={13} />{/if}{t('worlds.restore')}
                   </button>
                   <button

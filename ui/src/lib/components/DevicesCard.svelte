@@ -42,7 +42,7 @@
           <span class="desc">{t('settings.devices.used', { when: ago(device.used) })}</span>
         </div>
         {#if !device.current}
-          <button class="btn btn-second sm" disabled={busy} onclick={() => run(() => call('devices.remove', { id: device.id }))}>{t('settings.devices.remove')}</button>
+          <button class="btn btn-secondary sm" disabled={busy} onclick={() => run(() => call('devices.remove', { id: device.id }))}>{t('settings.devices.remove')}</button>
         {/if}
       </div>
     {/each}

@@ -129,8 +129,8 @@
     </div>
   {/if}
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={selected.length === 0 || busy || (mode === 'invite' && !inviteAddress.trim())} onclick={send}>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={selected.length === 0 || busy || (mode === 'invite' && !inviteAddress.trim())} onclick={send}>
       {#if busy}<span class="spinner"></span>{/if}{t('common.send')}
     </button>
   {/snippet}

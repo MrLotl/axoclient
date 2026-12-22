@@ -384,7 +384,7 @@
           <form class="menu popup folder-form" onsubmit={(e) => { e.preventDefault(); createFolder(); }} in:pop={{ origin: 'top right', scale: 0.96, y: -6, duration: DUR.med }}>
             <!-- svelte-ignore a11y_autofocus -->
             <span class="field"><input bind:value={folderName} maxlength="40" placeholder={t('instances.folders.namePlaceholder')} aria-label={t('instances.folders.name')} autofocus /></span>
-            <button class="btn btn-grad sm" disabled={!folderName.trim()}>{t('instances.folders.create')}</button>
+            <button class="btn btn-primary sm" disabled={!folderName.trim()}>{t('instances.folders.create')}</button>
             <small>{t('instances.folders.hint')}</small>
           </form>
         {/if}

@@ -43,8 +43,8 @@
     </span>
   </label>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={!valid || busy} onclick={send}>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={!valid || busy} onclick={send}>
       {#if busy}<span class="spinner"></span>{/if}{t('friends.sendRequest')}
     </button>
   {/snippet}

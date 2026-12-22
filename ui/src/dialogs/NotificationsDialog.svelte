@@ -171,7 +171,7 @@
             {#if done[item.id] !== undefined}
               <div class="row">
                 {#if item.kind === 'instance' && done[item.id]}
-                  <button class="btn btn-second sm" onclick={() => { onclose(); app.navigate({ page: 'instance', id: done[item.id]! }); }}>
+                  <button class="btn btn-secondary sm" onclick={() => { onclose(); app.navigate({ page: 'instance', id: done[item.id]! }); }}>
                     <Icon name="check" size={13} />{t('inbox.openInstance')}
                   </button>
                   {@const received = app.instances.find((i) => i.id === done[item.id])}
@@ -179,7 +179,7 @@
                     <span class="note"><Icon name="lock" size={11} />{t('inbox.withModLock', { level: t(`modLock.levels.${received.modLock}.name`) })}</span>
                   {/if}
                 {:else if item.kind === 'screenshot'}
-                  <button class="btn btn-second sm" onclick={() => { onclose(); app.navigate({ page: 'screenshots', id: 'friends' }); }}>
+                  <button class="btn btn-secondary sm" onclick={() => { onclose(); app.navigate({ page: 'screenshots', id: 'friends' }); }}>
                     <Icon name="camera" size={13} />{t('inbox.openScreenshots')}
                   </button>
                 {:else}
@@ -200,16 +200,16 @@
               {/if}
               <div class="row">
                 {#if item.kind === 'invite'}
-                  <button class="btn btn-second sm" onclick={() => { onclose(); app.joinAddress(item.title); discard(item); }}>
+                  <button class="btn btn-secondary sm" onclick={() => { onclose(); app.joinAddress(item.title); discard(item); }}>
                     <Icon name="play" size={13} />{t('common.join')}
                   </button>
                 {:else}
-                  <button class="btn btn-second sm" disabled={busy[item.id] || (previewing[item.id] && !previewReady[item.id])} onclick={() => accept(item)}>
+                  <button class="btn btn-secondary sm" disabled={busy[item.id] || (previewing[item.id] && !previewReady[item.id])} onclick={() => accept(item)}>
                     {#if busy[item.id]}<span class="spinner"></span>{:else}<Icon name={previewing[item.id] ? 'check' : 'eye'} size={13} stroke={1.8} />{/if}
                     {previewing[item.id] ? t(item.kind === 'instance' ? 'inbox.installConfirm' : item.kind === 'screenshot' ? 'inbox.saveScreenshot' : 'inbox.acceptConfirm') : t('inbox.preview')}
                   </button>
                 {/if}
-                <button class="btn btn-flat sm" onclick={() => discard(item)}>{t('inbox.decline')}</button>
+                <button class="btn btn-quiet sm" onclick={() => discard(item)}>{t('inbox.decline')}</button>
                 {#if item.kind !== 'screenshot'}<span class="grow note">{t('inbox.officialFiles')}</span>{/if}
               </div>
             {/if}
@@ -230,22 +230,22 @@
           <button class="title-btn" onclick={() => app.openNotification(n)}>{tr(n.text)}</button>
           {#if n.type === 'partyInvite'}
             <div class="row">
-              <button class="btn btn-second sm" onclick={() => partyAction('party.join', n)}>{t('common.join')}</button>
-              <button class="btn btn-flat sm" onclick={() => partyAction('party.decline', n)}>{t('friends.declineShort')}</button>
+              <button class="btn btn-secondary sm" onclick={() => partyAction('party.join', n)}>{t('common.join')}</button>
+              <button class="btn btn-quiet sm" onclick={() => partyAction('party.decline', n)}>{t('friends.declineShort')}</button>
             </div>
           {:else if n.type === 'partyMove' && typeof n.data?.['address'] === 'string'}
             <div class="row">
-              <button class="btn btn-second sm" onclick={() => { onclose(); app.joinAddress(n.data!['address'] as string); }}><Icon name="play" size={13} />{t('common.join')}</button>
+              <button class="btn btn-secondary sm" onclick={() => { onclose(); app.joinAddress(n.data!['address'] as string); }}><Icon name="play" size={13} />{t('common.join')}</button>
             </div>
           {:else if n.type === 'packInvite'}
             <div class="row">
-              <button class="btn btn-second sm" onclick={() => (app.dialog = { kind: 'packs' })}>{t('packs.view')}</button>
+              <button class="btn btn-secondary sm" onclick={() => (app.dialog = { kind: 'packs' })}>{t('packs.view')}</button>
             </div>
           {/if}
           {#if n.type === 'friendRequest'}
             <div class="row">
-              <button class="btn btn-second sm" onclick={() => friendAction('social.accept', n)}>{t('friends.acceptShort')}</button>
-              <button class="btn btn-flat sm" onclick={() => friendAction('social.decline', n)}>{t('friends.declineShort')}</button>
+              <button class="btn btn-secondary sm" onclick={() => friendAction('social.accept', n)}>{t('friends.acceptShort')}</button>
+              <button class="btn btn-quiet sm" onclick={() => friendAction('social.decline', n)}>{t('friends.declineShort')}</button>
             </div>
           {/if}
           <span class="time">{ago(n.created)}</span>

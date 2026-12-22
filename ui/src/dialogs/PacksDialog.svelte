@@ -61,8 +61,8 @@
           <span class="name truncate">{view.pack.name}</span>
           <span class="meta">{t('packs.invitedBy', { name: view.pack.owner.name })}</span>
         </span>
-        <button class="btn btn-flat sm" disabled={busy !== null} onclick={() => decline(view)}>{t('inbox.decline')}</button>
-        <button class="btn btn-second sm" disabled={busy !== null || (previewing === view.pack.id && !previewReady)} onclick={() => subscribe(view)}>
+        <button class="btn btn-quiet sm" disabled={busy !== null} onclick={() => decline(view)}>{t('inbox.decline')}</button>
+        <button class="btn btn-secondary sm" disabled={busy !== null || (previewing === view.pack.id && !previewReady)} onclick={() => subscribe(view)}>
           {#if busy === view.pack.id}<span class="spinner"></span>{:else}<Icon name={previewing === view.pack.id ? 'download' : 'eye'} size={13} />{/if}
           {previewing === view.pack.id ? t('packs.subscribe') : t('inbox.preview')}
         </button>

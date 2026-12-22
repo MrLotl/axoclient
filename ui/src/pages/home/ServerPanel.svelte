@@ -6,6 +6,7 @@
   import PingBars from '../../lib/components/PingBars.svelte';
   import type { ServerEntry, ServerStatus } from '../../lib/types';
   import { fade } from 'svelte/transition';
+  import { num } from '../../lib/util/format';
 
   let { instanceId }: { instanceId: string | null } = $props();
 
@@ -96,7 +97,7 @@
         {/if}
         <div class="text">
           <span class="name truncate">{s.name}</span>
-          <span class="meta truncate">{s.address}{st?.online ? ` · ${t('servers.players', { online: st.players.toLocaleString('de-DE'), max: st.maxPlayers.toLocaleString('de-DE') })}` : ''}</span>
+          <span class="meta truncate">{s.address}{st?.online ? ` · ${t('servers.players', { online: num(st.players), max: num(st.maxPlayers) })}` : ''}</span>
         </div>
         <PingBars ms={st?.latencyMs ?? null} offline={st !== undefined && st !== null && !st.online} />
         <button class="icon-btn" aria-label={t('servers.joinNamed', { name: s.name })} title={t('common.join')} onclick={() => instanceId && app.launch(instanceId, { server: s.address })}>

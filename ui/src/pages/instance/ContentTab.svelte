@@ -549,11 +549,11 @@
       width="200px"
       options={SORTS.map((s) => ({ value: s, label: t(`content.installedSorts.${s}`) }))}
       onchange={saveSort} />
-    <button class="btn btn-tool square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instance.id, sub: folder })}>
+    <button class="btn btn-secondary square" aria-label={t('content.openFolder')} title={t('content.openFolder')} onclick={() => call('shell.openFolder', { kind: 'instanceSub', id: instance.id, sub: folder })}>
       <Icon name="folder" />
     </button>
     <button
-      class="btn btn-tool square badge-host"
+      class="btn btn-secondary square badge-host"
       aria-label={updateLabel}
       title={updateLabel}
       onclick={() => (dialog = 'updates')}>
@@ -590,7 +590,7 @@
       <h2>{t(`content.${key}.emptyTitle`)}</h2>
       <p>{t(`content.${key}.emptyText`)}</p>
       <div class="empty-actions">
-        <button class="btn btn-second" disabled={addBlocked} onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
+        <button class="btn btn-secondary" disabled={addBlocked} onclick={() => (mode = 'discover')}><Icon name="plus" />{t(`content.${key}.add`)}</button>
       </div>
     </div>
   {:else}
@@ -646,11 +646,11 @@
   {#if selecting && mode === 'installed'}
     <div class="select-bar" role="toolbar" aria-label={t('content.selection.count', { count: selected.size })} in:fadeSlide={{ y: 12 }} out:fadeOut>
       <span class="sel-count">{t('content.selection.count', { count: selected.size })}</span>
-      <button class="btn btn-tool sm" disabled={bulkBusy} aria-pressed={allSelected} onclick={toggleAll}>{allSelected ? t('content.selection.none') : t('content.selection.all')}</button>
+      <button class="btn btn-secondary sm" disabled={bulkBusy} aria-pressed={allSelected} onclick={toggleAll}>{allSelected ? t('content.selection.none') : t('content.selection.all')}</button>
       <span class="sel-sep"></span>
-      <button class="btn btn-tool sm" disabled={bulkBusy} onclick={() => setSelectedEnabled(true)}><Icon name="play" size={13} />{t('content.selection.enable')}</button>
-      <button class="btn btn-tool sm" disabled={bulkBusy} onclick={() => setSelectedEnabled(false)}><Icon name="stop" size={13} />{t('content.selection.disable')}</button>
-      <button class="btn btn-tool sm danger" disabled={bulkBusy} onclick={removeSelected}><Icon name="trash" size={13} />{t('content.selection.remove')}</button>
+      <button class="btn btn-secondary sm" disabled={bulkBusy} onclick={() => setSelectedEnabled(true)}><Icon name="play" size={13} />{t('content.selection.enable')}</button>
+      <button class="btn btn-secondary sm" disabled={bulkBusy} onclick={() => setSelectedEnabled(false)}><Icon name="stop" size={13} />{t('content.selection.disable')}</button>
+      <button class="btn btn-secondary sm danger" disabled={bulkBusy} onclick={removeSelected}><Icon name="trash" size={13} />{t('content.selection.remove')}</button>
       <button class="icon-btn flat" aria-label={t('content.selection.clear')} title={t('content.selection.clear')} onclick={clearSelection}><Icon name="x" size={14} /></button>
     </div>
   {/if}
@@ -768,7 +768,7 @@
     font-size: 11.5px;
     color: var(--muted-2);
   }
-  .btn-tool.square {
+  .btn-secondary.square {
     width: 36px;
     padding: 0;
     justify-content: center;
@@ -826,7 +826,7 @@
     margin: 0 4px;
     background: var(--line-2);
   }
-  .select-bar .btn-tool.sm {
+  .select-bar .btn-secondary.sm {
     height: 32px;
     padding: 0 12px;
     gap: 6px;

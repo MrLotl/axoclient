@@ -7,7 +7,7 @@
   import { app } from '../stores/app.svelte';
   import { BridgeError, call } from '../bridge/bridge';
   import { t } from '../i18n';
-  import { ago } from '../util/format';
+  import { ago, dateOnly, hourMinute } from '../util/format';
   import { copyText } from '../util/clipboard';
   import type { AdminLogEntry, BanEntry, CapeSubmission, PlayerReport, ReleaseState, TotpSetup, TotpStatus } from '../types';
 
@@ -222,7 +222,7 @@
       {#if !totp.configured && !setup}
         <h3>{t('admin.totp.setupTitle')}</h3>
         <p class="desc">{t('admin.totp.setupText')}</p>
-        <button class="btn btn-grad" disabled={busy} onclick={startSetup}>{t('admin.totp.setupStart')}</button>
+        <button class="btn btn-primary" disabled={busy} onclick={startSetup}>{t('admin.totp.setupStart')}</button>
       {:else}
         {#if setup}
           <h3>{t('admin.totp.setupTitle')}</h3>
@@ -240,7 +240,7 @@
           <p class="desc">{t('admin.totp.text')}</p>
         {/if}
         {#if totp.lockedUntil && totp.lockedUntil > now}
-          <p class="desc warn"><Icon name="warning" size={13} />{t('admin.totp.locked', { when: new Date(totp.lockedUntil).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })}</p>
+          <p class="desc warn"><Icon name="warning" size={13} />{t('admin.totp.locked', { when: hourMinute(totp.lockedUntil) })}</p>
         {/if}
         <form class="code" onsubmit={(e) => { e.preventDefault(); verify(); }}>
           <label class="otp" class:focused={codeFocused} class:busy>
@@ -259,7 +259,7 @@
               <span class="cell" class:filled={digits[i] !== undefined} class:active={codeFocused && i === Math.min(code.length, 5)} class:gap={i === 3} aria-hidden="true">{digits[i] ?? ''}</span>
             {/each}
           </label>
-          <button class="btn btn-grad confirm" disabled={busy || code.length !== 6}>
+          <button class="btn btn-primary confirm" disabled={busy || code.length !== 6}>
             {#if busy}<span class="spinner dark"></span>{/if}{t('admin.totp.confirm')}
           </button>
         </form>
@@ -269,7 +269,7 @@
 {:else}
 <div class="unlocked">
   <span class="desc"><Icon name="shield" size={12} />{t('admin.totp.unlocked', { minutes: minutesLeft })}</span>
-  <button class="btn btn-flat sm" disabled={busy} onclick={lock}><Icon name="lock" size={12} />{t('admin.totp.lock')}</button>
+  <button class="btn btn-quiet sm" disabled={busy} onclick={lock}><Icon name="lock" size={12} />{t('admin.totp.lock')}</button>
 </div>
 
 <Segmented value={tab} label={t('admin.title')} options={tabs} onchange={load} />
@@ -285,9 +285,9 @@
         </button>
         <div class="text"><span class="name truncate">{item.name}</span><span class="desc">{item.ownerName} · {ago(item.created)}</span></div>
         <span class="field reason"><input bind:value={reasons[item.id]} placeholder={t('admin.rejectReason')} aria-label={t('admin.rejectReason')} maxlength="200" /></span>
-        <button class="btn btn-ghost sm" onclick={() => openReview(item)}>{t('admin.capeReview.preview')}</button>
+        <button class="btn btn-secondary sm" onclick={() => openReview(item)}>{t('admin.capeReview.preview')}</button>
         <button class="btn btn-danger sm" disabled={busy} onclick={() => review(item.id, false)}>{t('admin.reject')}</button>
-        <button class="btn btn-second sm" disabled={busy} onclick={() => review(item.id, true)}><Icon name="check" size={13} />{t('admin.approve')}</button>
+        <button class="btn btn-secondary sm" disabled={busy} onclick={() => review(item.id, true)}><Icon name="check" size={13} />{t('admin.approve')}</button>
       </div>
     {:else}<p class="desc">{submissions === null ? t('admin.loading') : t('admin.noCapes')}</p>{/each}
   {:else if tab === 'reports'}
@@ -299,7 +299,7 @@
             <span class="name">{report.target.name} <span class="chip">{t(`report.kinds.${report.kind}`)}</span></span>
             <span class="desc">{t('admin.reportedBy', { name: report.reporter.name, when: ago(report.created) })}</span>
           </div>
-          <button class="btn btn-flat sm" disabled={busy} onclick={() => closeReport(report.id)}>{t('admin.closeReport')}</button>
+          <button class="btn btn-quiet sm" disabled={busy} onclick={() => closeReport(report.id)}>{t('admin.closeReport')}</button>
         </div>
         {#if report.text}<p class="quote">{report.text}</p>{/if}
         {#if report.messages.length > 0}
@@ -326,9 +326,9 @@
         <Head uuid={entry.uuid} size={34} radius={6} dim />
         <div class="text">
           <span class="name truncate">{entry.name}</span>
-          <span class="desc">{entry.until ? t('admin.until', { when: new Date(entry.until).toLocaleDateString('de-DE') }) : t('admin.forever')}{entry.reason ? ` · ${entry.reason}` : ''}</span>
+          <span class="desc">{entry.until ? t('admin.until', { when: dateOnly(entry.until) }) : t('admin.forever')}{entry.reason ? ` · ${entry.reason}` : ''}</span>
         </div>
-        <button class="btn btn-second sm" disabled={busy} onclick={() => unban(entry.uuid)}>{t('admin.unban')}</button>
+        <button class="btn btn-secondary sm" disabled={busy} onclick={() => unban(entry.uuid)}>{t('admin.unban')}</button>
       </div>
     {:else}<p class="desc">{bans === null ? t('admin.loading') : t('admin.noBans')}</p>{/each}
   {:else if tab === 'admins'}
@@ -336,7 +336,7 @@
       <div class="item">
         <Head uuid={entry.uuid} size={34} radius={6} />
         <div class="text"><span class="name truncate">{entry.name}</span></div>
-        <button class="btn btn-flat sm" disabled={busy} title={t('admin.totp.resetHint')} onclick={() => resetTotp(entry.uuid, entry.name)}>{t('admin.totp.reset')}</button>
+        <button class="btn btn-quiet sm" disabled={busy} title={t('admin.totp.resetHint')} onclick={() => resetTotp(entry.uuid, entry.name)}>{t('admin.totp.reset')}</button>
         <button class="btn btn-danger sm" disabled={busy} onclick={() => removeAdmin(entry.uuid)}>{t('admin.removeAdmin')}</button>
       </div>
     {:else}<p class="desc">{admins === null ? t('admin.loading') : t('admin.noAdmins')}</p>{/each}
@@ -344,7 +344,7 @@
       <div class="item">
         <Head uuid={friend.uuid} size={34} radius={6} dim />
         <div class="text"><span class="name truncate">{friend.name}</span><span class="desc">{t('admin.friend')}</span></div>
-        <button class="btn btn-flat sm" disabled={busy} onclick={() => addAdmin(friend.uuid)}>{t('admin.addAdmin')}</button>
+        <button class="btn btn-quiet sm" disabled={busy} onclick={() => addAdmin(friend.uuid)}>{t('admin.addAdmin')}</button>
       </div>
     {/each}
   {:else if tab === 'releases'}
@@ -380,14 +380,14 @@
           <span class="field version"><input bind:value={customVersion} placeholder={release.next?.[step] ?? ''} aria-label={t('admin.release.version')} maxlength="14" /></span>
         </div>
         <div class="line wrap">
-          <button class="btn btn-second sm" disabled={busy || running || !version} onclick={() => publish('beta')}>
+          <button class="btn btn-secondary sm" disabled={busy || running || !version} onclick={() => publish('beta')}>
             <Icon name="upload" size={13} />{confirming === 'beta' ? t('admin.release.confirm', { version }) : t('admin.release.publishBeta', { version })}
           </button>
-          <button class="btn btn-grad sm" disabled={busy || running || !version} onclick={() => publish('stable')}>
+          <button class="btn btn-primary sm" disabled={busy || running || !version} onclick={() => publish('stable')}>
             <Icon name="upload" size={13} />{confirming === 'stable' ? t('admin.release.confirm', { version }) : t('admin.release.publishStable', { version })}
           </button>
           {#if release.promotable}
-            <button class="btn btn-flat sm" disabled={busy || running} onclick={promote}>
+            <button class="btn btn-quiet sm" disabled={busy || running} onclick={promote}>
               <Icon name="arrowRight" size={13} />{confirming === 'promote' ? t('admin.release.confirm', { version: release.promotable.version }) : t('admin.release.promote', { version: release.promotable.version })}
             </button>
           {/if}
@@ -402,7 +402,7 @@
             <span class="name truncate">{runEntry.title}</span>
             <span class="desc">{t(`admin.release.runStates.${state}`)} · {ago(runEntry.created)}</span>
           </div>
-          <button class="btn btn-flat sm" onclick={() => call('shell.openUrl', { url: runEntry.url })}><Icon name="external" size={12} />{t('admin.release.openRun')}</button>
+          <button class="btn btn-quiet sm" onclick={() => call('shell.openUrl', { url: runEntry.url })}><Icon name="external" size={12} />{t('admin.release.openRun')}</button>
         </div>
       {/each}
     {/if}

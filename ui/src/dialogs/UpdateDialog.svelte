@@ -73,8 +73,8 @@
     </div>
     {#snippet footer()}
       <div class="grow"><Checkbox bind:checked={auto} label={t('updates.auto')} small /></div>
-      <button class="btn btn-ghost" onclick={later}>{t('common.later')}</button>
-      <button class="btn btn-grad" disabled={!!job} onclick={install}><Icon name="download" size={14} stroke={1.8} />{t('updates.installNow')}</button>
+      <button class="btn btn-secondary" onclick={later}>{t('common.later')}</button>
+      <button class="btn btn-primary" disabled={!!job} onclick={install}><Icon name="download" size={14} stroke={1.8} />{t('updates.installNow')}</button>
     {/snippet}
   </Dialog>
 {/if}

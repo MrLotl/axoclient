@@ -8,7 +8,7 @@
   import Segmented from '../../lib/components/Segmented.svelte';
   import Toggle from '../../lib/components/Toggle.svelte';
   import ContentBrowser from './ContentBrowser.svelte';
-  import { ago, bytes } from '../../lib/util/format';
+  import { ago, bytes, dateTime } from '../../lib/util/format';
   import { fadeSlide, fadeOut, fadeLoad, fadeOnly, reducedMotion, DUR } from '../../lib/util/motion';
   import type { BackupInfo, DatapackItem, Instance, JobInfo, WorldInfo } from '../../lib/types';
 
@@ -134,7 +134,7 @@
   }
 
   function date(iso: string) {
-    return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+    return dateTime(iso);
   }
 
   async function restore(item: BackupInfo) {
@@ -179,11 +179,11 @@
       </span>
     </div>
     <div class="head-actions">
-      <button class="btn btn-tool" disabled={backingUp} onclick={backup}>
+      <button class="btn btn-secondary" disabled={backingUp} onclick={backup}>
         {#if backingUp}<span class="spinner dark"></span>{:else}<Icon name="archive" />{/if}{t('worlds.backup')}
       </button>
-      <button class="btn btn-tool square" aria-label={t('common.openFolder')} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'world', id: instance.id, sub: world.folder })}><Icon name="folder" /></button>
-      <button class="btn btn-second play" onclick={() => app.launch(instance.id, { world: world.folder })}><Icon name="play" size={13} />{t('common.play')}</button>
+      <button class="btn btn-secondary square" aria-label={t('common.openFolder')} title={t('common.openFolder')} onclick={() => call('shell.openFolder', { kind: 'world', id: instance.id, sub: world.folder })}><Icon name="folder" /></button>
+      <button class="btn btn-secondary play" onclick={() => app.launch(instance.id, { world: world.folder })}><Icon name="play" size={13} />{t('common.play')}</button>
     </div>
   </header>
 
@@ -198,7 +198,7 @@
           <button class="icon-btn flat small" aria-label={t('common.clearSearch')} title={t('common.clearSearch')} onclick={() => (query = '')}><Icon name="x" size={12} /></button>
         {/if}
       </label>
-      <button class="btn btn-tool square" aria-label={t('datapacks.openFolder')} title={t('datapacks.openFolder')} onclick={() => call('shell.openFolder', { kind: 'worldDatapacks', id: instance.id, sub: world.folder })}><Icon name="folder" /></button>
+      <button class="btn btn-secondary square" aria-label={t('datapacks.openFolder')} title={t('datapacks.openFolder')} onclick={() => call('shell.openFolder', { kind: 'worldDatapacks', id: instance.id, sub: world.folder })}><Icon name="folder" /></button>
     </div>
     <div class="tools" class:hidden={mode !== 'backups'}>
       <span class="grow"></span>
@@ -237,7 +237,7 @@
         <span class="empty-icon"><Icon name="puzzle" size={22} /></span>
         <h3>{t('datapacks.empty')}</h3>
         <p>{t('datapacks.emptyHint')}</p>
-        <button class="btn btn-second" onclick={() => (mode = 'discover')}><Icon name="plus" />{t('content.datapacks.add')}</button>
+        <button class="btn btn-secondary" onclick={() => (mode = 'discover')}><Icon name="plus" />{t('content.datapacks.add')}</button>
       </div>
     {:else}
       <div class="list">
@@ -267,7 +267,7 @@
         <span class="empty-icon"><Icon name="archive" size={22} /></span>
         <h3>{t('worlds.noBackups')}</h3>
         <p>{t('worlds.noBackupsWorld')}</p>
-        <button class="btn btn-second" disabled={backingUp} onclick={backup}>
+        <button class="btn btn-secondary" disabled={backingUp} onclick={backup}>
           {#if backingUp}<span class="spinner dark"></span>{:else}<Icon name="archive" />{/if}{t('worlds.backup')}
         </button>
       </div>
@@ -282,12 +282,12 @@
             </span>
             {#if confirming === b.file}
               <span class="row-sub ask">{t('worlds.deleteBackupAsk')}</span>
-              <button class="btn btn-ghost sm" disabled={busy !== null} onclick={() => (confirming = null)}>{t('common.cancel')}</button>
+              <button class="btn btn-secondary sm" disabled={busy !== null} onclick={() => (confirming = null)}>{t('common.cancel')}</button>
               <button class="btn btn-danger sm" disabled={busy !== null} onclick={() => removeBackup(b)}>
                 {#if busy === b.file}<span class="spinner"></span>{/if}{t('common.delete')}
               </button>
             {:else}
-              <button class="btn btn-second sm" disabled={busy !== null} title={t('worlds.restoreHint')} onclick={() => restore(b)}>
+              <button class="btn btn-secondary sm" disabled={busy !== null} title={t('worlds.restoreHint')} onclick={() => restore(b)}>
                 {#if busy === b.file}<span class="spinner dark"></span>{:else}<Icon name="refresh" size={13} />{/if}{t('worlds.restore')}
               </button>
               <button class="remove" disabled={busy !== null} aria-label={t('worlds.deleteBackupNamed', { date: date(b.createdAt) })} title={t('common.delete')} onclick={() => (confirming = b.file)}><Icon name="x" size={12} /></button>

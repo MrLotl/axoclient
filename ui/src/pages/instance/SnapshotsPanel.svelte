@@ -4,7 +4,7 @@
   import { call, on } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
-  import { bytes, versionLabel } from '../../lib/util/format';
+  import { bytes, versionLabel, dateTime } from '../../lib/util/format';
   import type { SnapshotInfo } from '../../lib/types';
 
   let { instanceId, blocked = false, onrestored }: { instanceId: string; blocked?: boolean; onrestored?: () => void } = $props();
@@ -53,7 +53,7 @@
   }
 
   function date(iso: string) {
-    return new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+    return dateTime(iso);
   }
 
   function restore(s: SnapshotInfo) {

@@ -54,7 +54,7 @@
   {#snippet footer()}
     <span class="field reason"><input bind:value={reason} placeholder={t('admin.rejectReason')} aria-label={t('admin.rejectReason')} maxlength="200" /></span>
     <button class="btn btn-danger sm" disabled={busy} onclick={() => onreview(false)}>{t('admin.reject')}</button>
-    <button class="btn btn-grad sm" disabled={busy} onclick={() => onreview(true)}><Icon name="check" size={13} />{t('admin.approve')}</button>
+    <button class="btn btn-primary sm" disabled={busy} onclick={() => onreview(true)}><Icon name="check" size={13} />{t('admin.approve')}</button>
   {/snippet}
 </Dialog>
 

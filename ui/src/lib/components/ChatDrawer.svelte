@@ -186,7 +186,7 @@
   {:else}
     <div class="messages" bind:this={list} role="log" aria-live="polite">
       {#if more}
-        <button class="btn btn-flat sm older" disabled={loading} onclick={() => load(current, messages[0]?.id)}>{t('chat.older')}</button>
+        <button class="btn btn-quiet sm older" disabled={loading} onclick={() => load(current, messages[0]?.id)}>{t('chat.older')}</button>
       {/if}
       {#if loading && messages.length === 0}
         <span class="spinner dark center"></span>

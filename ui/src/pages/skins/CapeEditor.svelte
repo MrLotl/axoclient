@@ -461,8 +461,8 @@
           <input class="range" type="range" min="0.1" max="3" step="0.05" value={selectedLayer.size} oninput={(e) => resizeLayer(selectedLayer!, parseFloat(e.currentTarget.value))} />
         </label>
       {/if}
-      <button class="btn btn-second sm" onclick={importImage}><Icon name="image" size={13} />{t('capes.importImage')}</button>
-      <button class="btn btn-flat sm" onclick={() => { pixels = blank(cols, rows); layers.forEach((l) => URL.revokeObjectURL(l.url)); layers = []; selected = null; renderPreview(); }}>{t('capes.clear')}</button>
+      <button class="btn btn-secondary sm" onclick={importImage}><Icon name="image" size={13} />{t('capes.importImage')}</button>
+      <button class="btn btn-quiet sm" onclick={() => { pixels = blank(cols, rows); layers.forEach((l) => URL.revokeObjectURL(l.url)); layers = []; selected = null; renderPreview(); }}>{t('capes.clear')}</button>
     </div>
 
     <div class="canvas-wrap">
@@ -499,8 +499,8 @@
     </div>
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy || !name.trim() || pixels.every((_, i) => !composite(i))} onclick={save}>{t('capes.save')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy || !name.trim() || pixels.every((_, i) => !composite(i))} onclick={save}>{t('capes.save')}</button>
   {/snippet}
 </Dialog>
 

@@ -3,6 +3,7 @@
   import { t } from '../../lib/i18n';
   import Icon from '../../lib/components/Icon.svelte';
   import type { ServerSample, ServerView } from '../../lib/types';
+  import { hourMinute } from '../../lib/util/format';
 
   // Arbeitsspeicher, Spieler und TPS untereinander mit gemeinsamer Zeitachse: so sieht man, was zusammen mit einem Ruckler passiert ist.
   let { server, samples, head }: { server: ServerView; samples: ServerSample[]; head: Snippet } = $props();
@@ -18,7 +19,6 @@
   let hover = $state<number | null>(null);
 
   const number = (value: number, digits = 1) => value.toLocaleString('de', { maximumFractionDigits: digits });
-  const clock = (time: string | number) => new Date(time).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' });
   const gigabytes = (mb: number) => `${number(mb / 1024)} GB`;
 
   const points = $derived(samples.map((s) => ({ ...s, time: Date.parse(s.at) })));
@@ -122,7 +122,7 @@
     <div class="end status">
       {#if lags.length}
         {@const latest = lags.at(-1)!}
-        <span class="lag" title={t('localServers.performance.lagHint')}><Icon name="warning" size={13} />{t('localServers.performance.lags', { count: lags.length, time: clock(latest.at), seconds: number(latest.lagMs! / 1000) })}</span>
+        <span class="lag" title={t('localServers.performance.lagHint')}><Icon name="warning" size={13} />{t('localServers.performance.lags', { count: lags.length, time: hourMinute(latest.at), seconds: number(latest.lagMs! / 1000) })}</span>
       {/if}
     </div>
   </header>
@@ -179,9 +179,9 @@
         </div>
       {/each}
       <div class="axis" style="padding-left: {LEFT}px; padding-right: {RIGHT}px">
-        <span>{clock(startTime)}</span>
-        {#if shown}<span class="now" aria-live="polite">{clock(shown.at)}{shown.lagMs ? ` · ${t('localServers.performance.behind', { seconds: number(shown.lagMs / 1000) })}` : ''}</span>{/if}
-        <span>{server.running ? t('localServers.performance.now') : clock(last!.at)}</span>
+        <span>{hourMinute(startTime)}</span>
+        {#if shown}<span class="now" aria-live="polite">{hourMinute(shown.at)}{shown.lagMs ? ` · ${t('localServers.performance.behind', { seconds: number(shown.lagMs / 1000) })}` : ''}</span>{/if}
+        <span>{server.running ? t('localServers.performance.now') : hourMinute(last!.at)}</span>
       </div>
     </div>
   {/if}

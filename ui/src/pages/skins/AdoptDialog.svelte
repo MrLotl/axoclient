@@ -45,8 +45,8 @@
     <p class="error-text">{t('skins.playerNotFound')} {t('skins.checkSpelling')}</p>
   {/if}
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy || !/^[A-Za-z0-9_]{3,16}$/.test(name.trim())} onclick={adopt}>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy || !/^[A-Za-z0-9_]{3,16}$/.test(name.trim())} onclick={adopt}>
       {#if busy}<span class="spinner"></span>{t('skins.loadingSkin')}{:else}{t('skins.adoptButton')}{/if}
     </button>
   {/snippet}

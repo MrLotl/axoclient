@@ -83,7 +83,7 @@
             spellcheck="false"
             use:focus />
         </span>
-        <button class="btn btn-grad" disabled={!complete || busy} onclick={pair}>{#if busy}<span class="spinner"></span>{/if}{t('remote.pair.connect')}</button>
+        <button class="btn btn-primary" disabled={!complete || busy} onclick={pair}>{#if busy}<span class="spinner"></span>{/if}{t('remote.pair.connect')}</button>
       </div>
       {#if problem}<span class="error-text" role="alert">{problem}</span>{/if}
     </div>

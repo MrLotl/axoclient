@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../stores/app.svelte';
   import { t } from '../i18n';
+  import { num } from '../util/format';
 
   // "total" ist der Speicher des Rechners, auf dem es läuft. Ohne Angabe ist es dieser PC.
   let { value = $bindable(4096), mods = 0, total = undefined }: { value?: number; mods?: number; total?: number } = $props();
@@ -17,7 +18,7 @@
 
 <div class="mem">
   <div class="top">
-    <span class="value">{(value / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB</span>
+    <span class="value">{num(value / 1024, 1)} GB</span>
     <span class="hint" class:warn={value < recommended[0]}>{hint}</span>
   </div>
   <input

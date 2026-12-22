@@ -94,8 +94,8 @@
   {/snippet}
   {#snippet footer()}
     <button class="btn btn-quiet remove" onclick={remove}><Icon name="trash" size={14} />{t('remote.host.remove')}</button>
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy || !name.trim()} onclick={save}>{t('common.save')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy || !name.trim()} onclick={save}>{t('common.save')}</button>
   {/snippet}
 </Dialog>
 

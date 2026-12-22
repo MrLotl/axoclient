@@ -27,8 +27,8 @@
 
 <Dialog {title} subtitle={text} {icon} tone={danger ? 'danger' : 'accent'} role="alertdialog" width={440} {onclose}>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose} data-autofocus>{t('common.cancel')}</button>
-    <button class="btn {danger ? 'btn-danger' : 'btn-grad'}" style={danger ? 'background: var(--red-soft)' : ''} disabled={busy} onclick={run}>
+    <button class="btn btn-secondary" onclick={onclose} data-autofocus>{t('common.cancel')}</button>
+    <button class="btn {danger ? 'btn-danger' : 'btn-primary'}" style={danger ? 'background: var(--red-soft)' : ''} disabled={busy} onclick={run}>
       {confirm || t('common.yes')}
     </button>
   {/snippet}

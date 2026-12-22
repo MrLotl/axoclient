@@ -152,12 +152,12 @@
         {#if sideLabel(details.serverSide)}<span class="fact">{t('profile.server')}: {sideLabel(details.serverSide)}</span>{/if}
         {#each details.project.categories.slice(0, 4) as category (category)}<span class="tag">{category}</span>{/each}
         <div class="grow"></div>
-        <button class="btn btn-ghost sm" onclick={() => openUrl(details!.project.webUrl)}><Icon name="external" size={13} />{t('profile.openOn', { source: sourceName })}</button>
+        <button class="btn btn-secondary sm" onclick={() => openUrl(details!.project.webUrl)}><Icon name="external" size={13} />{t('profile.openOn', { source: sourceName })}</button>
         {#if oninstall}
           {#if installed}
             <span class="done"><Icon name="check" size={13} />{t('content.installed')}</span>
           {:else}
-            <button class="btn btn-grad sm" disabled={installing} onclick={() => oninstall?.(null)}>
+            <button class="btn btn-primary sm" disabled={installing} onclick={() => oninstall?.(null)}>
               {#if installing}<span class="spinner"></span>{:else}<Icon name="download" size={13} stroke={1.8} />{/if}{t('profile.install')}
             </button>
           {/if}
@@ -186,7 +186,7 @@
     {#if failed}
       <div class="empty">
         <p>{t('profile.failed')}</p>
-        <button class="btn btn-second sm" onclick={load}>{t('pipeline.action.retry')}</button>
+        <button class="btn btn-secondary sm" onclick={load}>{t('pipeline.action.retry')}</button>
       </div>
     {:else if !details}
       <div class="skel-body" aria-busy="true" aria-label={t('common.loading')}>
@@ -238,7 +238,7 @@
               {#if version.channel !== 'release'}<span class="channel {version.channel}">{t(`profile.channels.${version.channel}`)}</span>{/if}
               <span class="v-date">{ago(version.published)}</span>
               {#if oninstall && !installed}
-                <button class="btn btn-second sm" disabled={installing} onclick={() => oninstall?.(version.id)}>{t('profile.install')}</button>
+                <button class="btn btn-secondary sm" disabled={installing} onclick={() => oninstall?.(version.id)}>{t('profile.install')}</button>
               {/if}
             </div>
           {/each}

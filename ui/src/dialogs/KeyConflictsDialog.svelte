@@ -123,7 +123,7 @@
                 <span class="state ok"><Icon name="check" size={12} />{t('keys.keeps', { key: keyLabel(conflict.key) })}</span>
               {:else}
                 <button
-                  class="btn btn-flat sm capture"
+                  class="btn btn-quiet sm capture"
                   class:active={capturing === binding.option}
                   onclick={() => capture(binding.option)}
                   onmousedown={(e) => onmousedown(e, binding.option)}
@@ -143,8 +143,8 @@
   {/if}
 
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy || !conflicts?.length} onclick={save}>{t('keys.apply')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy || !conflicts?.length} onclick={save}>{t('keys.apply')}</button>
   {/snippet}
 </Dialog>
 

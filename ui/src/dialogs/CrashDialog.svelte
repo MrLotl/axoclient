@@ -98,7 +98,7 @@
       <span class="ok"><Icon name="check" size={16} stroke={2.2} /></span>
       <span class="col"><span class="strong">{t('crash.fixed')}</span><span class="muted">{restored ? t('crash.working.restoredText', { date: savedAt }) : t('crash.fixedText')}</span></span>
       {#if restored}
-        <button class="btn btn-flat sm" onclick={() => run('undoWorking')}><Icon name="refresh" size={13} />{t('common.undo')}</button>
+        <button class="btn btn-quiet sm" onclick={() => run('undoWorking')}><Icon name="refresh" size={13} />{t('common.undo')}</button>
       {/if}
     </div>
   {:else}
@@ -122,16 +122,16 @@
         {#each a.actions as action (action)}
           {#if needsFile(action)}
             {#each targets(action) as s (s.file)}
-              <button class="btn btn-second sm" disabled={phase === 'fixing'} onclick={() => run(action, s.file)}>
+              <button class="btn btn-secondary sm" disabled={phase === 'fixing'} onclick={() => run(action, s.file)}>
                 {t(`crash.actions.${action}`)}: {s.name}
               </button>
             {/each}
           {:else if action === 'restoreWorking'}
-            <button class="btn btn-second sm" disabled={phase === 'fixing'} title={workingChanges} onclick={() => run(action)}>
+            <button class="btn btn-secondary sm" disabled={phase === 'fixing'} title={workingChanges} onclick={() => run(action)}>
               <Icon name="refresh" size={13} />{t('crash.actions.restoreWorking', { date: savedAt })}
             </button>
           {:else}
-            <button class="btn btn-second sm" disabled={phase === 'fixing'} onclick={() => run(action)}>{t(`crash.actions.${action}`)}</button>
+            <button class="btn btn-secondary sm" disabled={phase === 'fixing'} onclick={() => run(action)}>{t(`crash.actions.${action}`)}</button>
           {/if}
         {/each}
       </div>
@@ -145,14 +145,14 @@
   {#if showLog}<pre class="log">{log}</pre>{/if}
 
   {#snippet footer()}
-    <button class="btn btn-flat" onclick={copy}><Icon name="copy" size={14} />{copied ? t('crash.logCopied') : t('crash.copyLog')}</button>
-    <button class="btn btn-flat" title={t('console.shareHint')} disabled={sharing} onclick={share}>{#if sharing}<span class="spinner"></span>{:else}<Icon name="external" size={14} />{/if}{t('console.share')}</button>
+    <button class="btn btn-quiet" onclick={copy}><Icon name="copy" size={14} />{copied ? t('crash.logCopied') : t('crash.copyLog')}</button>
+    <button class="btn btn-quiet" title={t('console.shareHint')} disabled={sharing} onclick={share}>{#if sharing}<span class="spinner"></span>{:else}<Icon name="external" size={14} />{/if}{t('console.share')}</button>
     <div class="grow"></div>
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.close')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
     {#if phase === 'fixing'}
-      <button class="btn btn-grad" disabled><span class="spinner"></span>{t('crash.fixing')}</button>
+      <button class="btn btn-primary" disabled><span class="spinner"></span>{t('crash.fixing')}</button>
     {:else}
-      <button class="btn btn-grad" onclick={() => { onclose(); app.launch(crash.instanceId); }}>
+      <button class="btn btn-primary" onclick={() => { onclose(); app.launch(crash.instanceId); }}>
         <Icon name="play" size={13} />{t('crash.playAgain')}
       </button>
     {/if}

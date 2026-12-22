@@ -13,7 +13,7 @@
   import ImageBox from '../lib/components/ImageBox.svelte';
   import Select from '../lib/components/Select.svelte';
   import { upload } from '../lib/util/files';
-  import { versionLabel } from '../lib/util/format';
+  import { versionLabel, num } from '../lib/util/format';
   import type { FileRef, ForeignInstanceView, Instance, LoaderType } from '../lib/types';
 
   type Start = 'empty' | 'copy' | 'import' | 'modpack';
@@ -115,8 +115,8 @@
       <h2>{t('create.created', { name: created.name })}</h2>
       <p>{t('create.createdText')}</p>
       <div class="row">
-        <button class="btn btn-second" onclick={() => app.navigate({ page: 'instance', id: created!.id })}>{t('create.openInstance')}</button>
-        <button class="btn btn-grad" onclick={() => app.launch(created!.id)}><Icon name="play" size={13} />{t('common.play')}</button>
+        <button class="btn btn-secondary" onclick={() => app.navigate({ page: 'instance', id: created!.id })}>{t('create.openInstance')}</button>
+        <button class="btn btn-primary" onclick={() => app.launch(created!.id)}><Icon name="play" size={13} />{t('common.play')}</button>
       </div>
     </div>
   {:else}
@@ -201,7 +201,7 @@
                 <span class="col" style="gap: 3px">
                   <span class="m-title">{t('instance.settings.ownMemory')}</span>
                   {#if !ownMemory}
-                    <span class="hint">{t('instance.settings.memoryDefault', { gb: ((app.settings?.defaults.memoryMb ?? 4096) / 1024).toLocaleString('de-DE') })}</span>
+                    <span class="hint">{t('instance.settings.memoryDefault', { gb: num((app.settings?.defaults.memoryMb ?? 4096) / 1024) })}</span>
                   {/if}
                 </span>
                 <Toggle bind:checked={ownMemory} label={t('instance.settings.ownMemory')} />
@@ -212,8 +212,8 @@
         {/if}
 
         <div class="footer">
-          <button class="btn btn-ghost" onclick={() => app.back()}>{t('common.cancel')}</button>
-          <button class="btn btn-grad" disabled={!canCreate} onclick={create}>
+          <button class="btn btn-secondary" onclick={() => app.back()}>{t('common.cancel')}</button>
+          <button class="btn btn-primary" disabled={!canCreate} onclick={create}>
             {#if busy || copyJob}<span class="spinner"></span>{/if}{start === 'import' ? t('create.importButton') : t('create.create')}
           </button>
         </div>

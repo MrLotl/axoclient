@@ -1,7 +1,5 @@
 {
   "app": {
-    "name": "AxoClient",
-    "loading": "Wird geladen …",
     "nav": {
       "home": "Spielen",
       "instances": "Instanzen",
@@ -33,7 +31,6 @@
     "panoramaHint": "Aus den Spieldateien von Minecraft {version}",
     "view": "Blick {n}",
     "gradient": "Farbverlauf",
-    "custom": "Eigenes Bild",
     "choose": "Bild wählen …",
     "replace": "Anderes Bild …",
     "cropTitle": "Hintergrundbild zuschneiden",
@@ -113,11 +110,9 @@
       "join": "Beitreten",
       "open": "Öffnen",
       "start": "Starten",
-      "run": "Ausführen",
       "filter": "Filtern",
       "show": "Zeigen",
       "install": "Installieren",
-      "installing": "Wird installiert …",
       "stop": "Stoppen"
     },
     "items": {
@@ -174,25 +169,14 @@
     "edit": "Bearbeiten",
     "send": "Senden",
     "back": "Zurück",
-    "next": "Weiter",
-    "done": "Fertig",
-    "retry": "Erneut versuchen",
-    "search": "Suchen",
-    "copy": "Kopieren",
     "copied": "Kopiert!",
     "open": "Öffnen",
     "openFolder": "Ordner öffnen",
     "later": "Später",
     "yes": "Ja",
-    "no": "Nein",
     "all": "Alle",
-    "none": "Keine",
-    "on": "An",
-    "off": "Aus",
-    "or": "oder",
     "loading": "Lädt …",
     "comingSoon": "Bald verfügbar",
-    "unavailable": "Nicht verfügbar",
     "gridView": "Kartenansicht",
     "listView": "Listenansicht",
     "view": "Ansicht",
@@ -204,8 +188,6 @@
     "stopped": "Gestoppt",
     "gb": "{value} GB",
     "mb": "{value} MB",
-    "showMore": "Mehr anzeigen",
-    "showLess": "Weniger anzeigen",
     "never": "nie",
     "justNow": "gerade eben",
     "minutesAgo": "vor {count} Min.",
@@ -342,7 +324,6 @@
     "checkSkipped": "Eine Prüfung ({check}) hat zu lange gedauert und wurde übersprungen.",
     "promptFailed": "Die Rückfrage vor dem Start konnte nicht angezeigt werden. Bitte erneut versuchen.",
     "dialog": {
-      "title": "Vor dem Start",
       "fallback": "Vor dem Start gibt es {count} Hinweis(e), die hier nicht angezeigt werden konnten. Details stehen im Log. „Beheben“ führt die vorgeschlagenen Maßnahmen aus.",
       "blockerTitle": "Das Spiel kann so nicht starten",
       "warningTitle": "Bitte kurz prüfen",
@@ -464,7 +445,6 @@
   },
   "crash": {
     "title": "Minecraft ist abgestürzt",
-    "subtitle": "{instance} · nach {duration} · Exit-Code {code}",
     "likelyCause": "Wahrscheinliche Ursache",
     "unknownCause": "Ursache unbekannt",
     "recentMods": "Zuletzt hinzugefügt (mögliche Auslöser)",
@@ -744,7 +724,6 @@
     "notModpack": "Diese Instanz ist kein Modpack.",
     "untrustedDownload": "„{file}“ kommt von einer nicht erlaubten Quelle.",
     "title": "Modpacks",
-    "search": "Modpacks durchsuchen …",
     "allVersions": "Alle Versionen",
     "install": "Installieren",
     "installStarted": "„{name}“ wird installiert …",
@@ -768,9 +747,7 @@
     "new": "Neue Instanz",
     "import": "Importieren",
     "imported": "„{name}“ wurde importiert",
-    "modpacks": "Modpacks",
     "browseModpacks": "Modpacks ansehen",
-    "search": "Instanzen durchsuchen …",
     "open": "{name} öffnen",
     "mods": "{count} Mods",
     "emptyTitle": "Noch keine Instanzen",
@@ -790,8 +767,6 @@
       "mods": "Mods"
     },
     "size": "Größe",
-    "gridSize": "Kachelgröße",
-    "listSize": "Zeilenhöhe",
     "col": {
       "name": "Name",
       "version": "Version",
@@ -820,7 +795,6 @@
       "newWith": "Neuer Ordner … (Enter)",
       "empty": "Dieser Ordner ist leer. Ziehe Instanzen hinein oder nutze den Rechtsklick."
     },
-    "showRecent": "Zuletzt gespielte oben zeigen",
     "sharedShort": "Geteilt · {count}",
     "sharedByYou": "Du teilst diese Instanz mit {count} Freunden",
     "sharedFrom": "Geteilt von {name}; neue Fassungen kommen automatisch",
@@ -897,7 +871,6 @@
     }
   },
   "datapacks": {
-    "title": "Datapacks",
     "manage": "Datapacks von {name}",
     "add": "Hinzufügen",
     "openFolder": "Datapack-Ordner öffnen",
@@ -921,7 +894,6 @@
     "backingUpOf": "Sichere Welt {index} von {count} …",
     "backupNoSpace": "Für die Backups ist nicht genug Platz frei (etwa {gb} GB nötig). Schaffe Platz oder wechsle ohne Backup.",
     "restoring": "Stelle Welt wieder her …",
-    "search": "Welten durchsuchen …",
     "count": "{count} Welten",
     "backupsButton": "Backups",
     "backupsSummary": "{count} Backups · {size}",
@@ -996,7 +968,6 @@
     "empty": "Keine Server gefunden.",
     "pinging": "Status wird abgefragt …",
     "offline": "Nicht erreichbar",
-    "search": "Server durchsuchen …",
     "count": "{count} Server",
     "refresh": "Aktualisieren",
     "removeNamed": "{name} entfernen",
@@ -1267,8 +1238,6 @@
   "home": {
     "cancelLaunch": "Start abbrechen",
     "chooseInstance": "Instanz wählen",
-    "createFirst": "Erste Instanz erstellen",
-    "instance": "Instanz",
     "skinModel": "3D-Modell des aktiven Skins",
     "stopGame": "Spiel beenden",
     "friendPlaying": "{name} spielt gerade auf {server}",
@@ -1319,11 +1288,9 @@
     "commonServers": "Gemeinsame Server"
   },
   "instance": {
-    "label": "Instanz",
     "areas": "Instanz-Bereiche",
     "share": "Instanz an Freunde senden",
     "loadingSlow": "Die Instanz lädt ungewöhnlich lange. Versuch es erneut oder geh zurück.",
-    "editBanner": "Banner bearbeiten",
     "editIcon": "Instanzbild ändern",
     "removeIcon": "Instanzbild entfernen",
     "openFolder": "Instanzordner öffnen",
@@ -1374,10 +1341,7 @@
       "placesEmptyMulti": "Noch keine Spielzeit auf Servern."
     },
     "settings": {
-      "images": "Bilder",
-      "imagesHint": "Wie die Instanz in der Liste und oben im Banner aussieht",
       "icon": "Instanzbild",
-      "banner": "Bannerbild",
       "bannerAuto": "Automatisch aus dem Instanzbild",
       "choose": "Bild wählen",
       "automatic": "Automatisch",
@@ -1427,7 +1391,7 @@
     },
     "snapshots": {
       "title": "Sicherungspunkte",
-      "hint": "Hält Version, Loader, Mods, Configs und Spieleinstellungen fest, damit du mit einem Klick zurück kannst. Welten sicherst du im Tab „Welten“. Vor Mod-Updates, Modpack-Updates und Versionswechseln legt AxoClient selbst einen an.",
+      "hint": "Sichert Version, Loader, Mods, Configs und Spieleinstellungen zum Zurücksetzen; vor Mod-Updates, Modpack-Updates und Versionswechseln legt AxoClient selbst einen Punkt an. Welten sicherst du im Tab „Welten“.",
       "label": "Name des Sicherungspunkts",
       "labelPlaceholder": "Name (optional), z. B. Vor dem Shader-Test",
       "create": "Jetzt sichern",
@@ -2376,7 +2340,7 @@
       },
       "seed": "Profil aus einer Instanz übernehmen",
       "seedHint": "Überschreibt das gemeinsame Profil mit den Einstellungen dieser Instanz.",
-      "noProfile": "Noch kein Profil: Wähle die Instanz mit deinen liebsten Einstellungen, oder spiele einfach, dann entsteht es von selbst.",
+      "noProfile": "Noch kein Profil. Wähle eine Instanz als Vorlage, sonst entsteht es beim Spielen.",
       "seedFrom": "Instanz wählen",
       "seedButton": "Übernehmen",
       "seeded": "Profil aus {name} übernommen"
@@ -2451,7 +2415,7 @@
       "importText": "Aus Prism, Modrinth, CurseForge und Co.",
       "skip": "Später",
       "skipText": "Erst einmal ohne Instanz",
-      "skipNote": "Instanzen legst du jederzeit unter „Instanzen“ an, auch fertige Modpacks.",
+      "skipNote": "Instanzen legst du unter „Instanzen“ an, auch aus Modpacks.",
       "createButton": "Erstellen",
       "importButton": "Datei oder Ordner wählen",
       "skipButton": "Ohne Instanz weiter",
@@ -2462,7 +2426,7 @@
     },
     "done": {
       "title": "Alles bereit",
-      "noInstance": "Dein Launcher ist eingerichtet. Viel Spaß mit AxoClient!",
+      "noInstance": "Der Launcher ist eingerichtet.",
       "open": "Instanz öffnen",
       "launcher": "Zum Launcher"
     },
@@ -2887,10 +2851,10 @@
       },
       "max": {
         "name": "Maximal",
-        "text": "Holt alles aus deinem PC heraus"
+        "text": "Hohe Sichtweite, FPS unbegrenzt"
       }
     },
-    "modsTip": "Noch mehr FPS: bewährte Leistungs-Mods wie Sodium und Lithium mit einem Klick dazu."
+    "modsTip": "Für mehr FPS gibt es Leistungs-Mods wie Sodium und Lithium."
   },
   "working": {
     "none": "Es gibt noch keinen funktionierenden Stand für diese Instanz.",

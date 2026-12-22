@@ -12,6 +12,7 @@
   import SnapshotsPanel from './SnapshotsPanel.svelte';
   import type { FileRef, InstanceDetails, LoaderType, ModLockLevel } from '../../lib/types';
   import { expand } from '../../lib/util/motion';
+  import { num } from '../../lib/util/format';
 
   let { details, onsaved, onrefresh }: { details: InstanceDetails; onsaved: () => void; onrefresh?: () => void } = $props();
 
@@ -239,7 +240,7 @@
           <div class="item">
             <div class="text">
               <span class="name">{t('instance.settings.ownMemory')}</span>
-              {#if !ownMemory}<span class="desc">{t('instance.settings.memoryDefault', { gb: (details.effectiveMemoryMb / 1024).toLocaleString('de-DE') })}</span>{/if}
+              {#if !ownMemory}<span class="desc">{t('instance.settings.memoryDefault', { gb: num(details.effectiveMemoryMb / 1024) })}</span>{/if}
             </div>
             <Toggle bind:checked={ownMemory} label={t('instance.settings.ownMemory')} />
           </div>
@@ -272,7 +273,7 @@
           {#if lockLevel === 'pack'}
             <div class="item compact" transition:expand>
               <span class="desc grow">{t('modLock.packCount', { count: details.instance.modLock?.packMods.length ?? 0 })}</span>
-              <button class="btn btn-second sm" disabled={lockBusy} onclick={() => setLock('pack', true)}>{t('modLock.adopt')}</button>
+              <button class="btn btn-secondary sm" disabled={lockBusy} onclick={() => setLock('pack', true)}>{t('modLock.adopt')}</button>
             </div>
           {/if}
           {#if lockLevel !== 'off'}<p class="desc foot" transition:expand>{t('modLock.shareNote')}</p>{/if}
@@ -297,8 +298,8 @@
             <span class="desc">{t('instance.settings.manageExportHint')}</span>
           </div>
           <div class="actions">
-            <button class="btn btn-second" onclick={() => exportAs('mrpack')}><Icon name="download" />{t('instance.settings.exportMrpack')}</button>
-            <button class="btn btn-second" onclick={() => exportAs('backup')}><Icon name="archive" />{t('instance.settings.exportBackup')}</button>
+            <button class="btn btn-secondary" onclick={() => exportAs('mrpack')}><Icon name="download" />{t('instance.settings.exportMrpack')}</button>
+            <button class="btn btn-secondary" onclick={() => exportAs('backup')}><Icon name="archive" />{t('instance.settings.exportBackup')}</button>
           </div>
         </div>
         <div class="item">
@@ -307,10 +308,10 @@
             <span class="desc">{t('instance.settings.manageInstanceHint')}</span>
           </div>
           <div class="actions">
-            <button class="btn btn-second" onclick={() => (app.dialog = { kind: 'import', data: { target: { id: original.id, name: original.name, loader: original.loader.type, minecraftVersion: original.minecraft.version } } })}>
+            <button class="btn btn-secondary" onclick={() => (app.dialog = { kind: 'import', data: { target: { id: original.id, name: original.name, loader: original.loader.type, minecraftVersion: original.minecraft.version } } })}>
               <Icon name="import" />{t('transfer.button')}
             </button>
-            <button class="btn btn-second" onclick={copy}><Icon name="copy" />{t('instance.settings.copy')}</button>
+            <button class="btn btn-secondary" onclick={copy}><Icon name="copy" />{t('instance.settings.copy')}</button>
           </div>
         </div>
         <div class="item">
@@ -328,8 +329,8 @@
 
   <div class="savebar" class:visible={dirty}>
     <span class="grow">{t('instance.settings.unsaved')}</span>
-    <button class="btn btn-ghost" onclick={() => onsaved()}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={saving || !name.trim()} onclick={save}>{t('common.save')}</button>
+    <button class="btn btn-secondary" onclick={() => onsaved()}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={saving || !name.trim()} onclick={save}>{t('common.save')}</button>
   </div>
 </div>
 

@@ -304,7 +304,7 @@
     <div class="preview-bar" role="status">
       <Icon name="eye" size={14} />
       <span class="grow">{t('intro.preview')}</span>
-      <button class="btn btn-ghost sm" onclick={exitPreview}>{t('intro.previewExit')}</button>
+      <button class="btn btn-secondary sm" onclick={exitPreview}>{t('intro.previewExit')}</button>
     </div>
   {/if}
 
@@ -318,8 +318,8 @@
           <li><span class="num">{i + 1}</span>{t(`intro.steps.${s}`)}</li>
         {/each}
       </ol>
-      <button class="btn btn-grad lg" aria-keyshortcuts="Enter" onclick={forward}>{t('intro.start')}<Icon name="arrowRight" size={15} /></button>
-      <button class="btn btn-flat sm" disabled={busy} onclick={skipAll}>{t('intro.skipAll')}</button>
+      <button class="btn btn-primary lg" aria-keyshortcuts="Enter" onclick={forward}>{t('intro.start')}<Icon name="arrowRight" size={15} /></button>
+      <button class="btn btn-quiet sm" disabled={busy} onclick={skipAll}>{t('intro.skipAll')}</button>
     </section>
   {:else if step === 'done'}
     <section class="hello done" in:fadeSlide={{ y: 10, duration: DUR.slow }}>
@@ -333,12 +333,12 @@
       </div>
       <div class="actions">
         {#if preview}
-          <button class="btn btn-grad lg" onclick={exitPreview}>{t('intro.previewExit')}</button>
+          <button class="btn btn-primary lg" onclick={exitPreview}>{t('intro.previewExit')}</button>
         {:else if first}
-          <button class="btn btn-second lg" disabled={busy} onclick={() => enter()}>{t('intro.done.open')}</button>
-          <button class="btn btn-grad lg" disabled={busy} onclick={() => enter(true)}><Icon name="play" size={14} />{t('common.play')}</button>
+          <button class="btn btn-secondary lg" disabled={busy} onclick={() => enter()}>{t('intro.done.open')}</button>
+          <button class="btn btn-primary lg" disabled={busy} onclick={() => enter(true)}><Icon name="play" size={14} />{t('common.play')}</button>
         {:else}
-          <button class="btn btn-grad lg" disabled={busy} onclick={() => enter()}>{t('intro.done.launcher')}<Icon name="arrowRight" size={15} /></button>
+          <button class="btn btn-primary lg" disabled={busy} onclick={() => enter()}>{t('intro.done.launcher')}<Icon name="arrowRight" size={15} /></button>
         {/if}
       </div>
     </section>
@@ -420,7 +420,7 @@
                 <div class="sample-actions">
                   <span class="chip accent">{t('settings.sampleChip')}</span>
                   <span class="grow"></span>
-                  <span class="btn btn-accent sm" aria-hidden="true"><Icon name="play" size={12} />{t('common.play')}</span>
+                  <span class="btn btn-primary sm" aria-hidden="true"><Icon name="play" size={12} />{t('common.play')}</span>
                 </div>
               </div>
             </div>
@@ -478,14 +478,14 @@
               </div>
             {:else}
               <div class="account-actions">
-                <button class="btn btn-grad lg" disabled={busy || preview} onclick={login}>
+                <button class="btn btn-primary lg" disabled={busy || preview} onclick={login}>
                   {#if busy}<span class="spinner"></span>{:else}<Icon name="microsoft" size={15} />{/if}{t('welcome.login')}
                 </button>
                 <span class="desc">{preview ? t('intro.account.previewNote') : t('intro.account.window')}</span>
                 {#if app.devAuth}
                   <div class="dev">
                     <input class="field" bind:value={devName} aria-label={t('welcome.devName')} placeholder={t('welcome.devName')} maxlength="16" disabled={busy || preview} />
-                    <button class="btn btn-flat" disabled={busy || preview || devName.trim().length < 3} onclick={devLogin}>{t('welcome.devLogin')}</button>
+                    <button class="btn btn-quiet" disabled={busy || preview || devName.trim().length < 3} onclick={devLogin}>{t('welcome.devLogin')}</button>
                   </div>
                 {/if}
               </div>
@@ -507,7 +507,7 @@
                   <span class="name">{t('intro.instance.found', { count: foundCount })}</span>
                   <span class="desc">{foundLaunchers.map((l) => `${l.name} (${l.instances.length})`).join(' · ')}</span>
                 </span>
-                <button class="btn btn-second sm" disabled={preview || busy} onclick={() => openImport()}>{t('intro.instance.adopt')}<Icon name="arrowRight" size={13} /></button>
+                <button class="btn btn-secondary sm" disabled={preview || busy} onclick={() => openImport()}>{t('intro.instance.adopt')}<Icon name="arrowRight" size={13} /></button>
               </div>
             {/if}
             <div class="modes" role="radiogroup" aria-label={t('intro.instance.title')}>
@@ -547,9 +547,9 @@
       {/key}
 
       <footer class="foot">
-        <button class="btn btn-ghost" disabled={busy} title={t('intro.keys.back')} aria-keyshortcuts="Escape" onclick={backward}><Icon name="chevronLeft" size={15} />{t('common.back')}</button>
+        <button class="btn btn-secondary" disabled={busy} title={t('intro.keys.back')} aria-keyshortcuts="Escape" onclick={backward}><Icon name="chevronLeft" size={15} />{t('common.back')}</button>
         <span class="count">{t('intro.stepOf', { n: tracked + 1, total: TRACKED.length })}</span>
-        <button class="btn btn-grad" disabled={primaryDisabled} title={t('intro.keys.next')} aria-keyshortcuts="Enter" onclick={primary}>
+        <button class="btn btn-primary" disabled={primaryDisabled} title={t('intro.keys.next')} aria-keyshortcuts="Enter" onclick={primary}>
           {#if busy && step === 'instance'}<span class="spinner"></span>{/if}{step === 'account' && !app.activeAccount ? t('intro.account.later') : primaryLabel}<Icon name="arrowRight" size={15} />
         </button>
       </footer>

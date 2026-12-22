@@ -9,7 +9,6 @@ export type ModLockLevel = 'off' | 'pack' | 'full';
 export type VersionType = 'release' | 'snapshot' | 'old';
 export type ContentType = 'mod' | 'resourcePack' | 'shaderPack';
 export type ContentSource = 'modrinth' | 'curseforge' | 'local' | 'friend' | 'axoclient';
-export type ProjectKind = 'mod' | 'resourcePack' | 'shaderPack' | 'modpack';
 export type SearchSort = 'popular' | 'relevance' | 'newest' | 'updated';
 
 export interface AccentGradient {

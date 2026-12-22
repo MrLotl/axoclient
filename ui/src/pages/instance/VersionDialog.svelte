@@ -6,6 +6,7 @@
   import { call } from '../../lib/bridge/bridge';
   import { t } from '../../lib/i18n';
   import type { ContentItem, ContentType, ContentVersion, Instance } from '../../lib/types';
+  import { dateOnly } from '../../lib/util/format';
 
   let { instance, type, item, onclose }: { instance: Instance; type: ContentType; item: ContentItem; onclose: () => void } = $props();
 
@@ -52,7 +53,7 @@
           <span class="radio"></span>
           <span class="col grow" style="min-width: 0; gap: 2px">
             <span class="name truncate">{v.versionNumber}</span>
-            <span class="meta truncate">{v.gameVersions.slice(0, 4).join(', ')} · {new Date(v.published).toLocaleDateString('de-DE')}</span>
+            <span class="meta truncate">{v.gameVersions.slice(0, 4).join(', ')} · {dateOnly(v.published)}</span>
           </span>
           {#if v.channel !== 'release'}<span class="chip">{v.channel === 'beta' ? 'Beta' : 'Alpha'}</span>{/if}
           {#if v.id === item.versionId}<span class="chip accent">{t('content.installed')}</span>{/if}
@@ -63,8 +64,8 @@
     {/if}
   </div>
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={!selected || selected === item.versionId} onclick={apply}>{t('content.useVersion')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={!selected || selected === item.versionId} onclick={apply}>{t('content.useVersion')}</button>
   {/snippet}
 </Dialog>
 

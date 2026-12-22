@@ -16,7 +16,7 @@
   import DevicesCard from '../lib/components/DevicesCard.svelte';
   import AdminPanel from '../lib/components/AdminPanel.svelte';
   import NotificationTypeTable from '../lib/components/NotificationTypeTable.svelte';
-  import { ago, bytes } from '../lib/util/format';
+  import { ago, bytes, num } from '../lib/util/format';
   import { copyText } from '../lib/util/clipboard';
   import { fadeSlide, expand, bounce, DUR } from '../lib/util/motion';
   import { cardSize } from '../lib/stores/cardSize.svelte';
@@ -414,7 +414,7 @@
                 <span class="chip accent">{t('settings.updates.available', { version: app.update.version })}</span>
               {/if}
               <span class="grow"></span>
-              <button class="btn btn-second sm" onclick={checkUpdate}><Icon name="refresh" size={13} />{t('settings.updates.check')}</button>
+              <button class="btn btn-secondary sm" onclick={checkUpdate}><Icon name="refresh" size={13} />{t('settings.updates.check')}</button>
             </div>
             <div class="item">
               <div class="text"><span class="name">{t('updates.auto')}</span><span class="desc">{t('settings.updates.autoHint')}</span></div>
@@ -427,7 +427,7 @@
             {#if previousVersion}
               <div class="item">
                 <div class="text"><span class="name">{t('settings.updates.previous', { version: previousVersion })}</span><span class="desc">{t('settings.updates.previousHint')}</span></div>
-                <button class="btn btn-second sm" onclick={rollBack}>{t('settings.updates.rollBack')}</button>
+                <button class="btn btn-secondary sm" onclick={rollBack}>{t('settings.updates.rollBack')}</button>
               </div>
             {/if}
           </section>
@@ -504,8 +504,8 @@
                 <span class="desc truncate">{s.defaults.java === 'auto' ? t('settings.javaAuto') : `${s.defaults.java}${javaInfo ? ` · ${javaInfo}` : ''}`}</span>
               </div>
               <div class="row">
-                {#if s.defaults.java !== 'auto'}<button transition:fadeSlide={{ y: 0, x: 6 }} class="btn btn-flat sm" onclick={() => set((x) => (x.defaults.java = 'auto'))}>{t('settings.javaReset')}</button>{/if}
-                <button class="btn btn-second sm" onclick={chooseJava}>{t('settings.javaChoose')}</button>
+                {#if s.defaults.java !== 'auto'}<button transition:fadeSlide={{ y: 0, x: 6 }} class="btn btn-quiet sm" onclick={() => set((x) => (x.defaults.java = 'auto'))}>{t('settings.javaReset')}</button>{/if}
+                <button class="btn btn-secondary sm" onclick={chooseJava}>{t('settings.javaChoose')}</button>
               </div>
             </div>
           </section>
@@ -537,7 +537,7 @@
                     width="200px"
                     options={app.instances.map((i) => ({ value: i.id, label: i.name }))}
                     onchange={(v) => (seedFrom = v)} />
-                  <button class="btn btn-second sm" disabled={!seedFrom || seeding} onclick={seed}>{t('settings.sync.seedButton')}</button>
+                  <button class="btn btn-secondary sm" disabled={!seedFrom || seeding} onclick={seed}>{t('settings.sync.seedButton')}</button>
                 </div>
               </div>
             {/if}
@@ -588,7 +588,7 @@
                   </div>
                 </div>
                 {#if contrast && !contrast.ok}
-                  <p class="warn" transition:expand><Icon name="warning" size={14} />{t('settings.lowContrast', { ratio: contrast.ratio.toLocaleString('de-DE') })}</p>
+                  <p class="warn" transition:expand><Icon name="warning" size={14} />{t('settings.lowContrast', { ratio: num(contrast.ratio) })}</p>
                 {/if}
               </div>
             {/if}
@@ -702,7 +702,7 @@
                 <span class="eyebrow">{t('settings.sampleChip')}</span>
                 <span class="mock-title">Survival</span>
                 <div class="mock-row">
-                  <span class="btn btn-grad sm"><Icon name="play" size={12} />{t('common.play')}</span>
+                  <span class="btn btn-primary sm"><Icon name="play" size={12} />{t('common.play')}</span>
                   <span class="chip accent">{t('settings.sampleChip')}</span>
                   <Toggle checked={true} label={t('settings.sampleButton')} />
                 </div>
@@ -777,7 +777,7 @@
                     <span class="name truncate">{player.name}</span>
                     <span class="desc">{t('settings.privacy.blockedSince', { when: ago(player.created) })}</span>
                   </div>
-                  <button class="btn btn-second sm" disabled={unblocking.includes(player.uuid)} aria-label={t('settings.privacy.unblockLabel', { name: player.name })} onclick={() => setBlocked(player, false)}>
+                  <button class="btn btn-secondary sm" disabled={unblocking.includes(player.uuid)} aria-label={t('settings.privacy.unblockLabel', { name: player.name })} onclick={() => setBlocked(player, false)}>
                     {t('settings.privacy.unblock')}
                   </button>
                 </div>
@@ -809,7 +809,7 @@
                   <span class="name small truncate">{p.label}</span>
                   <span class="size">{bytes(p.size)}</span>
                   {#if p.id && p.action}
-                    <button class="btn btn-flat sm" disabled={p.size === 0} onclick={() => clean(p.id!)}>{t(p.action)}</button>
+                    <button class="btn btn-quiet sm" disabled={p.size === 0} onclick={() => clean(p.id!)}>{t(p.action)}</button>
                   {:else}
                     <span></span>
                   {/if}
@@ -826,7 +826,7 @@
                   <span class="name small grow truncate">{i.name}</span>
                   <span class="hint">{inactiveSince(i)}</span>
                   <span class="size">{bytes(i.size)}</span>
-                  <button class="btn btn-flat sm" onclick={() => app.navigate({ page: 'instance', id: i.id })}>{t('common.open')}</button>
+                  <button class="btn btn-quiet sm" onclick={() => app.navigate({ page: 'instance', id: i.id })}>{t('common.open')}</button>
                   <button class="btn btn-danger sm" onclick={() => removeInactive(i.id, i.name)}><Icon name="trash" size={13} />{t('common.delete')}</button>
                 </div>
               {/each}
@@ -846,10 +846,10 @@
           <section class="group" class:wide={!storage?.instances.length}>
             {@render groupHead(t('settings.groups.selfTest'), t('settings.diagnostics.hint'))}
             <div class="actions">
-              <button class="btn btn-second" disabled={diagnosing} onclick={runDiagnostics}>
+              <button class="btn btn-secondary" disabled={diagnosing} onclick={runDiagnostics}>
                 {#if diagnosing}<span class="spinner"></span>{:else}<Icon name="wrench" size={14} />{/if}{t('settings.diagnostics.run')}
               </button>
-              {#if diagnostics}<button class="btn btn-flat" onclick={copyReport}><Icon name="copy" size={14} />{t('settings.diagnostics.copy')}</button>{/if}
+              {#if diagnostics}<button class="btn btn-quiet" onclick={copyReport}><Icon name="copy" size={14} />{t('settings.diagnostics.copy')}</button>{/if}
             </div>
             {#if diagnostics}
               {#each diagnosticAreas as area (area)}
@@ -875,12 +875,12 @@
         <section class="group intro-test">
           <div class="item">
             <div class="text"><span class="name">{t('admin.intro.title')}</span><span class="desc">{t('admin.intro.text')}</span></div>
-            <button class="btn btn-second" onclick={() => (app.route = { page: 'welcome', id: 'preview' })}><Icon name="eye" size={14} />{t('admin.intro.button')}</button>
+            <button class="btn btn-secondary" onclick={() => (app.route = { page: 'welcome', id: 'preview' })}><Icon name="eye" size={14} />{t('admin.intro.button')}</button>
           </div>
           {#if !inBrowser()}
             <div class="item">
               <div class="text"><span class="name">{t('admin.browser.title')}</span><span class="desc">{t('admin.browser.text')}</span></div>
-              <button class="btn btn-second" onclick={openInBrowser}><Icon name="external" size={14} />{t('admin.browser.button')}</button>
+              <button class="btn btn-secondary" onclick={openInBrowser}><Icon name="external" size={14} />{t('admin.browser.button')}</button>
             </div>
           {/if}
         </section>

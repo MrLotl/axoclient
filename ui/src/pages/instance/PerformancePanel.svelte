@@ -126,7 +126,7 @@
     <div class="mods-tip">
       <Icon name="bolt" size={14} />
       <span class="grow">{t('performance.modsTip')}</span>
-      <button class="btn btn-flat sm" onclick={() => (modsOpen = true)}>{t('modBundles.performance.title')}</button>
+      <button class="btn btn-quiet sm" onclick={() => (modsOpen = true)}>{t('modBundles.performance.title')}</button>
     </div>
   {/if}
 

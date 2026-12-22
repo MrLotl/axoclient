@@ -33,8 +33,8 @@
   </label>
   {#if kind === 'chat'}<p class="hint">{t('report.chatHint')}</p>{/if}
   {#snippet footer()}
-    <button class="btn btn-ghost" onclick={onclose}>{t('common.cancel')}</button>
-    <button class="btn btn-grad" disabled={busy} onclick={send}>{#if busy}<span class="spinner"></span>{/if}{t('report.send')}</button>
+    <button class="btn btn-secondary" onclick={onclose}>{t('common.cancel')}</button>
+    <button class="btn btn-primary" disabled={busy} onclick={send}>{#if busy}<span class="spinner"></span>{/if}{t('report.send')}</button>
   {/snippet}
 </Dialog>
 

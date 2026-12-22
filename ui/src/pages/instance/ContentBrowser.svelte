@@ -316,13 +316,13 @@
     {#if state === 'done'}
       <span class="installed"><Icon name="check" size={13} />{installedProjects.has(p.id) ? t('content.installed') : t('content.added')}</span>
     {:else if state === 'busy'}
-      <button class="btn btn-second sm" disabled><span class="spinner"></span>{t('content.installingShort')}</button>
+      <button class="btn btn-secondary sm" disabled><span class="spinner"></span>{t('content.installingShort')}</button>
     {:else if server}
-      <button class="btn btn-second sm" onclick={() => install(p)}><Icon name="download" size={13} stroke={1.8} />{t('content.install')}</button>
+      <button class="btn btn-secondary sm" onclick={() => install(p)}><Icon name="download" size={13} stroke={1.8} />{t('content.install')}</button>
     {:else}
       <div class="split">
-        <button class="btn btn-second sm" onclick={() => install(p)}><Icon name="download" size={13} stroke={1.8} />{t('content.install')}</button>
-        <button class="btn btn-second sm more" aria-label={t('content.versions')} aria-expanded={versionsFor === p.id} onclick={() => openVersions(p)}><Icon name="chevronDown" size={13} /></button>
+        <button class="btn btn-secondary sm" onclick={() => install(p)}><Icon name="download" size={13} stroke={1.8} />{t('content.install')}</button>
+        <button class="btn btn-secondary sm more" aria-label={t('content.versions')} aria-expanded={versionsFor === p.id} onclick={() => openVersions(p)}><Icon name="chevronDown" size={13} /></button>
       </div>
       {#if versionsFor === p.id}
         <div class="menu versions" role="menu">
@@ -426,7 +426,7 @@
         <div class="none">
           <p>{picked.length || query.trim() ? t('content.nothingFoundFiltered') : t('content.nothingFound')}</p>
           {#if picked.length || query.trim()}
-            <button class="btn btn-tool" onclick={resetFilters}><Icon name="x" size={13} />{t('content.resetFilters')}</button>
+            <button class="btn btn-secondary" onclick={resetFilters}><Icon name="x" size={13} />{t('content.resetFilters')}</button>
           {/if}
         </div>
       {/each}
