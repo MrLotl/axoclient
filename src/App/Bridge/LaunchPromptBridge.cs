@@ -55,9 +55,9 @@ namespace AxoClient.App.Bridge
             }
         }
 
-        public Task<bool> Shown(string promptId) => Task.FromResult(_shown.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult());
+        public bool Shown(string promptId) => _shown.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult();
 
-        public Task<bool> Resolve(string promptId, PromptDecision decision) =>
-            Task.FromResult(_pending.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult(decision));
+        public bool Resolve(string promptId, PromptDecision decision) =>
+            _pending.TryGetValue(promptId, out var completionSource) && completionSource.TrySetResult(decision);
     }
 }

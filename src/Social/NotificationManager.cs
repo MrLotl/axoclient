@@ -112,7 +112,7 @@ namespace AxoClient.Social
             }
         }
 
-        public Task ClearRemote()
+        public void ClearRemote()
         {
             lock (_lock)
             {
@@ -120,7 +120,6 @@ namespace AxoClient.Social
             }
 
             _events.Publish("notifications.changed", new { unread = UnreadCount });
-            return Task.CompletedTask;
         }
 
         public Func<bool> IsInBackground { get; set; } = () => false;

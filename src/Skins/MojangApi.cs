@@ -37,7 +37,7 @@ namespace AxoClient.Skins
         public async Task<MojangProfile> GetOwnProfile(CancellationToken cancellationToken)
         {
             using var document = await sendProfile(HttpMethod.Get, "", null, cancellationToken);
-            return await parseProfile(document.RootElement);
+            return parseProfile(document.RootElement);
         }
 
         public async Task<MojangProfile> UploadSkin(byte[] png, SkinModel model, CancellationToken cancellationToken)
@@ -85,14 +85,14 @@ namespace AxoClient.Skins
                 var model = SkinModel.Classic;
                 if (all.TryGetProperty("SKIN", out var skin))
                 {
-                    skinUrl = await httpsTexture(skin.GetProperty("url").GetString());
+                    skinUrl = httpsTexture(skin.GetProperty("url").GetString());
                     model = skin.TryGetProperty("metadata", out var meta) && meta.TryGetProperty("model", out var modelElement) && modelElement.GetString() == "slim"
                         ? SkinModel.Slim
                         : SkinModel.Classic;
                 }
                 if (all.TryGetProperty("CAPE", out var cape))
                 {
-                    capeUrl = await httpsTexture(cape.GetProperty("url").GetString());
+                    capeUrl = httpsTexture(cape.GetProperty("url").GetString());
                 }
 
                 return new PlayerTextures(_uuidHelper.FormatUuid(compact), name, skinUrl, model, capeUrl);
@@ -135,21 +135,21 @@ namespace AxoClient.Skins
             return await response.Content.ReadAsByteArrayAsync(cancellationToken);
         }
 
-        private Task<string?> httpsTexture(string? url) =>
-            Task.FromResult(url == null ? null : url.StartsWith("http://textures.minecraft.net/") ? "https://" + url["http://".Length..] : url);
+        private string? httpsTexture(string? url) =>
+            url == null ? null : url.StartsWith("http://textures.minecraft.net/") ? "https://" + url["http://".Length..] : url;
 
-        private async Task<MojangProfile> parseProfile(JsonElement root)
+        private MojangProfile parseProfile(JsonElement root)
         {
             var skins = root.TryGetProperty("skins", out var skinsElement) ? skinsElement.EnumerateArray().ToList() : [];
             var active = skins.FirstOrDefault(skin => skin.GetProperty("state").GetString() == "ACTIVE");
             var capes = root.TryGetProperty("capes", out var capesElement)
-                ? await capesElement.EnumerateArray().ToAsyncEnumerable().Select(async (JsonElement capeElement, CancellationToken _) => new MojangCape(capeElement.GetProperty("id").GetString()!,
+                ? capesElement.EnumerateArray().Select(capeElement => new MojangCape(capeElement.GetProperty("id").GetString()!,
                     _textHelper.Clean(capeElement.TryGetProperty("alias", out var alias) ? alias.GetString() : "Cape", 60),
                     capeElement.GetProperty("state").GetString() == "ACTIVE",
-                    await httpsTexture(capeElement.TryGetProperty("url", out var url) ? url.GetString() : null))).ToListAsync()
+                    httpsTexture(capeElement.TryGetProperty("url", out var url) ? url.GetString() : null))).ToList()
                 : [];
             return new MojangProfile(_uuidHelper.FormatUuid(root.GetProperty("id").GetString()!), root.GetProperty("name").GetString()!,
-                active.ValueKind == JsonValueKind.Object ? await httpsTexture(active.GetProperty("url").GetString()) : null,
+                active.ValueKind == JsonValueKind.Object ? httpsTexture(active.GetProperty("url").GetString()) : null,
                 active.ValueKind == JsonValueKind.Object && active.TryGetProperty("variant", out var variant) && variant.GetString() == "SLIM"
                     ? SkinModel.Slim
                     : SkinModel.Classic,

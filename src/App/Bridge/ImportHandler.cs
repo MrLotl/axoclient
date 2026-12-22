@@ -97,8 +97,8 @@ namespace AxoClient.App.Bridge
 
             router.On<FileRefData>("import.file", async (request, _) =>
             {
-                var path = await _files.Resolve(request.FileRef);
-                if (await isDirectImport(path))
+                var path = _files.Resolve(request.FileRef);
+                if (isDirectImport(path))
                 {
                     var instance = await _jobs.Run("instance.import", new TextRef("instances.importing", ("file", Path.GetFileName(path))),
                         job => _backups.Import(path, job));
@@ -111,17 +111,17 @@ namespace AxoClient.App.Bridge
             });
         }
 
-        private Task<bool> isDirectImport(string path)
+        private bool isDirectImport(string path)
         {
             if (path.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase))
             {
-                return Task.FromResult(true);
+                return true;
             }
 
             try
             {
                 using var zip = ZipFile.OpenRead(path);
-                return Task.FromResult(zip.GetEntry("modrinth.index.json") != null || zip.GetEntry("axoclient-backup.json") != null);
+                return zip.GetEntry("modrinth.index.json") != null || zip.GetEntry("axoclient-backup.json") != null;
             }
             catch (InvalidDataException)
             {

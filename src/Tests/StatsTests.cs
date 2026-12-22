@@ -71,12 +71,12 @@ namespace AxoClient.Tests
         public async Task FirstSessionAfterModChangeThatIsMuchSlowerIsReported()
         {
             var log = new PerformanceLog();
-            await _tracker.Add(log, await session("old", 120), ["Sodium"]);
-            await _tracker.Add(log, await session("old", 110), ["Sodium"]);
+            _tracker.Add(log, await session("old", 120), ["Sodium"]);
+            _tracker.Add(log, await session("old", 110), ["Sodium"]);
             var latest = await session("new", 60);
-            await _tracker.Add(log, latest, ["Sodium", "Heavy Shaders"]);
+            _tracker.Add(log, latest, ["Sodium", "Heavy Shaders"]);
 
-            var drop = await _tracker.FindDrop(log, latest);
+            var drop = _tracker.FindDrop(log, latest);
 
             Assert.NotNull(drop);
             Assert.Equal(120, drop.BeforeFps);
@@ -89,20 +89,20 @@ namespace AxoClient.Tests
         public async Task NoReportForSmallDropsSameModsOrOtherProfile()
         {
             var log = new PerformanceLog();
-            await _tracker.Add(log, await session("old", 100), []);
+            _tracker.Add(log, await session("old", 100), []);
             var small = await session("new", 90);
-            await _tracker.Add(log, small, []);
-            Assert.Null(await _tracker.FindDrop(log, small));
+            _tracker.Add(log, small, []);
+            Assert.Null(_tracker.FindDrop(log, small));
 
             var again = await session("new", 40);
-            await _tracker.Add(log, again, []);
-            Assert.Null(await _tracker.FindDrop(log, again));
+            _tracker.Add(log, again, []);
+            Assert.Null(_tracker.FindDrop(log, again));
 
             var other = new PerformanceLog();
-            await _tracker.Add(other, await session("old", 100, profile: "balanced"), []);
+            _tracker.Add(other, await session("old", 100, profile: "balanced"), []);
             var maxProfile = await session("new", 40, profile: "max");
-            await _tracker.Add(other, maxProfile, []);
-            Assert.Null(await _tracker.FindDrop(other, maxProfile));
+            _tracker.Add(other, maxProfile, []);
+            Assert.Null(_tracker.FindDrop(other, maxProfile));
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace AxoClient.Tests
             var log = new PerformanceLog();
             for (var index = 0; index < 35; index++)
             {
-                await _tracker.Add(log, await session("set" + index, 100), ["mod" + index]);
+                _tracker.Add(log, await session("set" + index, 100), ["mod" + index]);
             }
 
             Assert.Equal(30, log.Sessions.Count);
@@ -120,19 +120,19 @@ namespace AxoClient.Tests
         }
 
         [Fact]
-        public async Task PercentileAndFingerprint()
+        public void PercentileAndFingerprint()
         {
-            Assert.Equal(10, await _tracker.Percentile([50, 10, 40, 30, 20], 5));
-            Assert.Equal(30, await _tracker.Percentile([50, 10, 40, 30, 20], 50));
+            Assert.Equal(10, _tracker.Percentile([50, 10, 40, 30, 20], 5));
+            Assert.Equal(30, _tracker.Percentile([50, 10, 40, 30, 20], 50));
 
             var content = new ContentDocument();
             content.Mods.Add(new ContentEntry { File = "a.jar", Hashes = new ContentHashes("aaa", null) });
             content.Mods.Add(new ContentEntry { File = "axo.jar", Source = ContentSource.AxoClient, Hashes = new ContentHashes("zzz", null) });
-            var first = await _tracker.Fingerprint(content);
+            var first = _tracker.Fingerprint(content);
             content.Mods.Add(new ContentEntry { File = "b.jar", Enabled = false, Hashes = new ContentHashes("bbb", null) });
-            Assert.Equal(first, await _tracker.Fingerprint(content));
+            Assert.Equal(first, _tracker.Fingerprint(content));
             content.Mods[2].Enabled = true;
-            Assert.NotEqual(first, await _tracker.Fingerprint(content));
+            Assert.NotEqual(first, _tracker.Fingerprint(content));
         }
     }
 

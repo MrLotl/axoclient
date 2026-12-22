@@ -13,7 +13,7 @@ namespace AxoClient.Tests
         {
             var root = Path.Combine(Path.GetTempPath(), "axo-startup-" + Guid.NewGuid().ToString("N"));
             var services = new ServiceCollection();
-            await new Startup(new AppPaths(root)).ConfigureServices(services);
+            new Startup(new AppPaths(root)).ConfigureServices(services);
 
             await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 

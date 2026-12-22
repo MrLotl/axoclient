@@ -78,12 +78,12 @@ namespace AxoClient.App
             await _accounts.Load();
             await _notifications.Load();
             await _discord.Start();
-            await _bridge.Start();
-            await _ingame.Start();
+            _bridge.Start();
+            _ingame.Start();
             await _social.Start();
             await _remoteHosts.Start();
-            await _serverNames.Start();
-            await _tunnels.Start();
+            _serverNames.Start();
+            _tunnels.Start();
             await _launcherUpdates.StartBackgroundChecks();
             _ = dailyModUpdateCheck();
             _ = watchDiskSpace();

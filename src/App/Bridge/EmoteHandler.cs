@@ -22,11 +22,11 @@ namespace AxoClient.App.Bridge
 
         public override void Register(MessageRouter router, MainWindow window)
         {
-            Task<object> Builtin() => Task.FromResult<object>(_emotes.BuiltIn.Select(builtInEmote => new { id = builtInEmote.Id, name = builtInEmote.Name, source = "axoclient" }).ToList());
+            object Builtin() => _emotes.BuiltIn.Select(builtInEmote => new { id = builtInEmote.Id, name = builtInEmote.Name, source = "axoclient" }).ToList();
 
             router.On("emotes.list", async cancellationToken => new
             {
-                builtin = await Builtin(),
+                builtin = Builtin(),
                 imported = await _emotes.List(cancellationToken),
                 slots = await _emotes.Slots(cancellationToken)
             });
@@ -35,7 +35,7 @@ namespace AxoClient.App.Bridge
                 var added = new List<EmoteView>();
                 foreach (var fileReference in request.FileRefs.Take(20))
                 {
-                    added.AddRange(await _emotes.Import(await _files.Resolve(fileReference), cancellationToken));
+                    added.AddRange(await _emotes.Import(_files.Resolve(fileReference), cancellationToken));
                 }
 
                 return added;

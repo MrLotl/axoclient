@@ -5,7 +5,7 @@ namespace AxoClient.App
     // Namen wie lukas.play.axoclient.app für die eigenen Minecraft-Server, auf diesem PC und auf gekoppelten Rechnern.
     public interface IServerNames
     {
-        Task Start();
+        void Start();
 
         Task<ServerNameList> List(CancellationToken cancellationToken);
 

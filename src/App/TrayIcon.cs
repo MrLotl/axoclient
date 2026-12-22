@@ -64,11 +64,11 @@ namespace AxoClient.App
 
         public event Action<NotificationItem>? ToastClicked;
 
-        public Task Start()
+        public void Start()
         {
             if (_dispatcher != null)
             {
-                return Task.CompletedTask;
+                return;
             }
 
             var thread = new Thread(runMessageLoop) { IsBackground = true, Name = "AxoClient Infobereich" };
@@ -76,7 +76,6 @@ namespace AxoClient.App
             thread.Start();
             _ready.Wait(TimeSpan.FromSeconds(5));
             _events.Published += onEvent;
-            return Task.CompletedTask;
         }
 
         public Task ShowToast(string title, string text, NotificationItem item)
@@ -87,7 +86,7 @@ namespace AxoClient.App
 
         private async Task showToast(string title, string text, NotificationItem item)
         {
-            var sender = await _toastBuilder.Sender(item);
+            var sender = _toastBuilder.Sender(item);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
             var head = sender == null ? null : await _heads.Load(sender, timeout.Token);
             await runOnTrayThread(async () =>
@@ -98,7 +97,7 @@ namespace AxoClient.App
                 }
 
                 var actions = await _toastBuilder.Actions(item, address => JoinRequested?.Invoke(address), (target, id) => NavigateRequested?.Invoke(target, id));
-                await _toasts.Show(new ToastWindow(_fonts, _theme, _icons, title, text, head, await _toastBuilder.Icon(item), actions, () => ToastClicked?.Invoke(item)));
+                await _toasts.Show(new ToastWindow(_fonts, _theme, _icons, title, text, head, _toastBuilder.Icon(item), actions, () => ToastClicked?.Invoke(item)));
             });
         }
 
@@ -222,7 +221,7 @@ namespace AxoClient.App
                 var items = await Task.Run(() => _menu.Build(CancellationToken.None));
                 await runOnTrayThread(async () =>
                 {
-                    await _toasts.Clear();
+                    _toasts.Clear();
                     await (_menuWindow?.Open(items, cursor)??Task.CompletedTask);
                 });
                 await Task.Delay(TimeSpan.FromMilliseconds(700));

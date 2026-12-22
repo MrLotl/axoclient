@@ -115,8 +115,8 @@ namespace AxoClient.Social
                 throw new AxoException("capes.invalidImage");
             }
 
-            using var form = await createCapeForm(view.Name, png);
-            await addFormField(form, new StringContent(capeId), "localId");
+            using var form = createCapeForm(view.Name, png);
+            addFormField(form, new StringContent(capeId), "localId");
             using var _ = await _client.SendRaw(HttpMethod.Post, "/capes/submissions", form, cancellationToken);
             foreach (var other in (await _capes.List(cancellationToken)).Where(capeView => capeView.Status == CapeStatus.Pending && capeView.Id != capeId))
             {
@@ -163,17 +163,17 @@ namespace AxoClient.Social
             await _client.Send(HttpMethod.Post, $"/admin/submissions/{Uri.EscapeDataString(submissionId)}",
                 new { approve, reason = reason == null ? null : _textHelper.Clean(reason, 200) }, cancellationToken);
 
-        private async Task<MultipartFormDataContent> createCapeForm(string name, byte[] png)
+        private MultipartFormDataContent createCapeForm(string name, byte[] png)
         {
             var form = new MultipartFormDataContent();
-            await addFormField(form, new StringContent(name), "name");
+            addFormField(form, new StringContent(name), "name");
             var file = new ByteArrayContent(png);
             file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-            await addFormField(form, file, "file", "cape.png");
+            addFormField(form, file, "file", "cape.png");
             return form;
         }
 
-        private Task addFormField(MultipartFormDataContent form, HttpContent content, string name, string? fileName = null)
+        private void addFormField(MultipartFormDataContent form, HttpContent content, string name, string? fileName = null)
         {
             content.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")
             {
@@ -181,7 +181,6 @@ namespace AxoClient.Social
                 FileName = fileName == null ? null : $"\"{fileName}\""
             };
             form.Add(content);
-            return Task.CompletedTask;
         }
 
         public async Task<IReadOnlyList<AdminEntry>> Admins(CancellationToken cancellationToken) =>

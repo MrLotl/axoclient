@@ -106,13 +106,13 @@ namespace AxoClient.Social
             }
 
             _loop = new CancellationTokenSource();
-            await _push.Start();
+            _push.Start();
             _ = loop(_loop.Token);
         }
 
         public async Task Stop()
         {
-            await _push.Stop();
+            _push.Stop();
             if (_loop != null)
             {
                 await _loop.CancelAsync();
@@ -149,7 +149,7 @@ namespace AxoClient.Social
             _friends = new();
             Inbox = [];
             Blocked = [];
-            await _notifications.ClearRemote();
+            _notifications.ClearRemote();
             Reset?.Invoke();
             await publish(available: false);
         }
@@ -186,7 +186,7 @@ namespace AxoClient.Social
                 }
 
                 var previous = _friends;
-                if (await apply(update))
+                if (apply(update))
                 {
                     await detectLocalNotifications(previous);
                     await publish(available: true);
@@ -194,19 +194,19 @@ namespace AxoClient.Social
             }
         }
 
-        private Task<bool> apply(PresenceUpdate update)
+        private bool apply(PresenceUpdate update)
         {
             var friends = _friends;
             if (!friends.TryGetValue(update.Uuid, out var friend) || friend.Relation != Relation.Friends)
             {
-                return Task.FromResult(false);
+                return false;
             }
 
             _friends = new Dictionary<string, Friend>(friends)
             {
                 [update.Uuid] = friend with { State = update.State, Since = update.Since, Join = update.Join }
             };
-            return Task.FromResult(true);
+            return true;
         }
 
         public async Task SyncNow(CancellationToken cancellationToken = default)
@@ -225,7 +225,7 @@ namespace AxoClient.Social
                     _duringSync.Clear();
                 }
 
-                var sync = await _client.Send<SyncResponse>(HttpMethod.Post, "/sync", new { status = await status() }, cancellationToken);
+                var sync = await _client.Send<SyncResponse>(HttpMethod.Post, "/sync", new { status = status() }, cancellationToken);
                 if (sync == null || account != _accounts.Active?.Uuid)
                 {
                     return;
@@ -242,7 +242,7 @@ namespace AxoClient.Social
 
                 foreach (var update in pending)
                 {
-                    await apply(update);
+                    apply(update);
                 }
 
                 Inbox = sync.Inbox;
@@ -255,7 +255,7 @@ namespace AxoClient.Social
                 await detectLocalNotifications(previous);
                 Synced?.Invoke(sync);
                 await publish(available: true);
-                await refreshName(sync.Me);
+                refreshName(sync.Me);
             }
             finally
             {
@@ -271,12 +271,12 @@ namespace AxoClient.Social
             }
         }
 
-        private async Task refreshName(Me me)
+        private void refreshName(Me me)
         {
             if (_accounts.Active is { } account && account.Name != me.Name && _renamed != account.Name)
             {
                 _renamed = account.Name;
-                await _client.ForgetToken();
+                _client.ForgetToken();
                 wake();
             }
         }
@@ -299,7 +299,7 @@ namespace AxoClient.Social
                 }
                 try
                 {
-                    if (await _wake.WaitAsync(await nextInterval(), cancellationToken))
+                    if (await _wake.WaitAsync(nextInterval(), cancellationToken))
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(400), cancellationToken);
                     }
@@ -311,16 +311,16 @@ namespace AxoClient.Social
             }
         }
 
-        private Task<TimeSpan> nextInterval() =>
-            Task.FromResult(_push.Connected ? _pushInterval
+        private TimeSpan nextInterval() =>
+            _push.Connected ? _pushInterval
             : _state != PresenceState.Ingame && _notifications.IsInBackground() ? _backgroundInterval
-            : _interval);
+            : _interval;
 
-        private Task<object> status()
+        private object status()
         {
             var social = _settings.Current.Social;
             var ttl = _push.Connected ? (int)(_pushInterval * 2.6).TotalSeconds : 150;
-            return Task.FromResult<object>(social.ShowOnline
+            return social.ShowOnline
                 ? new
                 {
                     state = _state.ToString().ToLowerInvariant(),
@@ -328,11 +328,11 @@ namespace AxoClient.Social
                     join = social.AllowJoin && !_settings.Current.Integrations.StreamerMode ? _join : null,
                     ttl
                 }
-                : new { state = "offline", since = (long?)null, join = (string?)null, ttl });
+                : new { state = "offline", since = (long?)null, join = (string?)null, ttl };
         }
 
         private async Task heartbeat(CancellationToken cancellationToken) =>
-            await _client.Send(HttpMethod.Put, "/status", await status(), cancellationToken);
+            await _client.Send(HttpMethod.Put, "/status", status(), cancellationToken);
 
         // async ohne await ist Absicht: Der Auslöser wartet nicht, Fehler sollen ihn nicht treffen.
         public async Task SetJoinAddress(string? address)
@@ -508,7 +508,7 @@ namespace AxoClient.Social
         {
             await Stop();
             await _client.Send(HttpMethod.Delete, "/me", cancellationToken: cancellationToken);
-            await _client.ForgetToken();
+            _client.ForgetToken();
             await forget();
         }
     }

@@ -63,7 +63,7 @@ namespace AxoClient.Agent
             }
 
             TunnelLibrary.Folder = _folders.Data;
-            await _tunnels.Start();
+            _tunnels.Start();
             var listening = listen();
             var consoles = serveConsoles();
             await stopWhenUnused();

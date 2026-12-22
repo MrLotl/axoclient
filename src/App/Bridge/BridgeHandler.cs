@@ -28,7 +28,7 @@ namespace AxoClient.App.Bridge
             return Task.FromResult<object>(new { started = true });
         }
 
-        protected Task OpenInExplorer(string path)
+        protected void OpenInExplorer(string path)
         {
             if (Directory.Exists(path))
             {
@@ -42,8 +42,6 @@ namespace AxoClient.App.Bridge
             {
                 throw new AxoException("errors.notFound");
             }
-
-            return Task.CompletedTask;
         }
 
         protected void OpenUrl(string url)

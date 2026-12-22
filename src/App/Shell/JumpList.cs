@@ -22,11 +22,10 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        public Task Start()
+        public void Start()
         {
             _events.Published += onEvent;
             _ = refresh();
-            return Task.CompletedTask;
         }
 
         public void Dispose() => _events.Published -= onEvent;

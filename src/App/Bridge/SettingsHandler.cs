@@ -65,28 +65,28 @@ namespace AxoClient.App.Bridge
             router.On<SettingsData>("settings.save", async (request, _) =>
             {
                 await _settings.Save(request.Settings);
-                await applyAutostart(request.Settings.Autostart);
+                applyAutostart(request.Settings.Autostart);
                 return _settings.Current;
             });
 
             router.On<StateData>("state.update", async (request, _) =>
             {
-                Task<string?> View(string? viewMode) => Task.FromResult(viewMode is "grid" or "list" ? viewMode : null);
-                Task<string?> Sort(string? sortMode) => Task.FromResult(sortMode is "popular" or "relevance" or "newest" or "updated" ? sortMode : null);
-                Task<double?> Size(double? requestedSize) => Task.FromResult<double?>(requestedSize is { } finiteSize && double.IsFinite(finiteSize) ? Math.Clamp(finiteSize, 0, 1) : null);
-                Task<string?> InstanceSort(string? sortMode) => Task.FromResult(sortMode is "recent" or "name" or "playtime" or "mods" or "custom" ? sortMode : null);
-                await _settings.UpdateState(async state =>
+                string? View(string? viewMode) => viewMode is "grid" or "list" ? viewMode : null;
+                string? Sort(string? sortMode) => sortMode is "popular" or "relevance" or "newest" or "updated" ? sortMode : null;
+                double? Size(double? requestedSize) => requestedSize is { } finiteSize && double.IsFinite(finiteSize) ? Math.Clamp(finiteSize, 0, 1) : null;
+                string? InstanceSort(string? sortMode) => sortMode is "recent" or "name" or "playtime" or "mods" or "custom" ? sortMode : null;
+                await _settings.UpdateState(state =>
                 {
-                    state.Views.Instances = await View(request.Instances) ?? state.Views.Instances;
-                    state.Views.LocalServers = await View(request.LocalServers) ?? state.Views.LocalServers;
-                    state.Views.Modpacks = await View(request.Modpacks) ?? state.Views.Modpacks;
-                    state.Views.Content = await View(request.Content) ?? state.Views.Content;
-                    state.Views.ContentGridSize = await Size(request.ContentGridSize) ?? state.Views.ContentGridSize;
-                    state.Views.ContentListSize = await Size(request.ContentListSize) ?? state.Views.ContentListSize;
-                    state.Sort.Modpacks = await Sort(request.SortModpacks) ?? state.Sort.Modpacks;
-                    state.Sort.AddMods = await Sort(request.SortAddMods) ?? state.Sort.AddMods;
-                    state.Views.InstancesSize = await Size(request.InstancesSize) ?? state.Views.InstancesSize;
-                    state.Sort.Instances = await InstanceSort(request.SortInstances) ?? state.Sort.Instances;
+                    state.Views.Instances = View(request.Instances) ?? state.Views.Instances;
+                    state.Views.LocalServers = View(request.LocalServers) ?? state.Views.LocalServers;
+                    state.Views.Modpacks = View(request.Modpacks) ?? state.Views.Modpacks;
+                    state.Views.Content = View(request.Content) ?? state.Views.Content;
+                    state.Views.ContentGridSize = Size(request.ContentGridSize) ?? state.Views.ContentGridSize;
+                    state.Views.ContentListSize = Size(request.ContentListSize) ?? state.Views.ContentListSize;
+                    state.Sort.Modpacks = Sort(request.SortModpacks) ?? state.Sort.Modpacks;
+                    state.Sort.AddMods = Sort(request.SortAddMods) ?? state.Sort.AddMods;
+                    state.Views.InstancesSize = Size(request.InstancesSize) ?? state.Views.InstancesSize;
+                    state.Sort.Instances = InstanceSort(request.SortInstances) ?? state.Sort.Instances;
                     if (request.InstancesRecent is "true" or "false")
                     {
                         state.Views.InstancesRecent = request.InstancesRecent == "true";
@@ -95,6 +95,7 @@ namespace AxoClient.App.Bridge
                     {
                         state.InstanceOrder = order.Where(id => id is { Length: > 0 and <= 64 }).Distinct().ToList();
                     }
+                    return Task.CompletedTask;
                 });
                 return _settings.State;
             });
@@ -124,24 +125,24 @@ namespace AxoClient.App.Bridge
                 return _settings.State;
             });
 
-            router.On<AccentData>("appearance.contrast", async (request, _) =>
+            router.On<AccentData>("appearance.contrast", (request, _) =>
             {
-                if (!await _appearance.IsColor(request.From) || !await _appearance.IsColor(request.To))
+                if (!_appearance.IsColor(request.From) || !_appearance.IsColor(request.To))
                 {
                     throw new AxoException("errors.invalidInput");
                 }
 
                 var accent = new AccentGradient(request.From, request.To, request.Angle);
-                return new
+                return Task.FromResult<object?>(new
                 {
-                    ratio = Math.Round(await _appearance.MinContrastWithWhite(accent), 2),
-                    ok = await _appearance.HasEnoughContrast(accent)
-                };
+                    ratio = Math.Round(_appearance.MinContrastWithWhite(accent), 2),
+                    ok = _appearance.HasEnoughContrast(accent)
+                });
             });
 
             router.On<JavaRefData>("settings.checkJava", async (request, cancellationToken) =>
             {
-                var path = await _files.Resolve(request.FileRef);
+                var path = _files.Resolve(request.FileRef);
                 var major = await _java.ReadMajor(path, cancellationToken);
                 return new { path, major };
             });
@@ -175,14 +176,14 @@ namespace AxoClient.App.Bridge
             });
         }
 
-        private Task applyAutostart(bool enabled)
+        private void applyAutostart(bool enabled)
         {
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
                 if (key == null)
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 if (enabled && Environment.ProcessPath is { } exePath)
@@ -198,8 +199,6 @@ namespace AxoClient.App.Bridge
             {
                 AppLog.Warn("Autostart setzen", exception);
             }
-
-            return Task.CompletedTask;
         }
     }
 }

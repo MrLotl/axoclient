@@ -44,7 +44,7 @@ namespace AxoClient.App
         {
             var paths = new AppPaths();
             var services = new ServiceCollection();
-            await new Startup(paths).ConfigureServices(services);
+            new Startup(paths).ConfigureServices(services);
             var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
             var appLog = provider.GetRequiredService<IAppLog>();
@@ -74,7 +74,7 @@ namespace AxoClient.App
             catch (Exception exception)
             {
                 appLog.Error("Start fehlgeschlagen", exception);
-                await nativeMessage.Show("AxoClient konnte nicht starten", exception.Message);
+                nativeMessage.Show("AxoClient konnte nicht starten", exception.Message);
                 return 1;
             }
 
@@ -87,7 +87,7 @@ namespace AxoClient.App
             catch (Exception exception)
             {
                 appLog.Error("Unerwarteter Fehler im Fenster", exception);
-                await nativeMessage.Show("AxoClient wurde unerwartet beendet", exception.Message);
+                nativeMessage.Show("AxoClient wurde unerwartet beendet", exception.Message);
                 return 1;
             }
             finally

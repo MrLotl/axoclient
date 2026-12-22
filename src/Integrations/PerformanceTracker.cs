@@ -47,20 +47,21 @@ namespace AxoClient.Integrations
             _appLog = appLog;
         }
 
-        private Task<string> logPath(string instanceId) => Task.FromResult(Path.Combine(_paths.Instance(instanceId), "performance.json"));
+        private string logPath(string instanceId) => Path.Combine(_paths.Instance(instanceId), "performance.json");
 
         public async Task<PerformanceLog> Load(string instanceId, CancellationToken cancellationToken = default) =>
-            await _jsonStoreFactory.Create<PerformanceLog>(_paths.Fs, await logPath(instanceId)).Load(cancellationToken);
+            await _jsonStoreFactory.Create<PerformanceLog>(_paths.Fs, logPath(instanceId)).Load(cancellationToken);
 
-        async Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
+        Task IGameLaunchHook.OnStarted(LaunchContext context, RunningProcess process)
         {
             if (Interlocked.Exchange(ref _subscribed, 1) == 0)
             {
                 _bridge.MessageReceived += onMessage;
             }
 
-            var mods = await ActiveContent(context.Content);
-            _sessions[context.Instance.Id] = new Session { Context = context, ModSet = await Fingerprint(context.Content), Mods = mods };
+            var mods = ActiveContent(context.Content);
+            _sessions[context.Instance.Id] = new Session { Context = context, ModSet = Fingerprint(context.Content), Mods = mods };
+            return Task.CompletedTask;
         }
 
         Task IGameLaunchHook.OnExited(LaunchContext context, RunningProcess process, int exitCode, bool crashed)
@@ -113,7 +114,7 @@ namespace AxoClient.Integrations
                 StartedAt = startedAt,
                 Minutes = samples.Length / 60,
                 AverageFps = (int)Math.Round(samples.Average()),
-                LowFps = await Percentile(samples, 5),
+                LowFps = Percentile(samples, 5),
                 ModSet = session.ModSet,
                 ModCount = session.Mods.Count,
                 MemoryMb = context.MemoryMb,
@@ -125,10 +126,11 @@ namespace AxoClient.Integrations
                 await _write.WaitAsync();
                 try
                 {
-                    await _jsonStoreFactory.Create<PerformanceLog>(_paths.Fs, await logPath(context.Instance.Id)).Update(async log =>
+                    await _jsonStoreFactory.Create<PerformanceLog>(_paths.Fs, logPath(context.Instance.Id)).Update(log =>
                     {
-                        await Add(log, entry, session.Mods);
-                        drop = await FindDrop(log, entry);
+                        Add(log, entry, session.Mods);
+                        drop = FindDrop(log, entry);
+                        return Task.CompletedTask;
                     });
                 }
                 finally
@@ -150,7 +152,7 @@ namespace AxoClient.Integrations
             }
         }
 
-        internal Task Add(PerformanceLog log, PerformanceSession entry, List<string> mods)
+        internal void Add(PerformanceLog log, PerformanceSession entry, List<string> mods)
         {
             log.Sessions.Add(entry);
             log.ModSets[entry.ModSet] = mods;
@@ -164,11 +166,9 @@ namespace AxoClient.Integrations
             {
                 log.ModSets.Remove(key);
             }
-
-            return Task.CompletedTask;
         }
 
-        internal async Task<PerformanceDrop?> FindDrop(PerformanceLog log, PerformanceSession latest)
+        internal PerformanceDrop? FindDrop(PerformanceLog log, PerformanceSession latest)
         {
             var earlier = log.Sessions.Where(session => !ReferenceEquals(session, latest)).ToList();
             if (latest.Minutes < 3 || earlier.Count == 0 || earlier.Any(session => session.ModSet == latest.ModSet))
@@ -188,7 +188,7 @@ namespace AxoClient.Integrations
                 return null;
             }
 
-            var beforeFps = await Percentile(baseline.Select(session => session.AverageFps).ToArray(), 50);
+            var beforeFps = Percentile(baseline.Select(session => session.AverageFps).ToArray(), 50);
             if (beforeFps <= 0)
             {
                 return null;
@@ -206,31 +206,31 @@ namespace AxoClient.Integrations
                 now.Except(then, StringComparer.OrdinalIgnoreCase).ToList(), then.Except(now, StringComparer.OrdinalIgnoreCase).ToList());
         }
 
-        internal Task<List<string>> ActiveContent(ContentDocument content) =>
-            Task.FromResult(content.Mods.Where(entry => entry.Enabled && entry.Source != ContentSource.AxoClient)
+        internal List<string> ActiveContent(ContentDocument content) =>
+            content.Mods.Where(entry => entry.Enabled && entry.Source != ContentSource.AxoClient)
                 .Concat(content.Shaderpacks.Where(entry => entry.Enabled))
                 .Select(entry => entry.Name)
                 .Order(StringComparer.OrdinalIgnoreCase)
-                .ToList());
+                .ToList();
 
-        internal Task<string> Fingerprint(ContentDocument content)
+        internal string Fingerprint(ContentDocument content)
         {
             var parts = content.Mods.Where(entry => entry.Enabled && entry.Source != ContentSource.AxoClient)
                 .Concat(content.Shaderpacks.Where(entry => entry.Enabled))
                 .Select(entry => entry.Hashes.Sha1 ?? entry.File)
                 .Order(StringComparer.Ordinal);
-            return Task.FromResult(Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(string.Join('\n', parts))))[..16].ToLowerInvariant());
+            return Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(string.Join('\n', parts))))[..16].ToLowerInvariant();
         }
 
-        internal Task<int> Percentile(int[] values, int percent)
+        internal int Percentile(int[] values, int percent)
         {
             if (values.Length == 0)
             {
-                return Task.FromResult(0);
+                return 0;
             }
 
             var sorted = values.Order().ToArray();
-            return Task.FromResult(sorted[Math.Clamp((int)Math.Floor(sorted.Length * percent / 100.0), 0, sorted.Length - 1)]);
+            return sorted[Math.Clamp((int)Math.Floor(sorted.Length * percent / 100.0), 0, sorted.Length - 1)];
         }
     }
 }

@@ -57,7 +57,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task Friends_reach_the_server_through_axoclient()
         {
-            await using var setup = await Setup.Create();
+            await using var setup = Setup.Create();
             var view = await setup.Hosts.Set("a", true, CancellationToken.None);
             Assert.True(view.Supported);
             var address = view.Address!;
@@ -123,7 +123,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task Sharing_ends_with_the_switch_and_with_the_server()
         {
-            await using var setup = await Setup.Create();
+            await using var setup = Setup.Create();
             var address = (await setup.Hosts.Set("a", true, CancellationToken.None)).Address!;
             await until(async () => (await setup.Hosts.View("a")).Online);
 
@@ -160,7 +160,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task Everyone_joins_by_name_until_it_is_invitation_only_again()
         {
-            await using var setup = await Setup.Create();
+            await using var setup = Setup.Create();
             var view = await setup.Hosts.SetPublic("a", true, CancellationToken.None);
             Assert.NotNull(view.Address);
             Assert.NotEqual(view.Address, view.PublicAddress);
@@ -264,10 +264,10 @@ namespace AxoClient.Tests
                 Proxy = new TunnelProxy(this, json, appLog, this);
             }
 
-            public static async Task<Setup> Create()
+            public static Setup Create()
             {
                 var setup = new Setup();
-                await setup.Hosts.Start();
+                setup.Hosts.Start();
                 return setup;
             }
 

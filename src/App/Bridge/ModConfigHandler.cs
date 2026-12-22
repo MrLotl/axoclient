@@ -31,10 +31,10 @@ namespace AxoClient.App.Bridge
             router.On<ModConfigSearchData>("modConfig.search", async (request, cancellationToken) =>
                 await _configs.Search(request.Id, request.Query, cancellationToken));
 
-            router.On<ModConfigFileData>("modConfig.reveal", async (request, _) =>
+            router.On<ModConfigFileData>("modConfig.reveal", (request, _) =>
             {
-                await OpenInExplorer(_configs.FullPath(request.Id, request.Path));
-                return null;
+                OpenInExplorer(_configs.FullPath(request.Id, request.Path));
+                return Task.FromResult<object?>(null);
             });
         }
     }

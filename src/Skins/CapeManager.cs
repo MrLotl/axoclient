@@ -43,15 +43,15 @@ namespace AxoClient.Skins
         public async Task<IReadOnlyList<CapeView>> List(CancellationToken cancellationToken = default)
         {
             var active = _accounts.Active?.Capes.Axo;
-            return await (await _library.List(cancellationToken)).ToAsyncEnumerable().Select(async (CapeItem capeItem, CancellationToken _) => new CapeView(capeItem.Id, capeItem.Name, capeItem.Resolution, capeItem.Source, capeItem.Status, capeItem.Reason,
+            return (await _library.List(cancellationToken)).Select(capeItem => new CapeView(capeItem.Id, capeItem.Name, capeItem.Resolution, capeItem.Source, capeItem.Status, capeItem.Reason,
                     $"/axo/cape-file/{capeItem.Id}", active is { Source: AxoCapeSource.Custom } && active.Id == capeItem.Id,
-                    File.Exists(await editPath(capeItem.Id))))
-                .ToListAsync();
+                    File.Exists(editPath(capeItem.Id))))
+                .ToList();
         }
 
         public string? FilePath(string id) => _library.FilePathById(id);
 
-        private Task<string> editPath(string id) => Task.FromResult(Path.Combine(_paths.Capes, _textHelper.RequireId(id) + ".edit.json"));
+        private string editPath(string id) => Path.Combine(_paths.Capes, _textHelper.RequireId(id) + ".edit.json");
 
         public async Task<CapeView> Save(string? id, string name, byte[] png, CapeSource source, CapeEditState? edit, CancellationToken cancellationToken)
         {
@@ -77,7 +77,7 @@ namespace AxoClient.Skins
             await _library.Add(item, png, cancellationToken);
             if (edit != null)
             {
-                await _jsonStoreFactory.Create<CapeEditState>(_paths.Fs, await editPath(newId)).Save(edit, cancellationToken);
+                await _jsonStoreFactory.Create<CapeEditState>(_paths.Fs, editPath(newId)).Save(edit, cancellationToken);
             }
 
             _events.Publish("capes.changed");
@@ -85,14 +85,14 @@ namespace AxoClient.Skins
         }
 
         public async Task<CapeEditState> LoadEditState(string id, CancellationToken cancellationToken) =>
-            await _jsonStoreFactory.Create<CapeEditState>(_paths.Fs, await editPath(id)).Load(cancellationToken);
+            await _jsonStoreFactory.Create<CapeEditState>(_paths.Fs, editPath(id)).Load(cancellationToken);
 
         public async Task Remove(string id, CancellationToken cancellationToken)
         {
             await _library.Remove(id, cancellationToken);
-            if (File.Exists(await editPath(id)))
+            if (File.Exists(editPath(id)))
             {
-                File.Delete(await editPath(id));
+                File.Delete(editPath(id));
             }
 
             _events.Publish("capes.changed");

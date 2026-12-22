@@ -127,7 +127,7 @@ namespace AxoClient.Social
             }
 
             var me = _social.Me?.Uuid ?? throw new AxoException("service.notSignedIn");
-            var (envelope, withoutKeys) = await _sealed.Seal(await channelOf(me, kind), json, uuids, cancellationToken);
+            var (envelope, withoutKeys) = await _sealed.Seal(channelOf(me, kind), json, uuids, cancellationToken);
             if (withoutKeys.Count > 0)
             {
                 var names = withoutKeys.Select(uuid => _social.Friends.FirstOrDefault(friend => friend.Uuid == uuid)?.Name ?? "?");
@@ -137,11 +137,11 @@ namespace AxoClient.Social
             await _client.Send(HttpMethod.Post, "/inbox", new { recipients = uuids, kind, title = cleanTitle, envelope }, cancellationToken);
         }
 
-        private Task<string> channelOf(string sender, string kind) => Task.FromResult($"inbox:{sender}:{kind}");
+        private string channelOf(string sender, string kind) => $"inbox:{sender}:{kind}";
 
         public async Task<InboxContent> Fetch(string id, CancellationToken cancellationToken)
         {
-            await requireId(id);
+            requireId(id);
             var item = await _client.Send<JsonElement>(HttpMethod.Get, $"/inbox/{id}", cancellationToken: cancellationToken);
             var kind = item.GetProperty("kind").GetString() ?? "";
             var sender = item.GetProperty("sender").Deserialize<InboxSender>(_jsonHelper.Options) ?? throw new AxoException("inbox.invalid");
@@ -149,7 +149,7 @@ namespace AxoClient.Social
             var security = ChatSecurity.Plain;
             if (item.TryGetProperty("envelope", out var envelope) && envelope.ValueKind == JsonValueKind.Object)
             {
-                var opened = await _sealed.Open(envelope, await channelOf(sender.Uuid, kind), sender.Uuid, cancellationToken);
+                var opened = await _sealed.Open(envelope, channelOf(sender.Uuid, kind), sender.Uuid, cancellationToken);
                 payload = opened.Security switch
                 {
                     ChatSecurity.Encrypted => opened.Text!,
@@ -169,7 +169,7 @@ namespace AxoClient.Social
 
         public async Task Discard(string id, CancellationToken cancellationToken)
         {
-            await _client.Send(HttpMethod.Delete, $"/inbox/{await requireId(id)}", cancellationToken: cancellationToken);
+            await _client.Send(HttpMethod.Delete, $"/inbox/{requireId(id)}", cancellationToken: cancellationToken);
             await _social.SyncNow(cancellationToken);
         }
 
@@ -188,7 +188,7 @@ namespace AxoClient.Social
             {
                 case "instance":
                     {
-                        var recipe = await _recipes.Parse(payloadText);
+                        var recipe = _recipes.Parse(payloadText);
                         result = await _jobs.Run("inbox.instance", new TextRef("inbox.installingInstance", ("name", _textHelper.Clean(recipe.Name, 60))),
                             job => _recipes.Create(recipe, job));
                         break;
@@ -197,9 +197,9 @@ namespace AxoClient.Social
                     {
                         var mod = JsonSerializer.Deserialize<RecipeContent>(payloadText, _jsonHelper.Options) ?? throw new AxoException("inbox.invalid");
                         var target = targetInstanceId ?? throw new AxoException("inbox.chooseInstance");
-                        var type = await _recipes.ParseType(mod.Type);
+                        var type = _recipes.ParseType(mod.Type);
                         await _jobs.Run("content.install", new TextRef("content.installing"),
-                            async job => await _content.Install(target, type, new InstallRequest(await _recipes.RequireSource(mod.Source), mod.ProjectId, mod.VersionId), job),
+                            async job => await _content.Install(target, type, new InstallRequest(_recipes.RequireSource(mod.Source), mod.ProjectId, mod.VersionId), job),
                             target, cancellationToken);
                         result = target;
                         break;
@@ -214,7 +214,7 @@ namespace AxoClient.Social
                     }
                 case "screenshot":
                     {
-                        var shot = await ParseScreenshot(payloadText);
+                        var shot = ParseScreenshot(payloadText);
                         await _screenshots.SaveReceived(readImage(shot.Image), shot.File,
                             new ReceivedScreenshot(item.Sender.Uuid, item.Sender.Name, shot.TakenAt, shot.Instance), cancellationToken);
                         result = _screenshots.FriendsId;
@@ -229,13 +229,13 @@ namespace AxoClient.Social
             return result;
         }
 
-        public Task<ScreenshotPayload> ParseScreenshot(string payload)
+        public ScreenshotPayload ParseScreenshot(string payload)
         {
             try
             {
-                return Task.FromResult(JsonSerializer.Deserialize<ScreenshotPayload>(payload, _jsonHelper.Options) is { File: not null, Image: not null } shot
+                return JsonSerializer.Deserialize<ScreenshotPayload>(payload, _jsonHelper.Options) is { File: not null, Image: not null } shot
                     ? shot
-                    : throw new AxoException("inbox.invalid"));
+                    : throw new AxoException("inbox.invalid");
             }
             catch (JsonException)
             {
@@ -243,7 +243,7 @@ namespace AxoClient.Social
             }
         }
 
-        private Task<string> requireId(string id) =>
-            Task.FromResult(id.Length is > 0 and <= 64 && id.All(character => char.IsAsciiLetterOrDigit(character) || character == '-') ? id : throw new AxoException("errors.invalidId"));
+        private string requireId(string id) =>
+            id.Length is > 0 and <= 64 && id.All(character => char.IsAsciiLetterOrDigit(character) || character == '-') ? id : throw new AxoException("errors.invalidId");
     }
 }

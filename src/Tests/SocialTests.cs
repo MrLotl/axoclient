@@ -61,9 +61,9 @@ namespace AxoClient.Tests
             var channel = await new TestServices().Create<LiveChannel>();
             var host = new string('a', 32);
             var message = JsonSerializer.Serialize(new { type = "world", uuid = host, info = new { minecraft = "1.21" } });
-            Assert.NotNull(await channel.worldOf(message, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
-            Assert.Null(await channel.worldOf(message, new string('b', 32)));
-            Assert.Null(await channel.worldOf("{\"type\":\"emote\",\"uuid\":\"" + host + "\"}", host));
+            Assert.NotNull(channel.worldOf(message, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+            Assert.Null(channel.worldOf(message, new string('b', 32)));
+            Assert.Null(channel.worldOf("{\"type\":\"emote\",\"uuid\":\"" + host + "\"}", host));
         }
 
         [Fact]
@@ -112,10 +112,10 @@ namespace AxoClient.Tests
         {
             var recipes = await new TestServices().Get<IInstanceRecipes>();
             var recipe = new InstanceRecipe { Content = [new RecipeContent("mod", "modrinth", "abc", "v1"), new RecipeContent("shaderpack", "curseforge", "1", "2")] };
-            Assert.Equal(["mod:abc", "shaderpack:1"], await recipes.ItemKeys(await recipes.Parse(await recipes.Serialize(recipe))));
-            await Assert.ThrowsAsync<AxoException>(async () => await recipes.Parse("kein json"));
-            await Assert.ThrowsAsync<AxoException>(async () => await recipes.ParseType("datapack"));
-            await Assert.ThrowsAsync<AxoException>(async () => await recipes.RequireSource("https://boese.example"));
+            Assert.Equal(["mod:abc", "shaderpack:1"], recipes.ItemKeys(recipes.Parse(recipes.Serialize(recipe))));
+            Assert.Throws<AxoException>(() => recipes.Parse("kein json"));
+            Assert.Throws<AxoException>(() => recipes.ParseType("datapack"));
+            Assert.Throws<AxoException>(() => recipes.RequireSource("https://boese.example"));
         }
 
         private async Task waitFor(Func<bool> condition)

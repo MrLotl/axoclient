@@ -54,12 +54,12 @@ namespace AxoClient.App
             _remoteHosts = remoteHosts;
         }
 
-        public Task<Stream?> App(string url, out string contentType)
+        public Stream? App(string url, out string contentType)
         {
             var path = new Uri(url).AbsolutePath.TrimStart('/');
             if (path.StartsWith("axo/", StringComparison.Ordinal))
             {
-                return Task.FromResult(Axo(url, out contentType));
+                return Axo(url, out contentType);
             }
 
             if (path.Length == 0 || !path.Contains('.'))
@@ -77,9 +77,9 @@ namespace AxoClient.App
             if (stream == null)
             {
                 contentType = "text/plain";
-                return Task.FromResult<Stream?>(new MemoryStream("UI fehlt. Bitte mit 'npm run build' im Ordner ui bauen."u8.ToArray()));
+                return new MemoryStream("UI fehlt. Bitte mit 'npm run build' im Ordner ui bauen."u8.ToArray());
             }
-            return Task.FromResult<Stream?>(stream);
+            return stream;
         }
 
         public Stream? Axo(string url, out string contentType)

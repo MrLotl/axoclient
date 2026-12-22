@@ -212,17 +212,17 @@ namespace AxoClient.Tests
         public Task DisposeAsync() => Task.CompletedTask;
 
         [Fact]
-        public async Task OldCustomBecomesSavedGradient()
+        public void OldCustomBecomesSavedGradient()
         {
             var appearanceSettings = new AppearanceSettings { Preset = "custom", Accent = new AccentGradient("#112233", "#445566", 90) };
-            await _appearance.Validate(appearanceSettings);
+            _appearance.Validate(appearanceSettings);
             var saved = Assert.Single(appearanceSettings.CustomGradients);
             Assert.Equal(Appearance.CustomPrefix + saved.Id, appearanceSettings.Preset);
             Assert.Equal(new AccentGradient("#112233", "#445566", 90), appearanceSettings.Accent);
         }
 
         [Fact]
-        public async Task AccentFollowsSelectedCustomGradient()
+        public void AccentFollowsSelectedCustomGradient()
         {
             var appearanceSettings = new AppearanceSettings
             {
@@ -230,16 +230,16 @@ namespace AxoClient.Tests
                 Accent = new AccentGradient("#000000", "#000000", 0),
                 CustomGradients = [new CustomGradient("abc", "#ff0000", "#00ff00", 400), new CustomGradient("bad", "red", "#00ff00", 0)]
             };
-            await _appearance.Validate(appearanceSettings);
+            _appearance.Validate(appearanceSettings);
             Assert.Single(appearanceSettings.CustomGradients);
             Assert.Equal(new AccentGradient("#ff0000", "#00ff00", 360), appearanceSettings.Accent);
         }
 
         [Fact]
-        public async Task MissingCustomGradientFallsBackToAxo()
+        public void MissingCustomGradientFallsBackToAxo()
         {
             var appearanceSettings = new AppearanceSettings { Preset = "custom:gone" };
-            await _appearance.Validate(appearanceSettings);
+            _appearance.Validate(appearanceSettings);
             Assert.Equal("axo", appearanceSettings.Preset);
             Assert.Equal(_appearance.Presets["axo"], appearanceSettings.Accent);
         }
@@ -263,34 +263,34 @@ namespace AxoClient.Tests
         public async Task BedrockArmsOnlyWithLoop()
         {
             var animation = await parse("""{"animations":{"a":{"loop":true,"bones":{"right_arm":{},"head":{}}}}}""");
-            Assert.Equal((true, true), await _emotes.Detect(animation));
+            Assert.Equal((true, true), _emotes.Detect(animation));
         }
 
         [Fact]
         public async Task BedrockWithLegsIsNotMoving()
         {
             var animation = await parse("""{"animations":{"a":{"loop":"hold_on_last_frame","bones":{"leftLeg":{}}}}}""");
-            Assert.Equal((true, false), await _emotes.Detect(animation));
+            Assert.Equal((true, false), _emotes.Detect(animation));
         }
 
         [Fact]
         public async Task EmotecraftLoopAsString()
         {
             var animation = await parse("""{"emote":{"isLoop":"true","moves":[{"tick":0,"rightArm":{"pitch":1}}]}}""");
-            Assert.Equal((true, true), await _emotes.Detect(animation));
+            Assert.Equal((true, true), _emotes.Detect(animation));
         }
 
         [Fact]
         public async Task ApplyLoopKeepsHoldAndRemovesWhenOff()
         {
             var hold = await parse("""{"animations":{"a":{"loop":"hold_on_last_frame"}}}""");
-            await _emotes.ApplyLoop(hold, true);
+            _emotes.ApplyLoop(hold, true);
             Assert.Equal("hold_on_last_frame", hold["animations"]!["a"]!["loop"]!.GetValue<string>());
 
             var plain = await parse("""{"animations":{"a":{}}}""");
-            await _emotes.ApplyLoop(plain, true);
+            _emotes.ApplyLoop(plain, true);
             Assert.True(plain["animations"]!["a"]!["loop"]!.GetValue<bool>());
-            await _emotes.ApplyLoop(plain, false);
+            _emotes.ApplyLoop(plain, false);
             Assert.Null(plain["animations"]!["a"]!["loop"]);
         }
     }

@@ -66,16 +66,19 @@ namespace AxoClient.Updates
                 throw new AxoException("errors.notFound");
             }
 
-            await _settings.Update(async settings => settings.Updates.SkippedVersion = (await ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0)).ToString(3));
+            await _settings.Update(settings =>
+            {
+                settings.Updates.SkippedVersion = (ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0)).ToString(3);
+                return Task.CompletedTask;
+            });
             await _installLocation.ReplaceExe(_installLocation.PreviousExePath, copy: true);
-            await restart();
+            restart();
         }
 
-        private Task restart()
+        private void restart()
         {
             Process.Start(new ProcessStartInfo(_installLocation.ExePath) { UseShellExecute = false, ArgumentList = { "--after", Environment.ProcessId.ToString() } });
             Environment.Exit(0);
-            return Task.CompletedTask;
         }
 
         private string DownloadPath => Path.Combine(_paths.Updates, AssetName);
@@ -127,12 +130,12 @@ namespace AxoClient.Updates
                 ? await withRecentTags(await _api.GetJson<List<GithubRelease>>($"{_apiBase}/releases?per_page=20", cancellationToken: cancellationToken,
                     configure: accept), cancellationToken)
                 : [await _api.GetJson<GithubRelease>($"{_apiBase}/releases/latest", cancellationToken: cancellationToken, configure: accept)];
-            var newest = await releases.ToAsyncEnumerable()
-                .Select(async (GithubRelease item, CancellationToken _) => await toRelease(item))
+            var newest = releases
+                .Select(item => toRelease(item))
                 .OfType<Release>()
-                .MaxByAsync(release => release.Version);
+                .MaxBy(release => release.Version);
 
-            var current = await ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0);
+            var current = ParseVersion(_appInfo.Version) ?? new Version(0, 0, 0);
             var newerRelease = newest != null && newest.Version > current && newest.Version.ToString(3) != _settings.Current.Updates.SkippedVersion ? newest : null;
             var isNew = newerRelease != null && newerRelease.Version != _pending?.Version;
             _pending = newerRelease;
@@ -186,7 +189,7 @@ namespace AxoClient.Updates
             }
 
             await _installLocation.ReplaceExe(DownloadPath, copy: false);
-            await restart();
+            restart();
         }
 
         public async Task ApplyOnExitIfReady()
@@ -209,7 +212,7 @@ namespace AxoClient.Updates
         private async Task<List<GithubRelease>> withRecentTags(List<GithubRelease> listed, CancellationToken cancellationToken)
         {
             var known = listed.Select(release => release.TagName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var newestListed = (await listed.ToAsyncEnumerable().Select(async (GithubRelease release, CancellationToken _) => await ParseVersion(release.TagName)).OfType<Version>().DefaultIfEmpty(new Version(0, 0, 0)).MaxAsync())!;
+            var newestListed = (listed.Select(release => ParseVersion(release.TagName)).OfType<Version>().DefaultIfEmpty(new Version(0, 0, 0)).Max())!;
             List<GithubTag> tags;
             try
             {
@@ -222,7 +225,7 @@ namespace AxoClient.Updates
             }
 
             var result = listed.ToList();
-            foreach (var tag in await tags.ToAsyncEnumerable().Where(async (GithubTag tag, CancellationToken _) => !known.Contains(tag.Name) && await ParseVersion(tag.Name) is { } version && version > newestListed).Take(3).ToListAsync())
+            foreach (var tag in tags.Where(tag => !known.Contains(tag.Name) && ParseVersion(tag.Name) is { } version && version > newestListed).Take(3).ToList())
             {
                 try
                 {
@@ -243,9 +246,9 @@ namespace AxoClient.Updates
             return Task.CompletedTask;
         }
 
-        private async Task<Release?> toRelease(GithubRelease githubRelease)
+        private Release? toRelease(GithubRelease githubRelease)
         {
-            if (githubRelease.Draft || await ParseVersion(githubRelease.TagName) is not { } version)
+            if (githubRelease.Draft || ParseVersion(githubRelease.TagName) is not { } version)
             {
                 return null;
             }
@@ -265,10 +268,10 @@ namespace AxoClient.Updates
             return new Release(version, githubRelease.Body, asset);
         }
 
-        internal Task<Version?> ParseVersion(string? text)
+        internal Version? ParseVersion(string? text)
         {
             var core = (text ?? "").TrimStart('v', 'V').Split('-', '+')[0];
-            return Task.FromResult(Version.TryParse(core, out var parsed) ? new Version(parsed.Major, parsed.Minor, Math.Max(0, parsed.Build)) : null);
+            return Version.TryParse(core, out var parsed) ? new Version(parsed.Major, parsed.Minor, Math.Max(0, parsed.Build)) : null;
         }
 
         private sealed record Release(Version Version, string? Notes, GithubAsset Asset);

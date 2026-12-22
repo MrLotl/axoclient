@@ -25,12 +25,11 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        public Task Start(Func<Func<Task>, Task> invoke, Func<IntPtr> window)
+        public void Start(Func<Func<Task>, Task> invoke, Func<IntPtr> window)
         {
             _invoke = invoke;
             _window = window;
             _events.Published += onEvent;
-            return Task.CompletedTask;
         }
 
         public void Dispose() => _events.Published -= onEvent;

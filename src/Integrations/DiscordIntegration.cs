@@ -71,19 +71,19 @@ namespace AxoClient.Integrations
                     _client?.ClearPresence();
                     if (!integrations.DiscordRpc)
                     {
-                        await disconnect();
+                        disconnect();
                     }
 
                     return;
                 }
-                if (!await connect())
+                if (!connect())
                 {
                     return;
                 }
 
                 if (!playing)
                 {
-                    await setLauncherPresence();
+                    setLauncherPresence();
                     return;
                 }
                 try
@@ -98,8 +98,8 @@ namespace AxoClient.Integrations
 
                     var presence = new RichPresence
                     {
-                        Details = await limit(_activity.InstanceName ?? AppInfo.Name),
-                        State = await limit(invited ? "Auf dem Server eines Freundes" : server != null ? $"Auf {server}" : $"Minecraft {_activity.Minecraft}"),
+                        Details = limit(_activity.InstanceName ?? AppInfo.Name),
+                        State = limit(invited ? "Auf dem Server eines Freundes" : server != null ? $"Auf {server}" : $"Minecraft {_activity.Minecraft}"),
                         Timestamps = new Timestamps((_activity.StartedAt ?? DateTimeOffset.Now).UtcDateTime),
                         Assets = new Assets { LargeImageKey = ImageKey, LargeImageText = AppInfo.Name }
                     };
@@ -128,7 +128,7 @@ namespace AxoClient.Integrations
             }
         }
 
-        private Task setLauncherPresence()
+        private void setLauncherPresence()
         {
             try
             {
@@ -143,15 +143,13 @@ namespace AxoClient.Integrations
             {
                 _appLog.Warn("Discord-Status setzen", exception);
             }
-
-            return Task.CompletedTask;
         }
 
-        private Task<bool> connect()
+        private bool connect()
         {
             if (_client != null)
             {
-                return Task.FromResult(true);
+                return true;
             }
 
             try
@@ -163,12 +161,12 @@ namespace AxoClient.Integrations
                 client.Initialize();
                 client.Subscribe(EventType.Join | EventType.JoinRequest);
                 _client = client;
-                return Task.FromResult(true);
+                return true;
             }
             catch (Exception exception)
             {
                 _appLog.Warn("Discord-Verbindung aufbauen", exception);
-                return Task.FromResult(false);
+                return false;
             }
         }
 
@@ -187,18 +185,17 @@ namespace AxoClient.Integrations
             }
         }
 
-        private Task<string> limit(string text) => Task.FromResult(text.Length switch
+        private string limit(string text) => text.Length switch
         {
             < 2 => text.PadRight(2),
             > MaxText => text[..(MaxText - 3)] + "...",
             _ => text
-        });
+        };
 
-        private Task disconnect()
+        private void disconnect()
         {
             _client?.Dispose();
             _client = null;
-            return Task.CompletedTask;
         }
 
         public void Dispose()

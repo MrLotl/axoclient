@@ -40,11 +40,10 @@ namespace AxoClient.App
             _appLog = appLog;
         }
 
-        public Task Start()
+        public void Start()
         {
             _events.Published += onEvent;
             planSync();
-            return Task.CompletedTask;
         }
 
         public async Task<ServerNameList> List(CancellationToken cancellationToken)

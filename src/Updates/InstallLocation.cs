@@ -65,7 +65,7 @@ namespace AxoClient.Updates
             }
         }
 
-        public Task KeepOldAsPrevious()
+        public void KeepOldAsPrevious()
         {
             try
             {
@@ -77,8 +77,6 @@ namespace AxoClient.Updates
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
             }
-
-            return Task.CompletedTask;
         }
 
         public Task TryDeleteOld()

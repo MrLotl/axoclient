@@ -58,16 +58,14 @@ namespace AxoClient.Remote
         public void On(string type, Func<Task<object?>> handler) =>
             _handlers.Add(type, async (_, _) => await handler());
 
-        public Task Subscribe(Func<string, Task> listener)
+        public void Subscribe(Func<string, Task> listener)
         {
             ImmutableInterlocked.Update(ref _listeners, list => list.Add(listener));
-            return Task.CompletedTask;
         }
 
-        public Task Unsubscribe(Func<string, Task> listener)
+        public void Unsubscribe(Func<string, Task> listener)
         {
             ImmutableInterlocked.Update(ref _listeners, list => list.Remove(listener));
-            return Task.CompletedTask;
         }
 
         public Task Handle(string message) => Handle(message, _send);

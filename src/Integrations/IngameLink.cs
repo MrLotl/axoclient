@@ -107,7 +107,7 @@ namespace AxoClient.Integrations
             _tunnels = tunnels;
         }
 
-        public Task Start()
+        public void Start()
         {
             _bridge.MessageReceived += (instance, type, data) => _ = handle(instance, type, data);
             _events.Published += onEvent;
@@ -118,7 +118,6 @@ namespace AxoClient.Integrations
                 _ = pushSocial(null);
                 _ = announceWorld(address);
             };
-            return Task.CompletedTask;
         }
 
         private async Task handle(string instance, string type, JsonElement data)
@@ -136,25 +135,25 @@ namespace AxoClient.Integrations
                         _ = refreshBlocked();
                         break;
                     case "friendAccept":
-                        await _social.Accept(await uuid(data), CancellationToken.None);
+                        await _social.Accept(uuid(data), CancellationToken.None);
                         break;
                     case "friendDecline":
-                        await _social.Decline(await uuid(data), CancellationToken.None);
+                        await _social.Decline(uuid(data), CancellationToken.None);
                         break;
                     case "unblock":
-                        await _social.Block(await uuid(data), false, CancellationToken.None);
+                        await _social.Block(uuid(data), false, CancellationToken.None);
                         break;
                     case "block":
-                        await _social.Block(await uuid(data), true, CancellationToken.None);
+                        await _social.Block(uuid(data), true, CancellationToken.None);
                         break;
                     case "invite":
-                        await invite(instance, await uuid(data));
+                        await invite(instance, uuid(data));
                         break;
                     case "inviteUndo":
-                        await inviteUndo(instance, await uuid(data));
+                        await inviteUndo(instance, uuid(data));
                         break;
                     case "inviteDecline":
-                        await _inbox.Discard(await readString(data, "id") ?? "", CancellationToken.None);
+                        await _inbox.Discard(readString(data, "id") ?? "", CancellationToken.None);
                         break;
                     case "resolve":
                         await resolve(instance, data);
@@ -166,7 +165,7 @@ namespace AxoClient.Integrations
                         await join(instance, data);
                         break;
                     case "capeWear":
-                        await wearCape(await readString(data, "key") ?? "none");
+                        await wearCape(readString(data, "key") ?? "none");
                         await pushCapes(null);
                         break;
                     case "emoteSlots":
@@ -177,7 +176,7 @@ namespace AxoClient.Integrations
 
                         break;
                     case "emote":
-                        await sendEmote(await readString(data, "emote"));
+                        await sendEmote(readString(data, "emote"));
                         break;
                     case "openLauncher":
                         _events.Publish("app.focus");
@@ -191,7 +190,7 @@ namespace AxoClient.Integrations
                 var code = exception is AxoException axoException ? axoException.Text.Code : "errors.unknown";
                 if (type == "join" || type == "joinCheck")
                 {
-                    await _bridge.Send(instance, "joinState", new { uuid = await readString(data, "uuid"), phase = "error", code });
+                    await _bridge.Send(instance, "joinState", new { uuid = readString(data, "uuid"), phase = "error", code });
                 }
                 else
                 {
@@ -204,7 +203,7 @@ namespace AxoClient.Integrations
         private async Task resolve(string instance, JsonElement data)
         {
             var id = data.GetProperty("id").GetInt32();
-            var asked = await readString(data, "address") ?? "";
+            var asked = readString(data, "address") ?? "";
             string? address = null;
             try
             {
@@ -260,7 +259,7 @@ namespace AxoClient.Integrations
 
         private async Task pushSocial(string? onlyInstance)
         {
-            foreach (var instance in await targets(onlyInstance))
+            foreach (var instance in targets(onlyInstance))
             {
                 var friends = _social.Friends;
                 var blocked = _social.Blocked;
@@ -372,7 +371,7 @@ namespace AxoClient.Integrations
 
         private async Task toast(NotificationItem item)
         {
-            Task<string> parameter(string key) => Task.FromResult(item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? "");
+            string parameter(string key) => item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? "";
             var kind = item.Type switch
             {
                 "friendRequest" => "request",
@@ -389,15 +388,15 @@ namespace AxoClient.Integrations
                 return;
             }
 
-            var name = await parameter("name");
+            var name = parameter("name");
             var uuid = _social.Friends.FirstOrDefault(friend => friend.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Uuid;
             await _bridge.Send(null, "toast", new
             {
                 kind,
                 name,
                 uuid,
-                server = await parameter("server") is { Length: > 0 } serverName ? serverName : null,
-                title = await parameter("title") is { Length: > 0 } toastTitle ? toastTitle : null
+                server = parameter("server") is { Length: > 0 } serverName ? serverName : null,
+                title = parameter("title") is { Length: > 0 } toastTitle ? toastTitle : null
             });
             if (uuid != null)
             {
@@ -456,8 +455,8 @@ namespace AxoClient.Integrations
 
         private async Task<JoinPlan> buildPlan(string instanceId, JsonElement data)
         {
-            var uuid = await readString(data, "uuid");
-            var inviteId = await readString(data, "inviteId");
+            var uuid = readString(data, "uuid");
+            var inviteId = readString(data, "inviteId");
             string? address = null;
             string? name = null;
             if (inviteId != null)
@@ -467,7 +466,7 @@ namespace AxoClient.Integrations
                 uuid ??= invite.Sender.Uuid;
                 var item = await _inbox.Fetch(inviteId, CancellationToken.None);
                 using var document = JsonDocument.Parse(item.Payload);
-                address = await readString(document.RootElement, "address");
+                address = readString(document.RootElement, "address");
             }
             else if (uuid != null)
             {
@@ -481,7 +480,7 @@ namespace AxoClient.Integrations
             }
 
             var current = await _instances.Get(instanceId);
-            var now = await getInfo(current);
+            var now = getInfo(current);
             var world = IsRelay(address);
             var key = inviteId ?? uuid ?? address;
 
@@ -493,9 +492,9 @@ namespace AxoClient.Integrations
             var ping = await pingTask;
             var hostWorldInfo = await worldTask;
 
-            var hostVersion = hostWorldInfo is { } infoForVersion ? await readString(infoForVersion, "minecraft") : null;
-            var hostLoader = hostWorldInfo is { } infoForLoader ? await readString(infoForLoader, "loader") : null;
-            async Task<bool> Fits(Instance inst)
+            var hostVersion = hostWorldInfo is { } infoForVersion ? readString(infoForVersion, "minecraft") : null;
+            var hostLoader = hostWorldInfo is { } infoForLoader ? readString(infoForLoader, "loader") : null;
+            bool Fits(Instance inst)
             {
                 if (hostVersion != null)
                 {
@@ -503,7 +502,7 @@ namespace AxoClient.Integrations
                            && (hostLoader == null || inst.Loader.Type.ToString().Equals(hostLoader, StringComparison.OrdinalIgnoreCase));
                 }
 
-                return await VersionFits(ping?.Version, inst.Minecraft.Version) != false;
+                return VersionFits(ping?.Version, inst.Minecraft.Version) != false;
             }
 
             var players = ping is { Online: true } ? $"{ping.Players:N0} / {ping.MaxPlayers:N0} Spieler".Replace(',', '.') : null;
@@ -527,24 +526,24 @@ namespace AxoClient.Integrations
                 rightColor = ping?.LatencyMs is { } latencyForColor ? latencyForColor < 80 ? "#3fb950" : latencyForColor < 150 ? "#bdbdbd" : "#e3b341" : "#e3b341";
             }
 
-            if (!await Fits(current))
+            if (!Fits(current))
             {
                 var all = await _instances.LoadAll();
                 var candidates = new List<(Instance Instance, bool KnowsServer, DateTimeOffset LastPlayed)>();
-                foreach (var inst in await all.ToAsyncEnumerable().Where(async (Instance instance, CancellationToken _) => instance.Id != instanceId && await Fits(instance)).ToListAsync())
+                foreach (var inst in all.Where(instance => instance.Id != instanceId && Fits(instance)).ToList())
                 {
                     var knows = !world && _serverLists.NormalizedAddresses(inst.Id).Contains(_serverPing.Normalize(address));
                     var summary = await _instances.Summary(inst);
                     candidates.Add((inst, knows, summary.LastPlayed ?? inst.CreatedAt));
                 }
                 var best = candidates.OrderByDescending(candidate => candidate.KnowsServer).ThenByDescending(candidate => candidate.LastPlayed).FirstOrDefault();
-                var version = hostVersion ?? await versionText(ping?.Version);
+                var version = hostVersion ?? versionText(ping?.Version);
                 if (best.Instance == null)
                 {
                     return new JoinPlan(key, "none", address, uuid, name, inviteId, title, meta, right, rightColor, now, null, [], version, "noInstance");
                 }
 
-                return new JoinPlan(key, "instance", address, uuid, name, inviteId, title, meta, right, rightColor, now, await getInfo(best.Instance), [], version, null);
+                return new JoinPlan(key, "instance", address, uuid, name, inviteId, title, meta, right, rightColor, now, getInfo(best.Instance), [], version, null);
             }
 
             if (hostWorldInfo is { } worldInfo && worldInfo.TryGetProperty("mods", out var modsElement) && modsElement.ValueKind == JsonValueKind.Array)
@@ -561,15 +560,15 @@ namespace AxoClient.Integrations
         private async Task<IReadOnlyList<MissingMod>> missingMods(string instanceId, Instance current, JsonElement mods)
         {
             var have = (await _content.Sync(instanceId)).Mods.Where(mod => mod.ProjectId != null).Select(mod => mod.ProjectId!).ToHashSet();
-            var wanted = await mods.EnumerateArray().ToAsyncEnumerable()
-                .Where(async (JsonElement mod, CancellationToken _) => mod.ValueKind == JsonValueKind.Object && await readString(mod, "source") == "modrinth" && await readString(mod, "project") is { } project && projectIdPattern().IsMatch(project))
-                .Select(async (JsonElement mod, CancellationToken _) => new MissingMod(_textHelper.Clean(await readString(mod, "name"), 60) is { Length: > 0 } modName ? modName : (await readString(mod, "project"))!, "modrinth", (await readString(mod, "project"))!,
-                    await readString(mod, "version") is { } version && projectIdPattern().IsMatch(version) ? version : null,
-                    $"{_textHelper.Clean(await readString(mod, "modVersion"), 24)} · {current.Loader.Type}".TrimStart(' ', '·')))
+            var wanted = mods.EnumerateArray()
+                .Where(mod => mod.ValueKind == JsonValueKind.Object && readString(mod, "source") == "modrinth" && readString(mod, "project") is { } project && projectIdPattern().IsMatch(project))
+                .Select(mod => new MissingMod(_textHelper.Clean(readString(mod, "name"), 60) is { Length: > 0 } modName ? modName : readString(mod, "project")!, "modrinth", readString(mod, "project")!,
+                    readString(mod, "version") is { } version && projectIdPattern().IsMatch(version) ? version : null,
+                    $"{_textHelper.Clean(readString(mod, "modVersion"), 24)} · {current.Loader.Type}".TrimStart(' ', '·')))
                 .Where(missingMod => !have.Contains(missingMod.ProjectId))
                 .DistinctBy(missingMod => missingMod.ProjectId)
                 .Take(60)
-                .ToListAsync();
+                .ToList();
             if (wanted.Count == 0)
             {
                 return [];
@@ -588,7 +587,7 @@ namespace AxoClient.Integrations
 
         private async Task join(string instanceId, JsonElement data)
         {
-            var key = await readString(data, "inviteId") ?? await readString(data, "uuid") ?? "";
+            var key = readString(data, "inviteId") ?? readString(data, "uuid") ?? "";
             if (!_plans.TryGetValue(instanceId + "|" + key, out var plan))
             {
                 plan = await buildPlan(instanceId, data);
@@ -685,7 +684,7 @@ namespace AxoClient.Integrations
             var able = new List<RunningGame>();
             foreach (var game in running)
             {
-                if (await _bridge.CanJoin(game.InstanceId))
+                if (_bridge.CanJoin(game.InstanceId))
                 {
                     able.Add(game);
                 }
@@ -702,7 +701,7 @@ namespace AxoClient.Integrations
                 var version = (await getPing(address))?.Version;
                 foreach (var game in able)
                 {
-                    if (await VersionFits(version, (await _instances.Get(game.InstanceId)).Minecraft.Version) == true)
+                    if (VersionFits(version, (await _instances.Get(game.InstanceId)).Minecraft.Version) == true)
                     {
                         target = game;
                         break;
@@ -830,7 +829,7 @@ namespace AxoClient.Integrations
                 ? (axoCape.Source == AxoCapeSource.Official ? "official:" : "custom:") + axoCape.Id
                 : mojangActive ?? "none";
 
-            foreach (var instance in await targets(onlyInstance))
+            foreach (var instance in targets(onlyInstance))
             {
                 await _bridge.Send(instance, "capes", new { worn, list });
                 foreach (var (key, load) in images)
@@ -898,7 +897,7 @@ namespace AxoClient.Integrations
             var slots = await _emotes.Slots();
             var all = await _emotes.AllWithAnimations();
             var list = all.Select(imported => new { id = imported.Item.Id, name = imported.Item.Name, source = "imported", loop = imported.Item.Loop, moving = imported.Item.Moving }).ToList();
-            foreach (var instance in await targets(onlyInstance))
+            foreach (var instance in targets(onlyInstance))
             {
                 await _bridge.Send(instance, "emotes", new { slots, list });
                 foreach (var (item, json) in all)
@@ -922,10 +921,10 @@ namespace AxoClient.Integrations
             await _live.SendEmote(emote);
         }
 
-        private Task<IEnumerable<string>> targets(string? only) => Task.FromResult<IEnumerable<string>>(only != null ? [only] : _bridge.ConnectedInstances);
+        private IEnumerable<string> targets(string? only) => only != null ? [only] : _bridge.ConnectedInstances;
 
-        private Task<InstanceInfo> getInfo(Instance inst) =>
-            Task.FromResult<InstanceInfo>(new(inst.Id, inst.Name, inst.Minecraft.Version, inst.Loader.Type.ToString()));
+        private InstanceInfo getInfo(Instance inst) =>
+            new(inst.Id, inst.Name, inst.Minecraft.Version, inst.Loader.Type.ToString());
 
         private async Task<ServerStatus?> getPing(string address)
         {
@@ -946,35 +945,35 @@ namespace AxoClient.Integrations
         private string? firstLine(string? text) =>
             text?.Split('\n').Select(textLine => textLine.Trim()).FirstOrDefault(textLine => textLine.Length > 0) is { } line ? _textHelper.Clean(line, 40) : null;
 
-        internal Task<bool?> VersionFits(string? serverVersion, string minecraft)
+        internal bool? VersionFits(string? serverVersion, string minecraft)
         {
             if (string.IsNullOrWhiteSpace(serverVersion))
             {
-                return Task.FromResult<bool?>(null);
+                return null;
             }
 
             var found = versionNumber().Matches(serverVersion).Select(match => match.Value).ToList();
             if (found.Count == 0)
             {
-                return Task.FromResult<bool?>(null);
+                return null;
             }
 
             if (found.Any(version => compare(version, minecraft) == 0))
             {
-                return Task.FromResult<bool?>(true);
+                return true;
             }
 
             if (found.Count >= 2)
             {
                 var low = found.MinBy(version => version, Comparer<string>.Create(compare))!;
                 var high = found.MaxBy(version => version, Comparer<string>.Create(compare))!;
-                return Task.FromResult<bool?>(compare(minecraft, low) >= 0 && compare(minecraft, high) <= 0);
+                return compare(minecraft, low) >= 0 && compare(minecraft, high) <= 0;
             }
-            return Task.FromResult<bool?>(false);
+            return false;
         }
 
-        private Task<string?> versionText(string? serverVersion) =>
-            Task.FromResult(serverVersion == null ? null : versionNumber().Matches(serverVersion).Select(match => match.Value).LastOrDefault());
+        private string? versionText(string? serverVersion) =>
+            serverVersion == null ? null : versionNumber().Matches(serverVersion).Select(match => match.Value).LastOrDefault();
 
         private int compare(string firstVersion, string secondVersion)
         {
@@ -998,11 +997,11 @@ namespace AxoClient.Integrations
             return 0;
         }
 
-        private async Task<string> uuid(JsonElement data) =>
-            await readString(data, "uuid") is { Length: 32 } candidateUuid && candidateUuid.All(Uri.IsHexDigit) ? candidateUuid.ToLowerInvariant() : throw new AxoException("errors.invalidInput");
+        private string uuid(JsonElement data) =>
+            readString(data, "uuid") is { Length: 32 } candidateUuid && candidateUuid.All(Uri.IsHexDigit) ? candidateUuid.ToLowerInvariant() : throw new AxoException("errors.invalidInput");
 
-        private Task<string?> readString(JsonElement element, string name) =>
-            Task.FromResult(element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null);
+        private string? readString(JsonElement element, string name) =>
+            element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var valueElement) && valueElement.ValueKind == JsonValueKind.String ? valueElement.GetString() : null;
 
         [GeneratedRegex(@"\d+\.\d+(?:\.(?:\d+|x))?")]
         private partial Regex versionNumber();

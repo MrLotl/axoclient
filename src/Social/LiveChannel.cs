@@ -52,7 +52,7 @@ namespace AxoClient.Social
                 }
 
                 _cancellation = new CancellationTokenSource();
-                _ = Run(await pathOf(address, peek: false), _cancellation.Token);
+                _ = Run(pathOf(address, peek: false), _cancellation.Token);
             }
             finally
             {
@@ -60,7 +60,7 @@ namespace AxoClient.Social
             }
         }
 
-        private Task<string> pathOf(string server, bool peek) => Task.FromResult($"/live?server={Uri.EscapeDataString(server)}{(peek ? "&peek=1" : "")}");
+        private string pathOf(string server, bool peek) => $"/live?server={Uri.EscapeDataString(server)}{(peek ? "&peek=1" : "")}";
 
         public async Task SendEmote(string? emote, string? otherAnimation = null, string? animation = null)
         {
@@ -107,7 +107,7 @@ namespace AxoClient.Social
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeout.CancelAfter(wait + TimeSpan.FromSeconds(4));
-                using var socket = await Connect(await pathOf(address, peek: true), timeout.Token);
+                using var socket = await Connect(pathOf(address, peek: true), timeout.Token);
                 var deadline = DateTimeOffset.UtcNow + wait;
                 while (socket.State == WebSocketState.Open && DateTimeOffset.UtcNow < deadline)
                 {
@@ -127,7 +127,7 @@ namespace AxoClient.Social
                         break;
                     }
 
-                    if (await worldOf(text, host) is { } worldInfo)
+                    if (worldOf(text, host) is { } worldInfo)
                     {
                         return worldInfo;
                     }
@@ -141,17 +141,17 @@ namespace AxoClient.Social
             }
         }
 
-        internal Task<JsonElement?> worldOf(string text, string host)
+        internal JsonElement? worldOf(string text, string host)
         {
             using var document = JsonDocument.Parse(text);
             var root = document.RootElement;
-            return Task.FromResult<JsonElement?>(root.ValueKind == JsonValueKind.Object
+            return root.ValueKind == JsonValueKind.Object
                    && root.TryGetProperty("type", out var type) && type.GetString() == "world"
                    && root.TryGetProperty("uuid", out var uuid) && uuid.ValueKind == JsonValueKind.String
                    && string.Equals(uuid.GetString(), host.Replace("-", ""), StringComparison.OrdinalIgnoreCase)
                    && root.TryGetProperty("info", out var worldInfo) && worldInfo.ValueKind == JsonValueKind.Object
                 ? worldInfo.Clone()
-                : null);
+                : null;
         }
 
         protected override async Task OnConnected(ClientWebSocket socket, CancellationToken cancellationToken)
@@ -163,17 +163,15 @@ namespace AxoClient.Social
             }
         }
 
-        protected override Task OnDisconnected(ClientWebSocket socket)
+        protected override void OnDisconnected(ClientWebSocket socket)
         {
             if (_socket == socket)
             {
                 _socket = null;
             }
-
-            return Task.CompletedTask;
         }
 
-        protected override Task OnMessage(string text)
+        protected override void OnMessage(string text)
         {
             try
             {
@@ -181,30 +179,30 @@ namespace AxoClient.Social
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object)
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 var type = root.GetProperty("type").GetString();
                 var uuid = root.GetProperty("uuid").GetString();
                 if (uuid is not { Length: 32 } || !uuid.All(Uri.IsHexDigit))
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 if (type == "world" && root.TryGetProperty("info", out var worldInfo) && worldInfo.ValueKind == JsonValueKind.Object)
                 {
                     WorldReceived?.Invoke(uuid, worldInfo.Clone());
-                    return Task.CompletedTask;
+                    return;
                 }
                 if (type != "emote")
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 var emote = root.TryGetProperty("emote", out var emoteElement) && emoteElement.ValueKind == JsonValueKind.String ? emoteElement.GetString() : null;
                 if (emote != null && !emoteId().IsMatch(emote))
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 string? otherAnimation = null, animation = null;
@@ -214,12 +212,12 @@ namespace AxoClient.Social
                     animation = root.TryGetProperty("animation", out var rootValue) && rootValue.ValueKind == JsonValueKind.String ? rootValue.GetString() : null;
                     if (otherAnimation is not { Length: > 0 and <= EmoteLibrary.MaxAnimationChars })
                     {
-                        return Task.CompletedTask;
+                        return;
                     }
                     using var check = JsonDocument.Parse(otherAnimation);
                     if (check.RootElement.ValueKind != JsonValueKind.Object)
                     {
-                        return Task.CompletedTask;
+                        return;
                     }
                 }
                 EmoteReceived?.Invoke(new RemoteEmote(uuid, emote, otherAnimation, animation));
@@ -227,8 +225,6 @@ namespace AxoClient.Social
             catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
             {
             }
-
-            return Task.CompletedTask;
         }
 
         public async ValueTask DisposeAsync()

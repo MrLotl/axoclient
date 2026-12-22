@@ -25,7 +25,7 @@ namespace AxoClient.Social.Contract
 
         Task RemoveByPrefix(string prefix);
 
-        Task ClearRemote();
+        void ClearRemote();
 
         Task MarkAllRead();
 

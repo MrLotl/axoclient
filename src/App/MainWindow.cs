@@ -96,7 +96,7 @@ namespace AxoClient.App
 
             _router = new MessageRouter(send, jsonHelper, appLog, exceptionHelper);
             _browserSessions = browserSessions;
-            _ = browserSessions.Attach(_router);
+            browserSessions.Attach(_router);
             _forwarder = new EventForwarder(events, _router);
             foreach (var handler in handlers)
             {
@@ -136,7 +136,7 @@ namespace AxoClient.App
                 {
                     if (settings.Current.Game.WindowMode == WindowMode.Maximized)
                     {
-                        await gameWindow.MaximizeWhenShown(game.Pid);
+                        gameWindow.MaximizeWhenShown(game.Pid);
                     }
                     await Invoke(onGameStarted);
                 }
@@ -144,7 +144,7 @@ namespace AxoClient.App
             games.GameExited += value => _ = Invoke(afterGameExit);
             notifications.IsInBackground = () => windowChrome.IsInBackground(_window.WindowHandle);
             notifications.IsPlaying = () => games.AnyRunning;
-            notifications.ShowToast = item => { _ = handle1(); async Task handle1() { await trayIcon.ShowToast(await toastTexts.Title(item), await toastTexts.Text(item), item); } };
+            notifications.ShowToast = item => { _ = handle1(); async Task handle1() { await trayIcon.ShowToast(toastTexts.Title(item), toastTexts.Text(item), item); } };
             trayIcon.OpenRequested += () => _ = Invoke(BringToFront);
             trayIcon.ExitRequested += () => _ = Invoke(Exit);
             trayIcon.NavigateRequested += (target, id) => _ = Invoke(async () =>
@@ -184,7 +184,7 @@ namespace AxoClient.App
                 _window.SetMinimized(true);
             }
 
-            await _trayIcon.Start();
+            _trayIcon.Start();
             _ = _host.Start().ContinueWith(task => {
                 _ = handle1();
 
@@ -197,11 +197,11 @@ namespace AxoClient.App
 
                     _router.Emit("app.ready", null);
                     await launchFrom(arguments);
-                    await _jumpList.Start();
+                    _jumpList.Start();
                 }
             }, TaskScheduler.Default);
-            await _taskbarProgress.Start(Invoke, () => _window.WindowHandle);
-            await _server.Start();
+            _taskbarProgress.Start(Invoke, () => _window.WindowHandle);
+            _server.Start();
             await _browserSessions.Publish(_server.BaseUri);
             _window.Load(_server.BaseUri);
             if (SynchronizationContext.Current is StaSynchronizationContext startup)
@@ -210,7 +210,7 @@ namespace AxoClient.App
             }
 
             _window.WaitForClose();
-            await _browserSessions.Withdraw();
+            _browserSessions.Withdraw();
             _taskbarProgress.Dispose();
             _jumpList.Dispose();
             _trayIcon.Dispose();
@@ -452,7 +452,7 @@ namespace AxoClient.App
             return false;
         }
 
-        public Task<string> Serialize(object? value) => Task.FromResult(JsonSerializer.Serialize(value, _jsonHelper.Compact));
+        public string Serialize(object? value) => JsonSerializer.Serialize(value, _jsonHelper.Compact);
 
         private string? windowIcon(string cacheDirectory)
         {
@@ -483,37 +483,37 @@ namespace AxoClient.App
 
     public class ToastTexts
     {
-        public Task<string> Title(NotificationItem item) =>
-            Task.FromResult(item.Type != "chatMessage" || item.Text.Params?.GetValueOrDefault("name")?.ToString() is not { Length: > 0 } name ? "AxoClient"
-            : item.Text.Code == "notifications.partyMessage" ? $"{name} (Gruppe)" : name);
+        public string Title(NotificationItem item) =>
+            item.Type != "chatMessage" || item.Text.Params?.GetValueOrDefault("name")?.ToString() is not { Length: > 0 } name ? "AxoClient"
+            : item.Text.Code == "notifications.partyMessage" ? $"{name} (Gruppe)" : name;
 
-        public async Task<string> Text(NotificationItem item)
+        public string Text(NotificationItem item)
         {
-            Task<string> parameter(string key) => Task.FromResult(InviteAddress.Label(item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? ""));
+            string parameter(string key) => InviteAddress.Label(item.Text.Params?.GetValueOrDefault(key)?.ToString() ?? "");
             return item.Type switch
             {
-                "friendRequest" => $"{await parameter("name")} möchte mit dir befreundet sein.",
-                "friendAccepted" => $"{await parameter("name")} hat deine Anfrage angenommen.",
-                "friendOnline" => $"{await parameter("name")} ist online.",
-                "friendOnServer" => $"{await parameter("name")} spielt auf {await parameter("server")}.",
-                "friendOpenWorld" => $"{await parameter("name")} hat eine Welt zum Nachjoinen geöffnet.",
-                "invite" => $"{await parameter("name")} lädt dich ein.",
-                "chatMessage" => await parameter("text"),
-                "partyInvite" => $"{await parameter("name")} lädt dich in eine Gruppe ein.",
-                "partyMove" => $"{await parameter("name")} holt die Gruppe auf {await parameter("address")}.",
-                "packInvite" => $"{await parameter("name")} teilt die Instanz „{await parameter("title")}“ mit dir.",
-                "packUpdate" => $"{await parameter("name")} hat „{await parameter("title")}“ aktualisiert.",
-                "inbox" => $"{await parameter("name")} hat dir etwas geschickt.",
-                "modUpdates" => $"Updates für {await parameter("instance")} verfügbar.",
-                "modpackUpdates" => $"Modpack-Update für {await parameter("instance")} verfügbar.",
-                "launcherUpdate" => $"AxoClient {await parameter("version")} ist verfügbar.",
+                "friendRequest" => $"{parameter("name")} möchte mit dir befreundet sein.",
+                "friendAccepted" => $"{parameter("name")} hat deine Anfrage angenommen.",
+                "friendOnline" => $"{parameter("name")} ist online.",
+                "friendOnServer" => $"{parameter("name")} spielt auf {parameter("server")}.",
+                "friendOpenWorld" => $"{parameter("name")} hat eine Welt zum Nachjoinen geöffnet.",
+                "invite" => $"{parameter("name")} lädt dich ein.",
+                "chatMessage" => parameter("text"),
+                "partyInvite" => $"{parameter("name")} lädt dich in eine Gruppe ein.",
+                "partyMove" => $"{parameter("name")} holt die Gruppe auf {parameter("address")}.",
+                "packInvite" => $"{parameter("name")} teilt die Instanz „{parameter("title")}“ mit dir.",
+                "packUpdate" => $"{parameter("name")} hat „{parameter("title")}“ aktualisiert.",
+                "inbox" => $"{parameter("name")} hat dir etwas geschickt.",
+                "modUpdates" => $"Updates für {parameter("instance")} verfügbar.",
+                "modpackUpdates" => $"Modpack-Update für {parameter("instance")} verfügbar.",
+                "launcherUpdate" => $"AxoClient {parameter("version")} ist verfügbar.",
                 "jobFinished" => "Download abgeschlossen.",
                 "authExpired" => "Bitte melde dich erneut an.",
                 "lowDiskSpace" => "Der Speicherplatz wird knapp.",
-                "serverCrashed" => $"Der Server {await parameter("server")} wurde unerwartet beendet.",
-                "serverPlayerJoined" => $"{await parameter("player")} ist auf {await parameter("server")}.",
+                "serverCrashed" => $"Der Server {parameter("server")} wurde unerwartet beendet.",
+                "serverPlayerJoined" => $"{parameter("player")} ist auf {parameter("server")}.",
                 "capeReview" => "Dein Cape wurde geprüft.",
-                "performanceDrop" => $"{await parameter("name")} läuft seit der letzten Mod-Änderung etwa {await parameter("percent")} % langsamer.",
+                "performanceDrop" => $"{parameter("name")} läuft seit der letzten Mod-Änderung etwa {parameter("percent")} % langsamer.",
                 _ => "Neue Benachrichtigung"
             };
         }

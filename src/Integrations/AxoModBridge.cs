@@ -41,11 +41,11 @@ namespace AxoClient.Integrations
 
         public int Port { get; private set; }
 
-        public Task Start()
+        public void Start()
         {
             if (_listener != null)
             {
-                return Task.CompletedTask;
+                return;
             }
 
             _listener = new TcpListener(IPAddress.Loopback, 0);
@@ -53,7 +53,6 @@ namespace AxoClient.Integrations
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _cts = new CancellationTokenSource();
             _ = acceptLoop(_cts.Token);
-            return Task.CompletedTask;
         }
 
         IEnumerable<string> IGameLaunchHook.JvmArguments(LaunchContext context)
@@ -117,9 +116,9 @@ namespace AxoClient.Integrations
 
         public IReadOnlyList<string> ConnectedInstances => _sockets.Where(socket => socket.Value.State == WebSocketState.Open).Select(socket => socket.Key).ToList();
 
-        public Task<bool> IsConnected(string instanceId) => Task.FromResult(_sockets.TryGetValue(instanceId, out var value) && value.State == WebSocketState.Open);
+        public bool IsConnected(string instanceId) => _sockets.TryGetValue(instanceId, out var value) && value.State == WebSocketState.Open;
 
-        public async Task<bool> CanJoin(string instanceId) => await IsConnected(instanceId) && _canJoin.GetValueOrDefault(instanceId);
+        public bool CanJoin(string instanceId) => IsConnected(instanceId) && _canJoin.GetValueOrDefault(instanceId);
 
         private async Task acceptLoop(CancellationToken cancellationToken)
         {
@@ -145,7 +144,7 @@ namespace AxoClient.Integrations
             try
             {
                 var request = await readHeaders(stream, cancellationToken);
-                var key = await header(request, "Sec-WebSocket-Key");
+                var key = header(request, "Sec-WebSocket-Key");
                 var path = request.Split("\r\n")[0].Split(' ').ElementAtOrDefault(1) ?? "";
                 var query = path.Contains('?') ? System.Web.HttpUtility.ParseQueryString(path[(path.IndexOf('?') + 1)..]) : null;
                 var instance = query?["instance"];
@@ -247,9 +246,9 @@ namespace AxoClient.Integrations
             return Encoding.ASCII.GetString(buffer, 0, total);
         }
 
-        private Task<string?> header(string request, string name) =>
-            Task.FromResult(request.Split("\r\n").Select(part => part.Split(':', 2)).FirstOrDefault(headerParts => headerParts.Length == 2 && headerParts[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
-                ?[1].Trim());
+        private string? header(string request, string name) =>
+            request.Split("\r\n").Select(part => part.Split(':', 2)).FirstOrDefault(headerParts => headerParts.Length == 2 && headerParts[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
+                ?[1].Trim();
 
         public async ValueTask DisposeAsync()
         {

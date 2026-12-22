@@ -71,9 +71,9 @@ namespace AxoClient.App.Tray
         public async Task<IReadOnlyList<TrayMenuItem>> Build(CancellationToken cancellationToken)
         {
             var items = new List<TrayMenuItem>();
-            items.AddRange(await header());
+            items.AddRange(header());
             await addInstances(items, cancellationToken);
-            await addSocial(items);
+            addSocial(items);
             await addServers(items, cancellationToken);
             if (_updates.Available is { } update)
             {
@@ -94,7 +94,7 @@ namespace AxoClient.App.Tray
             return items;
         }
 
-        private async Task<IEnumerable<TrayMenuItem>> header()
+        private IEnumerable<TrayMenuItem> header()
         {
             if (_accounts.Active is not { } account)
             {
@@ -107,7 +107,7 @@ namespace AxoClient.App.Tray
                 : _social.Hidden ? ("Unsichtbar", _theme.Muted)
                 : ("Online", _theme.Green);
             _ = _heads.Load(account.Uuid, CancellationToken.None);
-            return [new TrayMenuItem { Header = true, Text = account.Name, Detail = text, IconColor = color, Image = await _heads.Cached(account.Uuid), Run = Open }];
+            return [new TrayMenuItem { Header = true, Text = account.Name, Detail = text, IconColor = color, Image = _heads.Cached(account.Uuid), Run = Open }];
         }
 
         private async Task addInstances(List<TrayMenuItem> items, CancellationToken cancellationToken)
@@ -147,7 +147,7 @@ namespace AxoClient.App.Tray
             await _games.Launch(instanceId, quickPlay);
         });
 
-        private async Task addSocial(List<TrayMenuItem> items)
+        private void addSocial(List<TrayMenuItem> items)
         {
             if (!_social.Available || _social.Me == null)
             {
@@ -167,16 +167,16 @@ namespace AxoClient.App.Tray
                 Text = "Freunde",
                 Icon = TrayIconKind.Friends,
                 Detail = online.Count == 0 ? "niemand online" : $"{online.Count} online",
-                Children = await online.ToAsyncEnumerable().Select(async (Friend friend, CancellationToken _) => new TrayMenuItem
+                Children = online.Select(friend => new TrayMenuItem
                 {
                     Text = friend.Name,
-                    Image = await _heads.Cached(friend.Uuid),
+                    Image = _heads.Cached(friend.Uuid),
                     Icon = TrayIconKind.Friends,
                     IconColor = friend.State == PresenceState.Ingame ? _theme.Green : _theme.Muted,
                     Detail = friend.Join != null ? "Beitreten" : friend.State == PresenceState.Ingame ? "im Spiel" : "im Launcher",
                     Badge = unread.Friends.GetValueOrDefault(friend.Uuid),
                     Run = friend.Join is { } address ? () => Join(address) : () => Navigate("chat", friend.Uuid)
-                }).ToListAsync(),
+                }).ToList(),
                 Run = () => Navigate("friends", null)
             });
             var messages = unread.Friends.Values.Sum() + unread.Party;

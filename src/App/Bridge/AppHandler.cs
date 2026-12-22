@@ -140,11 +140,11 @@ namespace AxoClient.App.Bridge
                 return Task.FromResult<object?>(null);
             });
 
-            router.On("app.openInBrowser", async () =>
+            router.On("app.openInBrowser", () =>
             {
-                var address = await _browserSessions.Link(_server.BaseUri);
+                var address = _browserSessions.Link(_server.BaseUri);
                 Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
-                return null;
+                return Task.FromResult<object?>(null);
             });
 
             router.On<FolderData>("shell.openFolder", async (request, cancellationToken) =>
@@ -166,7 +166,7 @@ namespace AxoClient.App.Bridge
                     _ => throw new AxoException("errors.invalidInput")
                 };
                 Directory.CreateDirectory(path);
-                await OpenInExplorer(path);
+                OpenInExplorer(path);
                 await Task.CompletedTask;
                 return null;
             });
@@ -193,8 +193,8 @@ namespace AxoClient.App.Bridge
                     "java" => "Java auswählen",
                     _ => "Datei auswählen"
                 }, filters, request.Multi);
-                return await files.Where(File.Exists).ToAsyncEnumerable().Select(async (string file, CancellationToken _) => new { id = await _files.Add(file), name = Path.GetFileName(file), size = new FileInfo(file).Length })
-                    .ToListAsync();
+                return files.Where(File.Exists).Select(file => new { id = _files.Add(file), name = Path.GetFileName(file), size = new FileInfo(file).Length })
+                    .ToList();
             });
 
             router.On("dialog.openImage", async cancellationToken =>
@@ -231,13 +231,13 @@ namespace AxoClient.App.Bridge
                 };
                 var name = TextHelper.Clean(request.Name, 80);
                 var path = await window.SaveFile("Speichern unter", _pathGuard.IsSafeFileName(name) ? name : "AxoClient", filters);
-                return path == null ? null : new { id = await _files.Add(path), name = Path.GetFileName(path) };
+                return path == null ? null : new { id = _files.Add(path), name = Path.GetFileName(path) };
             });
 
             router.On<UploadData>("files.upload", async (request, cancellationToken) =>
             {
                 var id = await _files.Upload(request.Name, request.Base64, cancellationToken);
-                return new { id, name = await _files.NameOf(id) };
+                return new { id, name = _files.NameOf(id) };
             });
 
             router.On<TextData>("text.redact", (request, _) => Task.FromResult<object?>(_logRedactor.RedactForSharing(request.Text)));

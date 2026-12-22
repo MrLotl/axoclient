@@ -137,7 +137,7 @@ namespace AxoClient.App.Overlay
             {
                 var version = (await _instances.Get(instance)).Minecraft.Version;
                 var jar = Path.Combine(_paths.Versions, version, version + ".jar");
-                font = await Task.Run(async () => File.Exists(jar) ? await _fontLoader.Load(jar) : null);
+                font = await Task.Run(() => File.Exists(jar) ? _fontLoader.Load(jar) : null);
                 if (font == null)
                 {
                     _appLog.Warn("Privates Overlay: Minecraft-Schrift nicht gefunden in " + jar);
@@ -249,10 +249,10 @@ namespace AxoClient.App.Overlay
             private async Task tick()
             {
                 var current = await _owner.Current();
-                if (current is not { } currentFrame || currentFrame.Game == IntPtr.Zero || Native.IsIconic(currentFrame.Game) || !await gameInFront(currentFrame.Game)
+                if (current is not { } currentFrame || currentFrame.Game == IntPtr.Zero || Native.IsIconic(currentFrame.Game) || !gameInFront(currentFrame.Game)
                     || !Native.GetClientRect(currentFrame.Game, out var client) || client.Right <= 0 || client.Bottom <= 0)
                 {
-                    await hide();
+                    hide();
                     return;
                 }
                 var origin = new Native.Point();
@@ -264,13 +264,13 @@ namespace AxoClient.App.Overlay
                 }
 
                 _shown = state;
-                var image = await _owner.Renderer.Render(currentFrame.Frame, client.Right, client.Bottom, currentFrame.Font);
+                var image = _owner.Renderer.Render(currentFrame.Frame, client.Right, client.Bottom, currentFrame.Font);
                 if (image == null)
                 {
-                    await hide();
+                    hide();
                     return;
                 }
-                await present(image.Pixels, origin.X + image.X, origin.Y + image.Y, image.Width, image.Height);
+                present(image.Pixels, origin.X + image.X, origin.Y + image.Y, image.Width, image.Height);
                 if (!_visible)
                 {
                     Native.ShowWindow(Handle, Native.SwShowNoActivate);
@@ -278,26 +278,25 @@ namespace AxoClient.App.Overlay
                 }
             }
 
-            private Task<bool> gameInFront(IntPtr game)
+            private bool gameInFront(IntPtr game)
             {
                 var front = Native.GetForegroundWindow();
-                return Task.FromResult(front == game || front == Handle);
+                return front == game || front == Handle;
             }
 
-            private Task hide()
+            private void hide()
             {
                 if (!_visible)
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 Native.ShowWindow(Handle, Native.SwHide);
                 _visible = false;
                 _shown = default;
-                return Task.CompletedTask;
             }
 
-            private Task present(uint[] pixels, int x, int y, int width, int height)
+            private void present(uint[] pixels, int x, int y, int width, int height)
             {
                 var screen = Native.GetDC(IntPtr.Zero);
                 var memory = Native.CreateCompatibleDC(screen);
@@ -308,7 +307,7 @@ namespace AxoClient.App.Overlay
                 {
                     if (bitmap == IntPtr.Zero || bits == IntPtr.Zero)
                     {
-                        return Task.CompletedTask;
+                        return;
                     }
 
                     Marshal.Copy((int[])(object)pixels, 0, bits, pixels.Length);
@@ -334,8 +333,6 @@ namespace AxoClient.App.Overlay
                     Native.DeleteDC(memory);
                     Native.ReleaseDC(IntPtr.Zero, screen);
                 }
-
-                return Task.CompletedTask;
             }
         }
 

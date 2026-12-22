@@ -11,7 +11,7 @@ namespace AxoClient.App.Tray
 
         public async Task Show(ToastWindow toast)
         {
-            if (!await allowed())
+            if (!allowed())
             {
                 toast.Dispose();
                 return;
@@ -27,14 +27,12 @@ namespace AxoClient.App.Tray
             await arrange();
         }
 
-        public Task Clear()
+        public void Clear()
         {
             foreach (var toast in _toasts.ToList())
             {
                 toast.Dismiss();
             }
-
-            return Task.CompletedTask;
         }
 
         private void remove(ToastWindow toast)
@@ -60,7 +58,7 @@ namespace AxoClient.App.Tray
             }
         }
 
-        private Task<bool> allowed() => Task.FromResult(SHQueryUserNotificationState(out var state) != 0 || state is not (1 or 3 or 4));
+        private bool allowed() => SHQueryUserNotificationState(out var state) != 0 || state is not (1 or 3 or 4);
 
         [DllImport("shell32.dll")]
         private static extern int SHQueryUserNotificationState(out int state);

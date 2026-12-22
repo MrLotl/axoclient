@@ -26,8 +26,8 @@ namespace AxoClient.Tests
                 return Task.CompletedTask;
             }, await _services.Get<IJsonHelper>(), await _services.Get<IAppLog>(), await _services.Get<IExceptionHelper>());
             _router.On("test.echo", () => Task.FromResult<object?>(new { value = 42 }));
-            await _sessions.Attach(_router);
-            await _server.Start();
+            _sessions.Attach(_router);
+            _server.Start();
         }
 
         public Task DisposeAsync()
@@ -56,7 +56,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task RepliesGoOnlyToTheAskingBrowser()
         {
-            using var socket = await connect(await _sessions.Token());
+            using var socket = await connect(_sessions.Token());
             await socket.SendAsync(Encoding.UTF8.GetBytes("""{"id":7,"type":"test.echo","data":null}"""), WebSocketMessageType.Text, true, CancellationToken.None);
 
             var reply = await next(socket);
@@ -70,7 +70,7 @@ namespace AxoClient.Tests
         [Fact]
         public async Task EventsReachWindowAndBrowser()
         {
-            using var socket = await connect(await _sessions.Token());
+            using var socket = await connect(_sessions.Token());
             await socket.SendAsync(Encoding.UTF8.GetBytes("""{"id":1,"type":"test.echo","data":null}"""), WebSocketMessageType.Text, true, CancellationToken.None);
             await next(socket);
 
@@ -85,7 +85,7 @@ namespace AxoClient.Tests
         public async Task RejectsWrongTokenAndForeignOrigin()
         {
             await Assert.ThrowsAsync<WebSocketException>(() => connect("falsch"));
-            await Assert.ThrowsAsync<WebSocketException>(async () => await connect(await _sessions.Token(), "https://example.com"));
+            await Assert.ThrowsAsync<WebSocketException>(async () => await connect(_sessions.Token(), "https://example.com"));
         }
     }
 }

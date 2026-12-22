@@ -131,10 +131,10 @@ namespace AxoClient.App.Bridge
             {
                 var log = await _places.Load(request.Id, cancellationToken);
                 var worlds = (await _worlds.List(request.Id, cancellationToken)).ToDictionary(worldInfo => worldInfo.Folder, StringComparer.OrdinalIgnoreCase);
-                Task<string> Norm(string address) =>
-                    Task.FromResult(address.Trim().ToLowerInvariant() is var normalized && normalized.EndsWith(":25565", StringComparison.Ordinal) ? normalized[..^6] : address.Trim().ToLowerInvariant());
-                var saved = await _serverLists.List(request.Id).ToAsyncEnumerable().GroupBy(async (ServerEntry server, CancellationToken _) => await Norm(server.Address)).ToDictionaryAsync(group => group.Key, group => group.First());
-                return await log.Places.ToAsyncEnumerable().Select(async (PlaceEntry place, CancellationToken _) =>
+                string Norm(string address) =>
+                    address.Trim().ToLowerInvariant() is var normalized && normalized.EndsWith(":25565", StringComparison.Ordinal) ? normalized[..^6] : address.Trim().ToLowerInvariant();
+                var saved = _serverLists.List(request.Id).GroupBy(server => Norm(server.Address)).ToDictionary(group => group.Key, group => group.First());
+                return log.Places.Select(place =>
                 {
                     if (place.Kind == "world")
                     {
@@ -143,10 +143,10 @@ namespace AxoClient.App.Bridge
                             : new PlaceView("world", place.Id, place.Id, null, place.Seconds, place.LastPlayed, false);
                     }
 
-                    return saved.TryGetValue(await Norm(place.Id), out var savedValue)
+                    return saved.TryGetValue(Norm(place.Id), out var savedValue)
                         ? new PlaceView("server", place.Id, savedValue.Name, savedValue.IconUrl, place.Seconds, place.LastPlayed, true)
                         : new PlaceView("server", place.Id, place.Id, null, place.Seconds, place.LastPlayed, true);
-                }).OrderByDescending(placeView => placeView.Seconds).ToListAsync();
+                }).OrderByDescending(placeView => placeView.Seconds).ToList();
             });
 
             router.On<IdData>("instances.size", async (request, cancellationToken) => await Task.Run(() =>
@@ -165,13 +165,13 @@ namespace AxoClient.App.Bridge
                 .ToList());
             router.On<IgnoreIssueData>("instances.ignoreIssue", async (request, cancellationToken) =>
             {
-                var (checkId, index) = await splitIssueId(request.IssueId);
+                var (checkId, index) = splitIssueId(request.IssueId);
                 await _pipeline.Ignore(request.Id, checkId, index, cancellationToken);
                 return true;
             });
             router.On<RepairOneData>("instances.repairOne", async (request, _) =>
             {
-                var (checkId, index) = await splitIssueId(request.IssueId);
+                var (checkId, index) = splitIssueId(request.IssueId);
                 await _jobs.Run("content.repair", new TextRef("content.repairing"),
                     job => _pipeline.RepairOne(request.Id, checkId, index, request.ActionId, job), request.Id);
                 return true;
@@ -194,7 +194,7 @@ namespace AxoClient.App.Bridge
                 }
                 if (request.IconRef != null)
                 {
-                    await _instances.SetImage(instance.Id, false, await File.ReadAllBytesAsync(await _files.Resolve(request.IconRef), cancellationToken), cancellationToken);
+                    await _instances.SetImage(instance.Id, false, await File.ReadAllBytesAsync(_files.Resolve(request.IconRef), cancellationToken), cancellationToken);
                 }
 
                 return instance;
@@ -250,7 +250,7 @@ namespace AxoClient.App.Bridge
 
             router.On<ImageData>("instances.setImage", async (request, cancellationToken) =>
             {
-                byte[]? bytes = request.FileRef != null ? await File.ReadAllBytesAsync(await _files.Resolve(request.FileRef), cancellationToken)
+                byte[]? bytes = request.FileRef != null ? await File.ReadAllBytesAsync(_files.Resolve(request.FileRef), cancellationToken)
                     : request.Base64 != null ? Convert.FromBase64String(request.Base64) : null;
                 await _instances.SetImage(request.Id, request.Banner, bytes, cancellationToken);
                 return null;
@@ -274,7 +274,7 @@ namespace AxoClient.App.Bridge
 
             router.On<ExportData>("instances.export", async (request, _) =>
             {
-                var target = await _files.Resolve(request.FileRef);
+                var target = _files.Resolve(request.FileRef);
                 Task task = request.Format switch
                 {
                     "mrpack" => _jobs.Run("instance.export", new TextRef("instances.exporting"),
@@ -343,7 +343,7 @@ namespace AxoClient.App.Bridge
             });
             router.On<WorldImportData>("worlds.import", async (request, _) =>
             {
-                var paths = await request.FileRefs.Take(20).ToAsyncEnumerable().Select(async (string item, CancellationToken _) => await _files.Resolve(item)).ToListAsync();
+                var paths = request.FileRefs.Take(20).Select(item => _files.Resolve(item)).ToList();
                 return await _jobs.Run("world.import", new TextRef("worlds.importing"), async job =>
                 {
                     var names = new List<string>();
@@ -419,14 +419,14 @@ namespace AxoClient.App.Bridge
                 _screenshots.Delete(request.Id, request.File);
                 return Task.FromResult<object?>(_screenshots.List(request.Id));
             });
-            router.On<BackupFileData>("screenshots.reveal", async (request, _) =>
+            router.On<BackupFileData>("screenshots.reveal", (request, _) =>
             {
-                await OpenInExplorer(_screenshots.PathOf(request.Id, request.File) ?? throw new AxoException("errors.notFound"));
-                return null;
+                OpenInExplorer(_screenshots.PathOf(request.Id, request.File) ?? throw new AxoException("errors.notFound"));
+                return Task.FromResult<object?>(null);
             });
         }
 
-        private Task<(string CheckId, int Index)> splitIssueId(string issueId)
+        private (string CheckId, int Index) splitIssueId(string issueId)
         {
             var cut = issueId.LastIndexOf('-');
             if (cut <= 0 || !int.TryParse(issueId[(cut + 1)..], out var index))
@@ -434,7 +434,7 @@ namespace AxoClient.App.Bridge
                 throw new AxoException("errors.invalidInput");
             }
 
-            return Task.FromResult<(string CheckId, int Index)>((issueId[..cut], index));
+            return (issueId[..cut], index);
         }
     }
 }

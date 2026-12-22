@@ -66,7 +66,7 @@ namespace AxoClient.App.Bridge
                 var request = new ServerRequest(saveRequest.Name, saveRequest.Software, saveRequest.Version, saveRequest.Port, saveRequest.MaxPlayers, saveRequest.MemoryMb, saveRequest.EulaAccepted);
                 if (saveRequest.Id == null && saveRequest.ImportRef != null)
                 {
-                    var folder = await _files.Resolve(saveRequest.ImportRef);
+                    var folder = _files.Resolve(saveRequest.ImportRef);
                     return await _jobs.Run("server.import", new TextRef("localServers.import.title", ("name", request.Name)),
                         job => _localServers.Import(request, folder, job));
                 }
@@ -84,7 +84,7 @@ namespace AxoClient.App.Bridge
                 }
 
                 var serverImportInfo = _serverImport.Inspect(folder);
-                return new { folderRef = await _files.Add(folder), info = serverImportInfo };
+                return new { folderRef = _files.Add(folder), info = serverImportInfo };
             });
 
             router.On("localServers.lanAddress", () => Task.FromResult<object?>(ServerNetwork.LanAddress()));
@@ -101,7 +101,7 @@ namespace AxoClient.App.Bridge
 
             router.On<ModConfigFileData>("serverConfig.reveal", async (request, _) =>
             {
-                await OpenInExplorer(await _configs.FullPath(request.Id, request.Path));
+                OpenInExplorer(await _configs.FullPath(request.Id, request.Path));
                 return null;
             });
 

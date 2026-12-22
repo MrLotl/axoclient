@@ -66,7 +66,7 @@ namespace AxoClient.Social
         {
             await uploadQuietly();
             var page = await loadRaw(friend, before, cancellationToken);
-            var channel = await channelOf(friend);
+            var channel = channelOf(friend);
             var messages = new List<ChatMessage>(page.Messages.Count);
             foreach (var message in page.Messages)
             {
@@ -77,7 +77,7 @@ namespace AxoClient.Social
 
         public async Task<ChatMessage> Send(string? friend, string text, CancellationToken cancellationToken)
         {
-            text = await _crypto.Clean(text);
+            text = _crypto.Clean(text);
             if (text.Length == 0)
             {
                 throw new AxoException("service.invalid_request");
@@ -87,7 +87,7 @@ namespace AxoClient.Social
                 throw new AxoException("service.message_too_long");
             }
 
-            var channel = await channelOf(friend);
+            var channel = channelOf(friend);
             IReadOnlyCollection<string> members = friend == null
                 ? (_party.Current ?? throw new AxoException("service.no_party")).Members.Select(member => member.Uuid).ToList()
                 : [_uuidHelper.RequireUuid(friend)];
@@ -98,7 +98,7 @@ namespace AxoClient.Social
                 throw new AxoException("chat.noKeys", new() { ["name"] = name });
             }
 
-            var sent = await _client.Send<EncryptedChatMessage>(HttpMethod.Post, await pathOf(friend), new { envelope }, cancellationToken)
+            var sent = await _client.Send<EncryptedChatMessage>(HttpMethod.Post, pathOf(friend), new { envelope }, cancellationToken)
                        ?? throw new AxoException("service.error");
             await MarkRead(friend, cancellationToken);
             return new ChatMessage(sent.Id, sent.Sender, sent.Name, text, sent.Created);
@@ -107,7 +107,7 @@ namespace AxoClient.Social
         public async Task<IReadOnlyList<object>> Evidence(string friend, CancellationToken cancellationToken)
         {
             var page = await loadRaw(friend, null, cancellationToken);
-            var channel = await channelOf(friend);
+            var channel = channelOf(friend);
             var evidence = new List<object>();
             foreach (var message in page.Messages)
             {
@@ -144,7 +144,7 @@ namespace AxoClient.Social
             await publishUnread();
             try
             {
-                await _client.Send(HttpMethod.Post, await pathOf(friend) + "/read", new { }, cancellationToken);
+                await _client.Send(HttpMethod.Post, pathOf(friend) + "/read", new { }, cancellationToken);
             }
             catch (AxoException exception)
             {
@@ -154,7 +154,7 @@ namespace AxoClient.Social
 
         private async Task<EncryptedChatPage> loadRaw(string? friend, long? before, CancellationToken cancellationToken)
         {
-            var path = await pathOf(friend) + (before is { } beforeId ? $"?before={beforeId}" : "");
+            var path = pathOf(friend) + (before is { } beforeId ? $"?before={beforeId}" : "");
             return await _client.Send<EncryptedChatPage>(HttpMethod.Get, path, cancellationToken: cancellationToken) ?? new EncryptedChatPage([], false);
         }
 
@@ -170,17 +170,17 @@ namespace AxoClient.Social
             return (new ChatMessage(message.Id, message.Sender, message.Name, opened.Text ?? "", message.Created, opened.Security), opened.Payload);
         }
 
-        private async Task<string> channelOf(string? friend)
+        private string channelOf(string? friend)
         {
             if (friend != null)
             {
-                return await _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend));
+                return _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend));
             }
 
-            return await _crypto.PartyChannel(_party.Current?.Id ?? throw new AxoException("service.no_party"));
+            return _crypto.PartyChannel(_party.Current?.Id ?? throw new AxoException("service.no_party"));
         }
 
-        private Task<string> pathOf(string? friend) => Task.FromResult(friend == null ? "/party/chat" : "/chat/" + _uuidHelper.RequireUuid(friend));
+        private string pathOf(string? friend) => friend == null ? "/party/chat" : "/chat/" + _uuidHelper.RequireUuid(friend);
 
         private async Task onReceived(EncryptedChatEvent encrypted)
         {
@@ -188,8 +188,8 @@ namespace AxoClient.Social
             try
             {
                 var channel = encrypted.Friend is { } friend
-                    ? await _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend))
-                    : await _crypto.PartyChannel(encrypted.Party ?? _party.Current?.Id ?? "");
+                    ? _crypto.DirectChannel(_keys.Me, _uuidHelper.RequireUuid(friend))
+                    : _crypto.PartyChannel(encrypted.Party ?? _party.Current?.Id ?? "");
                 chatEvent = new ChatEvent(encrypted.Friend, encrypted.Party, (await open(encrypted.Message, channel, CancellationToken.None)).Message);
             }
             catch (Exception exception) when (exception is AxoException or InvalidOperationException)
@@ -217,17 +217,17 @@ namespace AxoClient.Social
             }
             await publishUnread();
             var key = chatEvent.Friend ?? "party";
-            var preview = chatEvent.Message.Security == ChatSecurity.Unreadable ? "…" : await shorten(chatEvent.Message.Text);
+            var preview = chatEvent.Message.Security == ChatSecurity.Unreadable ? "…" : shorten(chatEvent.Message.Text);
             await _notifications.Add("chatMessage",
                 new TextRef(chatEvent.Friend != null ? "notifications.chatMessage" : "notifications.partyMessage",
                     ("name", chatEvent.Message.Name), ("text", preview)),
                 new() { ["chat"] = key }, NotificationPrefix + key);
         }
 
-        private Task<string> shorten(string text)
+        private string shorten(string text)
         {
             var line = text.ReplaceLineEndings(" ");
-            return Task.FromResult(line.Length <= 120 ? line : line[..119] + "…");
+            return line.Length <= 120 ? line : line[..119] + "…";
         }
 
         private void onSynced(SyncResponse sync)

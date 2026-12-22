@@ -28,7 +28,7 @@ namespace AxoClient.App
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool SetForegroundWindow(IntPtr hWnd);
 
-        public Task Focus(int processId)
+        public void Focus(int processId)
         {
             try
             {
@@ -47,13 +47,11 @@ namespace AxoClient.App
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
             {
             }
-            return Task.CompletedTask;
         }
 
-        public Task MaximizeWhenShown(int processId)
+        public void MaximizeWhenShown(int processId)
         {
             _ = Task.Run(() => maximize(processId));
-            return Task.CompletedTask;
         }
 
         private async Task maximize(int processId)

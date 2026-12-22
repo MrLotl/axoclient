@@ -94,14 +94,14 @@ namespace AxoClient.App.Bridge
                 var join = await _ingame.JoinRunning(request.Address, request.Name, request.InstanceId);
                 if (join is { Sent: true })
                 {
-                    await _gameWindow.Focus(join.Pid);
+                    _gameWindow.Focus(join.Pid);
                 }
                 return join;
             });
 
-            router.On<PromptIdData>("launch.promptShown", async (request, _) => await _prompt.Shown(request.PromptId));
-            router.On<ResolveData>("launch.resolve", async (request, _) => await _prompt.Resolve(request.PromptId,
-                new PromptDecision(request.Choice, request.Actions, request.Silence)));
+            router.On<PromptIdData>("launch.promptShown", (request, _) => Task.FromResult<object?>(_prompt.Shown(request.PromptId)));
+            router.On<ResolveData>("launch.resolve", (request, _) => Task.FromResult<object?>(_prompt.Resolve(request.PromptId,
+                new PromptDecision(request.Choice, request.Actions, request.Silence))));
 
             router.On<CrashActionData>("crash.action", async (request, _) =>
             {

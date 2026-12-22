@@ -27,13 +27,12 @@ namespace AxoClient.App
 
         public Uri BaseUri => new($"http://127.0.0.1:{Port}/");
 
-        public Task Start()
+        public void Start()
         {
             _listener = new TcpListener(IPAddress.Loopback, 0);
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _ = Task.Run(() => acceptLoop(_cts.Token));
-            return Task.CompletedTask;
         }
 
         private async Task acceptLoop(CancellationToken cancellationToken)
@@ -120,7 +119,7 @@ namespace AxoClient.App
 
             var url = "http://127.0.0.1" + target;
             var isAxo = target.StartsWith("/axo/", StringComparison.Ordinal);
-            using var body = isAxo ? _content.Axo(url, out var type) : await _content.App(url, out type);
+            using var body = isAxo ? _content.Axo(url, out var type) : _content.App(url, out type);
             var bytes = await readAll(body, cancellationToken);
             var status = isAxo && bytes.Length == 0 ? 404 : 200;
             var immutable = status == 200 && ((!isAxo && target.StartsWith("/assets/", StringComparison.Ordinal))
@@ -137,7 +136,7 @@ namespace AxoClient.App
             var origin = headers.GetValueOrDefault("Origin");
             var upgrade = headers.GetValueOrDefault("Upgrade");
             if (!string.Equals(upgrade, "websocket", StringComparison.OrdinalIgnoreCase) || headers.GetValueOrDefault("Sec-WebSocket-Key") is not { Length: > 0 } key
-                || (origin != $"http://127.0.0.1:{Port}" && origin != $"http://localhost:{Port}") || !await _sessions.Accepts(token))
+                || (origin != $"http://127.0.0.1:{Port}" && origin != $"http://localhost:{Port}") || !_sessions.Accepts(token))
             {
                 await write(stream, 403, "text/plain", [], false, false, cancellationToken);
                 return;

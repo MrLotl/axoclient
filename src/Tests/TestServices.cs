@@ -37,7 +37,7 @@ namespace AxoClient.Tests
                 if (_provider == null)
                 {
                     var services = new ServiceCollection();
-                    await new Startup(Paths).ConfigureServices(services);
+                    new Startup(Paths).ConfigureServices(services);
                     if (_http != null)
                     {
                         services.AddSingleton<IHttpHandlerFactory>(new FixedHttpHandlerFactory(_http));

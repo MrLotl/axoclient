@@ -76,11 +76,10 @@ namespace AxoClient.Remote.Tunnels
             }
         }
 
-        public Task Start()
+        public void Start()
         {
             _events.Published += onEvent;
             _ = reconcile();
-            return Task.CompletedTask;
         }
 
         public async Task<TunnelView> View(string serverId)

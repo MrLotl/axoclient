@@ -31,7 +31,7 @@ namespace AxoClient.Social
 
         protected override string ChannelName => "Push-Kanal";
 
-        public Task Start()
+        public void Start()
         {
             lock (_lock)
             {
@@ -39,25 +39,21 @@ namespace AxoClient.Social
                 _cancellation = null;
                 if (!Client.CanUse)
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 _cancellation = new CancellationTokenSource();
                 _ = Run("/push", _cancellation.Token);
             }
-
-            return Task.CompletedTask;
         }
 
-        public Task Stop()
+        public void Stop()
         {
             lock (_lock)
             {
                 _ = _cancellation?.CancelAsync();
                 _cancellation = null;
             }
-
-            return Task.CompletedTask;
         }
 
         protected override Task OnConnected(ClientWebSocket socket, CancellationToken cancellationToken)
@@ -67,18 +63,16 @@ namespace AxoClient.Social
             return Task.CompletedTask;
         }
 
-        protected override Task OnDisconnected(ClientWebSocket socket)
+        protected override void OnDisconnected(ClientWebSocket socket)
         {
             if (_socket == socket)
             {
                 _socket = null;
                 ConnectionChanged?.Invoke();
             }
-
-            return Task.CompletedTask;
         }
 
-        protected override Task OnMessage(string text)
+        protected override void OnMessage(string text)
         {
             try
             {
@@ -86,7 +80,7 @@ namespace AxoClient.Social
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type))
                 {
-                    return Task.CompletedTask;
+                    return;
                 }
 
                 switch (type.GetString())
@@ -106,8 +100,6 @@ namespace AxoClient.Social
             {
                 AppLog.Warn("Push-Nachricht nicht lesbar", exception);
             }
-
-            return Task.CompletedTask;
         }
     }
 }

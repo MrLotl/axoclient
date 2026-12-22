@@ -19,7 +19,7 @@ namespace AxoClient.App.Bridge
             _appLog = appLog;
         }
 
-        public Task<Uri> Link(Uri baseUri) => Task.FromResult(new Uri(baseUri, "?bridge=" + Uri.EscapeDataString(_token)));
+        public Uri Link(Uri baseUri) => new Uri(baseUri, "?bridge=" + Uri.EscapeDataString(_token));
 
         public async Task Publish(Uri baseUri)
         {
@@ -30,7 +30,7 @@ namespace AxoClient.App.Bridge
 
             try
             {
-                await _paths.Fs.File.WriteAllTextAsync(_paths.BrowserLink, (await Link(baseUri)).AbsoluteUri);
+                await _paths.Fs.File.WriteAllTextAsync(_paths.BrowserLink, Link(baseUri).AbsoluteUri);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -38,7 +38,7 @@ namespace AxoClient.App.Bridge
             }
         }
 
-        public Task Withdraw()
+        public void Withdraw()
         {
             try
             {
@@ -47,27 +47,24 @@ namespace AxoClient.App.Bridge
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
             }
-
-            return Task.CompletedTask;
         }
 
-        public Task<string> Token() => Task.FromResult(_token);
+        public string Token() => _token;
 
-        public Task Attach(MessageRouter router)
+        public void Attach(MessageRouter router)
         {
             _router.TrySetResult(router);
-            return Task.CompletedTask;
         }
 
-        public Task<bool> Accepts(string? token) =>
-            Task.FromResult(token != null && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(token), Encoding.ASCII.GetBytes(_token)));
+        public bool Accepts(string? token) =>
+            token != null && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(token), Encoding.ASCII.GetBytes(_token));
 
         public async Task Run(WebSocket socket, CancellationToken cancellationToken)
         {
             var router = await _router.Task.WaitAsync(cancellationToken);
             var gate = new SemaphoreSlim(1, 1);
             Func<string, Task> listener = send;
-            await router.Subscribe(listener);
+            router.Subscribe(listener);
             try
             {
                 while (await receive(socket, cancellationToken) is { } message)
@@ -77,7 +74,7 @@ namespace AxoClient.App.Bridge
             }
             finally
             {
-                await router.Unsubscribe(listener);
+                router.Unsubscribe(listener);
             }
 
             async Task send(string message)

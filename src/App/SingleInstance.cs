@@ -99,14 +99,13 @@ namespace AxoClient.App
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
-        public Task Show(string title, string text)
+        public void Show(string title, string text)
         {
             MessageBoxW(IntPtr.Zero, text, title, 0x10);
-            return Task.CompletedTask;
         }
 
-        public Task<bool> RetryCancel(string title, string text) => Task.FromResult(MessageBoxW(IntPtr.Zero, text, title, 0x05 | 0x30) == 4);
+        public bool RetryCancel(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x05 | 0x30) == 4;
 
-        public Task<bool> YesNo(string title, string text) => Task.FromResult(MessageBoxW(IntPtr.Zero, text, title, 0x04 | 0x20) == 6);
+        public bool YesNo(string title, string text) => MessageBoxW(IntPtr.Zero, text, title, 0x04 | 0x20) == 6;
     }
 }

@@ -13,7 +13,7 @@ namespace AxoClient.App.Shell
             _appLog = appLog;
         }
 
-        public async Task<bool> Create(string path, string target, string arguments = "", string? icon = null, string description = "AxoClient")
+        public bool Create(string path, string target, string arguments = "", string? icon = null, string description = "AxoClient")
         {
             var type = Type.GetTypeFromProgID("WScript.Shell");
             if (type == null)
@@ -33,13 +33,13 @@ namespace AxoClient.App.Shell
                 }
 
                 var linkType = link.GetType();
-                Task Set(string name, object value) { linkType.InvokeMember(name, BindingFlags.SetProperty, null, link, [value]); return Task.CompletedTask; }
+                void Set(string name, object value) { linkType.InvokeMember(name, BindingFlags.SetProperty, null, link, [value]); }
 
-                await Set("TargetPath", target);
-                await Set("Arguments", arguments);
-                await Set("WorkingDirectory", Path.GetDirectoryName(target)!);
-                await Set("IconLocation", (icon ?? target) + ",0");
-                await Set("Description", description);
+                Set("TargetPath", target);
+                Set("Arguments", arguments);
+                Set("WorkingDirectory", Path.GetDirectoryName(target)!);
+                Set("IconLocation", (icon ?? target) + ",0");
+                Set("Description", description);
                 linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
                 return true;
             }
@@ -50,19 +50,17 @@ namespace AxoClient.App.Shell
             }
             finally
             {
-                await release(link);
-                await release(shell);
+                release(link);
+                release(shell);
             }
         }
 
-        private Task release(object? comObject)
+        private void release(object? comObject)
         {
             if (comObject != null && Marshal.IsComObject(comObject))
             {
                 Marshal.FinalReleaseComObject(comObject);
             }
-
-            return Task.CompletedTask;
         }
     }
 }

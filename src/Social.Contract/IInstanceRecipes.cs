@@ -12,14 +12,14 @@ namespace AxoClient.Social.Contract
 
         Task Apply(string instanceId, InstanceRecipe recipe, IReadOnlyCollection<string> previousItems, JobContext job);
 
-        Task<IReadOnlyList<string>> ItemKeys(InstanceRecipe recipe);
+        IReadOnlyList<string> ItemKeys(InstanceRecipe recipe);
 
-        Task<string> Serialize(InstanceRecipe recipe);
+        string Serialize(InstanceRecipe recipe);
 
-        Task<InstanceRecipe> Parse(string json);
+        InstanceRecipe Parse(string json);
 
-        Task<ContentType> ParseType(string type);
+        ContentType ParseType(string type);
 
-        Task<string> RequireSource(string source);
+        string RequireSource(string source);
     }
 }

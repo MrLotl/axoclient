@@ -14,8 +14,8 @@ namespace AxoClient.Social.Contract
 
         event Action<EncryptedChatEvent>? ChatReceived;
 
-        Task Start();
+        void Start();
 
-        Task Stop();
+        void Stop();
     }
 }

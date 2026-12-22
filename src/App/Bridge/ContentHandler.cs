@@ -140,7 +140,7 @@ namespace AxoClient.App.Bridge
             {
                 foreach (var fileReference in request.FileRefs.Take(200))
                 {
-                    await _content.AddLocalFile(request.Id, request.Type, await _files.Resolve(fileReference), cancellationToken);
+                    await _content.AddLocalFile(request.Id, request.Type, _files.Resolve(fileReference), cancellationToken);
                 }
 
                 _ = _content.IdentifyLocal(request.Id);

@@ -36,13 +36,13 @@ namespace AxoClient.Settings
         public async Task Load()
         {
             Current = await _launcher.Load();
-            await validate(Current);
+            validate(Current);
             State = await _state.Load();
         }
 
         public async Task Save(LauncherSettings settings)
         {
-            await validate(settings);
+            validate(settings);
             await _launcher.Save(settings);
             Current = settings;
             Changed?.Invoke(settings);
@@ -61,7 +61,7 @@ namespace AxoClient.Settings
             State = await _state.Update(change);
         }
 
-        private async Task validate(LauncherSettings settings)
+        private void validate(LauncherSettings settings)
         {
             settings.Defaults.MemoryMb = Math.Clamp(settings.Defaults.MemoryMb, 512, 65536);
             settings.Game.WindowSize = new Size2(Math.Clamp(settings.Game.WindowSize.W, 320, 7680), Math.Clamp(settings.Game.WindowSize.H, 240, 4320));
@@ -71,7 +71,7 @@ namespace AxoClient.Settings
                 settings.Defaults.Java = "auto";
             }
 
-            await _appearance.Validate(settings.Appearance);
+            _appearance.Validate(settings.Appearance);
         }
     }
 }

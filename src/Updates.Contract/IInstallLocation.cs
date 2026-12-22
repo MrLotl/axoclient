@@ -20,6 +20,6 @@ namespace AxoClient.Updates.Contract
 
         string? PreviousVersion { get; }
 
-        Task KeepOldAsPrevious();
+        void KeepOldAsPrevious();
     }
 }

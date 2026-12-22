@@ -25,7 +25,7 @@ namespace AxoClient.Social.Contract
 
         Task<string> Token(CancellationToken cancellationToken);
 
-        Task ForgetToken();
+        void ForgetToken();
 
         bool Banned { get; }
 
