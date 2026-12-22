@@ -378,11 +378,6 @@ public final class HudSkin {
 		painter.pop();
 	}
 
-	/** Überschrift eines Abschnitts. */
-	public static void heading(HudPainter painter, String text, int x, int y) {
-		painter.text(text, x, y, MUTED);
-	}
-
 	/** Schaltfläche; {@code primary} bekommt den Verlauf Rosa → Lila wie die Hauptknöpfe im Launcher. */
 	public static void button(HudPainter painter, int x, int y, int width, int height, String label,
 							  boolean hovered, boolean primary) {

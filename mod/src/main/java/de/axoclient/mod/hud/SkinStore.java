@@ -20,7 +20,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -488,7 +487,7 @@ public final class SkinStore {
 
 	private static String sha1(byte[] data) {
 		try {
-			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(data)).toLowerCase(Locale.ROOT);
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(data));
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}

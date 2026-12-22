@@ -1845,7 +1845,7 @@ public final class HudEditor {
 				() -> entry.align = (entry.align + 1) % HudConfig.ALIGN_NAMES.length);
 		else
 			rows.cycle("Trenner", "Zeichen zwischen den Achsen.", HudConfig.SEPARATOR_NAMES[entry.separator],
-				() -> entry.separator = (entry.separator + 1) % HudConfig.SEPARATORS.length);
+				() -> entry.separator = (entry.separator + 1) % HudConfig.SEPARATOR_NAMES.length);
 		rows.toggle("Himmelsrichtung", "Zeigt N, O, S oder W dazu.", entry.facing, () -> entry.facing = !entry.facing);
 	}
 

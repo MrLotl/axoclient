@@ -1,5 +1,7 @@
 package de.axoclient.mod.ui;
 
+import de.axoclient.mod.hud.HudSkin;
+
 /** Farben des Ingame-Menüs, genau wie im Mockup (dunkles Design, Akzent-Verlauf Pink → Lila). */
 public final class Theme {
 	// Verlauf der Hauptknöpfe und Abzeichen
@@ -61,13 +63,7 @@ public final class Theme {
 
 	/** Mischung zweier Farben samt Deckkraft; at 0 = erste, 1 = zweite. */
 	public static int mix(int from, int to, float at) {
-		int result = 0;
-		for (int shift = 0; shift <= 24; shift += 8) {
-			int a = (from >>> shift) & 0xFF;
-			int b = (to >>> shift) & 0xFF;
-			result |= Math.round(a + (b - a) * at) << shift;
-		}
-		return result;
+		return HudSkin.mix(from, to, at);
 	}
 
 	/** Zartes Akzent-Gelb/Lila über einer Grundfarbe, wie "linear-gradient(rgba(236,72,153,a), rgba(139,92,246,a)), base". */
